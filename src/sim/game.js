@@ -8,11 +8,13 @@ import {
 } from './car.js';
 import { money } from './haggle.js';
 import { BIDDERS, limitFor, stepFor } from './auction.js';
+import { RIVAL, newRival, anger, trading, mood, takeIn, rivalFinding, rivalNight, rivalEyes, atAuction } from './rival.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const DAY_HOURS = 10;
 export const VISIT_HOURS = 2;
 export const BUYER_HOURS = 1;
+export const RIVAL_HOURS = 1; // it is only across the road
 export const RENT_EVERY = 7;
 export const BAYS = [
   { bays: 1, rent: 260, name: 'One bay' },
@@ -43,13 +45,15 @@ const NEWS = [
 export function newGame(seed = (Math.random() * 2 ** 31) | 0) {
   const g = {
     v: 1, seed, rng: seed, nextId: 1, day: 1, used: 0, cash: 1500, rep: 40,
-    tools: ['magnet'], bay: 0, cars: [], listings: [], auction: null, visits: [], comebacks: [], mail: [],
+    tools: ['magnet'], bay: 0, cars: [], listings: [], auction: null, rival: newRival(), visits: [], comebacks: [], mail: [],
     news: { text: 'Local paper: a new name has taken the lease on the corner garage.', tags: {} },
     stats: { bought: 0, sold: 0, profit: 0, best: null, lies: 0, honest: 0 }, ledger: [], ownsLot: false, over: null, tips: {},
   };
   withRng(g, (r) => { refreshListings(g, r, 5); });
   return g;
 }
+// Saves from before a feature existed get it from here on.
+export function upgradeSave(g) { g.rival ??= newRival(); return g; }
 export function withRng(g, fn) {
   const r = makeRng(0); r.state = g.rng;
   const out = fn(r);
@@ -109,7 +113,7 @@ export const AUCTION_EVERY = 5;
 export const AUCTION_MINUTES = 20; // to look at all four cars, however you want to split it
 export const auctionIn = (g) => (g.auction ? 0 : AUCTION_EVERY - ((g.day + 1) % AUCTION_EVERY));
 function rollAuction(g, r) {
-  const crowd = r.shuffle(Object.keys(BIDDERS)).slice(0, 3), lots = []; let guard = 0;
+  const crowd = r.shuffle(Object.keys(BIDDERS).filter((id) => id !== 'rival')).slice(0, 3), lots = []; let guard = 0; if (atAuction(g, r)) crowd[2] = 'rival';
   while (lots.length < 4) {
     guard++; const m = r.weighted(MODEL_LIST, (x) => tierWeight(g, x) * 0.12 ** lots.filter((l) => l.car.model === x.id).length), demand = demandFor(g, m.id);
     const car = createCar(r, { model: m.id, id: uid(g, 'c'), rough: r.range(0.45, 1) }), limits = Object.fromEntries(crowd.map((id) => [id, limitFor(BIDDERS[id], car, demand, r)]));
@@ -136,10 +140,11 @@ export function buyLotCar(g, lot, price) {
 }
 
 export function startVisit(g, id) {
-  const l = g.listings.find((x) => x.id === id);
+  const l = g.listings.find((x) => x.id === id) ?? g.rival.lot.find((x) => x.id === id), hours = l?.rico ? RIVAL_HOURS : VISIT_HOURS;
   if (!l) return { ok: false, why: 'That car is gone.' };
-  if (hoursLeft(g) < VISIT_HOURS) return { ok: false, why: 'Not enough of the day left to drive out there.' };
-  g.used += VISIT_HOURS;
+  if (l.cold === g.day) return { ok: false, why: 'Rico is not talking to you today.' };
+  if (hoursLeft(g) < hours) return { ok: false, why: l.rico ? 'Too late. Rico has locked up.' : 'Not enough of the day left to drive out there.' };
+  g.used += hours;
   if (l.left == null) l.left = l.minutes;
   l.seen = true;
   return { ok: true, listing: l };
@@ -160,7 +165,9 @@ export function buy(g, l, price) {
   g.cars.push(car);
   g.listings = g.listings.filter((x) => x !== l);
   g.stats.bought++;
-  return { ok: true, car };
+  if (l.rico) { g.rival.lot = g.rival.lot.filter((x) => x !== l); g.rival.cash += price; anger(g, -8); }
+  const snatched = Boolean(l.id) && g.rival.eye === l.id; if (snatched) { g.rival.eye = null; anger(g, 9); }
+  return { ok: true, car, snatched };
 }
 
 // ---------- workshop ----------
@@ -308,14 +315,17 @@ function rollVisits(g, r) {
   for (const car of g.cars.filter((c) => c.status === 'sale')) {
     const tries = r.weighted([0, 1, 2, 3], (n) => [Math.max(0.3, 3 - g.rep / 18), 3, 0.4 + g.rep / 22, g.rep / 45][n]);
     for (let i = 0; i < tries; i++) {
-      const P = r.weighted(Object.values(BUYERS), (b) => {
+      let P = r.weighted(Object.values(BUYERS), (b) => {
         const m = MODELS[car.model];
         if (b.cap < car.price * 0.8) return 0;
         return b.odds * (b.likes.some((t) => m.tags.includes(t)) ? 2.6 : b.id === 'flipper' ? 1 : 0.6);
       });
-      const view = buyerView(g, r, car, P);
+      // One of the flippers who turns up is Rico, unless Rico has stopped speaking to you.
+      if (P.id === 'flipper' && trading(g) && mood(g) !== 'feud' && g.rival.lot.length < 4 && g.rival.cash > car.price * 0.8 && r.chance(0.5)) P = BUYERS.rico;
+      const view = buyerView(g, r, car, P); if (P.id === 'rico') view.max = Math.min(view.max, g.rival.cash);
       // Nobody drives over for a car priced far above what it looks worth to them.
       if (view.max < car.price * 0.8) continue;
+      const shop = P.id === 'rico' ? null : rivalFinding(g, r, car, view.max); if (shop) view.findings = [shop, ...view.findings].slice(0, 3);
       g.visits.push({ id: uid(g, 'v'), carId: car.id, buyer: P.id, name: r.pick(P.names), price: car.price, ...view });
     }
   }
@@ -325,6 +335,8 @@ export function startBuyer(g, id) {
   if (!v) return { ok: false, why: 'They left.' };
   if (hoursLeft(g) < BUYER_HOURS) return { ok: false, why: 'Too late in the day. They will not wait in the dark.' };
   g.used += BUYER_HOURS;
+  // If the car they were comparing yours with has gone, so has the argument.
+  v.findings = v.findings.filter((f) => !f.rival || g.rival.lot.some((l) => l.id === f.rival));
   g.visits = g.visits.filter((x) => x !== v);
   return { ok: true, visit: v, car: g.cars.find((c) => c.id === v.carId) };
 }
@@ -357,6 +369,8 @@ export function sell(g, car, price, h) {
       }
     }
   });
+  // Rico does not ask for refunds. Rico puts it on the lot and thinks about you.
+  if (h?.who === RIVAL) { withRng(g, (r) => takeIn(g, r, car, price, true)); anger(g, secrets ? 22 : -12); angry.length = 0; }
   // One visit per buyer, about the worst of it. Finding several things makes them want more of their money back.
   if (angry.length) { const worst = angry.sort((a, b) => b.refund - a.refund)[0]; g.comebacks.push({ ...worst, id: uid(g, 'k'), knew: angry.some((a) => a.knew), refund: roundMoney(Math.min(price * 0.8, angry.reduce((n, a) => n + a.refund, 0) * 0.85)) }); }
   if (secrets) { g.stats.lies += secrets; g.rep = clamp(g.rep - 1.5 * secrets, 0, 100); } else { g.stats.honest++; g.rep = clamp(g.rep + (told.length ? 4 : 2.5), 0, 100); }
@@ -390,7 +404,7 @@ export function answerComeback(g, id, pay) {
 // ---------- the clock ----------
 // `bubble(car)` lets the surface layer push hidden rust back through the paint and returns new metrics.
 export function endDay(g, bubble) {
-  const report = { day: g.day, rent: 0, bubbled: [], seized: null, over: false };
+  const report = { day: g.day, rent: 0, bubbled: [], seized: null, over: false, rival: null };
   g.day++;
   g.used = clamp(g.used - DAY_HOURS, 0, DAY_HOURS * 2); // overtime on a big job carries over
   if (!g.ownsLot && (g.day - 1) % RENT_EVERY === 0) {
@@ -408,7 +422,9 @@ export function endDay(g, bubble) {
   }
   withRng(g, (r) => {
     if ((g.day - 1) % 4 === 0) g.news = r.pick(NEWS.filter((n) => n.text !== g.news.text));
+    report.rival = rivalNight(g, r);
     refreshListings(g, r, 5 + (g.rep > 65 ? 1 : 0) + (g.bay > 1 ? 1 : 0));
+    rivalEyes(g, r, report.rival);
     g.auction = null; if (auctionIn(g) === AUCTION_EVERY) g.auction = rollAuction(g, r);
     for (const car of g.cars) {
       const before = car.body.metrics.rust;

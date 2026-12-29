@@ -12,6 +12,7 @@ You have $1,500, one garage bay and a fridge magnet. Buy a damaged car, work out
 - **Use what you found.** Proof moves the price. Suspicions can be waved away. Silence sometimes works better than talking.
 - **Fix it, or don't.** Rust is on the car itself, pixel by pixel. Wash it, grind it back to metal, prime it and spray it. Or spray straight over the rust, which looks just as good until it bubbles back through.
 - **Go to the auction.** Every five days, four cars go under the hammer and you get 20 minutes to look at all of them. The other bidders each know something: when the bodywork expert quits early, think about the paint. Jump the price to rattle them, or read out a proven fault and watch their limits drop.
+- **Watch the lot across the road.** Rico Valdane buys from the same paper as you, and the car Rico wants is marked a day ahead. Rico paints over the rust and sells it on, so inspect a car first and you will know what is under the paint. Use that to buy it back cheaply, or to answer a buyer who says Rico has one for less. Cross Rico and you get bid against out of spite, which costs Rico money too.
 - **Decide what to admit.** Buyers run their own checks. What you hide can cost you the sale, your name around town, or a day in small claims court.
 - **Pay the rent** every seven days, buy tools and more bays, and save up to buy the whole place.
 
@@ -37,9 +38,9 @@ npm run deploy   # builds and publishes to the gh-pages branch
 | `src/surface` | Rust, paint and filler as pixels on the car |
 | `src/render` | Three.js scene, cars, people, camera, test-drive road |
 | `src/audio` | All sound, generated in the browser. Engines sound like what is wrong with them |
-| `src/app.js`, `src/ui/auction.js` | Screens and game flow |
+| `src/app.js`, `src/ui/` | Screens and game flow |
 | `tools/blender` | Scripts that build every car and place |
-| `tests/bots.mjs`, `tools/auction-survey.mjs` | Bots and surveys used to balance the economy |
+| `tests/bots.mjs`, `tools/*-survey.mjs` | Bots and surveys used to balance the economy |
 | `docs/DESIGN.md` | Design notes |
 
 Made with Three.js, Vite and Blender. Fonts: Bowlby One and Sofia Sans Semi Condensed (SIL Open Font License).

@@ -2,6 +2,7 @@
 import { makeRng } from '../src/sim/rng.js';
 import * as G from '../src/sim/game.js';
 import { SELLERS, BUYERS } from '../src/sim/people.js';
+import { dirtOn, burn } from '../src/sim/rival.js';
 import { FAULTS, TOOLS, CHECKS } from '../src/sim/faults.js';
 import { yourEstimate, appraise, cleanValue, partCost, suspicions, roundMoney } from '../src/sim/car.js';
 import { openBuy, playCard, makeOffer, evidenceCards, openSell, raiseNext, answer } from '../src/sim/haggle.js';
@@ -15,8 +16,9 @@ const fakeBody = (g, car, honest) => {
   G.bodyWork(g, car, 'paint', pct); m.bare = 0;
 };
 
-export function play(seed, style, days = 40) {
-  const g = G.newGame(seed), r = makeRng(seed ^ 0x55aa);
+// `setup` can change the garage before the first day, for example to leave the rival out of it.
+export function play(seed, style, days = 40, setup) {
+  const g = G.newGame(seed); setup?.(g); const r = makeRng(seed ^ 0x55aa);
   const log = { flips: [], trail: [] };
   for (let d = 0; d < days && !g.over; d++) {
     // sell first
@@ -27,6 +29,7 @@ export function play(seed, style, days = 40) {
       let ask = s.car.price, n = 0;
       while (!h.over && n++ < 12) {
         const f = raiseNext(h, r, P);
+        if (f?.rival) { const l = g.rival.lot.find((x) => x.id === f.rival), told = style === 'careful' && l && dirtOn(l).length; h.discussed.push('rival'); answer(h, r, P, told ? 'tell' : style === 'careful' && s.car.receipts.length ? 'papers' : style === 'liar' ? 'deny' : 'own', { rep: g.rep }); if (told) burn(g, f.rival); continue; }
         if (f) { h.discussed.push(f.fault); answer(h, r, P, style === 'liar' && P.skill < 0.7 ? 'deny' : f.benign ? 'explain' : 'own', { rep: g.rep }); continue; }
         ask = Math.max(h.theirs, ask * 0.94);
         makeOffer(h, r, P, h.temper <= 1 ? h.theirs : ask);
@@ -81,8 +84,8 @@ export function play(seed, style, days = 40) {
   return { g, log };
 }
 const med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
-export function survey(style, n = 60, days = 40) {
-  const runs = Array.from({ length: n }, (_, i) => play(i * 13 + 1, style, days));
+export function survey(style, n = 60, days = 40, setup) {
+  const runs = Array.from({ length: n }, (_, i) => play(i * 13 + 1, style, days, setup));
   const at = (d) => med(runs.map((x) => x.log.trail[Math.min(d, x.log.trail.length) - 1] ?? 0));
   const flips = runs.flatMap((x) => x.log.flips);
   return { style, broke: runs.filter((x) => x.g.over).length / n, worth7: at(7), worth14: at(14), worth28: at(28), end: at(days), rep: Math.round(med(runs.map((x) => x.g.rep))),

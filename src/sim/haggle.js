@@ -145,6 +145,7 @@ function finish(h, rng, P, res) {
 }
 
 // ---------- selling ----------
+const TOLD = ['Nobody over there mentioned that.', 'Rico said it was perfect. Twice.', 'I nearly put money down on it. Thank you.'], PAPERS = ['Fair. There was no paperwork over there.', 'All right, yours has been looked after.'];
 // Buyers arrive with findings: things their own checks turned up. They raise them one at a time.
 export function openSell(rng, P, visit) {
   const limit = Math.min(visit.max, visit.price);
@@ -157,10 +158,11 @@ export function openSell(rng, P, visit) {
 export function raiseNext(h, rng, P) {
   if (h.over || h.raised || !h.findings.length) return null;
   h.raised = h.findings.shift();
-  say(h, rng, P, 'found', { thing: h.raised.label.toLowerCase() });
+  if (h.raised.line) h.line = h.raised.line; else say(h, rng, P, 'found', { thing: h.raised.label.toLowerCase() });
   return h.raised;
 }
 // how: 'own' take something off for it. 'deny' say it is nothing. 'explain' you have proof it is harmless.
+// When they have seen a car across the road: 'tell' them what is wrong with it, or show the 'papers' for yours.
 export function answer(h, rng, P, how, { rep = 40 } = {}) {
   const f = h.raised;
   if (!f) return { effect: 'none' };
@@ -169,11 +171,14 @@ export function answer(h, rng, P, how, { rep = 40 } = {}) {
     h.limit = Math.max(1, h.limit - f.drop * share);
     h.theirs = roundMoney(Math.min(h.limit, h.theirs - f.drop * share * 0.8));
   };
+  if (f.rival && how === 'tell') { h.temper = Math.min(h.maxTemper, h.temper + 1); h.theirs = roundMoney(Math.min(h.limit, h.theirs * 1.03)); h.line = rng.pick(TOLD); return { effect: 'explain' }; }
+  if (f.rival && how === 'papers') { cut(0.2); h.line = rng.pick(PAPERS); return { effect: 'own' }; }
+  if (f.rival && how === 'own') { cut(0.7); h.line = 'That is more like it.'; return { effect: 'own' }; }
   if (how === 'own') { cut(0.7); h.temper = Math.min(h.maxTemper, h.temper + 1); say(h, rng, P, 'explained'); return { effect: 'own' }; }
   if (how === 'explain' && f.benign) { say(h, rng, P, 'explained'); return { effect: 'explain' }; }
   const p = clamp(0.95 - P.skill * 0.75 + (rep - 40) / 220 - h.lies.length * 0.15, 0.08, 0.9);
   if (!f.benign) h.lies.push(f.fault ?? f.id);
-  if (rng.chance(p)) { say(h, rng, P, 'denied'); return { effect: 'believed' }; }
-  cut(1.15); h.temper -= 2; say(h, rng, P, 'caught');
+  if (rng.chance(p)) { if (f.rival) h.line = 'I did have a feeling about that place.'; else say(h, rng, P, 'denied'); return { effect: 'believed' }; }
+  cut(1.15); h.temper -= 2; if (f.rival) h.line = 'I just drove it. It was fine. Why would you say that?'; else say(h, rng, P, 'caught');
   return finish(h, rng, P, { effect: 'caught' });
 }

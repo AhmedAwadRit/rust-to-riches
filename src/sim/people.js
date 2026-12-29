@@ -18,7 +18,7 @@ export const SELLERS = {
     leave: ['No. I will find someone else.'], cave: ['Okay. That is a fair point.', 'Right. I did wonder about that.'],
     shrug: ['It has always done that.', 'Maybe. I am not a mechanic.'], floor: ['That is as low as I can go. Really.'] },
   trader: { id: 'trader', title: 'Sells cars for a living', greed: 1.03, markup: 1.6, knows: 1, honest: 0.1, stubborn: 0.8, temper: 5, minutes: 46, odds: 5,
-    names: ['Rico Valdane', 'Bev Costigan', 'Len Marchetti', 'Sol Abramian'], look: { top: '#7a2f35', hair: 'slick', bag: false },
+    names: ['Rhea Stanton', 'Bev Costigan', 'Len Marchetti', 'Sol Abramian'], look: { top: '#7a2f35', hair: 'slick', bag: false },
     ad: ['First to see will buy.', 'Priced to sell. No time wasters.'],
     hello: ['Lovely thing, this. Two people coming at four.', 'You have a good eye. Straight as they come.'],
     accept: ['You are robbing me. Sign here.', 'My kids will not eat, but all right.'],
@@ -103,7 +103,7 @@ export const BUYERS = {
     insult: ['I am a plumber, not a dentist.'], leave: ['I will rent one.'],
     found: ['{thing}. That is a day off the road for me.'], denied: ['If it breaks I know where you live.'], caught: ['I fix things for a living. Do not.'], explained: ['Saves me doing it.'] },
   flipper: { id: 'flipper', title: 'Another flipper, like you', pays: 0.8, temper: 6, stubborn: 0.85, skill: 0.95, cosmetics: 1.0, checks: ['panels', 'hood', 'start', 'under', 'wheels'], likes: [], magnet: true, cap: 40000, odds: 4,
-    names: ['Rico Valdane', 'Vic Sandoval', 'Cass Merriweather'], look: { top: '#2f3b45', hair: 'slick', bag: false },
+    names: ['Jo Tremblay', 'Vic Sandoval', 'Cass Merriweather'], look: { top: '#2f3b45', hair: 'slick', bag: false },
     hello: ['Nice paint. Which can?', 'Professional courtesy: what is wrong with it?'],
     accept: ['Pleasure. I will have it listed by five.', 'Done. See you at the next one.'],
     counter: ['There has to be something in it for me. {ask}.', '{ask}. You know how this works.'],
@@ -117,3 +117,18 @@ export const BUYERS = {
     insult: ['How ambitious.'], leave: ['No. Good day.'],
     found: ['And yet, {thing}.'], denied: ['I see.'], caught: ['I do not buy from people who lie to me.'], explained: ['Properly done. How rare.'] },
 };
+
+// Rico, from both sides of a deal. Neither turns up at random: see rival.js.
+const RICO = { names: ['Rico Valdane'], look: { top: '#6b3f8c', hair: 'slick', bag: false }, odds: 0 };
+SELLERS.rico = { id: 'rico', title: 'Runs the lot across the road', greed: 1, markup: 1, knows: 0.7, honest: 0.15, stubborn: 0.7, temper: 5, minutes: 26, ...RICO,
+  ad: ['Fresh paint, priced to move.'],
+  hello: ['Neighbor! Touch anything you like. Not the paint.', 'Checking up on me, or buying?'],
+  accept: ['Done. Tell people where you got it.', 'Fine. I need the space anyway.'],
+  counter: ['{ask}, because you are a neighbor.', 'I have paint to pay for. {ask}.'],
+  insult: ['You would not take that. Why would I?', 'That is what you pay people who do not know.'],
+  leave: ['Go home. It is only across the road.'], cave: ['You looked under there? Of course you did.', 'All right. Keep your voice down.'],
+  shrug: ['Prove it.', 'I sold three of these. Nobody complained to me.'], floor: ['That is what I have in it. Nearly.'] };
+BUYERS.rico = { ...BUYERS.flipper, id: 'rico', title: 'Runs the lot across the road', pays: 0.86, ...RICO,
+  hello: ['Neighbor. What are you hiding on this one?', 'I could use this on my side of the road.'],
+  accept: ['Pleasure. Watch what I ask for it tomorrow.', 'Done. It will look better over there.'],
+  leave: ['Suit yourself. I will find a worse one.'], caught: ['You think I do not own a magnet?'] };

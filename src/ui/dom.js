@@ -18,7 +18,7 @@ export function toast(text, kind = '', ms = 2600) {
 export class Pins {
   constructor(stage) { this.stage = stage; this.list = []; this.v = new THREE.Vector3(); stage.updaters.add(() => this.update()); }
   clear() { for (const p of this.list) p.el.remove(); this.list = []; }
-  add(el, at, { dy = -14, anchor = 1, beside = false } = {}) { $('#pins').append(el); if (beside) el.classList.add('beside'); const p = { el, at, dy, anchor, beside }; this.list.push(p); return p; }
+  add(el, at, { dy = -14, anchor = 1, beside = false } = {}) { el.style.transform = 'translate(-3000px, 0)'; $('#pins').append(el); if (beside) el.classList.add('beside'); const p = { el, at, dy, anchor, beside }; this.list.push(p); return p; }
   remove(p) { p?.el.remove(); this.list = this.list.filter((x) => x !== p); }
   update() {
     const c = this.stage.camera; if (!this.list.length) return; c.updateMatrixWorld();

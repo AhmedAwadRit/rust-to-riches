@@ -62,6 +62,16 @@ After a car goes to somebody else the game says what was wrong with it, so you l
 `tools/auction-survey.mjs` checks the prices: guessing should lose money often, looking should pay,
 and a private deal argued well should still beat the auction per car.
 
+### The rival
+Rico Valdane is a person with a plan you can read, not a random penalty.
+- **Announced.** The car Rico wants is marked for a whole day, and two cars you can afford are always left alone.
+- **Your knowledge outlives the deal.** Faults you proved stay proved after Rico repaints the car. That makes an
+  inspection worth something even when you do not buy: evidence against Rico, and an answer for your own buyers.
+- **Remembers.** Taking the marked car, exposing Rico's cars or selling Rico a lemon builds a feud. Straight deals earn tips.
+- **Can lose.** The worse the feud, the further past good sense Rico bids against you (up to 1.3 times), from a purse you can see. Overspend enough and the
+  lot has a closing sale and shuts for a week.
+`tools/rival-survey.mjs` plays with and without Rico: a careful player should end up about as well off either way.
+
 ## Art direction
 
 - **Low-poly models, 32-bit textures.** The cars are from the same decade as 32-bit

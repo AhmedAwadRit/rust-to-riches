@@ -19,6 +19,8 @@ export const BIDDERS = {
   dealer: { id: 'dealer', name: 'Cleo Marsh', title: 'Buys for a dealership', tell: 'Works from a price list and stops when it says stop. Has not looked at the car.', eye: null, about: 'the list price', share: 0.46, listens: 0.45, nerve: [0.86, 0.96], look: { top: '#3b3f4a', hair: 'slick', bag: true } },
   heart: { id: 'heart', name: 'Teo Varga', title: 'Falls in love easily', tell: 'Wants anything fast or old, and hates losing. Push the price up and Teo pushes back.', eye: null, about: 'nothing much', share: 0.44, liked: 0.66, listens: 0.2, nerve: [1.03, 1.1], look: { top: '#b0432f', hair: 'short', bag: false } },
 };
+// Rico looks at who is bidding, not at the car. `spite` is how far past good sense that goes, at worst, when it is you.
+BIDDERS.rival = { id: 'rival', name: 'Rico Valdane', title: 'From the lot across the road', tell: 'Looks at you before every bid.', eye: null, about: 'you', share: 0.45, spite: 1.3, listens: 0.5, nerve: [1, 1.05], look: { top: '#6b3f8c', hair: 'slick', bag: false } };
 const sees = (B, id) => (B.eye === 'mech' ? MECH.includes(FAULTS[id]?.sys) : B.eye === 'body' ? BODY.includes(id) : false);
 // Repairs eat less of an expensive car, so the room bids closer to what those are worth.
 const KEEN = [0.93, 1.04, 1.2, 1.24, 1.24];
@@ -32,8 +34,9 @@ export function limitFor(B, car, demand, r) {
 }
 export const stepFor = (p) => (p < 1000 ? 50 : p < 3000 ? 100 : p < 10000 ? 250 : p < 40000 ? 500 : 2500);
 
-export function openLot(lot) {
-  return { lot, price: lot.start, high: null, limits: { ...lot.limits }, out: [], count: 0, told: [], over: null, bids: 0 };
+// `purse` is the money Rico walked in with, less whatever is already spent.
+export function openLot(lot, { purse = Infinity, spite = BIDDERS.rival.spite } = {}) {
+  return { lot, purse, spite, price: lot.start, high: null, limits: { ...lot.limits }, out: [], count: 0, told: [], over: null, bids: 0 };
 }
 export const nextPrice = (A) => (A.high === null ? A.price : A.price + stepFor(A.price));
 const take = (A, who, price) => { A.price = price; A.high = who; A.count = 0; A.bids++; return { type: 'bid', who, price }; };
@@ -42,7 +45,9 @@ const take = (A, who, price) => { A.price = price; A.high = who; A.count = 0; A.
 export function beat(A, r) {
   if (A.over) return { type: A.over };
   const next = nextPrice(A), room = Object.keys(A.limits).filter((id) => id !== A.high && !A.out.includes(id));
-  const done = room.filter((id) => A.limits[id] < next), keen = room.filter((id) => A.limits[id] >= next);
+  const top = (id) => (id === 'rival' ? Math.min(A.purse, A.limits[id] * (A.high === 'you' ? A.spite : 1)) : A.limits[id]);
+  // Rico only gives up on a car once it is you who has it. Until then Rico is waiting for you to bid.
+  const done = room.filter((id) => top(id) < next && (id !== 'rival' || A.high === 'you')), keen = room.filter((id) => top(id) >= next);
   if (done.length && (!keen.length || r.chance(0.5))) {
     const who = r.pick(done), B = BIDDERS[who]; A.out.push(who);
     return { type: 'out', who, early: Boolean(B?.eye) && A.limits[who] < healthy(B, A.lot.car, A.lot.demand ?? 1) * 0.78 };
