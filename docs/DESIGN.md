@@ -1,0 +1,75 @@
+# Rust to Riches: design
+
+Buy damaged cars, work out what is wrong with them, fix them (or don't), and flip them.
+
+## The idea underneath
+
+A used-car deal is two people with different information. On the way in, the seller
+knows more than you. On the way out, you know more than the buyer. Every system in the
+game exists to make that gap something you can see, spend and be tempted by.
+
+The game never tells you what is wrong with a car. It shows **symptoms**. You narrow
+down the cause, or you gamble.
+
+## The day
+
+Each day has 10 working hours. Everything costs hours, so the real currency is attention.
+
+1. **Listings.** Pick a car from the paper. The ad is written by someone who wants to sell it.
+2. **Viewing.** The seller has limited patience, measured in minutes. Every check burns some.
+3. **Haggle.** Evidence you found is your ammunition. No evidence, no discount.
+4. **Workshop.** Fix what you choose to fix, by hand, on the car.
+5. **Sell.** Decide what to admit, set a price, and face buyers who run checks on *you*.
+
+## Signature systems
+
+### Rust is pixels
+Every car body has a surface map: one texel is about 1.5 cm. Each texel stores rust,
+paint, dirt and filler separately. That gives us, with no special cases:
+
+- Grinding rust off by dragging a tool over the metal.
+- Spraying paint straight over rust. It looks perfect. The rust is still under there and
+  bubbles back through in a few days.
+- Sellers who did the same thing before you arrived. A magnet will not stick to filler.
+- Mismatched paint on a crash-repaired panel, which you can spot by eye.
+
+### Evidence stickers
+Found something? A day-glo price sticker goes on the car at that spot.
+
+| Sticker | Meaning |
+|---|---|
+| Yellow | Suspicion. A symptom with more than one possible cause |
+| Pink | Proven fault |
+| Green | Fixed, or a genuine good point |
+
+In a haggle you play these stickers. Pink ones are hard to argue with. Yellow ones can be
+waved away ("that's just condensation, mate").
+
+### Differential diagnosis
+Blue smoke is either valve seals (cheap) or piston rings (ruinous). A compression test
+tells them apart, costs patience, and needs a tool you may not own yet.
+
+### Honesty is a mechanic
+Each known fault you do not fix can be disclosed or hidden when you list the car.
+Hidden faults may be found by a buyer mid-deal, or come back days later as a refund demand.
+Reputation decides who calls you and how suspicious they arrive.
+
+## Art direction
+
+- **Low-poly models, 32-bit textures.** The cars are from the same decade as 32-bit
+  consoles. Nearest-filtered texels, ordered dither, baked light.
+- **Cold world, warm rust.** Walls, sky and concrete stay blue-green so rust is the warm
+  thing your eye goes looking for. This is a readability rule, not a mood.
+- **UI is red-oxide primer and day-glo sticker stock.** The two materials the trade uses:
+  one to stop rust, one to shout a price. Colour in the UI always carries a state.
+
+## Progression
+
+$1,500 and one bay, to a showroom. Tools unlock knowledge (better diagnosis), space unlocks
+parallel jobs, reputation unlocks better listings. The wedge supercar in the barn is the summit.
+
+## Not doing
+
+- No timers that punish you for thinking. The clock moves when you act.
+- No fault that cannot be detected by some means.
+- No real car brands.

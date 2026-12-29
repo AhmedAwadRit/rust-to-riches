@@ -1,0 +1,23 @@
+{
+  "name": "rust-to-riches",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Buy damaged cars, work out what is wrong with them, fix them (or don't), and haggle your way to a fortune.",
+  "scripts": {
+    "dev": "vite --port 5178 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5179 --strictPort",
+    "test": "node --test tests/",
+    "models": "node tools/build-models.mjs",
+    "deploy": "npm run build && node tools/deploy.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/sofia-sans-semi-condensed": "^6.0.0",
+    "@fontsource/bowlby-one": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}
