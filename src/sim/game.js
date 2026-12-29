@@ -227,6 +227,15 @@ export function trust(g, car) {
   const papers = Math.min(0.06, car.receipts.filter((x) => x.source !== 'scrap').length * 0.02);
   return Math.min(1.04, 0.7 + (g.rep / 100) * 0.3 + told + papers);
 }
+const typical = (g, car) => demandFor(g, car.model) * trust(g, car) * 1.01;
+// What it should fetch from an ordinary buyer once everything is put right.
+export const resale = (g, car) => cleanValue(car) * demandFor(g, car.model) * Math.min(1.02, trust(g, car) + (car.receipts.length ? 0 : 0.06));
+// What it should fetch as it stands, admitting to the given list.
+export const asking = (g, car, told) => {
+  const lost = admissible(car).filter((a) => told.includes(a.id)).reduce((n, a) => n + a.drop * 0.78, 0);
+  return Math.max(60, (appraise(car).value - lost) * typical(g, { ...car, disclosed: told }));
+};
+export const scrapQuote = (car) => Math.round(scrapValue(car));
 // Fresh paint over rust looks right from ten feet. Up close, a bit less so.
 const coverTell = (car) => clamp(0.12 + car.body.metrics.hidden * 6, 0, 0.75);
 function buyerView(g, r, car, P) {

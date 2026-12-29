@@ -1,0 +1,15 @@
+import * as THREE from 'three';
+// The test-drive road. The car stays put and the world goes past.
+const canvas = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; };
+const speck = (x, w, h, base, cols, n) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { x.fillStyle = cols[i % cols.length]; x.fillRect(Math.random() * w | 0, Math.random() * h | 0, 1 + (i % 3 === 0), 1); } };
+export class Road {
+  constructor(stage) {
+    this.stage = stage; const g = (this.root = new THREE.Group()); g.visible = false; stage.scene.add(g); this.v = 0; this.x = 0;
+    this.tar = canvas(256, 128, (x) => { speck(x, 256, 128, '#566870', ['#4b5c64', '#62757d', '#51636b'], 2600); x.fillStyle = '#dfe8e4'; x.fillRect(0, 6, 256, 3); x.fillRect(0, 119, 256, 3); x.fillStyle = '#e2d66a'; x.fillRect(0, 62, 110, 4); });
+    this.turf = canvas(128, 128, (x) => speck(x, 128, 128, '#7c9f80', ['#6f9276', '#8aad8a', '#86a27d', '#95b08c'], 2600));
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(160, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.tar })); this.tar.repeat.set(16, 1); road.position.set(0, 0.01, 1.9); const land = new THREE.Mesh(new THREE.PlaneGeometry(160, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.turf })); this.turf.repeat.set(40, 15); land.position.set(0, -0.03, 24); const near = land.clone(); near.position.z = -9; near.scale.z = 0.23; g.add(road, land, near);
+    this.posts = Array.from({ length: 22 }, (_, i) => { const m = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.12), new THREE.MeshBasicMaterial({ color: '#e6efeb' })), b = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.14, 0.13), new THREE.MeshBasicMaterial({ color: '#d24a57' })); a.position.y = 0.4; b.position.y = 0.62; m.add(a, b); m.position.set((i >> 1) * 14 - 70, 0, i % 2 ? 7.2 : -3.4); g.add(m); return m; });
+    this.trees = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Group(), s = 0.8 + ((i * 7) % 5) * 0.16; [[1.5, 1.6, 0.9], [1.15, 1.5, 1.9], [0.75, 1.4, 2.9]].forEach(([r, h, y], k) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), new THREE.MeshBasicMaterial({ color: ['#3f7a5f', '#478668', '#529372'][k] })); c.position.y = y + 0.5; m.add(c); }); m.scale.setScalar(s); m.position.set(i * 10 - 80, 0, 13 + ((i * 13) % 9)); g.add(m); return m; });
+    stage.updaters.add((dt) => { if (!g.visible) return; const d = this.v * dt; this.x += d; this.tar.offset.x = (this.x / 10) % 1; this.turf.offset.x = (this.x / 4) % 1; for (const p of this.posts) { p.position.x -= d; if (p.position.x < -74) p.position.x += 154; } for (const p of this.trees) { p.position.x -= d; if (p.position.x < -80) p.position.x += 160; } });
+  }
+}

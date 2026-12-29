@@ -142,6 +142,8 @@ export function bodyLines(car, { hidden = false, fuss = 1 } = {}) {
   push('rust', 'Visible rust', curve(m.rust, 0.36, 11));
   push('bare', 'Bare metal and primer', curve(m.bare + m.primer, 0.3, 9));
   if (hidden) push('hidden', 'Rust under the paint', curve(m.hidden, 0.36, 11));
+  push('patchy', 'Two colors, not on purpose', curve(m.patchy ?? 0, 0.3, 7));
+  if ((m.fresh ?? 0) > 0.85 && !(m.patchy > 0.02)) lines.push({ id: 'respray', label: 'Fresh respray', amount: v * (b.booth ? 0.08 : 0.05) });
   push('dirt', 'Filthy', 0.07 * clamp(m.dirt, 0, 1));
   const dents = b.dents.reduce((n, d) => n + (1 - d.out) * (0.6 + d.size * 2), 0);
   push('dents', 'Dents', 0.022 * dents);
