@@ -22,9 +22,10 @@ export class Pins {
   remove(p) { p?.el.remove(); this.list = this.list.filter((x) => x !== p); }
   update() {
     const c = this.stage.camera; if (!this.list.length) return; c.updateMatrixWorld();
+    const set = [];
     for (const p of this.list) {
       const at = typeof p.at === 'function' ? p.at() : p.at; if (!at) { p.el.style.display = 'none'; continue; } const v = this.v.copy(at).project(c), off = v.z > 1; p.el.style.display = off ? 'none' : ''; if (off) continue;
-      const w = (p.w ??= p.el.offsetWidth), hh = (p.h ??= p.el.offsetHeight); let x = (v.x * 0.5 + 0.5) * innerWidth - w / 2, y = (-v.y * 0.5 + 0.5) * innerHeight - hh * p.anchor + p.dy; if (p.beside) { x += w / 2 + innerHeight * 0.085; y += hh * 0.5 + innerHeight * 0.075; } const side = document.body.classList.contains('withside') && innerWidth > 860 ? 348 : 0; x = Math.max(6, Math.min(innerWidth - side - w - 6, x)); y = Math.max(x < 330 ? 108 : 6, Math.min(innerHeight - hh - 6, y)); p.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      const w = (p.w ??= p.el.offsetWidth), hh = (p.h ??= p.el.offsetHeight); let x = (v.x * 0.5 + 0.5) * innerWidth - w / 2, y = (-v.y * 0.5 + 0.5) * innerHeight - hh * p.anchor + p.dy; if (p.beside) { x += w / 2 + innerHeight * 0.085; y += hh * 0.5 + innerHeight * 0.075; } const side = document.body.classList.contains('withside') && innerWidth > 860 ? 348 : 0; x = Math.max(6, Math.min(innerWidth - side - w - 6, x)); y = Math.max(x < 330 ? 108 : 6, Math.min(innerHeight - hh - 6, y)); if (p.el.tagName === 'BUTTON' && !p.beside) { for (let n = 0; n < 4; n++) { const o = set.find((q) => x < q.x + q.w + 4 && q.x < x + w + 4 && y < q.y + q.h + 4 && q.y < y + hh + 4); if (!o) break; y = y < o.y ? o.y - hh - 9 : o.y + o.h + 9; } set.push({ x, y, w, h: hh }); } p.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
   }
 }

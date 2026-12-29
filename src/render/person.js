@@ -14,7 +14,7 @@ function face(skin, mood, blink) {
 }
 const POSE = { // [upper arm x, upper arm z, lower arm x] per side, torso lean, head x, head z
   neutral: { L: [0.05, -0.08, -0.15], R: [0.05, 0.08, -0.15], lean: 0, nod: 0, tip: 0 }, crossed: { L: [-0.75, 0.42, -1.45], R: [-0.7, -0.42, -1.5], lean: -0.05, nod: 0.05, tip: 0 },
-  open: { L: [-0.55, -0.5, -0.7], R: [-0.55, 0.5, -0.7], lean: 0.05, nod: -0.05, tip: 0.1 }, point: { L: [0.05, -0.08, -0.15], R: [-1.35, 0.1, -0.1], lean: 0.1, nod: 0.08, tip: 0 }, think: { L: [-0.5, 0.3, -1.3], R: [-0.75, -0.25, -2.0], lean: 0, nod: 0.18, tip: 0.14 }, shake: { L: [0, -0.1, -0.2], R: [-1.25, 0.05, -0.25], lean: 0.08, nod: 0, tip: 0 },
+  open: { L: [-0.55, -0.5, -0.7], R: [-0.55, 0.5, -0.7], lean: 0.05, nod: -0.05, tip: 0.1 }, point: { L: [0.05, -0.08, -0.15], R: [-1.35, 0.1, -0.1], lean: 0.1, nod: 0.08, tip: 0 }, think: { L: [-0.5, 0.3, -1.3], R: [-0.75, -0.25, -2.0], lean: 0, nod: 0.18, tip: 0.14 }, bid: { L: [0.05, -0.08, -0.15], R: [-2.85, 0.14, -0.12], lean: 0, nod: -0.06, tip: 0 }, shake: { L: [0, -0.1, -0.2], R: [-1.25, 0.05, -0.25], lean: 0.08, nod: 0, tip: 0 },
 };
 export class Person {
   constructor(stage) { this.stage = stage; this.root = new THREE.Group(); stage.scene.add(this.root); this.root.visible = false; this.t = 0; this.talk = 0; this.cur = { ...structuredClone(POSE.neutral) }; this.goal = POSE.neutral; this.mood = 'neutral'; this.walk = null; stage.updaters.add((dt) => this.update(dt)); }

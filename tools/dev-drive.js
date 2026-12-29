@@ -28,7 +28,7 @@ T.monkey = async (seconds = 30, seed = 1) => {
     if (!pool.length) { trail.push('NOBUTTONS ' + game.mode); await T.real(60); if (++log.none > 60) return JSON.stringify({ DEADEND: true, trail: trail.slice(-12) }); continue; }
     if (game.tool && rnd() < 0.5) { const ev = (t, x, y) => el.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, pointerId: 3, button: 0, bubbles: true, pointerType: 'mouse' })); const x = innerWidth * (0.15 + rnd() * 0.45), y = innerHeight * (0.3 + rnd() * 0.35); ev('pointermove', x, y); ev('pointerdown', x, y); for (let i = 0; i < 14; i++) { ev('pointermove', x + i * 9 * (rnd() - 0.3), y + i * 3 * (rnd() - 0.5)); await T.real(12); } ev('pointerup', x, y); continue; }
     // Lean toward buttons that move the game along.
-    const good = pool.filter((b) => b.classList.contains('go') || b.classList.contains('ad') || b.classList.contains('star') || /Meet|End the day|Work on it|Repair/.test(b.textContent)), b = rnd() < 0.45 && good.length ? good[Math.floor(rnd() * good.length)] : pool[Math.floor(rnd() * pool.length)];
+    const good = pool.filter((b) => b.classList.contains('go') || b.classList.contains('ad') || b.classList.contains('star') || /Meet|End the day|Work on it|Repair|auction|bidding|Next car/.test(b.textContent)), b = rnd() < 0.45 && good.length ? good[Math.floor(rnd() * good.length)] : pool[Math.floor(rnd() * pool.length)];
     const name = `${game.mode}: ${b.textContent.slice(0, 26)}`; trail.push(name); log[game.mode] = (log[game.mode] ?? 0) + 1; b.click(); await T.real(30);
     if (rnd() < 0.05) dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     const g = game.g; if ([g.cash, g.used, g.rep, ...g.cars.flatMap((c) => [c.paid, c.spent, c.hours, ...Object.values(c.body.metrics)])].some((v) => !Number.isFinite(v))) return JSON.stringify({ NAN: true, trail: trail.slice(-8) });
@@ -45,3 +45,5 @@ T.dents = async (perCar = 12) => {
   }
   return JSON.stringify(out, null, 1);
 };
+// The test pane counts as a hidden tab, and the auction pauses in those.
+Object.defineProperty(document, 'hidden', { get: () => false });

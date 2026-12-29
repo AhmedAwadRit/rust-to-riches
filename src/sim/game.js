@@ -7,6 +7,7 @@ import {
   cleanValue, scrapValue, roundMoney, trueWorth, LABOR_RATE,
 } from './car.js';
 import { money } from './haggle.js';
+import { BIDDERS, limitFor, stepFor } from './auction.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const DAY_HOURS = 10;
@@ -42,7 +43,7 @@ const NEWS = [
 export function newGame(seed = (Math.random() * 2 ** 31) | 0) {
   const g = {
     v: 1, seed, rng: seed, nextId: 1, day: 1, used: 0, cash: 1500, rep: 40,
-    tools: ['magnet'], bay: 0, cars: [], listings: [], visits: [], comebacks: [], mail: [],
+    tools: ['magnet'], bay: 0, cars: [], listings: [], auction: null, visits: [], comebacks: [], mail: [],
     news: { text: 'Local paper: a new name has taken the lease on the corner garage.', tags: {} },
     stats: { bought: 0, sold: 0, profit: 0, best: null, lies: 0, honest: 0 }, ledger: [], ownsLot: false, over: null, tips: {},
   };
@@ -100,6 +101,38 @@ function refreshListings(g, r, n) {
     if (l.ask > Math.max(700, g.cash) * 1.15 && g.listings.length - cheap >= 2) continue;
     g.listings.push(l);
   }
+}
+
+// ---------- the auction ----------
+export const AUCTION_HOURS = 3;
+export const AUCTION_EVERY = 5;
+export const AUCTION_MINUTES = 20; // to look at all four cars, however you want to split it
+export const auctionIn = (g) => (g.auction ? 0 : AUCTION_EVERY - ((g.day + 1) % AUCTION_EVERY));
+function rollAuction(g, r) {
+  const crowd = r.shuffle(Object.keys(BIDDERS)).slice(0, 3), lots = []; let guard = 0;
+  while (lots.length < 4) {
+    guard++; const m = r.weighted(MODEL_LIST, (x) => tierWeight(g, x) * 0.12 ** lots.filter((l) => l.car.model === x.id).length), demand = demandFor(g, m.id);
+    const car = createCar(r, { model: m.id, id: uid(g, 'c'), rough: r.range(0.45, 1) }), limits = Object.fromEntries(crowd.map((id) => [id, limitFor(BIDDERS[id], car, demand, r)]));
+    // The room sets the price, so leave out cars the room would push past what you could ever pay.
+    const second = Object.values(limits).sort((a, b) => b - a)[1], dear = second > Math.max(900, g.cash) * 0.95;
+    if (dear && lots.some((l) => l.dear) && guard < 60) continue;
+    const start = Math.max(stepFor(0) * 2, Math.round((Math.max(...Object.values(limits)) * r.range(0.3, 0.5)) / 50) * 50);
+    lots.push({ id: uid(g, 'a'), car, limits, demand, start, dear, done: null, price: null });
+  }
+  return { day: g.day, crowd, lots, left: AUCTION_MINUTES, entered: false, at: 0 };
+}
+export function enterAuction(g) {
+  const a = g.auction; if (!a) return { ok: false, why: 'There is no auction today.' };
+  if (!a.entered) { if (hoursLeft(g) < AUCTION_HOURS) return { ok: false, why: 'Not enough of the day left. It takes three hours.' }; g.used += AUCTION_HOURS; a.entered = true; }
+  return { ok: true, auction: a };
+}
+export function checkLot(g, lot, checkId) {
+  const a = g.auction, c = CHECKS[checkId]; if (a.left < c.min) return { ok: false, why: 'No time for that. They are about to start.' };
+  a.left -= c.min; return { ok: true, ...runCheck(lot.car, checkId) };
+}
+export function buyLotCar(g, lot, price) {
+  const r = buy(g, { car: lot.car, sellerName: 'the auction' }, price); if (!r.ok) return r;
+  lot.done = 'you'; lot.price = price; return r;
 }
 
 export function startVisit(g, id) {
@@ -376,6 +409,7 @@ export function endDay(g, bubble) {
   withRng(g, (r) => {
     if ((g.day - 1) % 4 === 0) g.news = r.pick(NEWS.filter((n) => n.text !== g.news.text));
     refreshListings(g, r, 5 + (g.rep > 65 ? 1 : 0) + (g.bay > 1 ? 1 : 0));
+    g.auction = null; if (auctionIn(g) === AUCTION_EVERY) g.auction = rollAuction(g, r);
     for (const car of g.cars) {
       const before = car.body.metrics.rust;
       if (bubble) { const m = bubble(car, r); if (m) car.body.metrics = m; }

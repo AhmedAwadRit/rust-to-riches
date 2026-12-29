@@ -54,6 +54,14 @@ Each known fault you do not fix can be disclosed or hidden when you list the car
 Hidden faults may be found by a buyer mid-deal, or come back days later as a refund demand.
 Reputation decides who calls you and how suspicious they arrive.
 
+### The auction
+Four cars, 20 shared minutes to look, then live bidding against people who each know one thing.
+The rule from haggling still holds: information is the resource. Here it leaks from the crowd.
+A bidder's limit drops for the faults they can spot, so an expert quitting early is evidence.
+After a car goes to somebody else the game says what was wrong with it, so you learn to read them.
+`tools/auction-survey.mjs` checks the prices: guessing should lose money often, looking should pay,
+and a private deal argued well should still beat the auction per car.
+
 ## Art direction
 
 - **Low-poly models, 32-bit textures.** The cars are from the same decade as 32-bit
@@ -70,6 +78,7 @@ parallel jobs, reputation unlocks better listings. The wedge supercar in the bar
 
 ## Not doing
 
-- No timers that punish you for thinking. The clock moves when you act.
+- No timers that punish you for thinking. The clock moves when you act. The auction is the one
+  exception, and its last call waits longer while you can still bid.
 - No fault that cannot be detected by some means.
 - No real car brands.
