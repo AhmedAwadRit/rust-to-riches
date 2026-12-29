@@ -93,20 +93,24 @@ export class Surface {
       const grime = noise3(pos[p] * 4, y * 4, pos[p + 2] * 4, s + 7) * 0.7 + noise3(pos[p] * 15, y * 9, pos[p + 2] * 15, s + 8) * 0.4 + bump(y - info.sill, 0.35) * 0.7 + up * 0.15;
       d[k + 2] = Math.max(0, Math.min(255, (grime * (0.35 + b.dirt) - 0.42) * 260 * (0.4 + b.dirt)));
     }
-    b.oddCount = odd >= 0 ? valid.reduce((c, v) => c + (part[v] === odd ? 1 : 0), 0) : 0;
+    b.oddCount = odd >= 0 ? valid.reduce((c, v) => c + (part[v] === odd && this.counts(v) ? 1 : 0), 0) : 0;
     this.version++;
   }
+
+  // Paint tucked behind bumpers and trim still rusts, but only paint someone can reach is counted.
+  counts(v) { const o = this.layout.open; return !o || o[v] === 1; }
+  get total() { return this.layout.openCount ?? this.layout.valid.length; }
 
   type(k) { return Math.round(this.data[k * 4 + 1] / STEP); }
 
   // Work every texel within reach of a point on the car. Returns the share of the body changed, in percent.
   brush(tool, point, normal, radius, power) {
     const { pos, nrm, valid } = this.layout, d = this.data, r2 = radius * radius, [x, y, z] = point;
-    let changed = 0, rust = 0;
+    let changed = 0, rust = 0, touched = false;
     for (let q = 0; q < valid.length; q++) {
       const v = valid[q], p = v * 3, dx = pos[p] - x, dy = pos[p + 1] - y, dz = pos[p + 2] - z, dist = dx * dx + dy * dy + dz * dz;
       if (dist > r2 || nrm[p] * normal[0] + nrm[p + 1] * normal[1] + nrm[p + 2] * normal[2] < 0.1) continue;
-      const k = v * 4, t = Math.round(d[k + 1] / STEP), fall = 1 - dist / r2, was = d[k];
+      const k = v * 4, t = Math.round(d[k + 1] / STEP), fall = 1 - dist / r2, was = d[k], before = changed;
       if (tool === 'washer') { const b = d[k + 2]; if (b) { d[k + 2] = Math.max(0, b - power * (0.4 + fall) * 255); changed += (b - d[k + 2]) / 255; } }
       else if (tool === 'grinder') {
         const bite = power * (0.35 + fall);
@@ -116,29 +120,30 @@ export class Surface {
       else if (tool === 'paint' && !(t === T.FRESH || t === T.FRESH_DIRTY) && (fall > 0.45 || hash3(v, this.version, 0, 5) < fall * 1.6)) {
         d[k + 1] = (was > SHOW || t === T.BARE || t === T.COVER ? T.FRESH_DIRTY : T.FRESH) * STEP; d[k + 2] = 0; changed++;
       }
+      if (changed !== before) { touched = true; if (!this.counts(v)) changed = before; }
     }
-    if (changed) this.version++;
-    return { pct: (changed / valid.length) * 100, rust };
+    if (touched) this.version++;
+    return { pct: (changed / this.total) * 100, rust };
   }
 
   // What is left to do with a tool, as a percentage of the body.
   left(tool, all = false) {
     let n = 0; const d = this.data, { valid } = this.layout;
-    for (const v of valid) { const k = v * 4, t = Math.round(d[k + 1] / STEP); if (tool === 'washer') n += d[k + 2] / 255; else if (this.needs(tool, d[k], t, all)) n += tool === 'grinder' ? 0.25 + d[k] / 255 : 1; }
-    return (n / valid.length) * 100;
+    for (const v of valid) { if (!this.counts(v)) continue; const k = v * 4, t = Math.round(d[k + 1] / STEP); if (tool === 'washer') n += d[k + 2] / 255; else if (this.needs(tool, d[k], t, all)) n += tool === 'grinder' ? 0.25 + d[k] / 255 : 1; }
+    return (n / this.total) * 100;
   }
   needs(tool, rust, t, all) { if (all && tool === 'paint') return t !== T.FRESH && t !== T.FRESH_DIRTY; return tool === 'grinder' ? rust > SHOW && !covers(t) : tool === 'primer' ? t === T.BARE && rust <= SHOW : tool === 'paint' ? (rust > SHOW && !covers(t)) || t === T.BARE || t === T.PRIMER || t === T.ODD : false; }
   // Do the whole job, or as much of it as `pct` allows. Works from the front of the car to the back.
   finish(tool, pct, all = false) {
-    const d = this.data, { valid, pos } = this.layout, cap = (pct / 100) * valid.length, order = Array.from(valid).sort((a, b) => pos[b * 3] - pos[a * 3]); let n = 0;
+    const d = this.data, { valid, pos } = this.layout, cap = (pct / 100) * this.total, order = Array.from(valid).sort((a, b) => pos[b * 3] - pos[a * 3]); let n = 0, touched = false;
     for (const v of order) {
-      if (n >= cap) break; const k = v * 4, t = Math.round(d[k + 1] / STEP);
-      if (tool === 'washer') { n += d[k + 2] / 255; d[k + 2] = 0; continue; }
-      if (!this.needs(tool, d[k], t, all)) continue;
-      if (tool === 'grinder') { n += 0.25 + d[k] / 255; d[k] = 0; d[k + 1] = T.BARE; d[k + 3] = 0; } else if (tool === 'primer') { n++; d[k] = 0; d[k + 1] = T.PRIMER * STEP; } else { n++; d[k + 1] = (d[k] > SHOW || t === T.BARE ? T.FRESH_DIRTY : T.FRESH) * STEP; }
+      const pay = this.counts(v) ? 1 : 0; if (pct < 100 && n >= cap) break; const k = v * 4, t = Math.round(d[k + 1] / STEP);
+      if (tool === 'washer') { n += (pay * d[k + 2]) / 255; touched = true; d[k + 2] = 0; continue; }
+      if (!this.needs(tool, d[k], t, all)) continue; touched = true;
+      if (tool === 'grinder') { n += pay * (0.25 + d[k] / 255); d[k] = 0; d[k + 1] = T.BARE; d[k + 3] = 0; } else if (tool === 'primer') { n += pay; d[k] = 0; d[k + 1] = T.PRIMER * STEP; } else { n += pay; d[k + 1] = (d[k] > SHOW || t === T.BARE ? T.FRESH_DIRTY : T.FRESH) * STEP; }
       d[k + 2] = 0;
     }
-    if (n) this.version++; return (n / valid.length) * 100;
+    if (touched) this.version++; return (n / this.total) * 100;
   }
 
   // Painting in a second color has to start from every painted texel, not just the bad ones.
@@ -151,9 +156,9 @@ export class Surface {
   }
 
   measure(car) {
-    const d = this.data, n = this.layout.valid.length, c = { rust: 0, hidden: 0, bare: 0, primer: 0, fresh: 0, dirt: 0, odd: 0, old: 0 };
+    const d = this.data, n = this.total, c = { rust: 0, hidden: 0, bare: 0, primer: 0, fresh: 0, dirt: 0, odd: 0, old: 0 };
     for (const v of this.layout.valid) {
-      const k = v * 4, t = Math.round(d[k + 1] / STEP);
+      if (!this.counts(v)) continue; const k = v * 4, t = Math.round(d[k + 1] / STEP);
       if (d[k] > SHOW) c[covers(t) ? 'hidden' : 'rust']++;
       else if (t === T.BARE) c.bare++;
       if (t === T.PRIMER) c.primer++;

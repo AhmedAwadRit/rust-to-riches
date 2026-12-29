@@ -8,6 +8,11 @@ const layouts = new Map();
 const V = (a) => new THREE.Vector3(...a);
 export const carInfo = (id) => INFO[id];
 
+// The baked shading is almost black exactly where no camera angle can see the paint, so it doubles as a map of what can be reached.
+function reach(layout, img) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H); const px = x.getImageData(0, 0, W, H).data;
+  const open = new Uint8Array(W * H); let n = 0; for (const v of layout.valid) if (px[v * 4] > 140) { open[v] = 1; n++; } layout.open = open; layout.openCount = n;
+}
 async function prepare(id) {
   if (layouts.has(id)) return layouts.get(id);
   const p = (async () => {
@@ -21,7 +26,7 @@ async function prepare(id) {
       let top = o; while (top.parent && top.parent !== src) top = top.parent; let k = names.indexOf(top.name); if (k < 0) k = names.push(top.name) - 1;
       const nm = new THREE.Vector3(), idx = g.index, uv = g.attributes.uv; for (let i = 0; i < idx.count; i++) { const j = idx.getX(i); nm.fromBufferAttribute(g.attributes.normal, j).transformDirection(o.matrixWorld); tris.push(rest[j * 3], rest[j * 3 + 1], rest[j * 3 + 2], nm.x, nm.y, nm.z, uv.getX(j), uv.getY(j)); if (i % 3 === 2) parts.push(k); }
     });
-    return { src, ao, layout: buildLayout(Float32Array.from(tris), Uint8Array.from(parts), names) };
+    const layout = buildLayout(Float32Array.from(tris), Uint8Array.from(parts), names); reach(layout, ao.image); return { src, ao, layout };
   })();
   layouts.set(id, p); return p;
 }
@@ -74,7 +79,7 @@ export class Smoke {
 export class CarView {
   constructor(stage) { this.stage = stage; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); stage.scene.add(this.root); this.smoke = new Smoke(this.root); this.open = {}; this.goal = {}; this.wheels = []; this.running = 0; this.engine = {}; this.t = Math.random() * 9; this.spin = 0; this.tilt = { x: 0, z: 0, y: 0 }; this.tick = (dt) => this.update(dt); stage.updaters.add(this.tick); }
   async set(car) {
-    this.car = car; const { src, ao, layout } = await prepare(car.model); if (this.car !== car) return this; const info = this.info = INFO[car.model];
+    this.car = car; const { src, ao, layout } = await prepare(car.model); if (this.car !== car) return this; this.rest = src; const info = this.info = INFO[car.model];
     this.body.clear(); this.wheels = []; this.parts = {}; const g = src.clone(true); this.body.add(g);
     this.surface = new Surface(layout); if (!(car.body.map && this.surface.decode(car.body.map))) this.surface.generate(car, info);
     this.tex = new THREE.DataTexture(this.surface.data, W, H, THREE.RGBAFormat); this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter; this.tex.needsUpdate = true; this.seen = this.surface.version;
@@ -86,8 +91,15 @@ export class CarView {
   }
   colors() { const u = this.paint.uniforms, c = this.car; u.uOrig.value.set(c.color); u.uNew.value.set(c.body.paint ?? c.color); const o = new THREE.Color(c.body.mismatchHex ?? c.color); if (!c.body.mismatchHex) { const h = {}; o.getHSL(h); o.setHSL((h.h + 0.018) % 1, h.s * 0.72, Math.min(0.92, h.l * 1.16 + 0.03)); } u.uOdd.value.copy(o); }
   // Dents go where cars actually get hit: outward-facing side metal between the wheels and the belt line.
+  // They also have to be where the puller can touch them, not behind a bumper or the grille.
   placeDents() {
-    const { pos, nrm, valid } = this.surface.layout, i = this.info; this.dents = this.car.body.dents.map((d) => { const r = makeRng(d.seed); let v = valid[0]; for (let k = 0; k < 400; k++) { v = valid[r.int(0, valid.length - 1)]; const y = pos[v * 3 + 1]; if (Math.abs(nrm[v * 3 + 1]) < 0.4 && y > i.sill + 0.2 && y < i.height * 0.62 && Math.hypot(pos[v * 3] - i.axF, y - i.r) > i.arch + 0.1 && Math.hypot(pos[v * 3] - i.axR, y - i.r) > i.arch + 0.1) break; } return { ref: d, p: new THREE.Vector3(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]), n: new THREE.Vector3(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]) }; }); this.syncDents();
+    const at = new THREE.Vector3(), out = new THREE.Vector3(), ray = new THREE.Raycaster(); ray.far = 0.7;
+    const pull = (v) => {
+      if (this.surface.layout.open && !this.surface.layout.open[v]) return false;
+      at.fromArray(this.surface.layout.pos, v * 3); out.fromArray(this.surface.layout.nrm, v * 3).normalize(); ray.set(at.clone().addScaledVector(out, 0.6), out.clone().negate());
+      const h = ray.intersectObject(this.rest, true)[0]; return Boolean(h) && h.object.material.name.startsWith('paint') && h.point.distanceTo(at) < 0.05;
+    };
+    const { pos, nrm, valid } = this.surface.layout, i = this.info; this.dents = this.car.body.dents.map((d) => { const r = makeRng(d.seed); let v = valid[0]; for (let k = 0; k < 900; k++) { v = valid[r.int(0, valid.length - 1)]; const y = pos[v * 3 + 1]; if (Math.abs(nrm[v * 3 + 1]) < 0.4 && y > i.sill + 0.2 && y < i.height * 0.62 && Math.hypot(pos[v * 3] - i.axF, y - i.r) > i.arch + 0.1 && Math.hypot(pos[v * 3] - i.axR, y - i.r) > i.arch + 0.1 && pull(v)) break; } return { ref: d, p: new THREE.Vector3(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]), n: new THREE.Vector3(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]) }; }); this.syncDents();
   }
   syncDents() { this.paint.uniforms.uDent.value.forEach((u, k) => { const d = this.dents[k]; if (d) u.set(d.p.x, d.p.y, d.p.z, d.ref.size * (1 - d.ref.out)); else u.set(0, -9, 0, 0); }); }
   sync() { if (this.surface && this.seen !== this.surface.version) { this.tex.needsUpdate = true; this.seen = this.surface.version; } }

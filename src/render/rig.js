@@ -19,6 +19,7 @@ export class Rig {
     // A tall screen gets a wider lens, and stands back only as far as it must.
     const tall = (this.tall = Math.max(port ? 0.72 : 1, (1.15 * Math.tan(0.3316)) / (Math.max(0.4, cam.aspect) * Math.tan((fov * Math.PI) / 360)))), ce = Math.cos(c.el), d = this.clear(c, ce, c.d * tall, dt);
     cam.position.set(c.x + Math.sin(c.az) * ce * d, Math.max(0.12, c.y + Math.sin(c.el) * d), c.z + Math.cos(c.az) * ce * d);
+    if (this.still ??= matchMedia('(prefers-reduced-motion: reduce)').matches) this.shake = 0;
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.5); cam.position.y += Math.sin(t * 70) * this.shake * 0.03; cam.position.x += Math.sin(t * 57) * this.shake * 0.02; }
     cam.lookAt(c.x, c.y, c.z);
     // Slide the picture sideways so panels never sit on top of the car.

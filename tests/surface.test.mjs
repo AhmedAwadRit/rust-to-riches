@@ -26,3 +26,16 @@ test('painting over rust hides it, then it comes back', () => {
 });
 test('sellers cover rust with filler a magnet can find', () => { const { s } = make({ cover: 0.6 }); const m = s.measure(); assert.ok(m.hidden > 0.03 && m.rust > 0.01); let f = 0; for (const v of layout.valid) f += s.data[v * 4 + 3] > 0; assert.ok(f > 200); });
 test('a surface survives saving', () => { const { s } = make({ cover: 0.4 }); const t = new Surface(layout); assert.ok(t.decode(s.encode())); const a = s.measure(), b = t.measure(); for (const k of ['rust', 'hidden', 'bare']) assert.ok(Math.abs(a[k] - b[k]) < 0.02, k); });
+
+// Up to a tenth of a real car's paint sits behind bumpers and trim. Nobody can reach it, so nobody should be charged for it.
+const half = Math.floor(layout.valid.length / 2), tucked = () => { const open = new Uint8Array(W * H).fill(1); layout.valid.forEach((v, i) => { if (i < half) open[v] = 0; }); return new Surface({ ...layout, open, openCount: layout.valid.length - half }); };
+test('paint nobody can reach does not count against the car', () => {
+  const s = tucked(); for (const v of layout.valid) { s.data[v * 4] = 255; s.data[v * 4 + 1] = 0; }
+  assert.equal(s.measure().rust, 1);
+  layout.valid.forEach((v, i) => { if (i >= half) s.data[v * 4] = 0; });
+  assert.equal(s.measure().rust, 0); assert.equal(s.left('grinder'), 0);
+});
+test('the paid helper charges for paint you can see and does the rest free', () => {
+  const s = tucked(); for (const v of layout.valid) { s.data[v * 4] = 0; s.data[v * 4 + 1] = 0; }
+  assert.equal(s.finish('paint', 100, true), 100); assert.equal(s.measure().fresh, 1); assert.equal(s.left('paint', true), 0);
+});
