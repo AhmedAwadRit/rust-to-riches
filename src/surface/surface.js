@@ -121,6 +121,26 @@ export class Surface {
     return { pct: (changed / valid.length) * 100, rust };
   }
 
+  // What is left to do with a tool, as a percentage of the body.
+  left(tool, all = false) {
+    let n = 0; const d = this.data, { valid } = this.layout;
+    for (const v of valid) { const k = v * 4, t = Math.round(d[k + 1] / STEP); if (tool === 'washer') n += d[k + 2] / 255; else if (this.needs(tool, d[k], t, all)) n += tool === 'grinder' ? 0.25 + d[k] / 255 : 1; }
+    return (n / valid.length) * 100;
+  }
+  needs(tool, rust, t, all) { if (all && tool === 'paint') return t !== T.FRESH && t !== T.FRESH_DIRTY; return tool === 'grinder' ? rust > SHOW && !covers(t) : tool === 'primer' ? t === T.BARE && rust <= SHOW : tool === 'paint' ? (rust > SHOW && !covers(t)) || t === T.BARE || t === T.PRIMER || t === T.ODD : false; }
+  // Do the whole job, or as much of it as `pct` allows. Works from the front of the car to the back.
+  finish(tool, pct, all = false) {
+    const d = this.data, { valid, pos } = this.layout, cap = (pct / 100) * valid.length, order = Array.from(valid).sort((a, b) => pos[b * 3] - pos[a * 3]); let n = 0;
+    for (const v of order) {
+      if (n >= cap) break; const k = v * 4, t = Math.round(d[k + 1] / STEP);
+      if (tool === 'washer') { n += d[k + 2] / 255; d[k + 2] = 0; continue; }
+      if (!this.needs(tool, d[k], t, all)) continue;
+      if (tool === 'grinder') { n += 0.25 + d[k] / 255; d[k] = 0; d[k + 1] = T.BARE; d[k + 3] = 0; } else if (tool === 'primer') { n++; d[k] = 0; d[k + 1] = T.PRIMER * STEP; } else { n++; d[k + 1] = (d[k] > SHOW || t === T.BARE ? T.FRESH_DIRTY : T.FRESH) * STEP; }
+      d[k + 2] = 0;
+    }
+    if (n) this.version++; return (n / valid.length) * 100;
+  }
+
   // Painting in a second color has to start from every painted texel, not just the bad ones.
   repaintable() { for (const v of this.layout.valid) { const k = v * 4 + 1, t = Math.round(this.data[k] / STEP); if (t === T.FRESH) this.data[k] = T.PAINT * STEP; } }
 

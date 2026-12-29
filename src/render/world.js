@@ -4,7 +4,7 @@ import { model, texture } from './assets.js';
 export const BAY_W = 3.7;
 export const bayX = (i) => -BAY_W * 2 + BAY_W * (i + 0.5);
 export const BAY_Z = -3.7;
-export const lotSpot = (i) => ({ x: 10.4 + i * 2.95, z: 3.4, ry: Math.PI / 2 });
+export const lotSpot = (i) => ({ x: 10.9 + i * 2.95, z: 3.4, ry: Math.PI / 2 });
 
 const GLO = ['#f2ff2e', '#ff4fa0', '#5dff8f', '#ff8a1f'];
 

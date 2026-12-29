@@ -1,0 +1,42 @@
+# Rust to Riches
+
+A browser game about flipping bad cars. Play it at **https://ahmedawadrit.github.io/rust-to-riches/**
+
+You have $1,500, one garage bay and a fridge magnet. Buy a damaged car, work out what is wrong with it, fix it (or hide it), and sell it for more than you put in.
+
+## How it plays
+
+- **Find out what you are buying.** Every fault shows up only as symptoms: white smoke, a knock, a puddle. Each check uses up the seller's patience, and one symptom can have several causes.
+- **Use what you found.** Proof moves the price. Suspicions can be waved away. Silence sometimes works better than talking.
+- **Fix it, or don't.** Rust is on the car itself, pixel by pixel. Wash it, grind it back to metal, prime it and spray it. Or spray straight over the rust, which looks just as good until it bubbles back through.
+- **Decide what to admit.** Buyers run their own checks. What you hide can cost you the sale, your name around town, or a day in small claims court.
+- **Pay the rent** every seven days, buy tools and more bays, and save up to buy the whole place.
+
+Drag to look around, scroll or pinch to zoom, and drag on the car to use a tool. The game saves in your browser at the end of each action.
+
+## Run it locally
+
+```
+npm install
+npm run dev      # http://localhost:5178
+npm test         # game rules, economy bots and the rust simulation
+npm run build
+npm run deploy   # builds and publishes to the gh-pages branch
+```
+
+`npm run models` rebuilds the 3D models. It needs Blender 5.2 and Python with Pillow. The finished models are already in the repo, so you only need this to change them.
+
+## Where things are
+
+| Path | What it is |
+| --- | --- |
+| `src/sim` | The rules: cars, faults, people, haggling, money. No graphics, fully testable |
+| `src/surface` | Rust, paint and filler as pixels on the car |
+| `src/render` | Three.js scene, cars, people, camera, test-drive road |
+| `src/audio` | All sound, generated in the browser. Engines sound like what is wrong with them |
+| `src/app.js` | Screens and game flow |
+| `tools/blender` | Scripts that build every car and place |
+| `tests/bots.mjs` | Bots that play whole campaigns, used to balance the economy |
+| `docs/DESIGN.md` | Design notes |
+
+Made with Three.js, Vite and Blender. Fonts: Bowlby One and Sofia Sans Semi Condensed (SIL Open Font License).

@@ -60,7 +60,7 @@ export function playCard(h, rng, P, card, car) {
       return { effect: 'confess', reveal: truth };
     }
     // An unproven claim can simply be waved away.
-    if (rng.chance(h.stubborn)) { say(h, rng, P, 'shrug'); return { effect: 'shrug' }; }
+    if (rng.chance(h.stubborn)) { if (h.temper > 1) h.temper--; say(h, rng, P, 'shrug'); return { effect: 'shrug' }; }
     shift(h, card.drop * 0.85);
     say(h, rng, P, 'cave');
     return { effect: 'cut' };

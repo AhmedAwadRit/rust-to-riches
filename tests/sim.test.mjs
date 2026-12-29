@@ -105,3 +105,11 @@ test('lying to a buyer is remembered', () => {
     assert.equal(g.comebacks.length, 0, 'full honesty has no comebacks'); assert.ok(g.rep > rep);
   }
 });
+
+test('rank works at a loss, and one sale brings back one angry buyer at most', () => {
+  const g = G.newGame(5); g.stats.profit = -300; assert.equal(typeof G.rankOf(g), 'string');
+  for (let s = 1; s < 60; s++) {
+    const x = G.newGame(s), l = x.listings[0]; x.cash = 99999; G.buy(x, l, l.ask); const car = x.cars[0]; G.listForSale(x, car, 2000, []);
+    G.sell(x, car, 2000, { who: 'Test Buyer', lies: [], discussed: [] }); assert.ok(x.comebacks.length <= 1); assert.ok(x.comebacks.every((c) => c.refund <= 1700 && c.fault !== 'seats'));
+  }
+});

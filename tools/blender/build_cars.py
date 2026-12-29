@@ -11,7 +11,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-OUT = os.path.join(ROOT, 'public', 'models')
+OUT = os.path.join(ROOT, 'art', 'models')
 ATLAS_W, ATLAS_H, DENSITY, PAD = 256, 384, 48.0, 3
 
 MATS = {  # name: (color, metallic, roughness)

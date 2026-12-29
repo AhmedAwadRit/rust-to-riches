@@ -61,7 +61,7 @@ export class Stage {
   }
   resize() {
     const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false);
-    const px = Math.max(1, Math.round(h / this.lines)) || 1, rw = Math.max(1, Math.ceil(w / px)), rh = Math.max(1, Math.ceil(h / px));
+    const px = Math.max(1, Math.round(w < h ? w / 480 : h / this.lines)) || 1, rw = Math.max(1, Math.ceil(w / px)), rh = Math.max(1, Math.ceil(h / px));
     this.rt.setSize(rw, rh); this.post.material.uniforms.res.value.set(rw, rh); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.px = px;
   }
   frame() {

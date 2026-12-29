@@ -7,7 +7,7 @@ Space here: x right, y away from the street camera, z up.
 import bpy, bmesh, math, os, sys, random
 from mathutils import Vector, Matrix
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); OUT = os.path.join(ROOT, 'public', 'models')
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); OUT = os.path.join(ROOT, 'art', 'models')
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 FAST = '--fast' in args
 R = random.Random(7)

@@ -11,18 +11,20 @@ export function h(spec, props, ...kids) {
 export const money = (v) => (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');
 export const hrs = (v) => { const r = Math.round(v * 10) / 10; return `${r} ${r === 1 ? 'hour' : 'hours'}`; };
 document.documentElement.style.setProperty('--burst', `polygon(${Array.from({ length: 28 }, (_, i) => { const r = i % 2 ? 41 : 50, a = (i / 28) * Math.PI * 2; return `${(50 + r * Math.cos(a)).toFixed(1)}% ${(50 + r * Math.sin(a)).toFixed(1)}%`; }).join(',')})`);
-export function toast(text, kind = '', ms = 2600) { const d = h('div', { className: kind }, text); $('#toasts').append(d); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => d.remove(), ms); }
+export function toast(text, kind = '', ms = 2600) {
+  for (const c of [...$('#toasts').children]) if (c.textContent === text) c.remove();
+  const d = h('div', { className: kind }, text); $('#toasts').append(d); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => d.remove(), ms); }
 // Labels that follow a point in the 3D world.
 export class Pins {
   constructor(stage) { this.stage = stage; this.list = []; this.v = new THREE.Vector3(); stage.updaters.add(() => this.update()); }
   clear() { for (const p of this.list) p.el.remove(); this.list = []; }
-  add(el, at, { dy = -14, anchor = 1, fade = false } = {}) { $('#pins').append(el); const p = { el, at, dy, anchor, fade }; this.list.push(p); return p; }
+  add(el, at, { dy = -14, anchor = 1, beside = false } = {}) { $('#pins').append(el); if (beside) el.classList.add('beside'); const p = { el, at, dy, anchor, beside }; this.list.push(p); return p; }
   remove(p) { p?.el.remove(); this.list = this.list.filter((x) => x !== p); }
   update() {
     const c = this.stage.camera; if (!this.list.length) return; c.updateMatrixWorld();
     for (const p of this.list) {
       const at = typeof p.at === 'function' ? p.at() : p.at; if (!at) { p.el.style.display = 'none'; continue; } const v = this.v.copy(at).project(c), off = v.z > 1; p.el.style.display = off ? 'none' : ''; if (off) continue;
-      const w = (p.w ??= p.el.offsetWidth), hh = (p.h ??= p.el.offsetHeight); let x = (v.x * 0.5 + 0.5) * innerWidth - w / 2, y = (-v.y * 0.5 + 0.5) * innerHeight - hh * p.anchor + p.dy; const side = document.body.classList.contains('withside') && innerWidth > 860 ? 348 : 0; x = Math.max(6, Math.min(innerWidth - side - w - 6, x)); y = Math.max(6, Math.min(innerHeight - hh - 6, y)); p.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      const w = (p.w ??= p.el.offsetWidth), hh = (p.h ??= p.el.offsetHeight); let x = (v.x * 0.5 + 0.5) * innerWidth - w / 2, y = (-v.y * 0.5 + 0.5) * innerHeight - hh * p.anchor + p.dy; if (p.beside) { x += w / 2 + innerHeight * 0.085; y += hh * 0.5 + innerHeight * 0.075; } const side = document.body.classList.contains('withside') && innerWidth > 860 ? 348 : 0; x = Math.max(6, Math.min(innerWidth - side - w - 6, x)); y = Math.max(x < 330 ? 108 : 6, Math.min(innerHeight - hh - 6, y)); p.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
   }
 }

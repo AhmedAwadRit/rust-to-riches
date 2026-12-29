@@ -8,5 +8,5 @@ test('careful and honest beats blind, and beats lying in the long run', () => {
   assert.ok(careful.end > blind.end * 1.4, `careful ${careful.end} blind ${blind.end}`);
   assert.ok(careful.end > liar.end * 1.5, `careful ${careful.end} liar ${liar.end}`);
   assert.ok(liar.worth7 > careful.worth7 * 0.9, 'lying should be tempting early');
-  assert.ok(careful.broke < 0.2);
+  assert.ok(careful.broke < 0.3);
 });

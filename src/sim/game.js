@@ -24,7 +24,7 @@ export const RANKS = [
   [0, 'Tire kicker'], [2500, 'Driveway dealer'], [9000, 'Known at the auction'], [25000, 'Proper trader'],
   [70000, 'Has people for that'], [150000, 'Rust baron'],
 ];
-export const rankOf = (g) => RANKS.filter(([n]) => g.stats.profit >= n).at(-1)[1];
+export const rankOf = (g) => (RANKS.filter(([n]) => g.stats.profit >= n).at(-1) ?? RANKS[0])[1];
 
 const NEWS = [
   { text: 'Fuel jumps nine cents. Small cars gone by lunchtime.', tags: { small: 1.2, work: 0.92 } },
@@ -78,7 +78,8 @@ function makeListing(g, r) {
   const car = createCar(r, { model: m.id, id: uid(g, 'c'), rough });
   const knows = Object.keys(car.signs).filter(() => r.chance(P.knows));
   const believed = appraise(car, { faults: knows.filter((f) => !FAULTS[f].benign), hidden: P.id === 'trader', demand: demandFor(g, m.id) }).value;
-  const reserve = Math.max(scrapValue(car), believed * P.greed * r.range(0.9, 1.06));
+  // Even a wreck has parts in it, so nobody lets one go for less than its scrap and spares.
+  const reserve = Math.max(cleanValue(car) * r.range(0.12, 0.18), believed * P.greed * r.range(0.9, 1.06));
   const ask = roundMoney(reserve * P.markup * r.range(0.94, 1.08));
   // Ads admit to what the seller knows and is honest enough to hint at.
   const hints = knows.filter((f) => !FAULTS[f].benign && r.chance(0.35 + P.honest * 0.5)).slice(0, 2).map((f) => FAULTS[f].ad);
@@ -184,6 +185,12 @@ export function bodyWork(g, car, tool, pct) {
   g.used += hours; car.hours += hours;
   if (cost) { g.cash -= cost; car.spent += cost; }
   return { hours, cost };
+}
+// The kid from the bait shop works slower than you, and wants paying.
+export const HELPER_RATE = 14;
+export function helperQuote(g, car, tool, pct) {
+  const probe = { ...g, used: 0, cash: 0 }, c = bodyWork(probe, { ...car }, tool, pct), hours = c.hours * 0.6;
+  return { hours, cost: c.cost + c.hours * HELPER_RATE + 4 };
 }
 export function buyTool(g, id) {
   const t = TOOLS[id];
@@ -299,8 +306,10 @@ export function sell(g, car, price, h) {
   const lies = h?.lies ?? [];
   const known = admissible(car).map((a) => a.id);
   let secrets = 0;
+  const angry = [];
   withRng(g, (r) => {
-    const issues = realFaults(car).filter((f) => f !== 'clocked' || known.includes(f));
+    // Nobody drives back over torn seats they sat on.
+    const issues = realFaults(car).filter((f) => f !== 'seats' && (f !== 'clocked' || known.includes(f)));
     if (car.body.metrics.hidden > 0.015) issues.push('hidden');
     for (const f of issues) {
       const shown = f === 'hidden' ? ['hidden'] : [f, ...car.signs[f]];
@@ -310,11 +319,13 @@ export function sell(g, car, price, h) {
       if (knew) secrets++;
       if (r.chance(lies.includes(f) ? 0.85 : knew ? 0.6 : 0.42)) {
         const drop = f === 'hidden' ? cleanValue(car) * 0.2 : faultDrop(car, f);
-        g.comebacks.push({ id: uid(g, 'k'), day: g.day + r.int(3, 8), name: h?.who ?? 'The buyer', car: `${car.year} ${fullName(car)}`, fault: f,
+        angry.push({ day: g.day + r.int(3, 8), name: h?.who ?? 'The buyer', car: `${car.year} ${fullName(car)}`, fault: f,
           label: f === 'hidden' ? 'Rust bubbling through the paint' : FAULTS[f].name, knew, refund: roundMoney(Math.min(price * 0.7, drop * 0.9)) });
       }
     }
   });
+  // One visit per buyer, about the worst of it. Finding several things makes them want more of their money back.
+  if (angry.length) { const worst = angry.sort((a, b) => b.refund - a.refund)[0]; g.comebacks.push({ ...worst, id: uid(g, 'k'), knew: angry.some((a) => a.knew), refund: roundMoney(Math.min(price * 0.8, angry.reduce((n, a) => n + a.refund, 0) * 0.85)) }); }
   if (secrets) { g.stats.lies += secrets; g.rep = clamp(g.rep - 1.5 * secrets, 0, 100); } else { g.stats.honest++; g.rep = clamp(g.rep + (told.length ? 4 : 2.5), 0, 100); }
   return { profit, secrets };
 }
