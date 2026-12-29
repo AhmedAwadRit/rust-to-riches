@@ -72,6 +72,13 @@ Rico Valdane is a person with a plan you can read, not a random penalty.
   lot has a closing sale and shuts for a week.
 `tools/rival-survey.mjs` plays with and without Rico: a careful player should end up about as well off either way.
 
+### The first week
+One new thing at a time, and each hint waits until the thing it explains is on the screen.
+- **A car to learn on.** The first paper has one with two honest faults, one of them ambiguous until you take a second
+  look. That is the whole game in three clicks: a yellow sticker, another check, a pink one.
+- **A list of what comes next** until the first sale. It follows what you have really done, so there is no script to break.
+- **Rico waits** for your first sale (day 5 at the earliest, day 10 at the latest). The first auction is on day 9.
+
 ## Art direction
 
 - **Low-poly models, 32-bit textures.** The cars are from the same decade as 32-bit

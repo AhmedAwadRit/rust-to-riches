@@ -4,11 +4,11 @@ import { FAULTS, SYMPTOMS, CHECKS, TOOLS } from './faults.js';
 import { SELLERS, BUYERS } from './people.js';
 import {
   createCar, runCheck, suspicions, realFaults, hasFault, activeSymptoms, faultDrop, suspicionDrop, partCost, appraise,
-  cleanValue, scrapValue, roundMoney, trueWorth, LABOR_RATE,
+  cleanValue, scrapValue, roundMoney, trueWorth, estimateMetrics, LABOR_RATE,
 } from './car.js';
 import { money } from './haggle.js';
 import { BIDDERS, limitFor, stepFor } from './auction.js';
-import { RIVAL, newRival, anger, trading, mood, takeIn, rivalFinding, rivalNight, rivalEyes, atAuction } from './rival.js';
+import { RIVAL, newRival, anger, trading, arrived, mood, takeIn, rivalFinding, rivalNight, rivalEyes, atAuction } from './rival.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const DAY_HOURS = 10;
@@ -49,11 +49,12 @@ export function newGame(seed = (Math.random() * 2 ** 31) | 0) {
     news: { text: 'Local paper: a new name has taken the lease on the corner garage.', tags: {} },
     stats: { bought: 0, sold: 0, profit: 0, best: null, lies: 0, honest: 0 }, ledger: [], ownsLot: false, over: null, tips: {},
   };
-  withRng(g, (r) => { refreshListings(g, r, 5); });
+  withRng(g, (r) => { g.listings.push(starterListing(g, r)); refreshListings(g, r, 5); });
   return g;
 }
 // Saves from before a feature existed get it from here on.
-export function upgradeSave(g) { g.rival ??= newRival(); return g; }
+// Old saves may have Rico after a car before Rico is due: let that one go.
+export function upgradeSave(g) { g.rival ??= newRival(); if (!arrived(g)) g.rival.eye = null; return g; }
 export function withRng(g, fn) {
   const r = makeRng(0); r.state = g.rng;
   const out = fn(r);
@@ -95,10 +96,24 @@ function makeListing(g, r) {
     seen: false, dead: false,
   };
 }
+// The first car in the first paper. Two honest faults: one you can see outright, and one that takes a second look to pin down.
+function starterListing(g, r) {
+  const P = SELLERS.heir, car = createCar(r, { model: 'pico', id: uid(g, 'c'), rough: 0.35 }), miles = r.int(88000, 112000);
+  Object.assign(car, { miles, trueMiles: miles, signs: { tires: ['baldTires'], rockerGasket: ['oilyBlock'] } });
+  Object.assign(car.body, { rustLevel: r.range(0.38, 0.5), cover: 0, dirt: 0.6, mismatch: null, mismatchHex: null, dents: [{ seed: r.int(1, 1e9), size: 0.22, out: 0 }] }); car.body.metrics = estimateMetrics(car);
+  const ask = roundMoney(r.range(980, 1070));
+  return { id: uid(g, 'l'), car, seller: 'heir', sellerName: r.pick(P.names), ask, reserve: ask * 0.74, knows: [], ad: ['Belonged to my uncle.', 'It runs. I just want it gone by the weekend.'], minutes: 60, left: null, days: 6, place: 'street', seen: false, dead: false, starter: true };
+}
+// Where somebody is with their first flip, so the game can say what comes next. Null once it is done.
+export function firstFlip(g) {
+  if (g.stats.sold > 0) return null; const own = g.cars.length > 0, sale = g.cars.some((c) => c.status === 'sale');
+  const done = [own || g.listings.some((l) => l.seen), own, sale || g.cars.some((c) => c.hours > 0 || c.spent > 0), sale, false];
+  return { done, now: own ? done.indexOf(false) : done[0] ? 1 : 0 };
+}
 function refreshListings(g, r, n) {
   g.listings = g.listings.filter((l) => !l.dead && --l.days > 0);
   let guard = 0;
-  while (g.listings.length < n && guard++ < 40) {
+  while (g.listings.length < n && guard++ < 400) {
     const l = makeListing(g, r);
     const cheap = g.listings.filter((x) => x.ask <= Math.max(700, g.cash) * 1.15).length;
     // Always keep most of the page within reach. A page of cars you cannot buy is a dead turn.
@@ -110,8 +125,9 @@ function refreshListings(g, r, n) {
 // ---------- the auction ----------
 export const AUCTION_HOURS = 3;
 export const AUCTION_EVERY = 5;
+export const AUCTION_FIRST = 9; // once you know what a car is worth
 export const AUCTION_MINUTES = 20; // to look at all four cars, however you want to split it
-export const auctionIn = (g) => (g.auction ? 0 : AUCTION_EVERY - ((g.day + 1) % AUCTION_EVERY));
+export const auctionIn = (g) => (g.auction ? 0 : Math.max(AUCTION_FIRST - g.day, AUCTION_EVERY - ((g.day + 1) % AUCTION_EVERY)));
 function rollAuction(g, r) {
   const crowd = r.shuffle(Object.keys(BIDDERS).filter((id) => id !== 'rival')).slice(0, 3), lots = []; let guard = 0; if (atAuction(g, r)) crowd[2] = 'rival';
   while (lots.length < 4) {
@@ -276,7 +292,8 @@ export function trust(g, car) {
 }
 const typical = (g, car) => demandFor(g, car.model) * trust(g, car) * 1.01;
 // What it should fetch from an ordinary buyer once everything is put right.
-export const resale = (g, car) => cleanValue(car) * demandFor(g, car.model) * Math.min(1.02, trust(g, car) + (car.receipts.length ? 0 : 0.06));
+// It counts on one receipt to begin with, so the figure only ever goes up as you do the work.
+export const resale = (g, car) => cleanValue(car) * demandFor(g, car.model) * Math.min(1.02, Math.max(trust(g, car), trust(g, { ...car, receipts: [] }) + 0.02));
 // What it should fetch as it stands, admitting to the given list.
 export const asking = (g, car, told) => {
   const lost = admissible(car).filter((a) => told.includes(a.id)).reduce((n, a) => n + a.drop * 0.78, 0);
@@ -425,7 +442,7 @@ export function endDay(g, bubble) {
     report.rival = rivalNight(g, r);
     refreshListings(g, r, 5 + (g.rep > 65 ? 1 : 0) + (g.bay > 1 ? 1 : 0));
     rivalEyes(g, r, report.rival);
-    g.auction = null; if (auctionIn(g) === AUCTION_EVERY) g.auction = rollAuction(g, r);
+    g.auction = null; if (g.day >= AUCTION_FIRST && (g.day + 1) % AUCTION_EVERY === 0) g.auction = rollAuction(g, r);
     for (const car of g.cars) {
       const before = car.body.metrics.rust;
       if (bubble) { const m = bubble(car, r); if (m) car.body.metrics = m; }

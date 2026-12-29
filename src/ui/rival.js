@@ -6,7 +6,7 @@ import * as G from '../sim/game.js';
 import { FAULTS } from '../sim/faults.js';
 import { fullName } from '../sim/models.js';
 import { photo } from '../render/photo.js';
-import { mood, dirtOn, burn, anger } from '../sim/rival.js';
+import { mood, dirtOn, burn, anger, arrived } from '../sim/rival.js';
 
 const MOOD = {
   feud: 'Rico wants you gone, and will pay to make it happen.',
@@ -24,7 +24,7 @@ export const rivalScreens = {
   // Small notes under an ad in the paper that have to do with Rico.
   rivalNotes(l) { const V = this.g.rival; return [V.eye === l.id ? tag('Rico wants this one. Gone tomorrow.') : '', l.tip ? tag(`Rico says: ${FAULTS[l.tip].name.toLowerCase()}`) : '']; },
   rivalAds() {
-    const g = this.g, V = g.rival; if (g.day < 3 && !V.lot.length) return [];
+    const g = this.g, V = g.rival; if (!arrived(g)) return [];
     const note = V.shut ? `Closed. Rico is away for ${V.shut - g.day} more ${V.shut - g.day === 1 ? 'day' : 'days'}.` : V.ends ? 'Closing down. Everything must go.' : MOOD[mood(g)];
     const rows = [...V.lot].sort((a, b) => a.ask - b.ask).map((l) => this.adRow(l, [h('p.dim', `${l.car.miles.toLocaleString('en-US')} miles.`), h('p', l.ad.join(' ')), l.cold === g.day ? h('p.dim', 'Rico is not talking to you today.') : l.car.paid > 0 ? tag('You used to own this one') : l.before ? tag('You saw it before the paint') : '']));
     return [h('h3', { style: 'margin-top:26px' }, 'Valdane Motors, across the road'), h('p.dim', note), ...rows, V.shut || rows.length ? '' : h('p.dim', 'Nothing on the lot today.')];

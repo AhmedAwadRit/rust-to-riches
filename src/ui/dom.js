@@ -8,6 +8,8 @@ export function h(spec, props, ...kids) {
   for (const c of kids.flat(9)) if (c != null && c !== false && c !== '') el.append(c instanceof Node ? c : String(c));
   return el;
 }
+// What you do to a button on this screen.
+export const PRESS = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
 export const money = (v) => (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');
 export const hrs = (v) => { const r = Math.round(v * 10) / 10; return `${r} ${r === 1 ? 'hour' : 'hours'}`; };
 document.documentElement.style.setProperty('--burst', `polygon(${Array.from({ length: 28 }, (_, i) => { const r = i % 2 ? 41 : 50, a = (i / 28) * Math.PI * 2; return `${(50 + r * Math.cos(a)).toFixed(1)}% ${(50 + r * Math.sin(a)).toFixed(1)}%`; }).join(',')})`);

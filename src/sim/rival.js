@@ -9,7 +9,6 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const RIVAL = 'Rico Valdane';
 export const LOT_MAX = 3;       // room for this many before Rico stops buying from the paper
 const BUFFER = 300, RENT = 450; // Rico keeps a little back for the rent, unless you make Rico angry at an auction
-const AFTER = 3;                // Rico leaves you alone until this day
 const AWAY = 7;
 
 // heat   -60 owes you a favor, 0 does not care, 100 wants you gone
@@ -18,7 +17,9 @@ const AWAY = 7;
 // ends   last day of the closing sale, shut: the day Rico is back
 export const newRival = () => ({ heat: 0, cash: 3500, eye: null, lot: [], ends: null, shut: null });
 export const mood = (g) => (g.rival.heat >= 50 ? 'feud' : g.rival.heat >= 20 ? 'sore' : g.rival.heat > -15 ? 'cool' : 'friend');
-export const trading = (g) => !g.rival.shut && !g.rival.ends;
+// Nobody opens a lot across the road until there is somebody worth competing with, or until day 10.
+export const arrived = (g) => g.rival.lot.length > 0 || g.day >= 10 || (g.day >= 5 && g.stats.sold > 0);
+export const trading = (g) => arrived(g) && !g.rival.shut && !g.rival.ends;
 export const anger = (g, n) => { g.rival.heat = clamp(g.rival.heat + n, -60, 100); };
 // About what you have, a bit ahead of you. Anything over that goes on watches and boat payments.
 const means = (g) => Math.max(3500, (g.cash + g.cars.reduce((n, c) => n + (c.paid ?? 0), 0)) * 0.7);
@@ -57,7 +58,7 @@ export function burn(g, id) { const l = g.rival.lot.find((x) => x.id === id); if
 
 // ---------- overnight ----------
 export function rivalNight(g, r) {
-  const V = g.rival, out = { took: null, sold: null, tip: null, closing: false, closed: false, back: false };
+  const V = g.rival, out = { took: null, sold: null, tip: null, closing: false, closed: false, back: false }; if (!arrived(g)) return out;
   V.heat = V.heat > 0 ? Math.max(0, V.heat - 1.5) : Math.min(0, V.heat + 0.5);
   if (V.shut) {
     if (g.day < V.shut) return out;
@@ -80,7 +81,7 @@ export function rivalNight(g, r) {
 }
 // Once the new paper is out, Rico picks one. You get the whole day to do something about it.
 export function rivalEyes(g, r, out) {
-  const V = g.rival; if (g.day < AFTER || !trading(g)) return;
+  const V = g.rival; if (!trading(g)) return;
   const reach = (l) => l.ask <= Math.max(700, g.cash) * 1.15, pal = mood(g) === 'friend';
   if (pal && r.chance(0.3)) {
     const bad = g.listings.filter((l) => !l.tip).map((l) => ({ l, f: realFaults(l.car).filter((f) => f !== 'seats' && !l.car.known.proven.includes(f)).sort((a, b) => faultDrop(l.car, b) - faultDrop(l.car, a))[0] })).filter((x) => x.f);

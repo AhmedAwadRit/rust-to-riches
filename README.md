@@ -8,11 +8,13 @@ You have $1,500, one garage bay and a fridge magnet. Buy a damaged car, work out
 
 ## How it plays
 
+The first paper has one car marked as a good first buy, and a short list walks you through your first flip.
+
 - **Find out what you are buying.** Every fault shows up only as symptoms: white smoke, a knock, a puddle. Each check uses up the seller's patience, and one symptom can have several causes.
 - **Use what you found.** Proof moves the price. Suspicions can be waved away. Silence sometimes works better than talking.
 - **Fix it, or don't.** Rust is on the car itself, pixel by pixel. Wash it, grind it back to metal, prime it and spray it. Or spray straight over the rust, which looks just as good until it bubbles back through.
-- **Go to the auction.** Every five days, four cars go under the hammer and you get 20 minutes to look at all of them. The other bidders each know something: when the bodywork expert quits early, think about the paint. Jump the price to rattle them, or read out a proven fault and watch their limits drop.
-- **Watch the lot across the road.** Rico Valdane buys from the same paper as you, and the car Rico wants is marked a day ahead. Rico paints over the rust and sells it on, so inspect a car first and you will know what is under the paint. Use that to buy it back cheaply, or to answer a buyer who says Rico has one for less. Cross Rico and you get bid against out of spite, which costs Rico money too.
+- **Go to the auction.** From day 9, every five days, four cars go under the hammer and you get 20 minutes to look at all of them. The other bidders each know something: when the bodywork expert quits early, think about the paint. Jump the price to rattle them, or read out a proven fault and watch their limits drop.
+- **Watch the lot across the road.** Once you have sold a car, Rico Valdane turns up. Rico buys from the same paper as you, and the car Rico wants is marked a day ahead. Rico paints over the rust and sells it on, so inspect a car first and you will know what is under the paint. Use that to buy it back cheaply, or to answer a buyer who says Rico has one for less. Cross Rico and you get bid against out of spite, which costs Rico money too.
 - **Decide what to admit.** Buyers run their own checks. What you hide can cost you the sale, your name around town, or a day in small claims court.
 - **Pay the rent** every seven days, buy tools and more bays, and save up to buy the whole place.
 

@@ -11,7 +11,7 @@ import { rivalAt } from '../src/sim/rival.js';
 const net = (g, car) => { let n = G.resale(g, car); for (const f of realFaults(car)) n -= FAULTS[f].fixable ? partCost(car, f) + FAULTS[f].hours * LABOR_RATE : faultDrop(car, f); const m = car.body.metrics, rot = (m.rust + m.hidden) * 140; return n - rot * 2.1 * MODELS[car.model].parts - (rot * 0.16 + m.dirt * 0.8 + car.body.dents.length * 0.4) * LABOR_RATE; };
 const q = (a, p) => a.length ? Math.round(a.slice().sort((x, y) => x - y)[Math.floor(p * (a.length - 1))]) : null;
 const rows = [];
-for (const [stage, cash, day] of [['early', 1500, 4], ['middle', 9000, 9], ['late', 40000, 19]]) {
+for (const [stage, cash, day] of [['early', 2000, G.AUCTION_FIRST], ['middle', 9000, 14], ['late', 40000, 19]]) {
   const out = [], priv = [], blind = [], early = [], fine = []; let lots = 0, won = 0, afford = 0;
   for (let s = 1; s <= 150; s++) {
     const g = G.newGame(s * 7); g.cash = cash; while (g.day < day) { G.endDay(g); g.cash = cash; g.over = null; } const r = makeRng(s);
