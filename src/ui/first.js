@@ -24,6 +24,7 @@ export const firstScreens = {
   yardHelp() {
     const g = this.g;
     if (g.rival.eye && !g.tips.rival) return this.tip('rival', 'Someone opened a lot across the road. Rico Valdane buys from the same paper as you. The car Rico wants is marked, and it is gone tomorrow unless you buy it today.');
+    if (g.orders.length && !g.tips.orders) return this.tip('orders', 'Somebody wants a particular car. Look at "Car orders": they say what has to be right, and they do not mind the rest.');
     const list = this.firstList(); if (list) return this.ui.append(list);
     if (g.stats.sold === 1) return this.tip('tools', 'That was your first flip. Look at "Tools and space" next: a tool finds the expensive faults before you have paid for them.');
   },

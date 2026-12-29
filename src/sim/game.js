@@ -10,6 +10,8 @@ import { money } from './haggle.js';
 import { BIDDERS, limitFor, stepFor } from './auction.js';
 import { RIVAL, newRival, anger, trading, arrived, mood, takeIn, rivalFinding, rivalNight, rivalEyes, atAuction } from './rival.js';
 
+import { ORDER_HOURS, TAKE_MAX, QUIET, taken, fits, inspect, offList, lastTry, ordersNight } from './orders.js';
+
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const DAY_HOURS = 10;
 export const VISIT_HOURS = 2;
@@ -45,7 +47,7 @@ const NEWS = [
 export function newGame(seed = (Math.random() * 2 ** 31) | 0) {
   const g = {
     v: 1, seed, rng: seed, nextId: 1, day: 1, used: 0, cash: 1500, rep: 40,
-    tools: ['magnet'], bay: 0, cars: [], listings: [], auction: null, rival: newRival(), visits: [], comebacks: [], mail: [],
+    tools: ['magnet'], bay: 0, cars: [], listings: [], auction: null, rival: newRival(), orders: [], orderNext: 0, visits: [], comebacks: [], mail: [],
     news: { text: 'Local paper: a new name has taken the lease on the corner garage.', tags: {} },
     stats: { bought: 0, sold: 0, profit: 0, best: null, lies: 0, honest: 0 }, ledger: [], ownsLot: false, over: null, tips: {},
   };
@@ -54,7 +56,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) | 0) {
 }
 // Saves from before a feature existed get it from here on.
 // Old saves may have Rico after a car before Rico is due: let that one go.
-export function upgradeSave(g) { g.rival ??= newRival(); if (!arrived(g)) g.rival.eye = null; return g; }
+export function upgradeSave(g) { g.orders ??= []; g.orderNext ??= 0; g.rival ??= newRival(); if (!arrived(g)) g.rival.eye = null; return g; }
 export function withRng(g, fn) {
   const r = makeRng(0); r.state = g.rng;
   const out = fn(r);
@@ -77,8 +79,8 @@ function tierWeight(g, m) {
   if (m.tier === 4 && worth < 45000) return 0;
   return Math.exp(-(gap > 0 ? gap * 1.6 : -gap * 0.55));
 }
-function makeListing(g, r) {
-  const m = r.weighted(MODEL_LIST, (x) => tierWeight(g, x));
+function makeListing(g, r, model) {
+  const m = MODELS[model] ?? r.weighted(MODEL_LIST, (x) => tierWeight(g, x));
   const P = r.weighted(Object.values(SELLERS), (s) => s.odds);
   const rough = clamp(r.range(0.2, 1) + (P.id === 'farmer' ? 0.2 : 0) - (P.id === 'commuter' ? 0.12 : 0), 0.12, 1);
   const car = createCar(r, { model: m.id, id: uid(g, 'c'), rough });
@@ -119,6 +121,14 @@ function refreshListings(g, r, n) {
     // Always keep most of the page within reach. A page of cars you cannot buy is a dead turn.
     if (l.ask > Math.max(700, g.cash) * 1.15 && g.listings.length - cheap >= 2) continue;
     g.listings.push(l);
+  }
+}
+
+// While somebody is waiting for a car, one of that kind turns up in the paper more often than luck would have it.
+function scout(g, r) {
+  for (const o of taken(g)) {
+    if ([...g.cars, ...g.listings.map((l) => l.car)].some((c) => fits(o, c)) || !r.chance(0.5)) continue;
+    for (let i = 0; i < 40; i++) { const l = makeListing(g, r, o.model); if (l.ask <= Math.max(700, g.cash) * 1.1 && fits(o, l.car)) { l.days = Math.max(3, l.days); g.listings.push(l); break; } }
   }
 }
 
@@ -358,7 +368,7 @@ export function startBuyer(g, id) {
   return { ok: true, visit: v, car: g.cars.find((c) => c.id === v.carId) };
 }
 export function sell(g, car, price, h) {
-  earn(g, price, `Sold ${fullName(car)}`);
+  earn(g, price - (h?.deposit ?? 0), `Sold ${fullName(car)}`);
   const profit = price - car.paid - car.spent;
   g.stats.sold++; g.stats.profit += profit;
   if (!g.stats.best || profit > g.stats.best.profit) g.stats.best = { profit: Math.round(profit), name: `${car.year} ${fullName(car)}` };
@@ -393,6 +403,43 @@ export function sell(g, car, price, h) {
   if (secrets) { g.stats.lies += secrets; g.rep = clamp(g.rep - 1.5 * secrets, 0, 100); } else { g.stats.honest++; g.rep = clamp(g.rep + (told.length ? 4 : 2.5), 0, 100); }
   return { profit, secrets };
 }
+// ---------- car orders ----------
+const orderOf = (g, id) => g.orders.find((o) => o.id === id);
+export function takeOrder(g, id) {
+  const o = orderOf(g, id); if (!o || o.taken) return { ok: false, why: 'That one is settled.' };
+  if (taken(g).length >= TAKE_MAX) return { ok: false, why: 'You have two orders already. Finish one first.' };
+  o.taken = true; o.due = g.day + o.days; earn(g, o.deposit, `Deposit from ${o.name}`); return { ok: true, order: o };
+}
+// One go at a better price. A good name helps. Some people just hang up.
+export function askMore(g, id) {
+  const o = orderOf(g, id); if (!o || o.taken || o.asked) return { ok: false, why: 'You have asked already.' }; o.asked = true;
+  return withRng(g, (r) => {
+    if (r.chance(clamp(0.25 + g.rep / 250, 0, 0.6))) { o.pay = roundMoney(o.pay * 1.1); o.deposit = roundMoney(o.pay * 0.1); return { ok: true, result: 'more', order: o }; }
+    if (r.chance(0.35)) { g.orders = g.orders.filter((x) => x !== o); g.orderNext = Math.max(g.orderNext, g.day + 2); return { ok: true, result: 'gone', order: o }; }
+    return { ok: true, result: 'same', order: o };
+  });
+}
+function endOrder(g, o, cost) { g.orders = g.orders.filter((x) => x !== o); if (o.taken) { spend(g, o.deposit, `Gave ${o.name} the deposit back`); g.rep = clamp(g.rep - cost, 0, 100); } g.orderNext = Math.max(g.orderNext, g.day + QUIET); }
+export function dropOrder(g, id) { const o = orderOf(g, id); if (o) endOrder(g, o, 3); }
+// They go over the car, check what they asked for, and pay what was agreed. Or they do not.
+export function deliver(g, o, car) {
+  if (!o.taken || !g.orders.includes(o)) return { ok: false, why: 'That order is closed.' };
+  if (!fits(o, car)) return { ok: false, why: 'That is not the car they asked for.' };
+  if (hoursLeft(g) < ORDER_HOURS) return { ok: false, why: 'Too late in the day. Try them in the morning.' };
+  g.used += ORDER_HOURS; const own = admissible(car).map((a) => a.id), knew = (x) => own.includes(x.fault) || (car.signs[x.fault] ?? []).some((s) => own.includes(s)), { found, missed } = withRng(g, (r) => inspect(o, car, r));
+  if (found.length) {
+    // Knowing is worse than suspecting, and suspecting is worse than not having looked.
+    o.tries++; const lied = found.some((x) => own.includes(x.fault)), hinted = !lied && found.some(knew), over = lastTry(o); g.rep = clamp(g.rep - (lied ? 5 : hinted ? 3 : 2), 0, 100); if (over) endOrder(g, o, 3);
+    return { ok: true, refused: found, lied, hinted, over };
+  }
+  g.orders = g.orders.filter((x) => x !== o); g.orderNext = Math.max(g.orderNext, g.day + QUIET); car.disclosed = offList(o, car); g.stats.orders = (g.stats.orders ?? 0) + 1;
+  const res = sell(g, car, o.pay, { who: o.name, deposit: o.deposit, lies: missed.filter(knew).map((x) => x.fault), discussed: [] });
+  return { ok: true, done: true, ...res };
+}
+// Somebody was counting on that car. If Rico is open for business, they cross the road.
+function ordersOvernight(g, r) {
+  const rep = ordersNight(g, r); rep.missed = rep.missed.map((o) => { endOrder(g, o, 7); const rico = trading(g); if (rico) g.rival.cash += o.pay * 0.25; return { name: o.name, model: o.model, deposit: o.deposit, rico }; }); return rep;
+}
 export function scrapCar(g, car) {
   const v = Math.round(scrapValue(car));
   earn(g, v, `Scrapped ${fullName(car)}`);
@@ -421,7 +468,7 @@ export function answerComeback(g, id, pay) {
 // ---------- the clock ----------
 // `bubble(car)` lets the surface layer push hidden rust back through the paint and returns new metrics.
 export function endDay(g, bubble) {
-  const report = { day: g.day, rent: 0, bubbled: [], seized: null, over: false, rival: null };
+  const report = { day: g.day, rent: 0, bubbled: [], seized: null, over: false, rival: null, orders: null };
   g.day++;
   g.used = clamp(g.used - DAY_HOURS, 0, DAY_HOURS * 2); // overtime on a big job carries over
   if (!g.ownsLot && (g.day - 1) % RENT_EVERY === 0) {
@@ -439,9 +486,9 @@ export function endDay(g, bubble) {
   }
   withRng(g, (r) => {
     if ((g.day - 1) % 4 === 0) g.news = r.pick(NEWS.filter((n) => n.text !== g.news.text));
-    report.rival = rivalNight(g, r);
+    report.rival = rivalNight(g, r); report.orders = ordersOvernight(g, r);
     refreshListings(g, r, 5 + (g.rep > 65 ? 1 : 0) + (g.bay > 1 ? 1 : 0));
-    rivalEyes(g, r, report.rival);
+    scout(g, r); rivalEyes(g, r, report.rival);
     g.auction = null; if (g.day >= AUCTION_FIRST && (g.day + 1) % AUCTION_EVERY === 0) g.auction = rollAuction(g, r);
     for (const car of g.cars) {
       const before = car.body.metrics.rust;

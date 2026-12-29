@@ -32,7 +32,7 @@ p { max-width: 62ch; } .dim { color: var(--grey-dim); } .small { font-size: 15px
 
 /* panels */
 .sheet { position: absolute; background: var(--oxide); padding: 22px 24px; overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--oxide-edge) transparent; }
-.sheet.left { left: 0; top: 0; bottom: 0; width: min(560px, 100%); padding-top: 6px; border-top: 106px solid var(--oxide); } .sheet.mid { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100% - 24px)); max-height: calc(100% - 24px); }
+.sheet.left { left: 0; top: 0; bottom: 0; width: min(560px, 100%); padding-top: 6px; border-top: 106px solid var(--oxide); } .sheet.mid { z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100% - 24px)); max-height: calc(100% - 24px); }
 .sheet > * + * { margin-top: 14px; } .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; } .bar { position: absolute; left: var(--pad); right: var(--pad); bottom: 18px; display: flex; gap: 9px; flex-wrap: wrap; align-items: flex-end; pointer-events: none !important; } .bar > * { pointer-events: auto; } .bar .grow { pointer-events: none; }
 .withside .bar { right: calc(var(--side) + 34px); }
 
@@ -74,6 +74,10 @@ input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; hei
 .withside #toasts { left: calc((100% - var(--side) + 310px) / 2); max-width: calc(100vw - var(--side) - 350px); text-align: center; }
 [data-mode=haggle] .tip { bottom: 312px; left: auto; right: calc(var(--side) + 34px); }
 .tip { position: absolute; left: var(--pad); bottom: 104px; max-width: 330px; background: var(--grey); color: var(--ink); padding: 11px 15px 12px; font-weight: 600; } .tip button { font-weight: 750; text-decoration: underline; text-underline-offset: 3px; margin-top: 5px; display: block; }
+/* somebody's list, held next to the car */
+.order { background: var(--grey); color: var(--ink); padding: 10px 13px 12px; } .order b { font: 400 16.5px/1.12 var(--title); display: block; } .order > span { display: block; font-weight: 600; font-size: 15.5px; margin-top: 2px; } .order .btn { margin-top: 10px; background: var(--ink); color: var(--grey); padding: 7px 13px 8px; } .order .btn:hover { background: var(--oxide); }
+.order em, .checks em { font-style: normal; } .order ul, .checks { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; } .order li, .checks li { display: grid; grid-template-columns: 14px 1fr; gap: 9px; font-weight: 600; font-size: 15.5px; line-height: 1.25; } .checks li { font-size: 17px; } .order li i, .checks li i { width: 14px; height: 14px; margin-top: 3px; border: 2px solid currentColor; } .order .ok i, .checks .ok i { background: var(--green); } .order .bad i, .checks .bad i { background: var(--pink); } .order .doubt i, .checks .doubt i { background: var(--yellow); }
+.wanted { background: var(--oxide-deep); padding: 14px 16px 16px; } .wanted > * + * { margin-top: 9px; } .wanted .ledger td:last-child { white-space: normal; padding-left: 18px; }
 /* your first flip, one step at a time */
 .first { position: absolute; left: var(--pad); bottom: 104px; width: 316px; background: var(--grey); color: var(--ink); padding: 13px 16px 14px; } .first ol { margin: 9px 0 0; padding-left: 22px; display: grid; gap: 4px; font-weight: 600; color: #6b4a40; } .first .done span { text-decoration: line-through; } .first .next { color: var(--ink); font-weight: 750; } .first small { display: block; font-size: 15.5px; font-weight: 550; line-height: 1.25; }
 .bolt { width: 250px; height: 250px; display: block; margin: 0 auto !important; touch-action: none; cursor: pointer; user-select: none; }
@@ -86,7 +90,7 @@ input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; hei
   /* Everything that belongs at the bottom stacks up from the bottom. */
   #ui { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; } #hud, #corner { top: 8px; }
   #hud .cash { font-size: 32px; -webkit-text-stroke-width: 6px; } #hud .day { padding: 3px 9px 4px; font-size: 15px; } #corner button { padding: 6px 11px 7px; }
-  #side { position: static; width: auto; max-height: 34vh; padding: 10px 12px; gap: 7px; order: 2; } #side h2 { font-size: 19px; } .finds { display: flex; overflow-x: auto; gap: 8px; margin: 0 -12px; padding: 4px 12px; } .finds .sticker { flex: 0 0 min(250px, 74vw); align-self: flex-start; } .tooling #side { display: none; }
+  #side { position: static; width: auto; max-height: 34vh; padding: 10px 12px; gap: 7px; order: 2; } #side h2 { font-size: 19px; } .finds { display: flex; overflow-x: auto; gap: 8px; margin: 0 -12px; padding: 4px 12px; } .finds .sticker { flex: 0 0 min(250px, 74vw); align-self: flex-start; } .finds .order { flex: 0 0 min(270px, 80vw); align-self: flex-start; } .order em { display: none; } #side:has(.order) { max-height: 41vh; } .tooling #side { display: none; }
   #side > .foot { position: static; margin: 0; padding: 0; } #side .foot table tr:not(:last-child), table.foot tr:not(:last-child) { display: none; } .ledger tr.sum td { padding-top: 0; }
   .bar, .withside .bar { position: static; padding: 8px var(--pad); gap: 6px; order: 3; } .withside .bar { background: var(--oxide); padding-top: 2px; } .bar .btn { padding: 8px 11px 9px; } .bar .btn small { font-size: 13.5px; } .bar .grow { display: none; } .bar .go { flex: 1; }
   .haggle { position: static; padding: 8px 14px 12px; order: 3; } /* keep the price on the screen when it sits near an end */ .mark.them b { transform: translateX(calc((.5 - var(--at)) * 72%)); } .line { height: 124px; } .haggle .btn { padding: 9px 13px 10px; }

@@ -72,12 +72,23 @@ Rico Valdane is a person with a plan you can read, not a random penalty.
   lot has a closing sale and shuts for a week.
 `tools/rival-survey.mjs` plays with and without Rico: a careful player should end up about as well off either way.
 
+### Car orders
+A customer wants one kind of car, names what has to be right, and does not mind the rest.
+- **It asks a new question.** Not "what is wrong with it?" but "what is wrong with it that matters to them?" Leaving
+  things broken is the right move, and which things depends on who is asking. For the film crew, painting over rust is fine.
+- **The list shows only what you have found out**, and says what would settle each open line. Nothing on it is a hint.
+- **They check their list and nothing else.** Faults you miss get found four times in five. One more try, then they are gone.
+- **Paid less than a full repair would fetch** (60 to 72% of a clean one), for far fewer hours. In simulated games a careful
+  player who takes every order ends about a fifth better off. More than that and there is no reason to use the lot.
+- **A promise.** Miss the day and the deposit goes back, your name suffers, and Rico may sell them one.
+
 ### The first week
 One new thing at a time, and each hint waits until the thing it explains is on the screen.
 - **A car to learn on.** The first paper has one with two honest faults, one of them ambiguous until you take a second
   look. That is the whole game in three clicks: a yellow sticker, another check, a pink one.
 - **A list of what comes next** until the first sale. It follows what you have really done, so there is no script to break.
-- **Rico waits** for your first sale (day 5 at the earliest, day 10 at the latest). The first auction is on day 9.
+- **Rico waits** for your first sale (day 5 at the earliest, day 10 at the latest). Car orders start on day 7,
+  after two sales. The first auction is on day 9.
 
 ## Art direction
 

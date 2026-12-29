@@ -3,6 +3,7 @@ import { makeRng } from '../src/sim/rng.js';
 import * as G from '../src/sim/game.js';
 import { SELLERS, BUYERS } from '../src/sim/people.js';
 import { dirtOn, burn } from '../src/sim/rival.js';
+import { offers, taken, fits, needs, AREAS } from '../src/sim/orders.js';
 import { FAULTS, TOOLS, CHECKS } from '../src/sim/faults.js';
 import { yourEstimate, appraise, cleanValue, partCost, suspicions, roundMoney } from '../src/sim/car.js';
 import { openBuy, playCard, makeOffer, evidenceCards, openSell, raiseNext, answer } from '../src/sim/haggle.js';
@@ -37,13 +38,22 @@ export function play(seed, style, days = 40, setup) {
       if (h.over === 'deal') { const c = s.car; const res = G.sell(g, c, h.price, h); log.flips.push({ model: c.model, paid: c.paid, spent: Math.round(c.spent), hours: +c.hours.toFixed(1), sold: h.price, profit: Math.round(res.profit), days: g.day - c.boughtDay }); }
     }
     // work
+    if (style !== 'blind') for (const o of offers(g).slice()) if (g.cash > o.pay * 0.4 && taken(g).length < 1) { if (style === 'liar' || g.rep > 60) G.askMore(g, o.id); if (g.orders.includes(o) && G.takeOrder(g, o.id).ok) log.taken = (log.taken ?? 0) + 1; }
     for (const car of g.cars.filter((c) => c.status === 'bay')) {
+      const order = taken(g).find((o) => fits(o, car));
+      if (order && style === 'liar') { if (order.needs.includes('looks')) fakeBody(g, car, false); const x = G.deliver(g, order, car); if (x.done) { log.flips.push({ profit: x.profit, model: car.model, hours: car.hours, days: g.day - car.boughtDay, order: true }); continue; } }
       if (style === 'careful') for (const c of Object.keys(CHECKS)) if (G.canCheck(g, c) && !car.known.checks.includes(c)) G.checkOwn(g, car, c);
       car.known.magnet = style === 'careful';
       const jobs = style === 'careful' ? car.known.proven.filter((f) => FAULTS[f].fixable && !FAULTS[f].benign) : [];
       if (style === 'careful') for (const s of suspicions(car)) jobs.push(s.causes.filter((c) => FAULTS[c].fixable && !(car.known.fitted[c])).sort((a, b) => partCost(car, a) - partCost(car, b))[0]);
-      const can = jobs.filter((f) => f && partCost(car, f) < g.cash - 60);
+      const wanted = (f) => !order || order.needs.some((n) => AREAS[n].sys?.includes(FAULTS[f].sys));
+      const can = jobs.filter((f) => f && wanted(f) && partCost(car, f) < g.cash - 60);
       for (const f of can) if (G.hoursLeft(g) > 0) G.fitPart(g, car, f, 'new', 0.7);
+      if (order && style === 'careful' && can.length === 0 && G.hoursLeft(g) > 1) {
+        if (order.needs.includes('looks')) fakeBody(g, car, order.needs.includes('paint')); car.body.dents = order.needs.includes('looks') ? [] : car.body.dents; if (order.needs.includes('looks')) car.body.mismatch = null;
+        if (needs(order, car).every((n) => n.state === 'ok')) { const x = G.deliver(g, order, car); if (x.done) { log.flips.push({ profit: x.profit, model: car.model, hours: car.hours, days: g.day - car.boughtDay, order: true }); continue; } }
+        if (g.orders.includes(order) && g.day < order.due - 1) continue;
+      }
       if (G.hoursLeft(g) > 0 && can.length === 0) {
         fakeBody(g, car, style === 'careful');
         const est = style === 'blind' ? cleanValue(car) * 0.8 : yourEstimate(car, G.demandFor(g, car.model)).value;
@@ -56,7 +66,7 @@ export function play(seed, style, days = 40, setup) {
     if (style === 'careful') for (const t of ['compression', 'multimeter', 'stethoscope', 'airTools', 'sander', 'ramps', 'scanner', 'booth']) if (!g.tools.includes(t) && g.cash > TOOLS[t].cost + 900) G.buyTool(g, t);
     const next = G.BAYS[g.bay + 1]; if (next && g.cash > next.price * 2) G.upgradeBay(g);
     // buy
-    for (const l of g.listings.slice().sort((a, b) => style === 'careful' ? cleanValue(b.car) - cleanValue(a.car) : a.ask - b.ask)) {
+    for (const l of g.listings.slice().sort((a, b) => (taken(g).some((o) => fits(o, b.car)) ? 1 : 0) - (taken(g).some((o) => fits(o, a.car)) ? 1 : 0) || (style === 'careful' ? cleanValue(b.car) - cleanValue(a.car) : a.ask - b.ask))) {
       if (!G.hasRoom(g) || G.hoursLeft(g) < 2) break;
       if (l.ask > g.cash * (style === 'blind' ? 0.95 : 1.2)) continue;
       if (!G.startVisit(g, l.id).ok) break;
