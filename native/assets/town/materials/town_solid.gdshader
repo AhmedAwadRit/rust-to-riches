@@ -24,7 +24,7 @@ void fragment() {
 		n = normalize(mix(n, mean_n, flat_) + vec3(0.0, 0.0001, 0.0));
 	}
 	float side = 1.0 - abs(n.y);
-	vec2 p = abs(n.y) > 0.6 ? v_world.xz : vec2(abs(n.z) > abs(n.x) ? v_world.x : v_world.z, v_world.y); // one axis, never a mix: on round things a mix runs through meters of noise and draws rings
+	vec2 p = abs(n.y) > 0.6 ? v_world.xz : vec2((wave ? UV2.y > 0.0045 : abs(n.z) > abs(n.x)) ? v_world.x : v_world.z, v_world.y); // one axis (for corrugated sheets that of the whole wall, or every flank would be a stripe), never a mix: on round things a mix runs through meters of noise and draws rings
 	vec4 g = texture(noise_tex, p * 0.19); vec4 g2 = texture(noise_tex, p * 0.043 + 0.37);
 	float streak = texture(noise_tex, vec2(p.x * 0.31 + g2.g * 0.05, p.y * 0.021)).b * 0.6 + texture(noise_tex, vec2(p.x * 0.083, p.y * 0.012)).r * 0.4;
 	vec3 c = a.rgb * tint * L.x; float rough = d.b; float metal = L.y; float sea = max(n.z, 0.0) * side; float ao = d.a;

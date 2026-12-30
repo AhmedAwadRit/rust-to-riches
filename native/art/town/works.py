@@ -62,7 +62,7 @@ def cabin(K, nm, tint, trim, stripe, seed, lit=.2):
     fr = [(2.72, fl + .03, 3.58, fl + 2.02), (.45, fl + .9, 2.2, fl + 1.9)]; H1 = fl + H
     for q, a, ops in (('front', w, fr), ('back', w, []), ('left', d, [(.7, fl + 1.0, 1.7, fl + 1.8)]), ('right', d, [])):
         with K.face(q, w, d):
-            sheets(M.mat('sheet', tint, decay=.32 + .2 * (q != 'front')), a, H1, ops, pitch=.14, amp=.02, rib=True, base=fl, joint=9); M.mat('plain', trim, decay=.35); [reveal(M, o, .07) for o in ops]; [M.box(u - .03, fl, 0, u + .03, H1, .04, .004) for u in (0, a)]; M.box(0, H1 - .12, 0, a, H1 + .04, .05, .006)
+            sheets(M.mat('sheet', tint, decay={1: .13, 2: .21, 3: .17, 4: .28, 5: .40}.get(seed, .16) + .15 * (q != 'front')), a, H1, ops, pitch=.14, amp=.02, rib=True, base=fl, joint=9); M.mat('plain', trim, decay=.35); [reveal(M, o, .07) for o in ops]; [M.box(u - .03, fl, 0, u + .03, H1, .04, .004) for u in (0, a)]; M.box(0, H1 - .12, 0, a, H1 + .04, .05, .006)
             if q == 'front': door(K, ops[0], 'half', stripe, trim, depth=.05, lit=lit); shop_window(K, ops[1], trim, 2, lit=lit, depth=.06, dep=1.9, stall=False); blind(K, ops[1], -.13, drop=.3 + .15 * (seed % 4), lit=lit); decal(K, 'rust_c', .3, H1 - .55, .045, .4, a=.8); decal(K, 'runs', 2.0, H1 - .5, .044, 3.9, .7, a=.4)
             elif q == 'left': window(K, ops[0], 'metal', trim, .06, fill='blind', lit=lit)
             else: decal(K, 'rust_b', a * .7, H1 - .5, .03, .5, a=.9); decal(K, 'runs_b', a / 2, H1 - .6, .029, a, 1.0, a=.7)
@@ -125,7 +125,7 @@ def barn(K, p, b, tint, trim, roof_t, seed, hay=True):
             with K.face(q, w, d): skin(M, s, .5); wall(M, d, H, ops, 'board', base=.03); [reveal(M, o, t) for o in ops]; M.mat('siding', trim, decay=.4); [M.box(o[0] - .1, o[1] - .1, 0, o[2] + .1, o[1], .05, .005) for o in ops]; [window(K, o, 'metal', trim, .1, fill='', rm=False, munt=(2, 2)) for o in ops]
         i2, j2 = len(M.V), len(F.V)
         # inside: boards, posts, tie beams, hay loft at the back
-        M.mat('wood_old', (.52, .50, .46)); a, c = w / 2 - t, d / 2 - t; wy = [(-c, c)]
+        M.mat('wood_old', (.76, .66, .52)); a, c = w / 2 - t, d / 2 - t; wy = [(-c, c)]
         M.quad((-a, 0, -c), (a, 0, -c), (a, H, -c), (-a, H, -c)); M.poly([(-a, H, -c), (a, H, -c), (0, H + rise, -c)])
         for sg in (1, -1):
             cut = sorted((d / 2 - o[2], d / 2 - o[0]) if True else o for o in ((3.0, 0, 4.0), (7.5, 0, 8.5), (12.0, 0, 13.0))); z = -c; segs = []
@@ -140,12 +140,12 @@ def barn(K, p, b, tint, trim, roof_t, seed, hay=True):
         for i in range(18 if hay else 0): x, z, y = -4.9 + (i % 6) * 1.12 + (.0 if i < 12 else .4), -c + .5 + (i // 6 % 2) * .95, 3.45 + (.38 if i >= 12 else 0); bale(F, x, y, z, r.uniform(-6, 6))
         for x, z, ry in ((-5.0, -4.6, 5), (-5.0, -5.5, -4), (5.1, -6.6, 88), (5.1, -5.4, 92)): bale(F, x, .02, z, ry)
         F.mat('wood_old'); [F.beam((-5.62, .1 + 0, z), (-5.78, 2.1, z + .1), .03, .03, .003) for z in (2.2, 2.5)]; drum(F, 5.3, 4.9, '#6B7A3E'); drum(F, 5.35, 4.2, '#4C5B60'); ladder(F, (.35, .02, -c + 5.0), (.35, 3.6, -c + 4.15)); wheel(F, -5.55, .75, 4.6); K.M.mat('plain', (1, .9, .7), lit=1.15); [K.M.lathe([(.0001, 3.98), (.04, 4.0), (.05, 4.05), (.03, 4.14)], 8, x=x, z=1.0) for x in (-3, 3)]; [K.lamp(x, 3.8, 1.0, 'sodium', .15) for x in (-3, 3)]
-        dusk(M, i0, d, .08, .50, b=i1); dusk(M, i2, d, .08, .50); dusk(F, j2, d, .08, .50)
+        dusk(M, i0, d, .06, .40, b=i1); dusk(M, i2, d, .06, .40); dusk(F, j2, d, .06, .40)
         # roof: sheets laid over old boards
         with K.at(ry=90): gable_roof(K, d, w, H, rise, oe=.45, og=.4, kind='zinc', tint=roof_t, sheet=dict(pitch=.076, amp=.018, seg=3), trim=trim, decay=.62, gut=True, soffit=False, pipes=((-1, 1), (1, -1)))
-        M.mat('wood_old', (.45, .43, .40)); k = rise / (w / 2); i3 = len(M.V)
+        M.mat('wood_old', (.62, .55, .45)); k = rise / (w / 2); i3 = len(M.V)
         for sg in (1, -1): q = [(sg * a, H - .02 + 0, -c), (sg * a, H - .02, c), (0, H + rise - .04, c), (0, H + rise - .04, -c)]; M.quad(*(q if sg > 0 else q[::-1]))
-        dusk(M, i3, d, .10, .54)
+        dusk(M, i3, d, .08, .46)
         for q in ((-w / 2, 0, -d / 2, -w / 2 + .2, H, d / 2), (w / 2 - .2, 0, -d / 2, w / 2, H, d / 2), (-w / 2, 0, -d / 2, w / 2, H, -d / 2 + .2), (-w / 2, 0, d / 2 - .2, -w / 2 + 1.35, H, d / 2), (-1.35, 0, d / 2 - .2, 1.35, H, d / 2), (w / 2 - 1.35, 0, d / 2 - .2, w / 2, H, d / 2)): K.box(*q, 'wood')
         K.occlude(-w / 2, 0, -d / 2, -w / 2 + .1, H, d / 2); K.occlude(w / 2 - .1, 0, -d / 2, w / 2, H, d / 2); K.occlude(-w / 2, 0, -d / 2, w / 2, H, -d / 2 + .1)
 def bale(M, x, y, z, ry):

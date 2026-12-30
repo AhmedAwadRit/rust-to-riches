@@ -40,6 +40,13 @@ window/vsync/vsync_mode=1
 scene={
 "nodes/use_name_suffixes": false
 }
+; A new picture belongs on a model: compressed on the graphics card, with smaller copies for the distance. Without those it glitters. Pictures for the screens
+; say otherwise in their own .import file.
+texture={
+"compress/mode": 2,
+"detect_3d/compress_to": 0,
+"mipmaps/generate": true
+}
 
 [layer_names]
 3d_physics/layer_1="world"

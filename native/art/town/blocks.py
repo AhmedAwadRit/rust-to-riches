@@ -54,12 +54,21 @@ def cells(q, cell):
     if max(b[0] - a[0], b[2] - a[2]) <= cell * 1.6: i, j = key((a + b) / 2); return {(int(i), int(j)): q}
     i, j = key(V[q[5]].mean(1)); c = (i + 5000) * 10000 + j + 5000; return {(int(k // 10000 - 5000), int(k % 10000 - 5000)): pick(q, c == k) for k in np.unique(c)}
 
+CLEAR = ('town_glass', 'town_sign', 'town_decal', 'town_net', 'town_wire')
+ROOM = (-8.4, 8.4, -10.75, 4.05)  # x and z of the baked light in the garage ("gi" in garage.tscn), a little larger
+def around_garage(q, k, size):
+    """See-through things get all their sky light from the garage's baked light as soon as their box touches it, and none at all outside of it: Rico's signs were black.
+    So nothing see-through may reach across the garage: in the blocks around it, one mesh for each side."""
+    if (k[0] - .8) * size > ROOM[1] or (k[0] + .8) * size < ROOM[0] or (k[1] - .8) * size > ROOM[3] or (k[1] + .8) * size < ROOM[2]: return {'': q}
+    m = q[0][q[5]]; lo, hi = m.min(1), m.max(1); side = np.select([lo[:, 2] > ROOM[3], hi[:, 2] < ROOM[2], lo[:, 0] > ROOM[1], hi[:, 0] < ROOM[0]], [1, 2, 3, 4], 0); return {('', 's', 'n', 'e', 'w')[i]: pick(q, side == i) for i in np.unique(side)}
+
 def join(part, items, cell=CELL):
     """items: (name, mesh, material, props) -> the same, joined."""
     out, B, extra = [], {}, []
     def put(q, mat, cl, size=cell):
         if mat == 'town_solid': q = mend(q)
-        for k, p in cells(q, size).items(): B.setdefault((mat, cl, k), []).append(p)
+        for k, p in cells(q, size).items():
+            for e, p_ in (around_garage(p, k, size) if mat in CLEAR else {'': p}).items(): B.setdefault((mat, cl, k + (e,)), []).append(p_)
     for nm, m, mat, props in items:
         p = dict(props)
         if not m.n: continue

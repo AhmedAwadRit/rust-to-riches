@@ -9,7 +9,7 @@
 [ext_resource type="PackedScene" uid="uid://b6yeytffl508h" path="res://assets/town/shops.glb" id="7"]
 [ext_resource type="PackedScene" uid="uid://c0ck1egrmml73" path="res://assets/town/works.glb" id="8"]
 [ext_resource type="PackedScene" uid="uid://xhotnsl46fk2" path="res://assets/town/rail.glb" id="9"]
-[ext_resource type="PackedScene" path="res://assets/town/lots.glb" id="10"]
+[ext_resource type="PackedScene" uid="uid://dwt52xw5iejcv" path="res://assets/town/lots.glb" id="10"]
 [ext_resource type="PackedScene" uid="uid://clh57vptxrx6e" path="res://assets/town/street.glb" id="11"]
 [ext_resource type="PackedScene" uid="uid://d1re8bfe58o1t" path="res://assets/town/plants.glb" id="12"]
 [ext_resource type="PackedScene" uid="uid://vmnv2rktai48" path="res://assets/town/far.glb" id="13"]

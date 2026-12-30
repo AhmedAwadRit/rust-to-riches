@@ -16,6 +16,9 @@ FLOOR = {'A1': ((0, .25, .55, 0), 'concrete_old'), 'A2': ((0, 0, .04, 0), 'aspha
 for k in ('C1', 'C2', 'C3', 'C4', 'C5', 'D1', 'D2', 'D3', 'D4', 'D5'): FLOOR[k] = ((.04, .1, .06, 0), 'concrete_old')
 for k in ('N1', 'N2', 'N3', 'N4', 'N5', 'S1', 'S2', 'S3', 'S4', 'S5'): FLOOR[k] = ((.92, .08, 0, 0), 'concrete')
 GARAGE = (-14, 8, -10.2, 11)  # built by the garage artist: our ground stays under it
+def yard_drop(x):
+    """The yard lies 6 cm under the garage floor and comes up to the sidewalk and to the lot beside it over a meter and a half, so there is no step left at its edges."""
+    return -.06 * np.clip(np.minimum(GARAGE[3] - x[:, 1], GARAGE[1] - x[:, 0]) / 1.5, 0, 1)
 
 def pip(X, polys):
     """Even-odd test against all loops together."""
@@ -51,7 +54,7 @@ def build(out, lines):
             if np.linalg.norm(Q[i] - Q[k[-1]]) > .25: k.append(i)
         outline.append(Q[k]); ring(Q[k], step=9)
     for p in P['plots']: ring([(p['x'][0], p['z'][0]), (p['x'][1], p['z'][0]), (p['x'][1], p['z'][1]), (p['x'][0], p['z'][1])])
-    ring([(GARAGE[0], GARAGE[2]), (GARAGE[1], GARAGE[2]), (GARAGE[1], GARAGE[3]), (GARAGE[0], GARAGE[3])]); steps, lane = strip_of('the_steps', -.05), strip_of('back_lane', -.05); ring(steps); ring(lane)
+    ring([(GARAGE[0], GARAGE[2]), (GARAGE[1], GARAGE[2]), (GARAGE[1], GARAGE[3]), (GARAGE[0], GARAGE[3])]); ring([(GARAGE[0], GARAGE[2]), (GARAGE[1] - 1.5, GARAGE[2]), (GARAGE[1] - 1.5, GARAGE[3] - 1.5), (GARAGE[0], GARAGE[3] - 1.5)]); steps, lane = strip_of('the_steps', -.05), strip_of('back_lane', -.05); ring(steps); ring(lane)
     for o in (-3.4, -2.2, 2.2, 3.4): ring([(-221.5, -209 + o), (221.5, -209 + o)], close=False)  # the bed of the railway
     land = [(-225, -254)] + COAST + [(225, -254)]; ring(land)
     gx2, gz2 = np.meshgrid(np.arange(-222, 224, 3.0), np.arange(-252, 80, 3.0)); G = np.stack([gx2.ravel(), gz2.ravel()], 1); G = G[pip(G, [land]) & ~pip(G, outline)]; V.extend(G)
@@ -72,7 +75,7 @@ def build(out, lines):
                 vg = np.where(sw > 0, 0, vg); rail = smooth((5 - np.abs(x[:, 1] + 209)) / 2.0) * (np.abs(x[:, 1] + 209) < 5); dirt = np.clip(smooth((n2[u] - .62) / .15) * .7 + smooth(steep / .12 - 1.2) * .6, 0, .9)
                 dirt = dirt * (1 - wood); col[:, 3] = wood * .9; col[:, 1] = dirt; col[:, 0] = 1 - dirt - col[:, 3]; g = np.maximum(vg, rail); col = col * (1 - g[:, None]); col[:, 2] = g
             else:
-                pid = rg[:2]; p = PLOTS[pid]; y = np.full(n, float(p['floor'])) - (.06 if rg == 'A1g' else 0); nn = np.tile([0., 1, 0], (n, 1)); w, h = FLOOR[pid]; col[:] = w; lay[:] = HARD[h]; e = np.minimum(np.minimum(x[:, 0] - p['x'][0], p['x'][1] - x[:, 0]), np.minimum(x[:, 1] - p['z'][0], p['z'][1] - x[:, 1])); s = np.clip(1.35 - .8 * n1[u] + .5 * (n2[u] - .5), .3, 1.5)[:, None]
+                pid = rg[:2]; p = PLOTS[pid]; y = np.full(n, float(p['floor'])) + (yard_drop(x) if rg == 'A1g' else 0); nn = np.tile([0., 1, 0], (n, 1)); w, h = FLOOR[pid]; col[:] = w; lay[:] = HARD[h]; e = np.minimum(np.minimum(x[:, 0] - p['x'][0], p['x'][1] - x[:, 0]), np.minimum(x[:, 1] - p['z'][0], p['z'][1] - x[:, 1])); s = np.clip(1.35 - .8 * n1[u] + .5 * (n2[u] - .5), .3, 1.5)[:, None]
                 col[:, :3] = np.clip(col[:, :3] * (s if sum(w) < .9 else 1), 0, 1)
                 if pid == 'I6': near = smooth(1 - np.abs(x[:, 1] + 186) / 4); col[:, 2] = np.clip(col[:, 2] + .1 * near, 0, 1)
             lot = rg != '' and pid in LM.AT; D = np.stack([lay, np.full(n, float(lot))], 1); M.V.append(np.stack([x[:, 0], y, x[:, 1]], 1)); M.N.append(nn); M.U.append(LM.uv(pid, x) if lot else x.copy()); M.D.append(D); M.C.append(col); M.T.append(inv.reshape(-1, 3) + M.n); M.n += n
@@ -80,7 +83,7 @@ def build(out, lines):
         kinds = np.array([SURF[r[:2]] if r else ('grass', .6) for r in reg[mk]], dtype=object); tm = T[mk]; rm = reg[mk]
         for kd in sorted(set(map(tuple, kinds))):
             K = Mesh()
-            for rg in np.unique(rm[[tuple(a) == kd for a in kinds]]): t = tm[rm == rg]; u, inv = np.unique(t, return_inverse=True); y = FH[u] if rg == '' else np.full(len(u), PLOTS[rg[:2]]['floor'] - (.06 if rg == 'A1g' else 0.)); K.add(np.stack([X[u][:, 0], y, X[u][:, 1]], 1), inv.reshape(-1, 3), (0, 1, 0))
+            for rg in np.unique(rm[[tuple(a) == kd for a in kinds]]): t = tm[rm == rg]; u, inv = np.unique(t, return_inverse=True); y = FH[u] if rg == '' else np.full(len(u), float(PLOTS[rg[:2]]['floor'])) + (yard_drop(X[u]) if rg == 'A1g' else 0.); K.add(np.stack([X[u][:, 0], y, X[u][:, 1]], 1), inv.reshape(-1, 3), (0, 1, 0))
             out.append((f'hidden_ground_{kd[0]}_{k[0]}_{k[1]}', K, 'town_ground', dict(col='mesh', surface=kd[0], grip=kd[1], hidden=1)))
     walls(out); paths(out); return X, T
 

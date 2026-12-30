@@ -23,7 +23,7 @@ def top(x, z, base):
 # ---------- pieces, all of them on y = 0
 def mat_(F, tint='#6B5A42', w=.72, d=.44):
     F.mat('fabric', tint, decay=.35); F.box(-w / 2, 0, -d / 2, w / 2, .018, d / 2, .006); F.mat('rubber'); F.box(-w / 2 - .012, 0, -d / 2 - .012, w / 2 + .012, .008, d / 2 + .012, .003); F.mat('fabric', np.array(srgb(tint)) * .72); F.box(-w * .28, .018, -d * .22, w * .28, .0195, d * .26, 0, 'Y')
-def bell(F, x, y=1.12): F.mat('plain', '#2B2D2E'); F.box(x - .022, y - .04, 0, x + .022, y + .04, .012, .004); F.mat('plain', '#E9E3D2'); F.lathe([(.011, 0), (.010, .006), (.0001, .008)], 10) if False else F.box(x - .009, y - .009, .012, x + .009, y + .009, .018, .003)
+def bell(F, x, y=1.12): F.mat('plain', '#2B2D2E'); F.box(x - .024, y - .045, -.01, x + .024, y + .045, .030, .006); F.mat('plain', '#E9E3D2'); F.box(x - .010, y - .010, .030, x + .010, y + .010, .036, .003)
 def boot(F, x, z, ry, tint, h=.30):
     with F.at(x, 0, z, ry): F.mat('rubber' if tint is None else 'plain', (1.2, 1.2, 1.2) if tint is None else tint, decay=.1); F.box(-.042, .012, -.06, .042, .085, .20, .034); F.lathe([(.046, .05), (.050, h * .6), (.060, h), (.052, h), (.045, h * .6), (.0001, h * .55)], 12, x=0, z=-.02); F.mat('rubber', (.6, .6, .6)); F.box(-.044, 0, -.065, .044, .016, .205, .006)
 def boots(F, x, z, ry=0, tint=None, h=.30): boot(F, x - .06, z, ry - 6, tint, h); boot(F, x + .07, z + .02, ry + 9, tint, h)
@@ -127,8 +127,13 @@ def fork(F, x, z, lean=10):
 def saddle(K, x, z):
     F = K.F; F.mat('wood_old'); [F.beam((x + a, 0, z + s * .22), (x + a, .84, z), .05, .05, .005) for a in (-.32, .32) for s in (-1, 1)]; F.beam((x - .42, .86, z), (x + .42, .86, z), .10, .08, .01); F.mat('plain', '#5A3020', decay=.15); A = np.linspace(-1, 1, 11); G = np.array([[(x - .24 + .48 * t, .92 + .05 * math.cos((t - .5) * 5) * 1 + (.07 if t > .85 else .05 if t < .1 else 0) - .34 * abs(a) ** 2.1, z + a * .25) for a in A[::-1]] for t in np.linspace(0, 1, 9)]); F.grid(G.transpose(1, 0, 2)); F.grid(G.transpose(1, 0, 2) - (0, .012, 0), flip=True); K.box(x - .4, 0, z - .22, x + .4, .95, z + .22, 'wood')
 # ---------- who has what
+def ruts(K):
+    """Beside the barns the cars stand on grass: bare earth where they drive in and out."""
+    for q in P['spots']:
+        if q['id'].startswith('barn') and q['id'].endswith('_b'):
+            y = PLOTS['J1']['floor']; x, z = q['at']; decal(K, 'mud', x, y + .012, z + 1.2, 3.6, 7.5, rx=-90, a=.55); decal(K, 'tires', x + .05, y + .016, z + 2.6, 1.8, 8.5, rx=-90, a=.8)
 def doors(K):
-    F = K.F; r = K.r
+    F = K.F; r = K.r; ruts(K)
     for who, s in P['sellers'].items():
         base = PLOTS[s['plot']]['floor']; dx, dz = s['door']; a = math.radians(s['door_rotation'] + 180); W = lambda x, z: (dx + x * math.cos(a) + z * math.sin(a), dz - x * math.sin(a) + z * math.cos(a)); k = who.split()[0]
         def put(f, x, z, *q, **kw):  # stands a piece on whatever is there

@@ -47,8 +47,8 @@ def valdane(K):
         fr = [(3.55, fl + .02, 4.5, fl + 2.12), (.5, fl + .85, 3.0, fl + 2.25), (5.1, fl + .85, 7.5, fl + 2.25)]; bk = [(1.0, fl + 1.1, 2.0, fl + 2.1), (5.4, fl + 1.3, 6.1, fl + 2.0)]; sd = [(1.2, fl + .95, 2.7, fl + 2.15), (4.0, fl + .95, 5.0, fl + 2.15)]; H = 2.95
         for q, a, c, ops in (('front', w, d, fr), ('back', w, d, bk), ('left', d, w, sd), ('right', d, w, sd)):
             with K.face(q, w, d):
-                sheets(M.mat('sheet', '#D6D0C2', decay=.30 if q == 'front' else .5 if q == 'back' else .4), a, H, ops, pitch=.18, amp=.022, rib=True, base=fl, joint=9); M.mat('plain', '#CFC9BA', decay=.4); [reveal(M, o, .08) for o in ops]
-                M.mat('sheet', PUR, decay=.25 + .2 * (q == 'back')); M.box(-.03, H - .28, 0, a + .03, H + .12, .07, .006); M.mat('plain', '#C9C3B2', decay=.35); [M.box(u - .03, fl, 0, u + .03, H - .28, .035, .004) for u in (0, a)]
+                sheets(M.mat('sheet', '#D6D0C2', decay=.17 if q == 'front' else .22 if q == 'back' else .22), a, H, ops, pitch=.18, amp=.022, rib=True, base=fl, joint=9); M.mat('plain', '#CFC9BA', decay=.4); [reveal(M, o, .08) for o in ops]
+                M.mat('sheet', PUR, decay=.12 + .16 * (q == 'back')); M.box(-.03, H - .28, 0, a + .03, H + .12, .07, .006); M.mat('plain', '#C9C3B2', decay=.35); [M.box(u - .03, fl, 0, u + .03, H - .28, .035, .004) for u in (0, a)]
                 if q == 'front':
                     door(K, ops[0], 'glass', '#D6D0C2', '#C9C3B2', depth=.08, lit=.12); [shop_window(K, o, lit=.10 + .03 * i) or blind(K, o, -.18, drop=.35 if i else .8) for i, o in enumerate(ops[1:])]
                 else: [window(K, o, 'metal', '#C9C3B2', .08, fill='blind', lit=.3) for o in ops]

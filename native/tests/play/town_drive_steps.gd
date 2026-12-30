@@ -1,7 +1,7 @@
 extends "res://tests/play/career_steps.gd"
 ## Drives the test loop of the plan from the driver's seat, with the player's own controls: pedals and wheel, nothing else.
 ## Says for every stretch how fast the picture was, what the longest frame took, how far the car got off its lane and how hard it was shaken.
-##   gd_copy.sh <mirror> -s res://tests/play/town_drive.gd -- <folder> [model=pico] [hour=10.5] [wet]
+##   gd_copy.sh <mirror> -s res://tests/play/town_drive.gd -- <folder> [model=pico] [hour=10.5] [wet] [from=<meter>] [probe=<meter>]
 
 var car: Car
 var route := PackedVector2Array()      ## the middle of the lane, a point every meter
@@ -113,11 +113,17 @@ func _go() -> void:
 	out = a[0]
 	var model := "pico"
 	var hour := 10.5
+	var first := 0
+	var probe := 0
 	for x: String in a.slice(1):
 		if x.begins_with("model="):
 			model = x.trim_prefix("model=")
 		elif x.begins_with("hour="):
 			hour = float(x.trim_prefix("hour="))
+		elif x.begins_with("from="):
+			first = int(x.trim_prefix("from="))
+		elif x.begins_with("probe="):
+			probe = int(x.trim_prefix("probe="))
 	DirAccess.make_dir_recursive_absolute(out)
 	get_node("/root/Saves").set("folder", "user://test_saves")
 	main = (load(MAIN) as PackedScene).instantiate()
@@ -143,20 +149,26 @@ func _go() -> void:
 	await sec(0.6)
 	var driver: Driver = main.shop.driver
 	ok(driver.active and driver.may_drive, "in the seat, allowed to drive")
-	var start := Vector3(route[0].x, 0, route[0].y)
-	var ahead := Vector3(route[3].x, 0, route[3].y) - start
-	car.global_transform = Where.grounded(main.get_world_3d(), Transform3D(Basis.looking_at(ahead.normalized()), start)).translated(Vector3.UP * 0.05)
+	var start := Vector3(route[first].x, 0, route[first].y)
+	var ahead := Vector3(route[first + 3].x, 0, route[first + 3].y) - start
+	var down := main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start + Vector3.UP * 60.0, start + Vector3.DOWN * 30.0, 1)) as Dictionary
+	if down: # the streets climb
+		start.y = down.position.y
+	car.global_transform = Transform3D(Basis.looking_at(ahead.normalized()), start + Vector3.UP * 0.1)
 	car.reset_physics_interpolation()
 	if hour > 18.0 or hour < 7.0:
 		car.set_lights(true)
 	await sec(0.8)
 	driver.turn_key()
 	await until(func() -> bool: return car.engine_on, "the engine", 12)
-	var i := 0
+	var i := first
+	var view := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	var told := -1
 	var last := Time.get_ticks_usec()
 	var from := Time.get_ticks_msec()
 	var stood := 0.0
-	var shots := 0
+	var shots: int = maxi(0, ceili((first - 25) / 95.0))
 	var worst_y := 0.0
 	var skip := 0
 	var up_v := 0.0
@@ -183,6 +195,15 @@ func _go() -> void:
 			ok(false, "stuck at %s on %s, %.1f m off the lane, gear %d, engine %s" % [car.global_position, stretch[i], here.distance_to(route[i]), car.gear, car.engine_on])
 			await shot("stuck")
 			break
+		if i / 10 != told: # the last line of a run that dies says where it was
+			told = i / 10
+			print("    %4d %s %.0f,%.0f  gpu %.1f ms, cpu %.1f ms, calls %d, video %d MB, own memory %d MB, nodes %d" % [i, stretch[i], here.x, here.y, RenderingServer.viewport_get_measured_render_time_gpu(view), RenderingServer.viewport_get_measured_render_time_cpu(view), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, OS.get_static_memory_usage() / 1048576.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+		if probe > 0 and i >= probe:
+			probe = 0
+			await _who_draws(main, 2)
+			_what_is_on(car)
+			last = Time.get_ticks_usec()
+			skip = 5
 		if skip > 0: # the frame after a picture was taken says nothing
 			skip -= 1
 			up_v = car.linear_velocity.y
@@ -218,3 +239,39 @@ func _go() -> void:
 	print("  seen on the way: %s" % [driver._done.keys()])
 	print("drive: %d good, %d bad, video memory %d MB" % [good, bad.size(), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	get_tree().quit(1 if bad else 0)
+
+## What the picture costs without each branch: the difference is what it draws.
+func _who_draws(top: Node, deep: int, pre := "") -> void:
+	var all := await _calls()
+	for n: Node in top.get_children():
+		if not n is Node3D or not n.visible:
+			continue
+		n.visible = false
+		var less := all - await _calls()
+		n.visible = true
+		await _calls()
+		if less > 25:
+			print("    probe %s%s: %d of %d calls" % [pre, n.name, less, all])
+			if deep > 1:
+				await _who_draws(n, deep - 1, pre + "    ")
+
+func _calls() -> int:
+	for k in 3:
+		await get_tree().process_frame
+	return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+
+## Every mesh of the car that may be drawn right now, the most expensive first.
+func _what_is_on(n: Node3D) -> void:
+	var list: Array = []
+	var cam := get_viewport().get_camera_3d()
+	for m: Node in n.find_children("*", "GeometryInstance3D", true, false):
+		var g := m as GeometryInstance3D
+		var d := g.global_position.distance_to(cam.global_position)
+		if g.is_visible_in_tree() and g.layers != 0 and (g.visibility_range_end == 0.0 or d < g.visibility_range_end) and d >= g.visibility_range_begin:
+			var surfaces: int = g.mesh.get_surface_count() if g is MeshInstance3D and g.mesh else 1
+			list.append([surfaces, String(g.name), g.layers, g.cast_shadow])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var sum := 0
+	for x: Array in list:
+		sum += x[0]
+	print("    car: %d meshes on, %d surfaces: %s" % [list.size(), sum, list.map(func(x: Array) -> String: return "%s:%d%s%s" % [x[1], x[0], "s" if x[2] == 2 else "", "" if x[3] else "-"])])

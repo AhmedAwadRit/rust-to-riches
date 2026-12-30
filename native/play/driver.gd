@@ -65,6 +65,8 @@ func enter(c: Car) -> void:
 		car.bumped.connect(_bump)
 		car.gear_changed.connect(_gear)
 	_find_wheel()
+	car._warn_lamps()
+	car.from_seat(true)
 	set_process(true)
 	set_physics_process(true)
 	set_process_unhandled_input(true)
@@ -82,6 +84,7 @@ func leave() -> void:
 	car.brake = 0.0
 	car.steer = 0.0
 	car.handbrake = 1.0
+	car.from_seat(false)
 	if _wheel:
 		_wheel.transform = _wheel_home
 	left.emit(car)

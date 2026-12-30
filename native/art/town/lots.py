@@ -190,11 +190,11 @@ def edges(K):
     for pid, x0, x1, z, sd, clean in EDGES:
         y = PLOTS[pid]['floor']; X = np.arange(x0, x1, .11); n = len(X); soft = lambda k: np.convolve(r.random(n + 80), np.hanning(k) / np.hanning(k).sum(), 'same')[40:40 + n]
         big, fine = soft(27), soft(5); W = np.clip((big - .47) * 9 + .5, 0, 1.25) * (.55 + .9 * fine) * np.where(np.any([(X > a) & (X < c) for a, c in clean] or [X < -1e9], axis=0), .25, 1); W[W < .16] = 0; W[[0, -1]] = 0
-        yard, walk = .035 + .10 * W * (.6 + .8 * soft(5)), .02 + .12 * W * (.6 + .8 * soft(7))
+        yard, walk = .014 + .055 * W * (.3 + 1.3 * soft(3)), .012 + .06 * W * (.3 + 1.3 * soft(4))
         on_ = np.flatnonzero(W > 0); runs = np.split(on_, np.flatnonzero(np.diff(on_) > 1) + 1)
         for q in runs:
             if len(q) < 3: continue
-            t = r.uniform(.82, 1.05); F.mat('soil', (.62 * t, .55 * t, .46 * t)); w = W[q].copy(); w[[0, -1]] = 0; h = .004 + .011 * w
+            t = r.uniform(.82, 1.05); F.mat('soil', (.33 * t, .30 * t, .26 * t)); w = W[q].copy(); w[[0, -1]] = 0; h = .003 + .007 * w
             G = np.stack([np.stack([X[q], np.full(len(q), y - .004), z + sd * (yard[q] * (w > 0) + .004)], 1), np.stack([X[q], y + h, z + sd * yard[q] * .45 * (w > 0)], 1), np.stack([X[q], y + h, z - sd * walk[q] * .5 * (w > 0)], 1), np.stack([X[q], np.full(len(q), y - .022), z - sd * (walk[q] * (w > 0) + .004)], 1)], 1)
             F.grid(G if sd < 0 else G[::-1])
         for x in np.arange(x0 + .8, x1 - .8, 1.25):

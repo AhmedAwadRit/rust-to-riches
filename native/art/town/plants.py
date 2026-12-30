@@ -168,6 +168,18 @@ def build(out):
     for x, z, k, s in ((-33.8, -26, 'buddleia', 1.1), (-34.6, -19, 'bramble', 1.3), (-17, -26.4, 'buddleia', .9), (-16, -20, 'bramble', 1.1), (-34.8, -11.8, 'bramble', 1.0), (35, -30.9, 'buddleia', .85), (24, -31.0, 'bramble', .9), (-13.2, -30.8, 'bramble', 1.0), (38.6, -26, 'bramble', 1.0), (43.4, -20, 'buddleia', .9), (43.6, -52, 'bramble', 1.2), (37.4, -55, 'buddleia', 1.1), (43.9, -36, 'bramble', 1.1), (-33, -99.8, 'bramble', .8), (6.2, -119.6, 'buddleia', 1.0), (-34.2, -119.8, 'bramble', 1.1)): I[k].append([x, float(H0(x, z)), z, r.randrange(-25, 25), s])
     for _ in range(46): x = r.choice((r.uniform(-14, 52), r.uniform(112, 165), r.uniform(-120, -20))); I[r.choice(('buddleia', 'bramble', 'bramble'))].append([round(x, 1), float(H0(x, -206.9)), round(r.uniform(-207.2, -206.4), 2), r.randrange(-25, 25), round(r.uniform(.7, 1.2), 2)])
     for _ in range(30): x, z = r.uniform(-14, 11), r.uniform(-60, -36); I[r.choice(('bramble', 'bramble', 'buddleia'))].append([round(x, 1), float(H0(x, z)), round(z, 1), r.randrange(-25, 25), round(r.uniform(.8, 1.3), 2)])
+    # cars are parked and driven out at every spot: nothing tall there, a little short grass at most
+    for q in P['spots']:
+        t = math.radians(q.get('rotation', 0)); nx, nz = -math.sin(t), -math.cos(t); X, Z = q['at']
+        for k, v in I.items():
+            keep = []
+            for e in v:
+                dx, dz = e[0] - X, e[2] - Z
+                if abs(dx) > 9 or abs(dz) > 9: keep.append(e); continue
+                f, w = dx * nx + dz * nz, abs(dx * nz - dz * nx)
+                if f < -2.9 or f > 7.5 or w > (2.3 if f < 4.6 else 1.5): keep.append(e)
+                elif k in ('lawn', 'dry') and w > .95 and r.random() < .35: keep.append(e[:4] + [round(e[4] * .5, 2)])
+            v[:] = keep
     G_ = dict(lawn=(tuft('tuft_a', .50, .26, 1, tint=(.80, .90, .80)), 38, 30), dry=(tuft(('tuft_b', 'tuft_a'), .62, .46, 2, tint=(.84, .86, .82)), 46, 30), marram=(tuft('marram_a', 1.0, .95, 3, 4, lean=.35, sway=.16), 90, 60), marram2=(tuft('marram_b', .95, .80, 4, 3, lean=.35, sway=.14), 80, 60), dock=(tuft('weed_dock', .55, .50, 5), 40, 30), nettle=(tuft('weed_nettle', .55, .62, 6, 4, tint=(.8, .88, .8), lean=.2), 50, 30), dandelion=(tuft('weed_flower', .36, .24, 7), 30, 30), bramble=(bush(('bramble',), 1.1, 1.0, 8, 34, tint=(.86, .90, .84), size=.66), 100, 60), buddleia=(bush(('buddleia', 'buddleia', 'spray_a'), 1.0, 2.0, 9, 26, tint=(.9, .94, .9), size=1.0), 130, 60), garden=(tuft('garden', .85, .75, 10, 3), 60, 60), garden2=(bush(('garden', 'hedge_a'), .5, .7, 11, 9, size=.62), 70, 60), tall=(tuft(('tuft_b', 'tuft_b', 'marram_b'), .95, .92, 12, 4, tint=(.86, .84, .72), lean=.24, sway=.12), 95, 40), heath=(bush(('hedge_b', 'bramble'), .85, .55, 13, 13, tint=(.62, .60, .46), lean=.35, size=.52), 170, 40), thorn=(bush(('hedge_a', 'hedge_b', 'spray_b'), 1.05, 1.75, 14, 24, tint=(.66, .76, .58), lean=.42, size=.92), 170, 40))
     for k, (m, far, cell) in G_.items():
         if I[k]: out.append(('plant_' + k, m, 'town_leaf', dict(inst=I[k], cell=40, **(dict(bake='field', vis_end=170, shadow=1) if k in ('heath', 'thorn') else dict(bake='bush', vis_end=95, shadow=1) if k in ('bramble', 'buddleia', 'garden2', 'marram', 'marram2', 'tall') else dict(bake='low', vis_end=55, shadow=0)))))

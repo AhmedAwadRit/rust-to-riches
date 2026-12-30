@@ -37,6 +37,8 @@ var hinges := {}
 var spots := {}                ## name: place in the car's own space
 var size := Vector3(1.55, 1.42, 3.64)
 var lit := false
+var _warn := {}                    ## warning lamp of the dash: [its material, lit now]
+var _bulb_check := 0.0             ## seconds left in which all of them burn, to show that they can
 var _lids_of_lamps: Array = []     ## pop-up head lamps: [node, how it lies shut, axis, degrees, seconds to rise]
 var _lamps_up := 0.0
 var voice: Node
@@ -290,6 +292,37 @@ func _lamps() -> void:
 			add_child(s)
 			_beams.append(s)
 
+## The little lamps of the dash, once somebody will read them. Off, they are dark plastic: only the bulb behind gives them their color.
+func _warn_lamps() -> void:
+	if not _warn.is_empty():
+		return
+	for id: String in ["oil", "battery", "temp", "brake", "high_beam", "indicator"]:
+		var m := find("light_warn_" + id) as MeshInstance3D
+		if m == null or not m.get_active_material(0) is BaseMaterial3D:
+			continue
+		var mat: BaseMaterial3D = m.get_active_material(0).duplicate()
+		var c := mat.albedo_color
+		mat.albedo_color = c.darkened(0.72)
+		mat.emission_enabled = true
+		mat.emission = (c / maxf(c.r, maxf(c.g, c.b))).lerp(Color.WHITE, 0.08)
+		mat.emission_energy_multiplier = 0.0
+		m.set_surface_override_material(0, mat)
+		_warn[id] = [mat, false]
+
+func _read_out(dt: float) -> void:
+	_bulb_check = maxf(_bulb_check - dt, 0.0)
+	var on := {"oil": _bulb_check > 0.0, "battery": _bulb_check > 0.0 or (engine_on and "batteryLight" in signs()), "temp": engine_on and temp > 0.86,
+		"brake": _bulb_check > 0.0 or (engine_on and handbrake > 0.05), "high_beam": lit}
+	for id: String in _warn:
+		var w: Array = _warn[id]
+		if w[1] != on.get(id, false):
+			w[1] = not w[1]
+			w[0].emission_energy_multiplier = 2.2 if w[1] else 0.0
+
+## Which of them burn: for tests, and for whoever sits there and reads them.
+func warnings() -> Array:
+	return _warn.keys().filter(func(id: String) -> bool: return _warn[id][1])
+
 ## Every surface keeps its own look and only learns to glow: the bulb most, the reflector round it a little. Lenses have a shader that does it.
 func _glowing(m: MeshInstance3D, tint: Color) -> Array:
 	var out: Array = []
@@ -465,6 +498,41 @@ func _veil(names: Array, hidden: bool) -> void:
 				if m is GeometryInstance3D:
 					m.layers = 0 if hidden else SMALL if String(n).begins_with("part_") else 1
 
+const UNSEEN := ["bolt_", "door_latch", "trim_bay", "body_bay", "body_lines", "body_strikers", "lamp_", "light_", "badge_", "plate_", "cap_", "handle_"] ## from the driver's seat
+var _put_away: Array = []          ## what is not drawn while you sit inside: [mesh, its range before]
+
+## While you sit inside, all that no window shows you is not drawn: brakes, bolts, pipes, tail lamps. That was half of what a car costs.
+func from_seat(on: bool) -> void:
+	for p: Array in _put_away:
+		if is_instance_valid(p[0]):
+			p[0].visibility_range_begin = p[1]
+	_put_away.clear()
+	if not on:
+		return
+	var bay_shut := not _ajar(engine_lid())
+	var places := {}
+	for p: Dictionary in info.get("parts", []):
+		places[p.id] = p.get("where", "bay")
+	if asm:
+		for id: String in asm.parts:
+			places[id] = asm.parts[id].get("where", "bay")
+	for m: Node in model.find_children("*", "GeometryInstance3D", true, false):
+		var hide := false
+		var n := m
+		while n and n != model:
+			var id := String(n.name)
+			if id.begins_with("light_warn") or id.begins_with("light_dome") or id.begins_with("part_wheel"):
+				hide = false
+				break
+			if id.begins_with("part_"):
+				var where: String = places.get(id.trim_prefix("part_"), "")
+				hide = hide or where in ["under", "wheel"] or (where == "bay" and bay_shut)
+			hide = hide or (UNSEEN.any(func(u: String) -> bool: return id.begins_with(u)) and (bay_shut or not id.ends_with("_bay")))
+			n = n.get_parent()
+		if hide:
+			_put_away.append([m, m.visibility_range_begin])
+			m.visibility_range_begin = 4.0
+
 ## Small things stop being drawn a few steps away.
 func _far() -> void:
 	for n: String in info.get("hide_when", {}).get("far", []):
@@ -524,9 +592,10 @@ func stop_engine() -> void:
 ## Turns the key. The starter runs, and after this many seconds the engine fires, if it is going to.
 func crank(catches := true) -> float:
 	_make_voice()
-	if voice:
-		return voice.start(catches)
-	return 1.9 if "slowCrank" in signs() else 0.75
+	_warn_lamps()
+	var takes: float = voice.start(catches) if voice else 1.9 if "slowCrank" in signs() else 0.75
+	_bulb_check = takes + 0.7
+	return takes
 
 func _make_voice() -> void:
 	const PATH := "res://audio/engine_voice.gd"
@@ -681,6 +750,8 @@ func _process(dt: float) -> void:
 	_needle("rpm", rpm / 7000.0)
 	_needle("temp", temp)
 	_needle("fuel", 0.4 if engine_on else 0.0)
+	if _warn:
+		_read_out(dt)
 	if voice:
 		voice.rpm = rpm if engine_on else 0.0
 		voice.load = effort

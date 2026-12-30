@@ -17,8 +17,10 @@ for f in (root / 'assets').rglob('*.import'):
     t = re.sub(r'compress/mode=\d', 'compress/mode=2', s)
     t = re.sub(r'mipmaps/generate=false', 'mipmaps/generate=true', t)
     t = re.sub(r'detect_3d/compress_to=\d', 'detect_3d/compress_to=0', t)
-    if 'normal' in f.name:
+    if 'normal' in f.name or f.name.endswith('_n.png.import'):
         t = re.sub(r'compress/normal_map=\d', 'compress/normal_map=1', t)
+    if '_masks' in f.name: # four pictures in one: they must not bleed into each other
+        t = re.sub(r'compress/high_quality=false', 'compress/high_quality=true', t)
     if t != s:
         n += 1
         print(('would change ' if check else 'changed ') + p)

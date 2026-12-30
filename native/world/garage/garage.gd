@@ -75,9 +75,24 @@ func _ready() -> void:
 		if v.name.begins_with("drawer") or v.name.contains("_drawer"): v.layers = 2
 	var fl := get_node_or_null("building/floor")
 	if fl: for m: Node in fl.find_children("*", "MeshInstance3D", true, false): (m as MeshInstance3D).layers = 2
+	_only_from_near()
 	_sign()
 	set_outside(show_outside); set_junk_2(junk_bay_2); set_junk_3(junk_bay_3)
 	set_shutters(shutters); set_own_sky(own_sky); set_time(time_of_day); set_lights(light_state)
+
+## From down the street nobody sees a wrench on the bench, but it cost as much to draw as the rest of the town together.
+func _only_from_near() -> void:
+	for path: String in ["workshop", "office_things", "junk_bay_2", "junk_bay_3"]:
+		var n := get_node_or_null(path)
+		if n == null: continue
+		for m: Node in n.find_children("*", "GeometryInstance3D", true, false):
+			var g := m as GeometryInstance3D
+			var end := 60.0 if g.get_aabb().size.length() > 0.7 else 32.0
+			if g.visibility_range_end == 0.0 or g.visibility_range_end > end: g.visibility_range_end = end; g.visibility_range_end_margin = 2.0
+	for l: Node in find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D: continue
+		var lamp := l as Light3D
+		lamp.distance_fade_enabled = true; lamp.distance_fade_shadow = 26.0; lamp.distance_fade_begin = 90.0; lamp.distance_fade_length = 20.0
 
 ## The name on the board over the shutters.
 func _sign() -> void:

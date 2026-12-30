@@ -15,7 +15,7 @@ const SUN := [
 	[10.0, Vector3(0.50, 0.57, 0.66), Color("#ffefdb"), Color("#c9d9e8"), 2.6, 1.0],
 	[12.0, Vector3(0.0, 0.66, 0.75), Color("#fff4e6"), Color("#ccdcea"), 2.8, 1.05],
 	[15.0, Vector3(-0.70, 0.45, 0.55), Color("#ffe9cc"), Color("#c3d2e2"), 2.3, 0.95],
-	[17.0, Vector3(-0.96, 0.13, 0.24), Color("#ffb56b"), Color("#a9bbd2"), 1.3, 0.55],
+	[17.0, Vector3(-0.96, 0.13, 0.24), Color("#ffb56b"), Color("#a9bbd2"), 1.3, 0.70],
 	[17.7, Vector3(-0.98, 0.03, 0.18), Color("#ff8a4a"), Color("#5a6a86"), 0.25, 0.22],
 	[18.05, Vector3(-0.98, 0.01, 0.18), Color("#b58a80"), Color("#4c5c80"), 0.08, 0.17],
 	[18.9, Vector3(0.4, 0.6, 0.7), Color("#8fa6c4"), Color("#34456a"), 0.10, 0.115],

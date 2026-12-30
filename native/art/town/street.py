@@ -23,7 +23,7 @@ def pole_mesh():
         for z in (-w + .1, -w * .45, w * .45, w - .1): M.mat('steel', decay=.5); M.cyl(.010, y + .06, y + .14, 6, .145, z); M.mat('plain', '#5C7F77' if y > 8.5 else '#8C8F86'); M.lathe([(.032, y + .12), (.045, y + .15), (.03, y + .18), (.04, y + .21), (.022, y + .25), (.0001, y + .255)], 9, x=.145, z=z)
     M.mat('steel', decay=.8); [M.tube([(s * .13, y, 0), (s * .27, y, 0), (s * .27, y + .03, 0)], .008, 5) for k, y in enumerate(np.arange(2.6, 7.6, .42)) for s in ((1,) if k % 2 else (-1,))]; M.mat('zinc', decay=.4); M.box(-.05, 1.55, .13, .05, 1.8, .15, .003); M.mat('steel', (.6, .6, .6), decay=.5); M.lathe([(.15, 6.4), (.155, 6.42), (.155, 6.5), (.15, 6.52)], 12)
     return M
-POLES = [('h', [(x, 12.35) for x in (-214, -176, -137, -97, -53.2, -16.5, 37.4, 77.5, 117.5, 143, 163)], 0), ('m', [(-67.6, z) for z in (2, -13.8, -45.8, -62, -88.6)], 90), ('c', [(x, -99.3) for x in (-103, -83.6, -41, -1.2, 33.4, 56.6, 85.6, 107.6, 129.2, 163)], 0), ('r', [(x, -205.4) for x in (-146, -108, -68, -28, 12, 52, 92, 130, 164)], 0)]
+POLES = [('h', [(x, 12.35) for x in (-214, -176, -137, -97, -53.2, -16.5, 37.4, 77.5, 117.5, 143, 163)], 0), ('m', [(-67.6, z) for z in (2, -13.8, -45.8, -62, -88.6)], 90), ('c', [(x, -99.13) for x in (-103, -83.6, -41, -1.2, 33.4, 56.6, 85.6, 107.6, 129.2, 163)], 0), ('r', [(x, -205.4) for x in (-146, -108, -68, -28, 12, 52, 92, 130, 164)], 0)]
 # poles that carry a lamp: every one on Harbor Road, two of three in the residential street, by the lot gates on Railside
 LIT = dict(h=(-214, -176, -137, -97, -53.2, -16.5, 37.4, 77.5, 117.5, 143), m=(-13.8, -45.8, -88.6), c=(-83.6, -41, -1.2, 33.4, 85.6, 107.6, 163), r=(-108, -68, -28, 52, 92, 130, 164))
 WIRES_AT = [(8.85 + .25, -1.15), (8.85 + .25, .56), (8.85 + .25, 1.15), (8.05 + .25, -.43), (8.05 + .25, .85), (6.45, 0.0)]
@@ -99,7 +99,7 @@ def surface_things(out):
                 qq = q + (6 if sg > 0 else 0); p = R_.at(np.array([qq]), np.array([sg * (R_.half(np.array([qq]))[0] - .22)]))[0]; near = min(d for d in (np.abs(ROADS[o].project(p[None])[1][0]) - ROADS[o].width / 2 for o in ORDER if o != rid))
                 if near > 5: on(dr, p[0], p[1], 90 if rid == 'market_street' else 0, -.003)
             q += step
-    [hy.append([x, H_(x, z), z, a, 1]) for x, z, a in ((-19.6, 12.4, 0), (52.5, 12.4, 0), (140, 12.4, 0), (-109, 12.4, 0), (-56.6, -31.3, -90), (-67.6, -76, 90), (10.2, -90.6, 180), (99.6, -90.5, 180), (-42, -90.6, 180), (30, -195.0, 180))]
+    [hy.append([x, H_(x, z), z, a, 1]) for x, z, a in ((-19.6, 12.4, 0), (52.5, 12.4, 0), (140, 12.4, 0), (-109, 12.4, 0), (-56.6, -31.3, -90), (-67.6, -76, 90), (10.2, -90.82, 180), (99.6, -90.84, 180), (-42, -90.82, 180), (30, -195.30, 180))]
     [mt.append([-67.45, H_(-67.45, z), z, 90, 1]) for z in np.arange(-22, -86, -6.1) if abs(z + 45.8) > 1.2 and abs(z + 62) > 1.2]
     for nm, m, l in (('manhole', manhole(), mh), ('drain', drain(), dr), ('hydrant', hydrant(), hy), ('meter', meter(), mt)): out.append((nm, m, 'town_solid', dict(bake='bits', inst=[[round(float(v), 3) for v in q] for q in l], cell=40, vis_end=75, shadow=0)))
     K = Kit(1); [K.col.append([q[0], q[1] + .37, q[2], .26, .74, .26, 0, 'metal']) for q in hy]; [K.col.append([q[0], q[1] + .7, q[2], .1, 1.4, .1, 0, 'metal']) for q in mt]; return K
