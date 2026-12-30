@@ -5,7 +5,7 @@ N = 2048
 # name: (x, y, w, h) in pixels, meters wide
 R = {'runs': (0, 0, 1024, 512, 4.0), 'runs_b': (1024, 0, 1024, 512, 4.0), 'rust_a': (0, 512, 256, 512, .5), 'rust_b': (256, 512, 256, 512, .5), 'rust_c': (512, 512, 256, 512, .5), 'damp': (768, 512, 768, 512, 3.0), 'moss': (1536, 512, 512, 256, 2.0), 'grime': (1536, 768, 512, 256, 2.0),
      'oil_a': (0, 1024, 384, 384, 1.2), 'oil_b': (384, 1024, 384, 384, 1.2), 'oil_c': (768, 1024, 384, 384, .8), 'crack_a': (1152, 1024, 448, 448, 2.4), 'crack_b': (1600, 1024, 448, 448, 2.4), 'tires': (0, 1408, 384, 640, 1.8), 'ghost': (384, 1408, 384, 256, 1.6), 'soot': (384, 1664, 384, 384, 1.2), 'tags': (768, 1408, 384, 256, 1.6), 'torn': (768, 1664, 384, 384, .9), 'mud': (1152, 1472, 448, 576, 2.4), 'leaves': (1600, 1472, 448, 576, 2.0)}
-def rect(n): x, y, w, h, m = R[n]; e = 2; return (x + e) / N, 1 - (y + h - e) / N, (x + w - e) / N, 1 - (y + e) / N, w / h, m
+def rect(n): x, y, w, h, m = R[n]; e = 2; return (x + e) / N, (y + h - e) / N, (x + w - e) / N, (y + e) / N, w / h, m
 def paint(preview=None):
     import numpy as np
     from PIL import Image, ImageDraw, ImageFilter

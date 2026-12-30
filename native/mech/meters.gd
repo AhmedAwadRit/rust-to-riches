@@ -248,6 +248,7 @@ func _look(dt: float) -> void:
 func _process(dt: float) -> void:
 	if job == null or not is_instance_valid(car):
 		return
+	dt = minf(dt, 0.05) # a hitch is not a jump
 	var step := job.next() if job.ready else {}
 	if auto:
 		_ghost.clear()

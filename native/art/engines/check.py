@@ -10,8 +10,8 @@ from mathutils import Vector
 
 LIMIT = .8          # mm: less is a fit, a thread or a facet of a round hole
 SKIN = .30          # mm taken off the moving part, so surfaces that only touch do not count
-# What is meant to touch: hoses on their nipples, teeth in their belt, shafts in their bores, and round things that both have flat facets.
-FIT = {('air_box', 'carburetor'), ('fuel_pump', 'carburetor'), ('vacuum_hose', 'distributor'), ('vacuum_hose', 'intake_manifold'), ('oil_cap', 'valve_cover'), ('belt_tensioner', 'timing_belt'),
+# What is meant to touch: hoses on their nipples, teeth in their belt, shafts and bearings in their bores, plugs in their threads, and round things that both have flat facets.
+FIT = {('crank_pulley', 'crankshaft'), ('synchro_set', 'gearbox'), ('camshaft', 'cylinder_head'), ('drain_plug', 'oil_pan'), ('air_box', 'carburetor'), ('fuel_pump', 'carburetor'), ('vacuum_hose', 'distributor'), ('vacuum_hose', 'intake_manifold'), ('oil_cap', 'valve_cover'), ('belt_tensioner', 'timing_belt'),
        ('timing_belt', 'cam_pulley'), ('timing_belt', 'crank_sprocket'), ('fan_belt', 'water_pump'), ('fan_belt', 'crank_pulley'), ('fan_belt', 'alternator'), ('dipstick', 'block'),
        ('crankshaft', 'block'), ('distributor', 'valve_cover_gasket'), ('distributor', 'cylinder_head')} | {('ignition_leads', f'spark_plug_{i}') for i in range(1, 5)} \
     | {(f'{a}_{i}', b) for i in range(1, 5) for a, b in (('spark_plug', 'cylinder_head'), ('piston', 'block'))} \
@@ -69,10 +69,11 @@ for i, bs in bolt.items():
 def deep(o, x):
     """How far a point lies below the nearest surface."""
     loc, n, i, d = o.find_nearest(Vector(x), 12)
-    if loc is None:
+    if loc is None or d < 1e-6:
         return 0.0
-    w = Vector(x) - loc
-    return d if w.dot(n) < -.5 * d else 0.0
+    # at an edge or a corner every face that meets there has a say, or a sharp edge looks like the inside
+    n = sum({tuple(round(c, 2) for c in m): m for _, m, _, e in o.find_nearest_range(Vector(x), d + 1e-3)}.values(), Vector())
+    return d if n.length > 1e-6 and (Vector(x) - loc).dot(n.normalized()) < -.4 * d else 0.0
 
 
 bad, fits = 0, {}

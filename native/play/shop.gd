@@ -15,6 +15,8 @@ var cars := {}                 ## id: Car
 var repair := Repair.new()
 var bodywork := Bodywork.new()
 var lifting := Lifting.new()
+var photos := Photos.new()
+var rico := RicoLot.new()
 var people := Customers.new()
 var _letters := false
 var _spray := ""
@@ -23,6 +25,14 @@ func open() -> void:
 	add_child(repair)
 	add_child(bodywork)
 	add_child(lifting)
+	rico.main = main
+	add_child(rico)
+	photos.main = main
+	add_child(photos)
+	photos.taken.connect(func(id: String) -> void:
+		var s: Node = main.stack.find_screen("computer")
+		if s:
+			s.call("photo_came", id))
 	lifting.hud.connect(main.hud_call)
 	lifting.garage = main.garage
 	people.main = main
@@ -154,8 +164,10 @@ func place_cars() -> void:
 			else:
 				n.set_meta("ground", home)
 		n.reset_physics_interpolation()
+		n.drip(float(g.day - int(n.extra.get_or_add("since", g.day))))
 	for id: String in cars.keys():
 		if not have.has(id):
+			cars[id].remember() # Rico may have it, and then your work on it is there to see
 			cars[id].queue_free()
 			cars.erase(id)
 	# Forget the bolts and the paint of cars that are gone for good. One that Rico bought may come back.
@@ -165,6 +177,7 @@ func place_cars() -> void:
 		if not have.has(id):
 			Game.extra.cars.erase(id)
 	people.arrive()
+	rico.refresh()
 
 func _bring(c: Dictionary) -> Car:
 	var n := Car.make(c, Game.extra_of(c))
@@ -329,13 +342,21 @@ func _kid() -> void:
 
 # ---------- things in the garage ----------
 
+func _computer(tab := "ads") -> void:
+	var d := Facts.computer(tab)
+	d.photos = photos.shots
+	_show("computer", d)
+	var ads: Array = Game.g.listings + (Game.g.rival.lot if d.ads.any(func(a: Dictionary) -> bool: return a.rico) else [])
+	photos.keep_only(ads)
+	photos.want(ads)
+
 func _used(n: Node, _player: Node) -> void:
 	if busy or talking():
 		return
 	var kind: String = n.get_meta("kind", "")
 	match kind:
 		"computer":
-			_show("computer", Facts.computer())
+			_computer()
 		"phone":
 			if Game.g.orders:
 				_show("orders", Facts.orders())
@@ -401,6 +422,7 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 			main.stack.close_top()
 			work_on(cars[p[0]], p[1])
 		["computer", "visit"]:
+			photos.stop()
 			main.stack.close_top()
 			go.emit("visit", {"id": d.id})
 		["computer", "auction"]:
@@ -409,7 +431,7 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 		["computer", "refund"], ["computer", "refuse"]:
 			_answer(d.id, id == "refund")
 			if main.stack.find_screen("computer"):
-				main.stack.refresh("computer", Facts.computer("mail" if g.mail else "ads"))
+				_computer("mail" if g.mail else "ads")
 		["computer", "orders"]:
 			main.stack.show_screen("orders", Facts.orders())
 		["computer", "parts"]:

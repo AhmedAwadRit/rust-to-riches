@@ -1,19 +1,28 @@
 shader_type spatial;
-render_mode cull_disabled;
-// Beards and cropped hair: several thin layers over the skin. UV2: x how far out this layer is, y how thick the hair grows here.
+render_mode cull_disabled, alpha_to_coverage;
+// Beards and cropped hair: several thin layers over the skin. UV2.x: how far out this layer is. region: how thick the hair grows here.
 uniform sampler2D map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D region : filter_linear_mipmap;
 uniform vec3 color : source_color = vec3(0.12, 0.08, 0.05);
 uniform float grey : hint_range(0.0, 1.0) = 0.0;
-uniform vec2 scale = vec2(11.0, 12.0);
+uniform vec2 scale = vec2(8.0, 9.0);
 
 void fragment() {
 	vec4 t = texture(map, UV * scale);
-	vec3 c = mix(color, vec3(0.62, 0.60, 0.57), step(1.0 - grey, t.b));
-	ALBEDO = c * (0.35 + 0.75 * UV2.x) * (0.7 + 0.8 * t.r);
-	float grow = smoothstep(0.0, 0.55, UV2.y);
-	ALPHA = step(0.12 + UV2.x * 0.62 + (1.0 - grow) * 0.75, t.a);
+	float grown = texture(region, UV).r;
+	// Far away single hairs are smaller than a pixel: the layers close to the skin then simply cover it.
+	float lod = clamp((textureQueryLod(map, UV * scale).y - 1.6) / 3.0, 0.0, 1.0);
+	vec3 col = mix(color, vec3(0.60, 0.585, 0.56), grey * smoothstep(0.25, 0.75, mix(t.b, 0.5, lod)));
+	ALBEDO = col * (0.45 + 0.60 * UV2.x) * (0.62 + 0.76 * mix(t.r, 0.5, lod * 0.7));
+	float need = 0.06 + UV2.x * 0.62 + (1.0 - smoothstep(0.0, 0.75, grown)) * 0.95;
+	// Seen edge-on the outer layers would draw thin rings around the head.
+	need += pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0) * 0.55 * UV2.x;
+	ALPHA = smoothstep(need - 0.12, need + 0.12, mix(t.a, 0.42, lod * 0.6));
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
-	ROUGHNESS = 0.62;
-	SPECULAR = 0.25;
-	AO = 0.45 + 0.55 * UV2.x;
+	ALPHA_ANTIALIASING_EDGE = 0.25;
+	ALPHA_TEXTURE_COORDINATE = UV * scale * 256.0;
+	ROUGHNESS = 0.82;
+	SPECULAR = 0.14;
+	AO = 0.55 + 0.45 * UV2.x;
+	AO_LIGHT_AFFECT = 0.3;
 }

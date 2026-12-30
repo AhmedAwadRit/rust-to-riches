@@ -120,7 +120,7 @@ def impact_wrench():
     for i in range(9):                                  # rubber back of the grip
         c = V(128, 0, -8) + d * (24 + i * 10.4)
         gb.append(sweep([c + q * 14 + Y * 17.4, c + q * 21.5 + Y * 12, c + q * 24.4 + Y * 4, c + q * 24.4 - Y * 4, c + q * 21.5 - Y * 12, c + q * 14 - Y * 17.4], 1, section=rect(-1.4, -4.4, 1.4, 4.4, 1.2, 2), mat=RB, up=q))
-    tr = Sdf().add(placed(ext(round_poly([(-7, 0), (6, 0), (4, 26), (-9, 23)], 3, 3), 'z', -6.4, 6.4, r=2.4), V(104, 0, -36), unit((1, 0, .1)), z=-Y), k=0)
+    tr = Sdf().add(placed(ext(round_poly([(9, -5), (-7, -5), (-6, 9), (-9.6, 24), (-5, 28), (9, 26)], [1, 2, 8, 3, 3, 1], 4), 'z', -6.4, 6.4, r=2.4), V(110, 0, -34), q, z=Y), k=0)
     trig = solid(tr, BK, 1.2, 380)
     base = V(128, 0, -8) + d * 131
     inlet = join(lathe([(15, 0), (17.6, 1), (17.6, 6), (16, 7.6), (12, 8), (11, 9), (11, 15), (9.4, 16), (9.4, 20), (0, 20)], base, d, 24, 'steel_black'),
@@ -244,8 +244,12 @@ TILT = unit((.616, 0, -.788))                          # spray tools: the can ha
 
 
 def on_can(p, c, r):
-    """Flat lettering onto a can: reads along the can, on the side toward the camera."""
-    x, y = -TILT, np.cross(Y, -TILT) * -1
+    """Lettering bent onto a can of radius r: reads along the can, on the side toward the camera."""
+    x = -TILT
+    a = p.v[:, 1] / r
+    p.v = np.stack([p.v[:, 0], (r + p.v[:, 2]) * np.sin(a), (r + p.v[:, 2]) * np.cos(a) - r], 1)
+    p.n = None
+    p = shade(p, 30)
     return p.turn(x, np.cross(-Y, x), -Y, c - Y * r)
 
 
@@ -264,8 +268,8 @@ def penetrating_oil():
     e = c + TILT * -22.5 + unit(V(-1, 0, -.35)) * 6
     st = sweep([(0, 0, 0), e * .5 + (0, 0, 1.2), e + V(3, 0, .9)], 1.15, 8, 'plastic_red', hollow=.4)
     ins = lathe([(0, -1), (2.6, -1), (2.6, 2), (1.2, 2.4)], e, unit(-e), 12, 'plastic_red')
-    t = [on_can(text('LETS GO', 13, .7, 'ceramic').move((0, -5, 0)), c + TILT * 22, 24.1), on_can(text('penetrating oil', 5.6, .5, 'ceramic').move((0, -14, 0)), c + TILT * 22 - V(0, 0, 0), 23.6),
-         on_can(text('10 min', 11, .6, OR).move((0, -4, 0)), c + TILT * 64, 24.1)]
+    t = [on_can(text('LETS GO', 11, .4, OR).move((0, 1, 0)), c + TILT * 64, 24.3), on_can(text('penetrating oil', 5.2, .4, BK).move((0, -9, 0)), c + TILT * 64, 24.3),
+         on_can(text('10 min', 8, .4, 'ceramic').move((0, -3, 0)), c + TILT * 105, 24.3)]
     store.save('tool_penetrating_oil', join(can, *seam, q, st, ins, *t), (0, 0, 0))
 
 

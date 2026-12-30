@@ -111,6 +111,7 @@ func _done_up(part: String) -> void:
 
 func test_up_on_four_stands_and_down_again() -> void:
 	await _set_up()
+	var top := car.to_local(car.engine.seat_of("strut_fl_1").origin)
 	var y := car.global_position.y
 	ok(not car.asm.can_remove("wheel_fl").ok, "not with its weight on it: %s" % car.asm.can_remove("wheel_fl").why)
 	ok(await lifting.up(car, cam), "up it goes")
@@ -119,6 +120,8 @@ func test_up_on_four_stands_and_down_again() -> void:
 	var knuckle := car.find("knuckle_fl")
 	ok(knuckle.position.y < car.spots.wheel_fl.y - 0.07, "the wheels hang down: %.3f" % (car.spots.wheel_fl.y - knuckle.position.y))
 	ok(car.asm.reach("exhaust_front").ok, "you may go under")
+	var nut := car.to_local(car.engine.seat_of("strut_fl_1").origin)
+	ok(absf(nut.y - top.y) < 0.012, "the strut's top nut stays in the body: %.3f, was %.3f" % [nut.y, top.y])
 	var again := Car.make(car.car, JSON.parse_string(JSON.stringify(car.remember())))
 	tree().root.add_child(again)
 	again.add_engine()
@@ -328,3 +331,52 @@ func _reach(fid: String) -> Dictionary:
 func _clear(from: Vector3, to: Vector3, own: String) -> bool:
 	var hit := car.engine._ray(from, to)
 	return hit.is_empty() or hit.position.distance_to(to) < 0.006 or (own != "" and hit.collider.get_meta("part", "") == own)
+
+func test_brush_and_scraper_on_the_real_engine() -> void:
+	await _set_up()
+	car.set_open("hood", true, true)
+	var a := car.asm
+	for id: String in ["valve_cover", "valve_cover_gasket", "oil_cap"]:
+		a.ps(id).dirt = 0.9
+	await tree().physics_frame
+	await tree().physics_frame
+	work.enter(car.engine, box, cam, "valve_cover")
+	work.set_process(false)
+	work.orbit(PI + 0.25, 0.85, 0.75)
+	for i in 60:
+		work.tick(0.05)
+	work.choose_tool("parts_brush")
+	_rub_over("part", "valve_cover", car.engine.part_center("valve_cover"))
+	eq(a.ps("valve_cover").dirt, 0.0, "the cover is clean")
+	for q in a.path_to("valve_cover_gasket"):
+		for f in a.bolts_in(q):
+			MechDataCheck.undo(a, box, f)
+		a.remove(q)
+	car.engine.refresh()
+	await tree().physics_frame
+	await tree().physics_frame
+	work.choose_tool("ratchet")
+	_rub_over("face", "valve_cover_gasket", car.engine.face_bounds("valve_cover_gasket").get_center())
+	eq(a.ps("valve_cover_gasket").face, 0.0, "the old gasket is off")
+	work.leave()
+	_tear_down()
+
+## Rubs in circles that slowly walk over the thing, as a hand would, for a minute at most.
+func _rub_over(kind: String, id: String, at: Vector3) -> void:
+	var mid := work.camera.unproject_position(at)
+	work.cursor = mid
+	work.aim(kind, id)
+	work.press()
+	eq(work.doing, WorkMode.Doing.CLEANING, "rubbing the %s" % id)
+	var t := 0.0
+	var met := {}
+	while t < 60.0 and work.doing == WorkMode.Doing.CLEANING and not work._halt:
+		t += 1.0 / 60.0
+		var to := mid + Vector2(sin(t * 0.7) * 190.0 + sin(t * 11.0) * 60.0, cos(t * 0.45) * 60.0 + cos(t * 11.0) * 40.0)
+		work.drag(to - work.cursor, to)
+		work.tick(1.0 / 60.0)
+		var h := car.engine.touch(work.camera, to)
+		met["%s %s" % [h.kind, h.id]] = met.get("%s %s" % [h.kind, h.id], 0) + 1
+	print("       %s %s: %.0f s of rubbing, over %s" % [kind, id, t, met])
+	work.release()
+	work.tick(0.05)

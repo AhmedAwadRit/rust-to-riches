@@ -76,7 +76,7 @@ def valve_gear():
         s = coil(9.8, 1.5, top - 3.2 - 236.8, 5.4, 10, 4, 'spring_steel').move((x, 0, 236.8))
         ret = lathe([(3.6, top + 2.2), (3.6, top - 5), (5.6, top - 5), (8, top - 3.2), (11.5, top - 3.2), (11.5, top - .8), (10.6, top), (6.6, top + .4), (6.4, top + 2.2)][::1], (x, 0, 0), Z, 14, 'spring_steel', closed=True,
                     mats=['steel_bare'] * 1 + [None] * 6 + ['steel_bare'] * 2)
-        cup = lathe([(13.6, 236.05), (13.6, 236.8), (8.2, 236.8), (8.2, 236.05)], (x, 0, 0), Z, 12, 'steel_zinc')
+        cup = lathe([(12.7, 236.05), (12.7, 236.8), (8.2, 236.8), (8.2, 236.05)], (x, 0, 0), Z, 12, 'steel_zinc')
         store.save(f'valve_spring_{i + 1}', join(s, ret, cup), (x, 0, 236))
     q = []
     for i, x in enumerate(L.VX):

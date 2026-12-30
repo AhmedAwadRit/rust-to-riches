@@ -265,6 +265,7 @@ for (const x of root.listExtensionsRequired().map((e) => e.extensionName)) {
   else warn.push(`needs the extension ${x}: check that Godot reads it`);
 }
 if (kind === 'car' && hi[0] - lo[0] > hi[2] - lo[2]) warn.push('the car is longer from side to side than from front to back: its front has to face -Z (+Y in Blender)');
+for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) if (!primTris(p)) bad.push(`mesh "${mesh.getName()}" has an empty piece: Godot refuses the whole file`);
 if (report.issues.numErrors) bad.push(`${report.issues.numErrors} validator errors`);
 if (budget && drawn > budget.tris) bad.push(`${n(drawn)} triangles, the budget for ${kind} is ${n(budget.tris)}`);
 

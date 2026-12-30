@@ -88,7 +88,7 @@ def layout():
     assert y + row < H, ('sheet full', y + row); return out
 AT = layout()
 def rect(n):
-    x, y, w, h = AT[n]; return x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H, L[n][0] / L[n][1]
+    x, y, w, h = AT[n]; return x / W, (y + h) / H, (x + w) / W, y / H, L[n][0] / L[n][1]
 
 def paint(preview=None):
     import numpy as np

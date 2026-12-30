@@ -1,6 +1,7 @@
 extends Screen
 ## The office computer, about 1994: eighty columns of letters on a paper-white tube, and a phone line.
 ## data: tab (ads, mail, orders, parts), day, clock ("9:30 am"), news, hours_left
+##   photos {ad id: Texture2D}, filled while you look; call photo_came(id) when one is there
 ##   ads [{id, title, miles, ask, seller, text, days (until the ad is gone), rico, hours (what going there costs), why (you cannot go)}]
 ##   auction {text, hours (0: you have been in already), why (you cannot go)}, only on the day of an auction
 ##   mail [{id, from, subject, text, kind (refund, info), refund}], orders (how many wait), orders_new, cash
@@ -204,13 +205,45 @@ func _clear() -> void:
 		_pane.remove_child(k)
 		k.queue_free()
 
+## A picture has come through the phone line.
+func photo_came(id: String) -> void:
+	if tab == "ads" and _pick.get("id", "") == id and _pane:
+		_photo(_pane.find_child("Photo", true, false), id, true)
+
+func _photo(at: TextureRect, id: String, slowly := false) -> void:
+	var t: Texture2D = data.get("photos", {}).get(id)
+	if at == null or t == null:
+		return
+	at.texture = t
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://ui/tube_photo.gdshader")
+	at.material = m
+	if slowly and not Look.still():
+		m.set_shader_parameter("came", 0.0)
+		create_tween().tween_property(m, "shader_parameter/came", 1.0, 0.7)
+
 func _show_ad(a: Dictionary) -> void:
 	_clear()
-	_pane.add_child(_line("%s, %s miles. %s." % [a.title, Look.number(a.miles), Look.money(a.ask)]))
-	_pane.add_child(_line(a.get("text", ""), FG, true))
-	_pane.add_child(_line("%s. %s" % [a.seller, "Across the road." if a.get("rico", false) else "In the paper for %s." % Look.count(int(a.get("days", 1)), "more day")], LOW))
-	_pane.add_child(_line(""))
-	_pane.add_child(_line(a.why if a.get("why", "") else "%s  Go and see it. It takes %s." % ["A" if Look.on_pad() else "Enter", Look.hours(a.get("hours", 2))]))
+	_pick = a
+	var text := Kit.col([], 0)
+	text.size_flags_horizontal = SIZE_EXPAND_FILL
+	if data.has("photos"):
+		var h := _fs * 1.32 * 7.6
+		var p := TextureRect.new()
+		p.name = "Photo"
+		p.custom_minimum_size = Vector2(h * 1.5, h)
+		p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		p.stretch_mode = TextureRect.STRETCH_SCALE
+		p.size_flags_vertical = SIZE_SHRINK_BEGIN
+		_photo(p, a.id)
+		_pane.add_child(Kit.row([p, text], _fs))
+	else:
+		_pane.add_child(text)
+	text.add_child(_line("%s, %s miles. %s." % [a.title, Look.number(a.miles), Look.money(a.ask)], FG, true))
+	text.add_child(_line(a.get("text", ""), FG, true))
+	text.add_child(_line("%s. %s" % [a.seller, "Across the road." if a.get("rico", false) else "In the paper for %s." % Look.count(int(a.get("days", 1)), "more day")], LOW, true))
+	text.add_child(_line(""))
+	text.add_child(_line(a.why if a.get("why", "") else "%s  Go and see it. It takes %s." % ["A" if Look.on_pad() else "Enter", Look.hours(a.get("hours", 2))]))
 
 func _mail(list: Control) -> void:
 	var mail: Array = data.get("mail", [])

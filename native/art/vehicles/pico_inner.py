@@ -17,7 +17,16 @@ def jamb():
     R = []
     for e, d in pr: q = L + out * e; R.append(np.column_stack([smooth_side(L[:, 0], L[:, 1]) - d, q]))
     c = np.array([.66, .05, .75]); sheet(m, rows(*R), ('to', c), 0, PB, 34, cv=True)
-    q = L + out * -.0172; P = np.column_stack([smooth_side(L[:, 0], L[:, 1]) - .070, q]); s = MB(); sweep(s, P, circle2((-.0065, 0), .0068, 8), V(1, 0, 0), True, mat='rubber'); return m, s
+    q = L + out * -.0172; P = np.column_stack([smooth_side(L[:, 0], L[:, 1]) - .070, q]); s = MB(); sweep(s, P, circle2((-.0065, 0), .0068, 8), V(1, 0, 0), True, mat='rubber')
+    # tread strip on the sill, plugs in the posts (all rubber, so they come free with the seal)
+    y_ = np.linspace(-.350, .500, 8); z_ = np.array([jamb_at(q_, .262, .0305)[2, 3] for q_ in y_]); x_ = np.array([jamb_at(q_, .262, .0435)[0, 3] for q_ in y_]); w = .0118
+    sweep(s, np.stack([x_, y_, z_ + .0002], 1), [(-w, 0), (w, 0), (w, .0014), (w - .004, .0014), (w - .0052, .0026), (w - .0072, .0026), (w - .0084, .0014), (.0025, .0014), (.0013, .0026), (-.0013, .0026), (-.0025, .0014), (-w + .0084, .0014), (-w + .0072, .0026), (-w + .0052, .0026), (-w + .004, .0014), (-w, .0014)], V(0, 0, 1), ang=30)
+    for y0, z0 in ((.70, .450), (.70, .610), (-.60, .420), (-.60, .520)): lathe(s, PLUG, 12, jamb_at(y0, z0, .0435), 'rubber', ang=30)
+    return m, s
+PLUG = [(.0098, 0), (.0094, .0014), (.0070, .0020), (.0060, .0008), (0, .0008)]
+def jamb_at(y, z, d):
+    """Frame on the tread of the door opening nearest to (y, z), d inward from the skin: z out of the metal, x along the car's x."""
+    L = DGAP(); n = normals2(L); i = int(np.argmin(((L - [y, z]) ** 2).sum(1))); q = L[i] - n[i] * lerp(.0125, .0130, (d - .0285) / .0295); return xf((float(smooth_side(L[i, 0], L[i, 1])) - d, q[0], q[1]), (0, n[i, 0], n[i, 1]), (1, 0, 0))
 def door_depth(z): return lerp(.080, .036, sstep((z - .868) / .050))
 class DoorIn(Func):
     """Inner face of the door, (y, z), d further in."""
@@ -50,7 +59,10 @@ def latch():
         dx = float(smooth_side(YD, zc)) - float(smooth_side(YD, .55)); lathe(b, [(.0048, -.022), (.0068, -.022), (.0068, -.001), (.0048, -.001)], 12, xf((hx - .024 + dx, hy + .001, zc)), PB, ang=20); lathe(d, [(0, .0305), (.0045, .0300), (.0050, .028), (.0068, .0275), (.0068, .0005), (.0048, .0005)][::-1], 12, xf((hx - .024 + dx, hy + .001, zc)), PB, ang=20)
         rbox(b, (hx - .036 + dx, YD + .0135, zc - .011), (.034, .0035, .034), .001, 1, None, PB); rbox(d, (hx - .040 + dx, YD - .0205, zc + .013), (.046, .0035, .034), .001, 1, None, PB); rbox(d, (hx - .021 + dx, YD - .008, zc + .013), (.0035, .026, .030), .001, 1, None, PB)
         for u in (-.012, .012): hexhead(b, xf((hx - .044 + dx, YD + .0115, zc - .011 + u * .8), (0, -1, 0)), .010, .005, PB, False); hexhead(d, xf((hx - .050 + dx, YD - .0225, zc + .013 + u * .8), (0, -1, 0)), .010, .005, PB, False)
-    rbox(d, (hx - .044, YD - .010, .535), (.012, .060, .003), .001, 1, None, 'steel_black'); return d, b
+    rbox(d, (hx - .044, YD - .010, .535), (.012, .060, .003), .001, 1, None, 'steel_black')
+    # rubber stops on the end of the door, switch of the inside lamp in the post
+    for zc in (.470, .775): rbox(d, (float(smooth_side(YE, zc)) - .042, YE + .0205 - .0035, zc), (.014, .008, .026), .0025, 1, None, 'steel_black')
+    J = jamb_at(-.60, .820, .0435); lathe(b, [(.0085, 0), (.0085, .0022), (.0050, .0030), (.0050, .0115), (.0040, .0128), (0, .0128)], 12, J, 'steel_bare'); return d, b
 def hood_inner():
     """Pressed frame under the hood, with cut-outs, latch pin and stay clip."""
     m = MB(); o = ccw(hood_outline()); c = Rev(HOOD, .015); O = offset2(o, .017); O = resample(np.vstack([O, O[:1]]), .045)[:-1]
@@ -59,7 +71,17 @@ def hood_inner():
     panel(m, c, O, [(h, edge(gap=0, r=.005, fold=.0085)) for h in hs], cell=.05, e=edge(gap=0, r=.005, fold=.007), mat=PB)
     M = on(HOOD, (0, 1.672), -.016, V(1, 0, 0)); M = xf(M[:3, 3], (0, 0, -1), (1, 0, 0)); rbox(m, (0, 0, .001), (.060, .040, .003), .001, 1, M, 'steel_zinc'); lathe(m, [(.0055, .002), (.0055, .030), (.0080, .032), (.0080, .036), (.0050, .042), (0, .043)], 12, M, 'steel_zinc'); m.join(coil_(M, .0095, .003, .029, 4))
     for s in (-1, 1): N = on(HOOD, (s * .30, .875), -.017, V(1, 0, 0)); rbox(m, (0, 0, -.004), (.046, .030, .005), .001, 1, N, PB)
+    # mastic between frame and skin, plugs in the frame, the service sticker
+    down = lambda x, y, d: (lambda K: xf(K[:3, 3], -K[:3, 2], K[:3, 0]))(on(HOOD, (x, y), -d))
+    for h in hs:
+        p = offset2(ccw(A(h)), .0045); k = np.cumsum(np.r_[0, np.linalg.norm(np.diff(np.vstack([p, p[:1]]), axis=0), axis=1)]); k = k[:-1] / k[-1]
+        for t in (.10, .36, .62, .88): x, y = p[int(np.argmin(np.abs(k - t)))]; lathe(m, [(.0095, 0), (.0072, .0042), (0, .0058)], 7, down(x, y, .0012), 'rubber', ang=60)
+    for x, y in ((0, 1.02), (0, 1.17), (-.345, 1.06), (.345, 1.06), (-.52, 1.50), (.52, 1.50)): lathe(m, PLUG, 10, down(x, y, .0151), 'rubber', ang=30)
+    q = MB(); K = down(.24, 1.662, .0152); plate(q, rpoly([(-.056, -.0175, .003), (.056, -.0175, .003), (.056, .0175, .003), (-.056, .0175, .003)], .2), .0003, (), xf(K[:3, 3], K[:3, 2], (-1, 0, 0)), .0001, 'label_notes', False); note_uv(q, .112, .035, 0); m.join(q)
     return m
+def note_uv(m, w, h, k):
+    """Puts one of the two notes of label_notes on a plate of size w x h: 0 the upper half (service), 1 the lower half (tires)."""
+    for q in m.p: q['UV'] = q['UV'] / V(w, h * 2) + [.5, .75 if k == 0 else .25]
 def coil_(M, r, z0, z1, n):
     m = MB(); a = np.linspace(0, n * 2 * np.pi, n * 10 + 1); return tube(m, app(M, np.stack([r * np.cos(a), r * np.sin(a), np.linspace(z0, z1, len(a))], 1)), .0011, 5, 'steel_bare')
 def hatch_inner():
@@ -80,7 +102,7 @@ def bay_side():
     out = np.vstack([[(yb, .36)], [(q, .36) for q in np.linspace(yb, yf, 18)[1:-1]], [(yf, .36)], np.stack([up, ztop(up) - ro], 1), [(TWR[1] + r, .60)], rpoly([(TWR[1] + r, .56), (TWR[1] + r, .47, .05), (TWR[1] - r, .47, .05), (TWR[1] - r, .56)], .03, closed=False), [(TWR[1] - r, .60)], np.stack([dn, ztop(dn) - ro], 1)])
     beads = lambda ab: .006 * sum((1 - sstep((np.abs(ab[:, 0] - c) - .010) / .010)) * sstep((ab[:, 1] - .475) / .03) * sstep((.665 - ab[:, 1]) / .03) for c in (.885, .985, 1.345, 1.445, 1.555))
     W.fn = lambda ab: np.stack([WALL - beads(ab), ab[:, 0], ab[:, 1]], 1); us = np.sort(np.r_[[c + d for c in (.885, .985, 1.345, 1.445, 1.555) for d in (-.021, -.010, .010, .021)], 1.05, 1.28, 1.40, 1.50, 1.61]); vs = np.r_[.385, .43, .475, .505, .55, .61, .636, .665, .685]
-    panel(m, W, out, us=us, vs=vs, e=BUTT, mat=PB); q = MB(); panel(q, Rev(W, .0015), out, us=us[::4], vs=vs[::2], e=BUTT, mat=PU); m.join(q)
+    panel(m, W, out, us=us, vs=vs, e=BUTT, mat=PB); q = MB(); flat = Func(lambda ab: np.stack([0 * ab[:, 0] + WALL, ab[:, 0], ab[:, 1]], 1), W.sign); panel(q, Rev(flat, .0015), out, us=us[::4], vs=vs[::2], e=BUTT, mat=PU); m.join(q)
     # tower
     n = 32; a = np.arange(n) / n * 2 * np.pi; c, s = np.cos(a), np.sin(a); zt = .7655; R = []
     def ring(rr, z): return np.stack([TWR[0] + rr * c, TWR[1] + rr * s, np.full(n, z) if np.ndim(z) == 0 else z], 1)

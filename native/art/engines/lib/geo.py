@@ -305,8 +305,8 @@ def polys(v, faces, mat):
 
 # Turned and bent parts are never collapsed: that would leave them with uneven corners. They are made with fewer, even steps instead.
 # Share of the full number of steps, by the name of the function that builds the part.
-STEPS = dict(distributor=.74, ignition_leads=.72, alternator=.72, clutch=.76, air_cleaner=.7, air_box_lid=.72, oil_filter=.84, crank_pulley=.74, water_pump=.8, vacuum_hose=.7,
-             thermostat=.8, belt_tensioner=.8)
+STEPS = dict(distributor=.74, alternator=.72, clutch=.68, air_cleaner=.7, air_box_lid=.72, oil_filter=.84, crank_pulley=.74, water_pump=.8, vacuum_hose=.7,
+             thermostat=.8, belt_tensioner=.8, spray_gun=.74, spray_wand=.74, grinder=.8, sander=.8, polisher=.8, fuel_pump=.76)
 DETAIL = 1.0
 
 

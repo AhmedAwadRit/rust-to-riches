@@ -80,6 +80,7 @@ def rpoly(pts, ds=.04, closed=True, arc=5):
     return np.vstack(Q2)
 def circle2(c, r, n=24, r2=None, a0=0): t = a0 + np.arange(n) / n * 2 * np.pi; return np.stack([c[0] + r * np.cos(t), c[1] + (r2 or r) * np.sin(t)], 1)
 def area2(P): x, y = P[:, 0], P[:, 1]; return .5 * np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)
+def turned(X): return X[:, np.r_[0, X.shape[1] - 1:0:-1]]      # the other side of a face, starting at the same corner: both sides of a sheet are then split along the same diagonal
 def ccw(P): return P if area2(P) > 0 else P[::-1]
 def inside(poly, Q):
     x, y = Q[:, 0][:, None], Q[:, 1][:, None]; a, b = poly, np.roll(poly, -1, 0)
@@ -107,7 +108,7 @@ class MB:
     def join(s, o): s.p += o.p; return s
     def mirrored(s):
         o = MB(); f = V(-1, 1, 1)
-        for q in s.p: o.p.append(dict(q, P=q['P'] * f, F=q['F'][:, ::-1], UV=q['UV'][:, ::-1], N=None if q['N'] is None else q['N'][:, ::-1] * f))
+        for q in s.p: o.p.append(dict(q, P=q['P'] * f, F=turned(q['F']), UV=turned(q['UV']), N=None if q['N'] is None else turned(q['N']) * f))
         return o
     def moved(s, M):
         """Same patches through a 4x4 matrix (no mirroring)."""
@@ -116,7 +117,7 @@ class MB:
         return o
     def tris(s): return sum(len(q['F']) * (q['F'].shape[1] - 2) for q in s.p)
     def flip(s):
-        for q in s.p: q['F'] = q['F'][:, ::-1]; q['UV'] = q['UV'][:, ::-1]; q['N'] = None if q['N'] is None else -q['N'][:, ::-1]
+        for q in s.p: q['F'] = turned(q['F']); q['UV'] = turned(q['UV']); q['N'] = None if q['N'] is None else -turned(q['N'])
         return s
     def setmat(s, m):
         for q in s.p: q['mat'] = m
@@ -399,12 +400,12 @@ def panel(mb, ch, outer, holes=(), us=None, vs=None, cell=.045, e=None, he=None,
     P3, N3 = ch(P2)
     def orient(F):
         if not len(F): return A(F, int)
-        F = A(F, int); x = P2[F]; s = sum(x[:, i, 0] * x[:, (i+1) % F.shape[1], 1] - x[:, (i+1) % F.shape[1], 0] * x[:, i, 1] for i in range(F.shape[1])); F[s < 0] = F[s < 0][:, ::-1]
-        y = P3[F]; n = np.cross(y[:, 1] - y[:, 0], y[:, -1] - y[:, 0]); d = (n * N3[F[:, 0]]).sum(1); return F if np.median(d) > 0 else F[:, ::-1]
+        F = A(F, int); x = P2[F]; s = sum(x[:, i, 0] * x[:, (i+1) % F.shape[1], 1] - x[:, (i+1) % F.shape[1], 0] * x[:, i, 1] for i in range(F.shape[1])); F[s < 0] = turned(F[s < 0])
+        y = P3[F]; n = np.cross(y[:, 1] - y[:, 0], y[:, -1] - y[:, 0]); d = (n * N3[F[:, 0]]).sum(1); return F if np.median(d) > 0 else turned(F)
     for F in (orient(quads), orient(tri)):
         if len(F):
             mb.add(P3, F, P2[F], N3[F], mat)
-            if back is not None: mb.add(P3 - N3 * back, F[:, ::-1], P2[F[:, ::-1]], -N3[F[:, ::-1]], backmat or mat)
+            if back is not None: B = turned(F); mb.add(P3 - N3 * back, B, P2[B], -N3[B], backmat or mat)
     # rims
     for (R, S, n), (P, _) in zip(rings, loops):
         m = len(R); nn = normals2(R); p, N = ch(R); q, _ = ch(R - nn * 1e-3); Tn = q - p; Tn = unit(Tn - N * (Tn * N).sum(1, keepdims=True)); rows = []
@@ -419,7 +420,7 @@ def panel(mb, ch, outer, holes=(), us=None, vs=None, cell=.045, e=None, he=None,
             if np.abs(p0 - p1).max() < 1e-9: continue
             Q3 = np.vstack([p0, p1]); F = np.stack([a, b, b + m, a + m], 1); UV = np.stack([u0[a], u0[b], u1[b], u1[a]], 1); Nn = np.stack([n0[a], n0[b], n1[b], n1[a]], 1)
             x = Q3[F]; g_ = np.cross(x[:, 2] - x[:, 0], x[:, 3] - x[:, 1]); d = (g_ * Nn.mean(1)).sum(1)
-            if np.median(d) < 0: F, UV, Nn = F[:, ::-1], UV[:, ::-1], Nn[:, ::-1]
+            if np.median(d) < 0: F, UV, Nn = turned(F), turned(UV), turned(Nn)
             mb.add(Q3, F, UV, Nn, mat)
     return mb
 def pair(P, tri, fixed):
@@ -505,7 +506,7 @@ class Rev(Chart):
 def face(q, d):
     """Turns a patch so that most of it faces direction d (a vector) or away from a point given as ('from', p) or toward one ('to', p)."""
     x = q['P'][q['F']]; n = np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]); c = x.mean(1); e = d if not isinstance(d, tuple) else (c - A(d[1])) * (1 if d[0] == 'from' else -1)
-    if (n * e).sum() < 0: q['F'] = q['F'][:, ::-1]; q['UV'] = q['UV'][:, ::-1]; q['N'] = None if q['N'] is None else q['N'][:, ::-1]
+    if (n * e).sum() < 0: q['F'] = turned(q['F']); q['UV'] = turned(q['UV']); q['N'] = None if q['N'] is None else turned(q['N'])
     return q
 def sheet(mb, G, d, t=0, mat='paint_body', ang=38, cu=False, cv=False):
     """A pressed sheet from a grid of points, facing d; with t > 0 also its other side."""

@@ -151,10 +151,11 @@ def rect(a, r, w, h):
 
 
 def skin(name):
-    a = asset("skins", SKINS[name][0]); h = rect(a, HEAD, 1024, 1024); h[:40, :40] = (.30, .10, .09); h[:40, 40:80] = (.62, .36, .32)  # corner patches: inside of the mouth, eyelid lining
+    a = asset("skins", SKINS[name][0]); h = rect(a, HEAD, 1024, 1024); x, y = PATCH; h[y:y + 40, x:x + 40] = (.30, .10, .09); h[y:y + 40, x + 40:x + 80] = (.62, .36, .32)  # inside of the mouth, eyelid lining
     save(f"skin_{name}_head.jpg", h); b = np.concatenate([rect(a, HANDS, 1024, 512), rect(a, BODY, 1024, 512)]); save(f"skin_{name}_body.jpg", b)
 
 
+PATCH = (900, 92)  # two flat colors in the head picture, at a place no face, ear or arm of anybody uses
 MOUTH = (.245, .625, .445, .845)  # teeth, gums and tongue in the skin picture
 
 
@@ -187,7 +188,7 @@ def hats(s=512):
     y, x = np.mgrid[0:s, 0:s] / s; line = lambda v, w: np.clip(1.5 - np.abs(v) / w, 0, 1); dome, peak = y < .6, y >= .6; six = lambda o: np.abs(((x * 6 + o) % 1) - .5) / 6; seam = line(.0833 - six(.5) - .0833 + 0, .004); pz = np.zeros((s, s)); flatn = np.dstack([pz + .5, pz + .5, pz + 1]).astype(np.float32)
     seam = np.maximum.reduce([line(((x - k / 6 + .5) % 1) - .5, .0035) for k in range(6)]); st = np.maximum.reduce([line(np.abs(((x - k / 6 + .5) % 1) - .5) - .010, .002) for k in range(6)]) * (np.sin(y * 620) > -.2); row = np.maximum.reduce([line(y - (.62 + .34 * q), .004) for q in (.2, .4, .6, .8, .95)]) * peak; sh = .5 * (1 - .35 * seam * dome) * (1 + .22 * st * dome) * (1 - .2 * line(y - .09, .004)) * (1 - .22 * row); front = ((x < 1 / 6) | (x > 5 / 6)) & dome
     save("hat_cap_m", np.dstack([sh, front * 1.0, peak * 1.0, pz])); save("hat_cap_n", from_height(-seam * dome * .8 - row * .5, .5))
-    her = np.abs(((x * 60 + np.abs(((y * 40) % 2) - 1) * 1.0) % 1) - .5) * 2; sh = .5 * (.84 + .32 * her) * (1 - .3 * line(((x + .5) % 1) - .5, .003) * dome); save("hat_flat_m", np.dstack([sh, (her > .6) * .7, pz, pz])); save("hat_flat_n", flatn)
+    her = np.abs(((x * 120 + np.abs(((y * 80) % 2) - 1) * 1.0) % 1) - .5) * 2; sh = .5 * (.92 + .16 * her) * (1 - .3 * line(((x + .5) % 1) - .5, .003) * dome); save("hat_flat_m", np.dstack([sh, (her > .6) * .35, pz, pz])); save("hat_flat_n", flatn)
     rib = np.abs(np.sin(x * np.pi * 44)); band = y < .19; sh = .5 * (.55 + .55 * rib) * (1 - .4 * line(y - .19, .012)); save("hat_beanie_m", np.dstack([sh, band * 1.0, pz, pz])); save("hat_beanie_n", from_height(rib * 1.2 + band * 1.5, .8))
     r = np.random.default_rng(3); n = 256; k = 60; h = np.zeros((n, n)); v = np.zeros((n, n)); yy, xx = np.mgrid[0:n, 0:n]
     for i in range(k):

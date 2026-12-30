@@ -39,6 +39,8 @@ var lit := false
 var voice: Node
 var smoke_kind := ""
 var _smoke: GPUParticles3D
+var _steam: GPUParticles3D
+var _leaks: Array[Node] = []
 var _beams: Array[SpotLight3D] = []
 var _glow := {}
 var _needles := {}
@@ -48,6 +50,8 @@ var _clockwork := 0.0
 var _veiled := {}
 var _engine_ids := {}
 var _seen_now: Array = []
+const FAR := "res://assets/vehicles/%s_far.glb"
+const FAR_FROM := 14.0         ## meters
 var _turning := {}             ## wheel id: [[node, its basis at rest]]
 
 static func make(car_: Dictionary, extra_ := {}) -> Car:
@@ -78,9 +82,12 @@ func _build() -> void:
 	setup(_spec())
 	set_condition(signs(), int(car.get("seed", 1)))
 	var o := {"key": id}
+	if extra.get("small_maps", false):
+		o.size = 512
 	surface = BodySurface.dress(model, car, o)
 	if extra.get("paint") is Dictionary:
 		surface.restore(extra.paint)
+	_light_body(id)
 	Interact.mark(self, "car", title(), "Look over")
 	park(true)
 
@@ -307,6 +314,7 @@ func add_engine() -> void:
 	engine_model.position = spots.engine - here(model)
 	_engine_home = engine_model.position
 	CarMaterials.dress(engine_model)
+	_only_near(engine_model, 9.0)
 	engine = AssemblyView.new()
 	engine.name = "Works"
 	add_child(engine)
@@ -399,6 +407,31 @@ func _far() -> void:
 					m.visibility_range_end = 9.0
 					m.visibility_range_end_margin = 1.0
 
+static func _only_near(n: Node, end: float) -> void:
+	for m: Node in n.find_children("*", "GeometryInstance3D", true, false):
+		var g := m as GeometryInstance3D
+		if g.visibility_range_end == 0.0 or g.visibility_range_end > end:
+			g.visibility_range_end = end
+			g.visibility_range_end_margin = 1.0
+
+## From across the road a car is two surfaces instead of a hundred. The far body wears the same paint, so rust and color stay what they are.
+func _light_body(id: String) -> void:
+	var path := FAR % id
+	if not ResourceLoader.exists(path) or surface == null:
+		return
+	var far := (load(path) as PackedScene).instantiate() as Node3D
+	var bodies := far.find_children("*", "MeshInstance3D", true, false)
+	if bodies.is_empty():
+		far.free()
+		return
+	_only_near(model, FAR_FROM)
+	far.name = "far"
+	model.add_child(far)
+	for m: MeshInstance3D in bodies:
+		m.visibility_range_begin = FAR_FROM
+		m.visibility_range_begin_margin = 1.0
+		m.set_surface_override_material(0, surface.material)
+
 func remember() -> Dictionary:
 	if asm:
 		extra.mech = asm.to_dict()
@@ -457,54 +490,96 @@ func smoke(kind: String) -> void:
 	if _smoke == null:
 		if kind == "":
 			return
-		_smoke = GPUParticles3D.new()
-		_smoke.amount = 70
-		_smoke.lifetime = 2.6
-		_smoke.local_coords = false
-		_smoke.visibility_aabb = AABB(Vector3(-3, -1, -2), Vector3(6, 5, 8))
-		_smoke.position = spots.exhaust
-		var p := ParticleProcessMaterial.new()
-		p.direction = Vector3(0, 0.12, 1)
-		p.spread = 9.0
-		p.initial_velocity_min = 0.7
-		p.initial_velocity_max = 1.5
-		p.gravity = Vector3(0.12, 0.42, 0)
-		p.damping_min = 0.5
-		p.damping_max = 0.9
-		p.angle_min = 0
-		p.angle_max = 360
-		p.scale_min = 0.7
-		p.scale_max = 1.3
-		var grow := Curve.new()
-		grow.add_point(Vector2(0, 0.12))
-		grow.add_point(Vector2(1, 1.0))
-		var gt := CurveTexture.new()
-		gt.curve = grow
-		p.scale_curve = gt
-		var fade := Gradient.new()
-		fade.set_color(0, Color(1, 1, 1, 0.0))
-		fade.add_point(0.08, Color(1, 1, 1, 1))
-		fade.set_color(fade.get_point_count() - 1, Color(1, 1, 1, 0))
-		var ft := GradientTexture1D.new()
-		ft.gradient = fade
-		p.color_ramp = ft
-		_smoke.process_material = p
-		var q := QuadMesh.new()
-		q.size = Vector2(0.75, 0.75)
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.vertex_color_use_as_albedo = true
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		m.proximity_fade_enabled = true
-		m.proximity_fade_distance = 0.25
-		m.albedo_texture = _puff()
-		q.material = m
-		_smoke.draw_pass_1 = q
-		add_child(_smoke)
+		_smoke = _cloud(spots.exhaust, Vector3(0, 0.12, 1), 9.0, Vector2(0.7, 1.5), 0.42, 70)
 	_smoke.emitting = kind != ""
 	if kind != "":
-		((_smoke.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = SMOKE[kind]
+		_tint(_smoke, SMOKE[kind])
+
+## Boiling over: it comes out of the grille and round the edge of the hood, and goes straight up.
+func _boil() -> void:
+	var how := smoothstep(0.84, 1.0, temp) if engine_on or temp > 0.9 else 0.0
+	if _steam == null:
+		if how <= 0.0:
+			return
+		_steam = _cloud(spots.get("radiator", Vector3(0, 0.62, -size.z * 0.46)) + Vector3(0, 0.12, -0.1), Vector3(0, 1, -0.25), 32.0, Vector2(0.5, 1.3), 0.75, 60)
+		_tint(_steam, Color(0.94, 0.96, 0.97, 0.4))
+	_steam.emitting = how > 0.02
+	_steam.amount_ratio = clampf(how, 0.05, 1.0)
+	_steam.speed_scale = 0.8 + 0.5 * how
+
+func _tint(cloud: GPUParticles3D, c: Color) -> void:
+	((cloud.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = c
+
+func _cloud(at: Vector3, way: Vector3, spread: float, push: Vector2, lift: float, amount: int) -> GPUParticles3D:
+	var c := GPUParticles3D.new()
+	c.amount = amount
+	c.lifetime = 2.6
+	c.local_coords = false
+	c.visibility_aabb = AABB(Vector3(-3, -1, -2), Vector3(6, 5, 8))
+	c.position = at
+	var p := ParticleProcessMaterial.new()
+	p.direction = way
+	p.spread = spread
+	p.initial_velocity_min = push.x
+	p.initial_velocity_max = push.y
+	p.gravity = Vector3(0.12, lift, 0)
+	p.damping_min = 0.5
+	p.damping_max = 0.9
+	p.angle_min = 0
+	p.angle_max = 360
+	p.scale_min = 0.7
+	p.scale_max = 1.3
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.12))
+	grow.add_point(Vector2(1, 1.0))
+	var gt := CurveTexture.new()
+	gt.curve = grow
+	p.scale_curve = gt
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.0))
+	fade.add_point(0.08, Color(1, 1, 1, 1))
+	fade.set_color(fade.get_point_count() - 1, Color(1, 1, 1, 0))
+	var ft := GradientTexture1D.new()
+	ft.gradient = fade
+	p.color_ramp = ft
+	c.process_material = p
+	var q := QuadMesh.new()
+	q.size = Vector2(0.75, 0.75)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 0.25
+	m.albedo_texture = _puff()
+	q.material = m
+	c.draw_pass_1 = q
+	add_child(c)
+	return c
+
+## What it leaves on the ground where it stands now. The spot stays there when the car drives away, until it is parked somewhere else.
+func drip(days := 1.0) -> void:
+	for l: Node in _leaks:
+		if is_instance_valid(l):
+			l.queue_free()
+	_leaks.clear()
+	if not is_inside_tree():
+		return
+	for kind: String in Leak.KINDS:
+		if not kind in signs():
+			continue
+		var at: Vector3 = spots.get("radiator", Vector3(0, 0.3, -size.z * 0.44)) if kind == "greenPuddle" else spots.engine + Vector3(0.05, 0, 0.18)
+		var l := Leak.make(kind, int(car.get("seed", 1)) + kind.length(), days, 0.2 if kind == "greenPuddle" else 0.17)
+		get_parent().add_child(l)
+		l.global_transform = Transform3D(global_basis.orthonormalized(), to_global(Vector3(at.x, 0.0, at.z)))
+		_leaks.append(l)
+
+func _exit_tree() -> void:
+	for l: Node in _leaks:
+		if is_instance_valid(l):
+			l.queue_free()
+	_leaks.clear()
 
 static var _puff_tex: Texture2D
 static func _puff() -> Texture2D:
@@ -532,6 +607,7 @@ func _process(dt: float) -> void:
 		if _smoke:
 			_smoke.speed_scale = clampf(0.7 + rpm / 3500.0, 0.7, 2.0)
 			_smoke.amount_ratio = clampf(0.35 + rpm / 4500.0, 0.3, 1.0)
+	_boil()
 	_needle("speed", absf(speed) * 3.6 / 180.0)
 	_needle("rpm", rpm / 7000.0)
 	_needle("temp", temp)

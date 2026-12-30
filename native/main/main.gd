@@ -90,8 +90,10 @@ func _load_world() -> void:
 		paths.append(GARAGE)
 	if ResourceLoader.exists(TOWN) and not "--no-town" in OS.get_cmdline_user_args():
 		paths.append(TOWN)
+	# Never with sub threads: every file becomes a task of its own, all sixteen threads end up waiting for each other, and the finished
+	# game hangs on a black window in two starts out of three. The development engine is too slow to show it.
 	for p in paths:
-		ResourceLoader.load_threaded_request(p, "", true)
+		ResourceLoader.load_threaded_request(p)
 	for p in paths:
 		while ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			await get_tree().process_frame
@@ -301,6 +303,7 @@ func _go(where: String, d: Dictionary) -> void:
 	trip.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(trip)
 	if trip is Visit:
+		shop.rico.show_all_but(r.listing.id)
 		await trip.open(r.listing)
 		trip.ended.connect(_home)
 	else:
@@ -341,6 +344,7 @@ func _home(_bought: bool) -> void:
 	stack.close_all()
 	trip.call("close")
 	trip = null
+	shop.rico.show_all_but("")
 	shop.process_mode = Node.PROCESS_MODE_PAUSABLE
 	shop.busy = false
 	shop.place_cars()

@@ -33,7 +33,9 @@ func _go() -> void:
 		var s: Dictionary = plan.sellers[who]
 		for k: String in s:
 			var v: Variant = s[k]
-			if v is Array and v.size() == 2 and v[0] is float: _stand("%s %s" % [who, k], v, man); m += 1
+			if v is Array and v.size() == 2 and v[0] is float: # a door is the wall it is in: stand one step outside
+				var o := Vector3.ZERO if k != "door" else Basis(Vector3.UP, deg_to_rad(float(s.get("door_rotation", 0.0)))) * Vector3(0, 0, -0.75)
+				_stand("%s %s" % [who, k], [v[0] + o.x, v[1] + o.z], man); m += 1
 	print("%d places to stand looked at" % m)
 	_drive(plan)
 	print("OK" if _bad == 0 else "%d PROBLEMS" % _bad); quit(mini(_bad, 1))

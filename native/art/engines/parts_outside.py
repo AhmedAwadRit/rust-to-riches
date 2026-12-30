@@ -249,7 +249,7 @@ def distributor():
     out.append(lathe([(0, 176), (9, 176), (9, 190), (0, 190)][::1], c + (-1.4, 0, 0), -X, 16, 'steel_bare'))
     out.append(extrude(rect(-177.6, -1.4, -173, 1.4, .4), 'z', 291, 309, .4, mat='steel_bare'))
     # breaker plate and points, seen when the cap is off; condenser and low tension lead
-    out.append(lathe([(0, 228), (30.8, 228), (30.8, 226)], c, -X, 28, 'steel_zinc'))
+    out.append(lathe([(30.8, 226), (30.8, 228), (0, 228)], c, -X, 28, 'steel_zinc'))
     cap = lathe([(31, 232), (37.6, 232), (37.6, 240), (36.4, 242), (35.4, 268), (32, 274), (20, 276), (0, 276)], c, -X, 32, 'plastic_brown')
     out.append(cap)
     for i in range(5):
@@ -261,7 +261,7 @@ def distributor():
     out.append(lathe([(0, 0), (12, 0), (20, 4), (22.5, 9), (22.5, 12.5), (20.5, 13.5), (18.5, 22), (10, 26), (0, 26)], v, -Y, 26, 'steel_zinc'))
     out.append(nipple(v + (0, -24, 0), -Y, 3.7, 24))
     out.append(shade(lathe([(7.6, 0), (7.6, 24), (6.5, 25.5), (0, 25.5)], V(-222, 21, 262), X, 14, 'steel_zinc')))
-    out.append(lathe([(0, 0), (7.6, 0)], V(-222, 21, 262), -X, 14, 'plastic_black'))
+    out.append(lathe([(7.6, 0), (0, 0)], V(-222, 21, 262), -X, 14, 'plastic_black'))
     out.append(sweep(spline([(-208, 14, 268), (-211, 9, 260), (-222, -2, 259), (-238, -12, 264), (-252, -16, 274)], 2), 1.8, 6, 'plastic_black'))
     out.append(lathe([(0, -3), (3.6, -3), (3.6, 12), (0, 12)], V(-252, -16, 274), unit((-14, -4, 10)), 8, 'plastic_red'))
     store.save('distributor', join(*out), c + (-178, 0, 0))
@@ -284,8 +284,8 @@ def spark_plugs():
 
 def ignition_leads():
     out = []
-    boot = lathe([(4.6, 0), (9, 0), (9.3, 1), (9.3, 5), (8.6, 6.4), (8.2, 34), (6.2, 38), (5.4, 52), (3.6, 54), (3.6, 12), (4.4, 10)][::1], segs=14, mat='rubber', closed=True)
-    cb = lathe([(7.5, 0), (9.6, 0), (9.6, 4), (8.6, 5.6), (8.4, 17), (5.6, 21), (4.8, 31), (3.6, 32), (3.6, 19), (7.5, 16)], segs=14, mat='rubber', closed=True)
+    boot = lathe([(4.6, 12), (4.6, 0), (9, 0), (9.3, 1), (9.3, 5), (8.6, 6.4), (8.2, 34), (6.2, 38), (5.4, 52), (3.4, 54)], segs=12, mat='rubber')
+    cb = lathe([(7.5, 14), (7.5, 0), (9.6, 0), (9.6, 4), (8.6, 5.6), (8.4, 17), (5.6, 21), (4.8, 31), (3.4, 32)], segs=12, mat='rubber')
     lanes = [(83, 326), (91, 322), (87, 334), (95, 330)]
     order = [3, 2, 1, 0]                      # tower for cylinder 1..4
     for c in range(4):

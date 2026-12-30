@@ -98,6 +98,16 @@ Every number is a constant at the top of `assembly.gd`. "Luck" is always `roll(k
 
 One second in here is one game minute, for oil and heat.
 
+**Room to work.** `view.room(fid, length, like)` casts rays round a bolt. The tool takes the shortest extension that lets the handle swing 70 degrees (2 mm to 320 mm), or
+becomes a ring spanner where no socket fits over the head, and the handle starts in the middle of the free arc. On the Pico 24 of 244 fasteners end up with the spanner.
+A bolt you cannot see can still be found by feel, but only on the part you are working on (`view.feel`), and a visible one always comes first.
+`test_pico.gd` prints every bolt that is hidden or tight, with what is in the way.
+Rays only meet what is drawn up close: a mesh with a `visibility_range_begin` (the far body of the car, closed all round) is left out of the hit shapes.
+
+On the Pico, with all doors open and the car on stands, these cannot be seen from any of 160 views around them, and are found by feel or not at all: the upper nuts of the two
+rear shocks (under the trunk), the four bolts of the front arms, and `gearbox_5`. No screwdriver goes on `fan_1` and `fan_4` with the exhaust manifold in place.
+Tight: `valve_cover_4`, `shock_rl_2`, `shock_rr_2`. The strut's top nut is worked from the bay, with the hood open.
+
 ## Cleaning
 
 Two tools of kind `clean`. Hold `use` and rub; what counts is how far the tool moves on the metal. Assisted: the hand goes by itself.
@@ -129,7 +139,7 @@ With `gameplay/assist` on (or `always_assist`), it does itself. Everything it ch
 | compression | 155 to 180 psi, within 9 of each other | rings: low, and oil brings it back. Valve: one low, oil does nothing. Head gasket: two neighbors low |
 | stethoscope | needle low everywhere | loud at the part that makes the noise; the rear wheel is spun by hand |
 | scanner | at idle: mixture 14.5 to 14.9, vacuum 18.4 to 20.2 inHg, 86 to 92 degrees C | mixture, vacuum, spark and temperature faults, and the true mileage on the second page |
-| ramps | four places, four sentences | leaks, holes, welds and play at the place where they are |
+| ramps | four places, ten points, all sound | leaks, holes, welds and play at the place where they are |
 
 `Readings.of(car)` gives the same numbers every time for one car. A test holds every fault of every check against a sound car.
 
@@ -153,6 +163,7 @@ Lifting.count_wheels(car)                  # before it drives; returns the corne
 - The engine comes out when everything in `hoist.off` is off, plus the parts of the car that hold on to it (`Assembly.TIES`). With the engine on the stand, engine parts can all be
   reached, and parts of the car keep their own rules.
 - On the stand, hold `inspect` with empty hands and move: the engine turns.
+- The hoist rolls in from as far back as the wall or door behind it allows (`_free_behind`, collision layer 1). On its way to the stand it does not look for obstacles.
 
 ## Adding an engine
 

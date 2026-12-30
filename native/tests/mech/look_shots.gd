@@ -183,6 +183,10 @@ func shot_hoist() -> void:
 	c.engine.refresh()
 	await _heave("hoist", x[0], func() -> bool: return await x[0].engine_out(c, cam), 2.2)
 	await get_tree().create_timer(1.0).timeout
+	for m: MeshInstance3D in stage.find_children("*", "MeshInstance3D", true, false):
+		var b := m.global_transform * m.get_aabb()
+		if m.is_visible_in_tree() and b.get_center().y < 0.12 and b.size.y < 0.05 and b.size.x > 0.12 and b.size.x < 0.7:
+			print("   flat on the floor: ", m.get_path().get_concatenated_names().right(70), " ", b.get_center().snapped(Vector3.ONE * 0.01), " ", b.size.snapped(Vector3.ONE * 0.01))
 	var e: Vector3 = c.engine_model.global_position
 	cam.fov = 50
 	cam.look_at_from_position(e + Vector3(-1.5, 0.75, 1.1), e)
@@ -243,7 +247,8 @@ func shot_hands() -> void:
 	w.tool_changed.connect(func(i: Dictionary) -> void: x[1].tool(i))
 	c.at_work(true)
 	w.enter(c.engine, box, cam, "wheel_fl")
-	for p: Array in [["wheel_fl", "wheel_fl_1"], ["caliper_fl", "caliper_fl_1"], ["pads_fl", ""], ["disc_fl", "disc_fl_1"], ["hub_fl", "hub_fl_1"], ["seat_l", "seat_l_1"]]:
+	for p: Array in [["wheel_fl", "wheel_fl_1"], ["caliper_fl", "caliper_fl_1"], ["pads_fl", ""], ["disc_fl", "disc_fl_1"], ["hub_fl", "hub_fl_1"], ["arm_fl", "arm_fl_1"], ["strut_fl", "strut_fl_1"], ["seat_l", "seat_l_1"]]:
+		c.set_open("hood", p[0] == "strut_fl", true)
 		for q in c.asm.path_to(p[0]):
 			if q != p[0]:
 				c.asm.ps(q).on = false
@@ -293,7 +298,7 @@ func shot_clean() -> void:
 			MechDataCheck.undo(c.asm, w.tools, f)
 		c.asm.remove(q)
 	c.engine.refresh()
-	w.focus_part("head_gasket")
+	w._focus = c.engine.face_bounds("head_gasket").get_center()
 	w.orbit(PI + 0.25, 0.95, 0.75)
 	w.choose_tool("ratchet")
 	await snap("face_before", 50)

@@ -19,7 +19,7 @@ func _initialize() -> void:
 		var box := src.global_transform * AABB(-src.size * 0.5, src.size)
 		for m: Node in g.find_children("*", "MeshInstance3D", true, false):
 			var mi := m as MeshInstance3D
-			if not mi.is_visible_in_tree() or not box.intersects(mi.global_transform * mi.get_aabb()): continue
+			if not mi.is_visible_in_tree() or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or not box.intersects(mi.global_transform * mi.get_aabb()): continue
 			var out := ArrayMesh.new()
 			for i in mi.mesh.get_surface_count():
 				var mat := mi.mesh.surface_get_material(i); var id := String(mat.resource_name) if mat else ""

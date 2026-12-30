@@ -31,7 +31,7 @@ const LATER_SPIN := 110.0 ## and the ones after it
 const MINUTES := 1.0 ## of game time per second here, for oil and heat
 const HOP := 0.13 ## seconds to move the tool to the next bolt
 const RUB := 3.2 ## how many times across a part it takes to get it clean
-const SCRAPE := 6.0 ## and to get an old gasket off, which sits tighter
+const SCRAPE := 4.0 ## and to get an old gasket off, which sits tighter
 
 var view: AssemblyView
 var asm: Assembly
@@ -61,6 +61,7 @@ var _kick := Vector2.ZERO
 var _look := false
 var _bolt := "" ## the fastener under the tool
 var _lead := Vector3.RIGHT ## zero angle of the handle, square to the bolt
+var _ring := false ## a ring spanner, because no socket fits over it
 var _arc := 360.0 ## degrees the handle has room for
 var _stroke := 0.0 ## where in its sweep the handle is, radians
 var _clicked := 0.0
@@ -311,7 +312,11 @@ func choose_socket(mm: float) -> void:
 func _tell_tool() -> void:
 	var t := MechTools.tool_data(tool).duplicate()
 	t.merge({"socket": socket if t.get("group", "") == "socket" else 0.0, "sockets": tools.sizes(), "left": tools.uses.get(tool, -1), "loosen": loosen}, true)
+	if _ring and _bolt != "":
+		t.name = "Ring spanner"
 	tool_changed.emit(t)
+	if target.kind == "fastener" and doing == Doing.TURNING: # nobody points while a tool turns, so this keeps the words beside the bolt right
+		aim(target.kind, target.id, false)
 
 ## The ones worth holding here: over a fastener only what does something to it.
 func useful_tools() -> Array[String]:
@@ -417,7 +422,7 @@ func aim(kind: String, id: String, fresh := true) -> void:
 			why = "" if absf(socket - float(f.size)) < 0.3 else "The %s mm socket is too small." % MechTools.num(socket) if socket < float(f.size) else "A %s mm socket is loose on it." % MechTools.num(socket)
 		extra = {"verb": "Treat" if t.kind == "treat" else "Undo" if loosen else "Do up", "tool": tool, "tool_ok": a.ok, "tool_why": why}
 	elif kind == "part" and _brush() == "dirt":
-		extra = {"verb": "Clean", "can": true, "why": "", "tool": tool, "tool_ok": true, "tool_why": "", "size": _dirt_words(id)}
+		extra = {"verb": "Clean" if float(asm.ps(id).dirt) >= 0.03 else "", "can": true, "why": "", "blockers": [], "bolts": [], "tool": tool, "tool_ok": true, "tool_why": "", "size": _dirt_words(id), "plain": true}
 	view.hover(kind, id, extra)
 	if view.hovered.hash() != _said.to_int():
 		_said = str(view.hovered.hash())
@@ -487,9 +492,10 @@ func release() -> void:
 	_bolt = ""
 	_halt = false
 	_rub_at = Vector3.INF
-	if _last_tool != "":
-		tool = _last_tool
+	if _last_tool != "" or _ring:
+		tool = _last_tool if _last_tool != "" else tool
 		_last_tool = ""
+		_ring = false
 		_tell_tool()
 
 func _refuse(why: String) -> void:
@@ -638,7 +644,7 @@ func _rub_by_itself(dt: float) -> void:
 	var mid := camera.unproject_position(box.get_center())
 	var wide := camera.unproject_position(box.get_center() + camera.global_basis.x * box.size.length() * 0.42).distance_to(mid)
 	var to := mid + Vector2(sin(_clock * 2.1) * wide, sin(_clock * 13.0) * wide * 0.16 + cos(_clock * 1.3) * wide * 0.35)
-	_rub(maxf(cursor.distance_to(to), dt * wide * 5.0), to)
+	_rub(maxf(cursor.distance_to(to), dt * wide * 5.0) * 0.4, to)
 
 # ---------- the tool on the bolt ----------
 
@@ -678,6 +684,8 @@ func _put_tool(fid: String) -> void:
 			_arc = r.arc
 	tool_view.hold(tool, socket if f.head == "hex" and t.get("group", "") == "socket" else float(f.get("size", 0)), f.head, reach)
 	tool_view.visible = true
+	_ring = reach < 0.0
+	_tell_tool()
 
 func _seat() -> Transform3D:
 	var s := view.seat_of(_bolt)

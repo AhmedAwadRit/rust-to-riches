@@ -1,7 +1,7 @@
 shader_type spatial;
 // Work gloves: knitted back, rubber-dipped palm. Uses the hand's own masks for where the palm is.
 uniform vec3 color : source_color = vec3(0.42, 0.40, 0.36);
-uniform vec3 color_palm : source_color = vec3(0.09, 0.095, 0.10);
+uniform vec3 color_palm : source_color = vec3(0.17, 0.175, 0.18);
 uniform sampler2D map_m : filter_linear_mipmap_anisotropic;
 uniform sampler2D map_d : filter_linear_mipmap_anisotropic;
 uniform sampler2D weave : filter_linear_mipmap_anisotropic, repeat_enable;

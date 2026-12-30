@@ -51,6 +51,15 @@ def plate():
 def labels():
     im = Image.new('RGB', (512, 328), (186, 48, 30)); d = ImageDraw.Draw(im); d.rectangle((0, 210, 512, 328), fill=(236, 230, 214)); text(d, (256, 78), 'NORVA', F(104), (244, 238, 222)); text(d, (256, 160), 'STARTER BATTERY', F(36), (244, 238, 222)); text(d, (256, 246), '12 V   44 Ah   360 A', F(42), (30, 30, 32)); text(d, (256, 294), 'KEEP UPRIGHT  -  ACID INSIDE', F(24), (150, 40, 28)); save(im.resize((256, 164), Image.LANCZOS), 'label_battery')
     im = Image.new('RGB', (512, 130), (176, 178, 178)); d = ImageDraw.Draw(im); text(d, (22, 26), 'FAZZARI AUTO S.p.A.', F(34), (28, 28, 30), 'lm'); text(d, (22, 66), 'FZP 086 C10 0 0418663', F(34), (28, 28, 30), 'lm'); text(d, (22, 104), 'PICO 1.1 S   1270 kg   720 / 640', F(24), (28, 28, 30), 'lm'); save(im.resize((256, 65), Image.LANCZOS), 'label_vin')
+def notes():
+    """Two stickers in one picture: service data for the hood, tire pressures for the door post."""
+    W, H = 1024, 640; im = Image.new('RGB', (W, H), (226, 222, 206)); d = ImageDraw.Draw(im); K = (30, 30, 32)
+    d.rectangle((0, 0, W, 84), fill=(190, 78, 26)); text(d, (30, 43), 'SERVICE   PICO 1.1', F(56), (246, 240, 226), 'lm'); text(d, (W - 30, 43), 'FAZZARI', F(44), (246, 240, 226), 'rm')
+    for i, (a, b) in enumerate((('ENGINE OIL  15W-40', '4.0 L'), ('COOLANT  -25 C', '5.0 L'), ('SPARK PLUG GAP', '0.7 mm'), ('VALVES, COLD', '0.20 / 0.25'))): text(d, (30, 116 + i * 53), a, F(42), K, 'lm'); text(d, (W - 30, 116 + i * 53), b, F(42), K, 'rm'); d.line([(30, 143 + i * 53), (W - 30, 143 + i * 53)], fill=(150, 146, 134), width=2)
+    d.rectangle((0, 320, W, H), fill=(232, 230, 222)); d.rectangle((0, 320, W, 408), fill=(36, 60, 96)); text(d, (W / 2, 366), '155/70 R 13    TIRES COLD', F(58), (240, 238, 230))
+    for i, r in enumerate((('', 'FRONT', 'REAR'), ('1 - 3', '1.9 bar', '1.8 bar'), ('5', '2.0 bar', '2.2 bar'))):
+        for k, t in enumerate(r): text(d, ((170, 480, 810)[k], 446 + i * 68), t, F(58), K)
+    save(im.resize((512, 256), Image.LANCZOS), 'label_notes')
 def cloth():
     """Seat cloth, 16 cm repeat: a dark weave with a broken diagonal in two colors."""
     n = 512; y, x = np.mgrid[0:n, 0:n]; r = np.random.default_rng(7); w = ((x // 2 + y // 2) % 2) * .16 + ((x // 4 - y // 4) % 3 == 0) * .10; base = np.stack([.150 + .05 * w, .165 + .055 * w, .200 + .07 * w], 2) * (1 + .20 * (r.random((n, n, 1)) - .5)) * (.86 + .5 * w[..., None])
@@ -78,4 +87,4 @@ def pile():
     n = 256; r = np.random.default_rng(11); h = gaussian_filter(r.random((n, n)), (2.2, .9), mode='wrap') + gaussian_filter(r.random((n, n)), (.9, 2.2), mode='wrap'); h = (h - h.mean()) / h.std(); big = gaussian_filter(r.random((n, n)), 9, mode='wrap'); big = (big - big.mean()) / big.std()
     c = np.array([.036, .035, .036]) * (1 + .34 * h + .10 * big)[..., None]; c += (gaussian_filter((r.random((n, n)) > .985) * 1., .7, mode='wrap') * .10)[..., None] * np.array([1, .96, .9]); c = np.clip(c, .004, 1); save(Image.fromarray(((1.055 * c ** (1 / 2.4) - .055) * 255).clip(0, 255).astype(np.uint8)), 'carpet')
     gx, gy = -(np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .42, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * .42; v = np.stack([gx, gy, np.ones_like(h)], 2); v /= np.linalg.norm(v, axis=2, keepdims=True); save(Image.fromarray(((v * .5 + .5) * 255).round().astype(np.uint8)), 'pile_n')
-for f in (grain, pile, gauges, heater, radio, knob, plate, labels, cloth, sidewall): f()
+for f in (grain, pile, gauges, heater, radio, knob, plate, labels, notes, cloth, sidewall): f()

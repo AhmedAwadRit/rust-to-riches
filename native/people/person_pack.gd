@@ -4,11 +4,14 @@ extends SceneTree
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
-	var from: String = a[0]
+	pack(a[0], a.slice(1))
+	quit(0)
+
+static func pack(from: String, ids: Array) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/people/cast"))
 	for f in DirAccess.get_files_at(from):
 		var id := f.get_basename()
-		if f.get_extension() != "glb" or (a.size() > 1 and not (id in a)):
+		if f.get_extension() != "glb" or (not ids.is_empty() and not (id in ids)):
 			continue
 		var doc := GLTFDocument.new()
 		var st := GLTFState.new()
@@ -48,4 +51,3 @@ func _init() -> void:
 		var path := "res://assets/people/cast/%s.res" % id
 		var err := ResourceSaver.save(out, path, ResourceSaver.FLAG_COMPRESS)
 		print(id, " ", error_string(err), " ", note, FileAccess.get_file_as_bytes(path).size() / 1024, " KB")
-	quit(0)

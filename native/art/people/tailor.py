@@ -69,7 +69,16 @@ def collar(h=.045, flare=.006, open_=0.0, fold=False):
 
 def no_sleeves(a, c):
     """Cuts the sleeves off at the shoulder seam: a body warmer."""
-    p = a["pos"][a["tri"]].mean(1); s = c["G"]["upperarm_r"][:3, 3]; e = c["G"]["lowerarm_r"][:3, 3]; d = unit(e - s); q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1); keep = (q - s) @ d < .012; a["tri"], a["tuv"] = a["tri"][keep], a["tuv"][keep]
+    arm = sum(a["wgt"][:, c["bone"](f"{n}_{s}")] for n in ("upperarm", "upperarm_twist", "lowerarm", "lowerarm_twist", "hand") for s in "rl"); s, e = c["G"]["upperarm_r"][:3, 3], c["G"]["lowerarm_r"][:3, 3]; d = unit(e - s); P = a["pos"]; h = (np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1) - s) @ d - .018; off = (arm > .12) & (h > 0); t = a["tri"]; keep = ~off[t].any(1); a["tri"], a["tuv"] = t[keep], a["tuv"][keep]
+    side = np.sign(P[:, 0]); edge = [i for l in loops(a["tri"]) for i in l if abs(P[i, 0]) > .1 and P[i, 1] > s[1] - .17 and arm[i] > .04]; D = np.stack([side * d[0], np.full(len(P), d[1]), np.full(len(P), d[2])], 1); P = P.copy(); k = np.array(edge, int); P[k] -= D[k] * (h[k] * np.clip(arm[k] / .3, 0, 1) * .9)[:, None]; a["pos"] = P
+
+
+def even_hem(down=0.0):
+    """A skirt that hangs level, let down by `down`."""
+    def f(a, c):
+        p = a["pos"].copy(); l = min((x for x in loops(a["tri"]) if len(x) > 12), key=lambda x: p[x][:, 1].mean()); q = p[l]; m = q.mean(0); ang = lambda v: np.arctan2(v[:, 0] - m[0], v[:, 2] - m[2]); A = ang(q); o = np.argsort(A); hem = np.interp(ang(p), A[o], q[o, 1], period=2 * np.pi); want = np.median(q[:, 1]) - down; top = p[:, 1].max(); w = np.clip((top - .12 - p[:, 1]) / np.maximum(top - .12 - hem, .05), 0, 1); p[:, 1] += (want - hem) * w
+        front = np.clip((.4 - np.abs(p[:, 0]) / .1), 0, 1) * 0; a["pos"] = p
+    return f
 
 
 # ---------------------------------------------------------------- hats and glasses
@@ -139,8 +148,9 @@ def glasses(w=.052, h=.040, thick=.0019, square=2.6, drop=.0):
 def spot(avg):
     """Where hair can grow, 0..1 for every base vertex, on the average head: x to the side, y from the eyes up, z from the eyes back."""
     x, y, z = np.abs(avg[:, 0]), avg[:, 1], avg[:, 2]; s = lambda a, b, v: np.clip((v - a) / (b - a), 0, 1); ahead = s(.012, .0, z)
-    lip = s(-.049, -.054, y) * s(-.0665, -.0625, y) * s(.031, .024, x) * ahead; under = s(-.080, -.084, y) * s(-.094, -.088, y) * s(.016, .010, x) * ahead; chin = s(-.086, -.093, y) * s(-.122, -.112, y) * s(.034, .024, x) * s(.035, .02, z); sides = s(.022, .027, x) * s(.038, .031, x) * s(-.055, -.062, y) * s(-.1, -.09, y) * s(.02, .01, z)
+    lip = s(-.049, -.054, y) * s(-.0665, -.0625, y) * s(.031, .024, x) * ahead; under = s(-.079, -.083, y) * s(-.097, -.090, y) * s(.020, .010, x) * ahead; chin = s(-.083, -.090, y) * s(-.122, -.112, y) * s(.034, .024, x) * s(.035, .02, z); sides = s(.022, .027, x) * s(.038, .031, x) * s(-.055, -.062, y) * s(-.1, -.09, y) * s(.02, .01, z)
     top = -.064 + .74 * np.clip(z, 0, .07); cheek = s(.024, .034, x) * s(top + .004, top - .008, y) * s(-.124, -.112, y) * s(.076, .064, z); burn = s(.050, .058, x) * s(.012, .0, y) * s(-.07, -.05, y) * s(.034, .044, z) * s(.070, .062, z)
+    lobe = 1 - s(.0705, .0735, x) * s(.046, .054, z); cheek, burn = cheek * lobe, burn * lobe  # nothing grows on ears
     full = np.maximum.reduce([lip, under, chin, cheek, sides, burn])
     return dict(moustache=lip, goatee=np.maximum.reduce([lip, under, chin, sides]), burns=burn, full=full, **scalp(avg))
 
@@ -148,16 +158,28 @@ def spot(avg):
 def scalp(avg):
     """Where the hair of the head grows: all of it, short at the sides (fade), and what is left when the top has gone (horseshoe)."""
     x, y, z = np.abs(avg[:, 0]), avg[:, 1], avg[:, 2]; s = lambda a, b, v: np.clip((v - a) / (b - a), 0, 1); line = np.interp(z, [-.03, .0, .02, .034, .044, .054, .062, .072, .098, .108, .122, .2], [.078, .070, .056, .030, .0, -.030, -.026, .024, .024, -.012, -.050, -.060]) - .05 * np.clip(.045 - x, 0, .045) * 0
-    peak = np.where(z < .035, .066 - .55 * np.clip(x - .035, 0, .03) * 0, line); edge = np.where(z < .03, .064 + .10 * np.clip(x - .02, 0, .04), line); ear = (x > .070) & (z > .060) & (z < .118) & (y < .022) & (y > -.06); all_ = s(edge - .004, edge + .007, y) * ~ear * (z > -.05) * (y > -.075); top = s(.062, .046, y + .10 * np.clip(.1 - z, 0, .1)) * s(.040, .056, z)
+    peak = np.where(z < .035, .066 - .55 * np.clip(x - .035, 0, .03) * 0, line); edge = np.where(z < .03, .064 + .10 * np.clip(x - .02, 0, .04), line); ear = (x > .0755) & (z > .058) & (z < .12) & (y < .026) & (y > -.06); all_ = s(edge - .004, edge + .007, y) * ~ear * (z > -.05) * (y > -.075); top = s(.062, .046, y + .10 * np.clip(.1 - z, 0, .1)) * s(.040, .056, z)
     return dict(scalp=all_, fade=all_ * (.45 + .55 * s(.02, .06, y)), horseshoe=all_ * top)
+
+
+def region(where, c, size=1024):
+    """The picture that says how thick the hair grows, on the skin's own layout: everybody shares the head's layout, so one per style is enough. The edge is frayed."""
+    import os; from PIL import Image; import raster, noise, imports
+    path = f"native/assets/people/tex/fur_{where}.png"
+    if os.path.exists(path): return
+    T_, U = c["face_tri"]; f, b, _ = raster.raster(c["uv_head"] * size, U, size, size, pad=2.0); m = f >= 0; P = (c["avg"][T_][f[m]] * b[m][..., None]).sum(1); q = np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1); fine = np.stack([noise.fbm(P / .0045 + k * 17, 3, 5 + k) - .5 for k in range(3)], 1); wide = np.stack([noise.fbm(P / .018 + k * 9, 2, 25 + k) - .5 for k in range(3)], 1)
+    k = np.mean([spot(P + fine * .011 + wide * .010 + np.array([dx, dy, 0.]) * .0035)[where] for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1.4, 1.4), (-1.4, -1.4), (1.4, -1.4), (-1.4, 1.4))], 0); out = np.zeros((size, size)); out[m] = k; Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(path); imports.stub(path)
 
 
 def growth(where, length=.006, layers=5, name="fur", density=1.0):
     """Hair as layers over the skin. `where` is a name from spot() or a function of (avg, c) giving 0..1 per base vertex."""
     def f(c):
-        m = spot(c["avg"])[where] if isinstance(where, str) else where(c["avg"], c); T, U = c["face_tri"]; ok = (m[T] > .02).any(1); T, U = T[ok], U[ok]; out = []; vi = np.unique(T); back = -np.ones(len(c["g"]), int); back[vi] = np.arange(len(vi)); ui = np.unique(U); bu = -np.ones(U.max() + 1, int); bu[ui] = np.arange(len(ui)); P, n = c["g"][vi], c["nrm"][vi]; w = m[vi]; down = np.array([0, -1., 0]) - n * (n @ np.array([0, -1., 0]))[:, None]
+        m = spot(c["avg"])[where] if isinstance(where, str) else where(c["avg"], c); T, U = c["face_tri"]; region(where, c); ok = (m[T] > .02).any(1); near = np.zeros(len(m), bool); near[T[ok]] = True; ok = near[T].any(1); T, U = T[ok], U[ok]; name = "fur_" + where; w_ = m.copy()
+        for _ in range(3): a_, n_ = np.zeros_like(m), np.full(len(m), 1e-9); [(np.add.at(a_, T[:, i], w_[T[:, j]]), np.add.at(n_, T[:, i], 1)) for i, j in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2))]; w_ = .5 * w_ + .5 * a_ / n_
+        m = w_; out = []; vi = np.unique(T); back = -np.ones(len(c["g"]), int); back[vi] = np.arange(len(vi)); ui = np.unique(U); bu = -np.ones(U.max() + 1, int); bu[ui] = np.arange(len(ui)); P, n = c["g"][vi], c["nrm"][vi]; w = m[vi]; down = np.array([0, -1., 0]) - n * (n @ np.array([0, -1., 0]))[:, None]
         V, Ts, Us, UV, UV2, k0, u0 = [], [], [], [], [], 0, 0; lay = (np.arange(layers) + .35) / layers; D = []
         for t in lay: off = (n * (length * t) + down * (length * .7 * t * t)) * np.clip(w * 1.6, .12, 1)[:, None] + n * .0004; V.append(P + off); Ts.append(back[T] + k0); k0 += len(P); D.append(vi)
         pos = np.concatenate(V); tri = np.concatenate(Ts); src = np.concatenate(D); uvv = c["uv_head"][ui]; first = np.zeros(len(vi), int); first[back[T].ravel()] = bu[U].ravel(); uv = np.tile(uvv, (layers, 1)); tuv = np.concatenate([bu[U] + i * len(ui) for i in range(layers)]); wu = np.zeros(len(ui)); wu[bu[U].ravel()] = w[back[T]].ravel(); uv2 = np.concatenate([np.stack([np.full(len(ui), t), wu], 1) for t in lay])
-        return [("head", dict(pos=pos, tri=tri, uv=uv, tuv=tuv, wgt=c["BW"][src], name=name, uv2=uv2, morphs={k: pos + (q - c["g"])[src] for k, q in c["mg"].items()}))]
+        still = where in ("scalp", "fade", "horseshoe")  # the top of the head does not move with the face
+        return [("hair" if still else "head", dict(pos=pos, tri=tri, uv=uv, tuv=tuv, wgt=c["BW"][src], name=name, uv2=uv2, morphs=None if still else {k: pos + (q - c["g"])[src] for k, q in c["mg"].items()}))]
     return f

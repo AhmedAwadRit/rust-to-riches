@@ -47,6 +47,7 @@ var _rise := 0.0            ## 0 in the car, 1 clear of it
 var _path := 0.0            ## 0 over the car, 1 over the stand
 var _hooked := false
 var _here := 0.0            ## the hoist rolls in
+var _run_in := -1.0         ## from how far, or as far as the wall behind it lets it. Below 0: not looked yet
 var _swing := Vector2.ZERO
 var _swing_v := Vector2.ZERO
 var _last_hook := Vector3.INF
@@ -168,7 +169,7 @@ static func _springs(v: AssemblyView, lows: Dictionary) -> void:
 			v.part_nodes[id].transform = there
 		for f: Dictionary in v.asm.parts[id].get("fasteners", []):
 			var b: Variant = bolts.get(f.id)
-			if b == null or id.begins_with("strut"):
+			if b == null:
 				continue
 			v._bolt_home[f.id] = Transform3D((b as Transform3D).basis, move * (b as Transform3D).origin) if id.begins_with("s") else move * (b as Transform3D)
 			v.place_bolt(f.id)
@@ -452,6 +453,7 @@ func _no(why: String) -> void:
 func _process(dt: float) -> void:
 	if car == null or not is_instance_valid(car):
 		return
+	dt = minf(dt, 0.05)
 	if doing in [Doing.OUT, Doing.IN]:
 		_hoisting(dt)
 		return
@@ -592,6 +594,7 @@ func _hoist_work(c: Car, from_cam: Camera3D, what: Doing, word: String) -> bool:
 	_hooked = false
 	_bolted = what == Doing.IN
 	_here = 0.0
+	_run_in = -1.0
 	_handle = 0.0
 	_rise = 0.0 if what == Doing.OUT else 1.0
 	_path = 0.0 if what == Doing.OUT else 1.0
@@ -805,7 +808,9 @@ func _hoisting(dt: float) -> void:
 	_last_hook = hook_at
 	_hoist.global_transform = _hoist_at(_path)
 	if _here < 2.0: # rolls up from behind you
-		_hoist.global_position += _hoist.global_basis.z * 1.6 * (1.0 - smoothstep(0.0, 2.0, _here))
+		if _run_in < 0.0:
+			_run_in = _free_behind(_hoist, 1.6)
+		_hoist.global_position += _hoist.global_basis.z * _run_in * (1.0 - smoothstep(0.0, 2.0, _here))
 	_hang()
 	_hoist_view(dt)
 	_remember_keys()
@@ -817,6 +822,23 @@ func _hoisting(dt: float) -> void:
 	for i in names.size():
 		items.append({"text": names[i], "done": i < at, "now": i == at, "how": _words(step.prompt) if i == at and step.prompt else ""})
 	_list(items, "Engine out" if doing == Doing.OUT else "Engine in")
+
+## How far a thing on wheels can stand back (its own +Z) before it is in a wall or a closed door.
+func _free_behind(n: Node3D, want: float) -> float:
+	var box := AABB()
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		var b := n.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+		box = b if box.size == Vector3.ZERO else box.merge(b)
+	var space := get_world_3d().direct_space_state
+	var out := want
+	for x: float in [box.position.x, 0.0, box.end.x]:
+		for y: float in [0.3, 1.2]:
+			var from := n.global_transform * Vector3(x, y, 0)
+			var q := PhysicsRayQueryParameters3D.create(from, n.global_transform * Vector3(x, y, box.end.z + want + 0.05), 1)
+			var hit := space.intersect_ray(q)
+			if hit:
+				out = minf(out, from.distance_to(hit.position) - box.end.z - 0.05)
+	return maxf(out, 0.0)
 
 func _move_hoist(dt: float, at: Vector3) -> void:
 	if doing == Doing.OUT and _rise < 1.0 and _path <= 0.0:

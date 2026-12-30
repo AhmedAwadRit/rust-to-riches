@@ -44,19 +44,10 @@ and every change to the saved game (`native/tests/sim/`). The screens were not: 
 
 Of what the browser game had:
 
-- **Test drives.** The driving and its five checks are written, but only open up when there is a town (`main.gd has_town`), and no town is loaded
-  yet. Until then the 10 symptoms that only show on the road cannot be seen, though tools still settle most of their causes
-- **Places.** The street, the barn, Rico's lot and the auction yard are empty ground with stand-ins
-- **People.** Plain stand-in figures (`play/stand_in.gd`)
-- **Engines to take apart.** `mech/data/engines/` is empty, so every repair is fitted in one go from the parts catalog
-- **The eleven one-time tips** (section 3)
-- **Importing a browser save.** The rules can read one, no screen offers it
 - **Puddles and steam** (section 6)
-- **Photos of the cars in the paper**
-- **Your paintwork on a car you sold to Rico.** `shop.gd place_cars` drops what was stored about its surface, and `visit.gd open` makes it anew from
-  the original rust and measures that. The browser kept the real surface
-- **A closed career.** The browser deletes the save when you go broke. The native file stays in the list, and loading it opens an empty
-  garage without saying that it is over
+- **Twelve of the thirteen car shapes, and three of the four engines.** The other cars borrow the Pico's body and the four-cylinder
+
+What is written but has not been played through by a person: test drives in the town, the photos in the paper, raising a car, hoisting an engine.
 
 ## 2. Screens
 
@@ -72,7 +63,7 @@ Of what the browser game had:
 | Test drive | `app.js drive, maneuver` | Five moves on a road, the car stays put and the world goes by. Needs 3 minutes of the seller's time | partly | `play/driver.gd`, `viewing.gd _driven` | You drive it yourself, and each move you make counts as its check. Waits for the town |
 | Haggling | `app.js haggleUI` | A line with your marker and theirs, past offers, a mark where you stop earning, patience as dots, stickers to play | in play | `play/bargain.gd`, `ui/screens/negotiation` | Face to face |
 | Workshop | `app.js workUI` | Five body tools and the magnet with what is left for each, ten paint colors plus the car's own, the kid you can hire, check again, test drive, sell | in play | `play/bodywork.gd`, `shop.gd`, `ui/screens/toolbox` | Tools in your hands, pointed at the real spot |
-| Repair | `app.js repair` | For a suspicion: every part it could be. Price and hours from three sources, what a receipt adds when it is a weak spot | partly | `play/repair.gd`, `ui/screens/parts_catalog`, `parts_shelf` | Buy a part, take the old one off, fit it. Not possible until there is engine data. The catalog does not say what a receipt adds |
+| Repair | `app.js repair` | For a suspicion: every part it could be. Price and hours from three sources, what a receipt adds when it is a weak spot | partly | `play/repair.gd`, `ui/screens/parts_catalog`, `parts_shelf` | Buy a part, take the old one off, fit it. The catalog says what each receipt adds |
 | Bolts | `app.js bolts` | Three bolts, hold and let go in the green | partly | `mech/work_mode.gd` | Replaced by real bolts and torque. `care` is still 0 to 1. A job done in one go counts as care 0.65 |
 | Sell it | `app.js price` | Price slider, a sentence about the price, tell or keep quiet for each thing you know, what each costs, scrap it | in play | `ui/screens/sell`, `Facts.sell` | |
 | A car on the lot | `app.js saleCar` | Who came, meet them, take it back inside, change the price | in play | `play/customers.gd`, `ui/screens/sell` | Buyers stand next to the car |
@@ -87,7 +78,7 @@ Of what the browser game had:
 | End of the day | `app.js endDay` | Fade with day and news, then a line for everything that happened: rent, seized car, rust coming back, buyers, auction, Rico, orders | in play | `shop.gd end_day`, `Facts.morning` | Asks first when there is more than an hour left |
 | Broke | `app.js broke` | Days lasted, cars sold, best flip, a tip. The save is deleted | partly | `ui/screens/game_over` | The save stays in the list |
 | It is yours | `app.js riches` | The ending: $1,500 and a fridge magnet to owning the building. You can go on playing | in play | `ui/screens/game_over` | |
-| Import a browser save | none | | rules only | `SimSave.from_browser`, `docs/import-browser-save.md` | New |
+| Import a browser save | none | | in play | `Load career`, `Game.from_browser`, `docs/import-browser-save.md` | New |
 
 ## 3. First flip and one-time tips
 
@@ -117,7 +108,7 @@ nothing native reads or writes `g.tips`, though saves keep it.
 | You start with $1,500, a magnet, one bay, a name of 40 out of 100, day 1 | `game.js newGame` | in play | `SimGame.new_game(seed)` | The free workshop starts with $250,000, every tool, four bays and no clock (`play/game.gd`) |
 | A day has 10 hours. Seeing a car 2, Rico's lot 1, a buyer 1, handing over an order 1, the auction 3, a check on your own car 0.2 | `game.js` | in play | constants on `SimGame` | |
 | A long job runs past closing and tomorrow starts late, up to 20 hours carried over | `fitPart`, `endDay` | in play | `SimGame.fit_part`, `end_day` | Jobs done in one go carry over. Work by hand stops counting at 10 hours (`Game.spend_minutes`) |
-| Rent every 7 days | `endDay` | in play | `SimGame.end_day` | The free workshop is meant to have none and its finances say $0, but `end_day` still takes $1,100 a week |
+| Rent every 7 days | `endDay` | in play | `SimGame.end_day` | The free workshop has none: the building counts as yours |
 | Cannot pay: the landlord takes your cheapest car at half its real worth | `endDay` | in play | `report.seized` | |
 | Cannot pay and no cars: the game is over | `endDay` | in play | `g.over` | |
 | Your own building: $100,000, no more rent, the ending | `buyLot` | in play | `SimGame.buy_lot` | |

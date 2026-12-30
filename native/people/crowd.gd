@@ -58,7 +58,9 @@ func walk(points: PackedVector3Array, how := {}) -> Actor:
 func fill(paths: Array, count: int, seed_ := 1, how := {}) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_
-	var ids: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/cast.json")) as Dictionary).crowd.duplicate()
+	var ids: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://assets/people/cast.json")) as Dictionary).crowd.filter(func(i: String) -> bool: return ResourceLoader.exists("res://assets/people/cast/%s.res" % i))
+	if ids.is_empty():
+		return
 	for i in range(ids.size() - 1, 0, -1):
 		var k := r.randi_range(0, i)
 		var x: Variant = ids[i]

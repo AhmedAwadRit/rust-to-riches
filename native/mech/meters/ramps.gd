@@ -26,10 +26,13 @@ var _beam := Vector3.ZERO
 var _rolled := 0.0
 var _presses := {}
 var _creak := 0.0
+var _below_was := false
 
 func begin() -> void:
 	_home = car.global_transform
 	car.add_engine()
+	_below_was = car.from_below
+	car.from_below = true # or the engine is not drawn: the hood is shut
 	for id: String in CarBody.IDS:
 		_presses[id] = [car.wheels[id].press, car.wheels[id].turn]
 		car.wheels[id].press = car.spec.travel * 0.5
@@ -125,12 +128,33 @@ func _find(place: String) -> void:
 					at[i] = clampf(to[i], b.position[i] + 0.08, b.end[i] - 0.08)
 			at.y = b.position.y + 0.004
 		elif car.engine and car.engine.part_nodes.has(p.node) and car.asm.is_on(p.node):
-			at = car.engine.part_center(p.node)
-			at.y -= car.engine.part_radius(p.node) * 0.35
+			at = _skin(p.node, _eye(place))
 		p.at = at
 		points[place].append(p)
 		if p.kind:
 			_mark(p)
+
+func _eye(place: String) -> Vector3:
+	return car.to_global(POSES[place][0] - Vector3(0, HIGH, 0))
+
+## A place on the metal you can see of an engine part from where you lie. For one that sits inside (the clutch), what covers it.
+func _skin(part: String, eye: Vector3) -> Vector3:
+	var v := car.engine
+	var mid := v.part_center(part)
+	var box: AABB = v._box[part]
+	var spots := [mid]
+	for i in 8:
+		spots.append(v.part_nodes[part].global_transform * (box.get_center() + (box.get_endpoint(i) - box.get_center()) * 0.55))
+	var cover := mid - Vector3.UP * v.part_radius(part) * 0.35
+	for i in spots.size():
+		var hit := v._ray(eye, (spots[i] as Vector3) + ((spots[i] as Vector3) - eye).normalized() * 0.25)
+		if hit.is_empty():
+			continue
+		if hit.collider.get_meta("part", "") == part:
+			return hit.position
+		if i == 0 and (hit.position as Vector3).distance_to(mid) < 0.25:
+			cover = hit.position
+	return cover
 
 func _mark(p: Dictionary) -> void:
 	var t := MechMarks.textures(p.kind, int(r.roll("mark:" + p.id) * 4.0))
@@ -142,7 +166,7 @@ func _mark(p: Dictionary) -> void:
 	d.lower_fade = 0.2
 	add(d)
 	# It is thrown up from below and from where you lie.
-	var e := car.to_global(POSES[_place()][0] - Vector3(0, HIGH, 0))
+	var e := _eye(_place())
 	var y := (e - (p.at as Vector3)).normalized()
 	var x := y.cross(Vector3.FORWARD).normalized()
 	d.global_transform = Transform3D(Basis(x, y, x.cross(y)), p.at)
@@ -237,7 +261,7 @@ func view() -> Transform3D:
 		var e := _home * Vector3(side * (car.size.x * 0.5 + 1.75), 1.30, -1.2)
 		return Transform3D(Basis.looking_at(_home * Vector3(0, 0.55, 0.35) - e, Vector3.UP), e)
 	var p: Array = POSES[_place()]
-	var e := car.to_global(p[0] - Vector3(0, HIGH, 0))
+	var e := _eye(_place())
 	return Transform3D(Basis.looking_at(car.to_global(p[1]) - e, Vector3.UP), e)
 
 func turns() -> bool:
@@ -245,6 +269,7 @@ func turns() -> bool:
 
 func end() -> void:
 	_light.visible = false
+	car.from_below = _below_was
 	if not m._setting("reduced_motion", false) and up > 0.0:
 		var t := 0.0
 		var from := up

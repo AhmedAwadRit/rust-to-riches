@@ -37,6 +37,8 @@ func _ready() -> void:
 	for id: String in MATERIALS:
 		var m := (load(DIR + id + ".tres") if ResourceLoader.exists(DIR + id + ".tres") else null) as ShaderMaterial
 		if m: _mats.append(m)
+	for n: Node in get_tree().get_nodes_in_group("town_many"):
+		if is_ancestor_of(n) and n.has_meta("places"): (n as MultiMeshInstance3D).multimesh.buffer = n.get_meta("places")
 	_clock(); set_own_sky(own_sky); set_wet(wet); set_time(time_of_day)
 
 func set_own_sky(on: bool) -> void:
@@ -85,6 +87,7 @@ static func sun_at(hour: float) -> Dictionary:
 func _sky(e: Environment, s: Dictionary) -> void:
 	var m := e.sky.sky_material as ShaderMaterial; var c: Color = s.sky; var sun: Color = s.color; var low := 1.0 - clampf(s.dir.y * 2.0, 0.0, 1.0); var n := clampf(1.0 - s.day * 3.0, 0.0, 1.0)
 	m.set_shader_parameter("horizon", c.lerp(sun, 0.25 * low * (1.0 - n))); m.set_shader_parameter("zenith", c * Color(0.42, 0.58, 0.80)); m.set_shader_parameter("ground", c * Color(0.32, 0.33, 0.32)); m.set_shader_parameter("cloud_lit", sun.lerp(Color.WHITE, 0.4)); m.set_shader_parameter("energy", s.day); m.set_shader_parameter("night", n)
+	e.ambient_light_sky_contribution = 0.7; e.ambient_light_color = Color(0.92, 0.81, 0.66) * s.day; e.ambient_light_energy = lerpf(1.0, 1.3, s.day) # light thrown back by the ground: shade is not only blue
 	e.fog_light_color = c.lerp(sun, 0.3 * low * (1.0 - n)); e.fog_light_energy = s.day * 0.95
 
 # ---------- places ----------

@@ -15,8 +15,8 @@ def dress(K, s, ops, W, H, rise=0, trim=IVORY, base=0.0, sea=0.0, peak=.5, corne
     if upper is None: wall(M, W, H, ops, k, rise, peak, base=base)
     else:
         wall(M, W, split, [o for o in ops if o[1] < split], k, base=base); k2 = skin(M, upper, min(1, upper[2] + sea)); wall(M, W, H, [o for o in ops if o[3] > split], k2, rise, peak, base=split); M.mat('siding', trim, decay=.15 + sea); M.box(-.02, split - .07, 0, W + .02, split + .05, .045, .006)
-    for o in ops: skin(M, s); reveal(M, o, .10)
     wood = lambda q: q[0] in ('siding', 'shingle', 'board')
+    for o in ops: w_ = wood(upper if upper and o[1] > split else s); M.mat('siding', trim, decay=.1) if w_ else skin(M, s); reveal(M, o, .10)
     if corner and (wood(s) or upper and wood(upper)):
         M.mat('siding', trim, decay=.12 + sea); y0 = base if wood(s) else split
         for u in (0, W): M.box(u - .025 if u == 0 else u - .09, y0, -.0, u + .09 if u == 0 else u + .025, H, .032, .004, 'xXYZy')
@@ -142,7 +142,7 @@ def old_house(K, p, b, s, trim, door_c, roof, seed, porch='full', upper=None, sh
             K.F.mat('zinc', (.7, .7, .7), decay=.3); K.F.box(3.0, .7, 0, 3.32, 1.15, .13, .01); K.F.tube([(3.16, 1.15, .06), (3.16, 4.9, .06), (3.16, 5.05, .25)], .014, 6)  # meter and its pipe
             if dish_: dish(K.F, 1.0, 4.7, .02, 25)
         for side_, sg in (('right', 1), ('left', -1)):
-            with K.face(side_, d, w):
+            with K.face(side_, w, d):
                 dress(K, s, side, d, H, **k)
                 for o in side: win(K, o, s if o[1] < sp else su, trim, lit=lit * r.uniform(.5, 1.8))
                 K.F.mat('zinc', (.6, .6, .6), decay=.3); K.F.box(7.7, 1.6, 0, 7.95, 1.9, .10, .008); K.F.cyl(.03, 1.9, 2.6, 7, 7.82, .06)
@@ -180,7 +180,7 @@ def shed_garage(K, p, b, s, trim, roof, door_c, seed, opened=(105, 78), stuff=Tr
         sw = (2.2, 1.0, 3.2, 1.7)
         with K.face('back', w, d): dress(K, s, [], w, H, rise, trim=trim, base=.03, sea=.15)
         for q in ('left', 'right'):
-            with K.face(q, d, w): dress(K, s, [sw], d, H, trim=trim, base=.03); casing(M, sw, tint=trim); window(K, sw, 'metal', trim, rm=False, fill='')
+            with K.face(q, w, d): dress(K, s, [sw], d, H, trim=trim, base=.03); casing(M, sw, tint=trim); window(K, sw, 'metal', trim, rm=False, fill='')
         # inside
         M.mat('wood_old', (.62, .60, .56)); a, c = w / 2 - t, d / 2 - t; M.quad((-a, 0, -c), (a, 0, -c), (a, H, -c), (-a, H, -c)); 
         for sg in (1, -1):
@@ -235,7 +235,7 @@ def bungalow(K, p, b, s, trim, door_c, roof, seed, base=None, carport=False, lit
             dress(K, s, back, w, H, trim=trim, base=fl - .06, sea=0); door(K, back[0], 'half', door_c, trim); casing(M, back[0], tint=trim, sill=False); [win(K, o, s, trim, 'casement', lit=lit) for o in back[1:]]
             with K.at(3.65, fl - .02, 0): steps(K, 1.2, 2, landing=.8, rise=.15)
         for q in ('left', 'right'):
-            with K.face(q, d, w): dress(K, s, side, d, H, rise, trim=trim, base=fl - .06); [win(K, o, s, trim, 'casement', lit=lit * 1.3) for o in side]; K.F.mat('siding', trim); K.F.box(d / 2 - .22, H + .6, 0, d / 2 + .22, H + 1.05, .03, .004); K.F.mat('plain', '#2A2C2B'); [K.F.box(d / 2 - .18, H + .64 + i * .062, .03, d / 2 + .18, H + .68 + i * .062, .04, .002) for i in range(6)]
+            with K.face(q, w, d): dress(K, s, side, d, H, rise, trim=trim, base=fl - .06); [win(K, o, s, trim, 'casement', lit=lit * 1.3) for o in side]; K.F.mat('siding', trim); K.F.box(d / 2 - .22, H + .6, 0, d / 2 + .22, H + 1.05, .03, .004); K.F.mat('plain', '#2A2C2B'); [K.F.box(d / 2 - .18, H + .64 + i * .062, .03, d / 2 + .18, H + .68 + i * .062, .04, .002) for i in range(6)]
         gable_roof(K, w, d, H, rise, kind=roof[0], tint=roof[1], lap=roof[2], trim=trim, pipes=((-1, 1), (1, -1)), oe=.5, og=.35)
         chimney(K, -3.2, -.9, H + .8, H + rise + .7, w=.5, d=.42); aerial(K.F, -3.2, H + rise + .65, -.9, 1.4, 60)
         K.box(-w / 2, -.4, -d / 2, w / 2, H + .4, d / 2, 'wood'); K.occlude(-w / 2 + .3, 0, -d / 2 + .3, w / 2 - .3, H - .1, d / 2 - .3)
@@ -276,7 +276,7 @@ def duplex(K, p, b, A, B, roof, seed, lit=.4, base=None, bay=False):
             with K.face('back', w, d), K.at(h2 - ox, 0, 0):
                 bk = [(h2 - q[2], q[1], h2 - q[0], q[3]) for q in back]; dress(K, s, bk, h2, H, trim=trim, base=fl - .06, sea=.12); door(K, bk[0], 'half', dc, trim, decay=.3); casing(M, bk[0], tint=trim, sill=False); [win(K, q, s, trim, 'casement' if q[1] < F2 else 'sash', lit=K.lit * 1.2) for q in bk[1:]]
                 with K.at((bk[0][0] + bk[0][2]) / 2, fl - .02, 0): steps(K, 1.2, 2, landing=.8, rise=.16)
-            with K.face('left' if i == 0 else 'right', d, w): so = [(1.4, fl + .85, 2.4, fl + 2.1), (6.2, fl + 1.2, 6.9, fl + 2.1), (2.0, F2 + .7, 3.0, F2 + 2.0)]; so = so if i == 0 else [(d - q[2], q[1], d - q[0], q[3]) for q in so]; dress(K, s, so, d, H, rise, trim=trim, base=fl - .06); [win(K, q, s, trim, lit=K.lit) for q in so]
+            with K.face('left' if i == 0 else 'right', w, d): so = [(1.4, fl + .85, 2.4, fl + 2.1), (6.2, fl + 1.2, 6.9, fl + 2.1), (2.0, F2 + .7, 3.0, F2 + 2.0)]; so = so if i == 0 else [(d - q[2], q[1], d - q[0], q[3]) for q in so]; dress(K, s, so, d, H, rise, trim=trim, base=fl - .06); [win(K, q, s, trim, lit=K.lit) for q in so]
         gable_roof(K, w, d, H, rise, kind=roof[0], tint=roof[1], lap=roof[2], pipes=((-1, 1), (1, 1), (-1, -1), (1, -1)), oe=.4, og=.3)
         chimney(K, 0, .2, H + rise - .8, H + rise + .95, w=1.1, d=.5, pots=4); aerial(K.F, -.3, H + rise + .9, .2, 1.8, 30); aerial(K.F, .4, H + rise + .9, .2, 1.3, 75)
         for zf in (1, -1): downpipe(K, 0, H - .1, zf * (d / 2 + .475), zf * (d / 2 + .055))

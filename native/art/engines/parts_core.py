@@ -117,7 +117,7 @@ def block():
     add = []
     for x in (80, 0, -80):
         for y in (1, -1):
-            add.append(lathe([(0, -4), (12.2, -4), (14.4, -2.2), (15, 1.5), (16.3, 1.5), (16.3, -7), (0, -7)][::-1], (x, y * 57, 96), (0, y, 0), 20, 'steel_zinc'))
+            add.append(lathe([(0, -4), (12.2, -4), (14.4, -2.2), (15, 1.5), (16.3, 1.5), (16.3, -.6)][::-1], (x, y * 57, 96), (0, y, 0), 20, 'steel_zinc'))
     for x in L.MAIN:        # upper bearing shells
         a = np.radians(np.linspace(0, 180, 15))
         o = np.concatenate([np.stack([26 * np.cos(a), 26 * np.sin(a)], 1), np.stack([24.05 * np.cos(a[::-1]), 24.05 * np.sin(a[::-1])], 1)])

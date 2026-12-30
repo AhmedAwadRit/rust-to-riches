@@ -67,6 +67,12 @@ func _ready() -> void:
 	for f: String in FINE:
 		var n := get_node_or_null(f)
 		if n: for m: Node in n.find_children("*", "VisualInstance3D", true, false): (m as VisualInstance3D).layers = 2
+	for m: Node in find_children("*", "MeshInstance3D", true, false):
+		# drawn a second time for the sun without being seen in its shadow: drawers inside their cabinet, the floor
+		var v := m as MeshInstance3D
+		if v.name.begins_with("drawer") or v.name.contains("_drawer"): v.layers = 2
+	var fl := get_node_or_null("building/floor")
+	if fl: for m: Node in fl.find_children("*", "MeshInstance3D", true, false): (m as MeshInstance3D).layers = 2
 	set_outside(show_outside); set_junk_2(junk_bay_2); set_junk_3(junk_bay_3)
 	set_shutters(shutters); set_own_sky(own_sky); set_time(time_of_day); set_lights(light_state)
 
@@ -214,16 +220,21 @@ func _pose_shutter(i: int) -> void:
 		elif n.name.begins_with("shutter_bottom_bar"): n.position.y = up
 
 ## What stops people and cars at a shutter: a thin plate from its bottom edge up to the lintel. The model has no collision of its own.
+## The same plate throws the shutter's shadow.
 func _bar(i: int, at: Node3D, up: float) -> void:
 	var b := _bars.get(i) as StaticBody3D
 	if b == null:
 		b = StaticBody3D.new(); b.name = "col_shutter_%d" % (i + 1); b.collision_layer = 1; b.collision_mask = 0
 		var c := CollisionShape3D.new(); c.name = "shape"; c.shape = BoxShape3D.new(); b.add_child(c)
+		var p := MeshInstance3D.new(); p.name = "shade"; p.mesh = BoxMesh.new(); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; b.add_child(p) # one plate throws the shadow instead of 26 slats
+		for m: Node in at.get_children(): if m.name.begins_with("slat_"): for q: Node in [m] + m.get_children(): if q is GeometryInstance3D: (q as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		at.get_parent().add_child(b); _bars[i] = b
 	var k := b.get_child(0) as CollisionShape3D; var h := SHUTTER_TOP - up
 	(k.shape as BoxShape3D).size = Vector3(3.4, maxf(h, 0.01), 0.06)
 	b.position = at.position + Vector3(0, up + h * 0.5, 0) if at.get_parent() == get_node_or_null("building") else Vector3(0, up + h * 0.5, 0)
 	k.disabled = h < 0.2
+	var pl := b.get_child(1) as MeshInstance3D
+	(pl.mesh as BoxMesh).size = Vector3(3.4, maxf(h, 0.01), 0.03); pl.visible = h > 0.05
 
 ## Two bakes of the room, with bay 1 open and closed. The light itself stays live in both.
 func _pick_gi() -> void:
@@ -291,3 +302,7 @@ func _apply_lights() -> void:
 	if b: b.visible = light_state > 0
 	var bulb := _n("workshop/bench_lamp_prop/light_bench_bulb") as MeshInstance3D
 	if bulb: bulb.set_instance_shader_parameter("on", 1.0 if light_state > 0 else 0.0)
+	var d := get_node_or_null("lights/door_lamp") as Light3D # shines into an open engine bay in bay 1
+	if d: d.visible = light_state == 1
+	var db := _n("lamps/door_lamp/light_bench_bulb") as MeshInstance3D
+	if db: db.set_instance_shader_parameter("on", 1.0 if light_state == 1 else 0.0)

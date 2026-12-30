@@ -3,7 +3,7 @@ rect(name) gives a card's place on the sheet; running this file paints assets/to
 import math, os, random, sys
 N = 2048; Q = N // 4
 CARDS = ['spray_a', 'spray_b', 'hedge_a', 'hedge_b', 'pine_a', 'pine_b', 'marram_a', 'marram_b', 'tuft_a', 'tuft_b', 'weed_dock', 'weed_nettle', 'weed_flower', 'bramble', 'buddleia', 'garden']
-def rect(n): i = CARDS.index(n); x, y = i % 4, i // 4; e = 3 / N; return x / 4 + e, 1 - (y + 1) / 4 + e, (x + 1) / 4 - e, 1 - y / 4 - e
+def rect(n): i = CARDS.index(n); x, y = i % 4, i // 4; e = 3 / N; return x / 4 + e, (y + 1) / 4 - e, (x + 1) / 4 - e, y / 4 + e
 def paint(raw, preview=None, only=None, source=None):
     """only, source: repaint just these cards on the sheet that is there, from this one plant."""
     import numpy as np

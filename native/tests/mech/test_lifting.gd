@@ -102,3 +102,30 @@ func test_a_save_keeps_the_stands_and_not_the_jack() -> void:
 	eq(t.how(), "jack_stands", "still on stands")
 	eq(t.jack, "", "the jack is put away")
 	ok(absf(t.height(t.wheel.fl) - LiftState.STAND) < 0.03, "still up: %.3f" % t.height(t.wheel.fl))
+
+func test_the_hoist_does_not_come_through_the_door() -> void:
+	var l := Lifting.new()
+	tree().root.add_child(l)
+	var gear := Node3D.new()
+	var m := MeshInstance3D.new()
+	m.mesh = BoxMesh.new() # 1 m, so its back is at 0.5
+	gear.add_child(m)
+	l.add_child(gear)
+	await tree().physics_frame
+	ok(absf(l._free_behind(gear, 1.6) - 1.6) < 0.001 + 0.0005, "nothing behind it: all the way")
+	var wall := StaticBody3D.new()
+	var c := CollisionShape3D.new()
+	c.shape = BoxShape3D.new()
+	(c.shape as BoxShape3D).size = Vector3(6, 4, 0.1)
+	wall.add_child(c)
+	wall.position.z = 1.15 # its near face at 1.10
+	tree().root.add_child(wall)
+	await tree().physics_frame
+	await tree().physics_frame
+	ok(absf(l._free_behind(gear, 1.6) - 0.55) < 0.01 + 0.0005, "as far as the wall")
+	wall.position.z = 0.4
+	await tree().physics_frame
+	await tree().physics_frame
+	ok(absf(l._free_behind(gear, 1.6) - 0.0) < 0.001 + 0.0005, "no room: it stands there")
+	wall.free()
+	l.free()

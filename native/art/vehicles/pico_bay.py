@@ -1,6 +1,6 @@
 """What belongs to the car in the engine bay. The engine itself comes from its own file and sits on mount_engine."""
 from pico_shape import *
-from pico_inner import WALL, coil_
+from pico_inner import WALL, coil_, jamb_at, note_uv
 from kit import *
 Z_ = 'steel_zinc'
 
@@ -97,7 +97,10 @@ def horn():
     m = MB(); M = xf((.300, 1.690, .435), (0, 1, 0)); lathe(m, [(0, -.030), (.020, -.030), (.022, -.026), (.022, -.008), (.040, -.004), (.044, .0), (.044, .006), (.040, .009), (.012, .012), (0, .012)], 24, M, 'steel_black'); rbox(m, (0, .055, -.012), (.018, .050, .003), .001, 1, M, Z_); return m
 def stay():
     """Hood stay lying on the slam panel; turns round its left end."""
-    m = MB(); a = V(.640, 1.632, .706); tube(m, smooth_path([a + V(0, .012, 0), a, a + V(-.02, -.002, 0), V(.30, 1.652, .706), V(0, 1.660, .706), V(-.060, 1.659, .706), V(-.072, 1.659, .700), V(-.080, 1.659, .706)], n=22), .0032, 7, Z_); rbox(m, a + V(0, .004, -.008), (.020, .024, .008), .002, 1, None, 'plastic_black'); c = MB(); rbox(c, (-.030, 1.660, .702), (.014, .016, .016), .003, 1, None, 'plastic_black'); return m, c, a
+    m = MB(); a = V(.640, 1.632, .706); tube(m, smooth_path([a + V(0, .012, 0), a, a + V(-.02, -.002, 0), V(.30, 1.652, .706), V(0, 1.660, .706), V(-.060, 1.659, .706), V(-.072, 1.659, .700), V(-.080, 1.659, .706)], n=22), .0032, 7, Z_); rbox(m, a + V(0, .004, -.008), (.020, .024, .008), .002, 1, None, 'plastic_black'); c = MB(); rbox(c, (-.030, 1.660, .702), (.014, .016, .016), .003, 1, None, 'plastic_black')
+    for x in (-.325, .325):                                                    # rubber stops the hood rests on, screwed into the slam panel
+        y = float(FRONT(x, .70)) - .022 - .060; h = float(HOOD(np.array([[x, y]]), -.0152)[0][0][2]) - .688 - .0015; lathe(c, [(.0055, 0), (.0055, h - .020), (.0125, h - .018), (.0140, h - .005), (.0105, h), (0, h)], 12, xf((x, y, .688)), 'plastic_black', ang=40)
+    return m, c, a
 def heater_hoses():
     return {'part_hose_heater': MB().join(hose([(.12, .806, .640), (.12, .85, .640), (.125, .90, .618), (.14, .98, .60)], .0105, n=14)).join(hose([(.17, .806, .640), (.17, .85, .640), (.180, .90, .610), (.205, .98, .575)], .0105, n=14))}
 def mounts():
@@ -111,4 +114,8 @@ def mounts():
     return m
 def stickers():
     m = MB(); M = xf((-.23, 1.702, .6895), (0, 0, 1), (1, 0, 0)); 
-    plate(m, rpoly([(-.055, -.014, .002), (.055, -.014, .002), (.055, .014, .002), (-.055, .014, .002)], .2), .0005, (), M, .0001, 'label_vin', False); uvfit(m, .11, .028); return m
+    plate(m, rpoly([(-.055, -.014, .002), (.055, -.014, .002), (.055, .014, .002), (-.055, .014, .002)], .2), .0005, (), M, .0001, 'label_vin', False); uvfit(m, .11, .028)
+    # tire pressures on the driver's door post
+    J = jamb_at(-.60, .735, .0435); J = np.diag([-1, 1, 1, 1.]) @ J; J = xf(J[:3, 3], J[:3, 2], (1, 0, 0)); q = MB(); plate(q, rpoly([(-.0125, -.022, .002), (.0125, -.022, .002), (.0125, .022, .002), (-.0125, .022, .002)], .2), .0003, (), J, .0001, 'label_notes', False)
+    for k in q.p: k['UV'] = np.stack([k['UV'][..., 1], -k['UV'][..., 0]], -1)
+    note_uv(q, .044, .025, 1); m.join(q); return m

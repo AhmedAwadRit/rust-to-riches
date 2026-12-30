@@ -1,4 +1,4 @@
-"""blender -b --python preview.py -- out_prefix view,view part,part|all|prefix* [--bolts] [--res WxH] [--center x,y,z --radius mm] [--explode k]"""
+"""blender -b --python preview.py -- out_prefix view,view part,part|all|prefix* [--bolts] [--res WxH] [--center x,y,z --radius mm]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from lib import view, mats
@@ -19,12 +19,6 @@ for q in parts:
     hit = al if q == 'all' else fnmatch.filter(store.names(), q.lstrip('-'))
     use = [u for u in use if u not in hit] if neg else use + [h for h in hit if h not in use]
 obs, tot = [], 0
-E_ = float(opt.get('explode', 0))
-import json
-sl = {}
-if E_:
-    J = json.load(open(os.path.join(store.HERE, '../../mech/data/engines/i4.json')))
-    sl = {p['id']: p for p in J['parts']}
 for n in use:
     p = store.load(n, 'full' not in opt)
     tot += len(p)

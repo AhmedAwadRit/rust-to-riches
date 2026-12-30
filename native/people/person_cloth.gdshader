@@ -18,7 +18,8 @@ uniform float check_size = 9.0;
 
 void fragment() {
 	vec4 m = texture(map_m, UV);
-	vec4 w = texture(weave, UV * weave_scale);
+	// Threads and stitches fade out where they get smaller than a pixel.
+	vec4 w = mix(texture(weave, UV * weave_scale), vec4(0.5, 0.5, 0.6, 0.5), smoothstep(0.6, 2.4, textureQueryLod(weave, UV * weave_scale).y));
 	vec3 col = a;
 	if (check > 0.0) {
 		vec2 q = fract(UV * check_size);
@@ -26,7 +27,7 @@ void fragment() {
 		vec2 thin = step(abs(q - 0.25), vec2(0.022)) + step(abs(q - 0.75), vec2(0.014));
 		float twill = 0.5 + 0.5 * step(0.5, fract((UV.x + UV.y) * check_size * 22.0));
 		col = mix(col, b, check * (wide.x + wide.y) * 0.5 * (0.75 + 0.25 * twill));
-		col = mix(col, c, check * clamp(thin.x + thin.y, 0.0, 1.0) * 0.55 * twill);
+		col = mix(col, c, check * clamp(thin.x + thin.y, 0.0, 1.0) * 0.4 * twill);
 		col = mix(col, c, m.b);
 	} else {
 		col = mix(col, b, m.g);

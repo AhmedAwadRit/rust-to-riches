@@ -188,7 +188,7 @@ func _meshes(n: Node) -> Array[MeshInstance3D]:
 		for x: Node in part_nodes.values() + bolt_nodes.values() + _lids:
 			_set_apart[x] = true
 	var out: Array[MeshInstance3D] = []
-	if n is MeshInstance3D and n.mesh:
+	if n is MeshInstance3D and n.mesh and n.visibility_range_begin <= 0.0: # not the closed shell that stands in for the car across the road
 		out.append(n)
 	for c in n.get_children():
 		if not (_set_apart.has(c) or String(c.name).begins_with("col_")):
@@ -1030,6 +1030,8 @@ func hover(kind: String, id: String, extra := {}) -> Dictionary:
 		if i.get("blockers", []).is_empty():
 			for b: String in i.get("bolts", []):
 				lit["bolt:" + b] = "ready"
+	if i.get("plain", false): # you want to see the metal, not a color on it
+		lit = {}
 	light(lit)
 	if i.hash() != hovered.hash():
 		hovered = i

@@ -370,11 +370,11 @@ static func parts(car: Dictionary, node: Car, part := "", system := "") -> Dicti
 				continue
 			var data: Dictionary = node.asm.parts[p]
 			real[p] = {"id": "part:" + p, "name": up(node.asm.name_of(p)), "system": f.sys, "state": state, "note": note, "fitted": shelf.any(func(x: Dictionary) -> bool: return x.part == p),
-				"grades": ["scrap", "new", "oem"].map(func(s: String) -> Dictionary: return {"id": s, "name": GRADES[s][0], "note": GRADES[s][1], "price": Assembly.price_of(data, s, share), "hours": SimGame.fit_hours(f.id, s, 0.6, g)})}
+				"grades": ["scrap", "new", "oem"].map(func(s: String) -> Dictionary: return {"id": s, "name": GRADES[s][0], "note": GRADES[s][1], "price": Assembly.price_of(data, s, share), "hours": SimGame.fit_hours(f.id, s, 0.6, g), "receipt": SimGame.receipt_for(car, f.id, s, Assembly.price_of(data, s, share))})}
 			out.append(real[p])
 		if by_hand.is_empty():
 			out.append({"id": "job:" + f.id, "name": f.part, "system": f.sys, "state": state, "note": note + " You fit it right away.", "fitted": false,
-				"grades": ["scrap", "new", "oem"].map(func(s: String) -> Dictionary: return {"id": s, "name": GRADES[s][0], "note": GRADES[s][1], "price": SimCar.part_cost(car, f.id, s), "hours": SimGame.fit_hours(f.id, s, 0.6, g)})})
+				"grades": ["scrap", "new", "oem"].map(func(s: String) -> Dictionary: return {"id": s, "name": GRADES[s][0], "note": GRADES[s][1], "price": SimCar.part_cost(car, f.id, s), "hours": SimGame.fit_hours(f.id, s, 0.6, g), "receipt": SimGame.receipt_for(car, f.id, s, SimCar.part_cost(car, f.id, s))})})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return rank[a.state] < rank[b.state] if a.state != b.state else a.name < b.name)
 	if part == "" and out and out[0].state == "proven":
 		part = out[0].id

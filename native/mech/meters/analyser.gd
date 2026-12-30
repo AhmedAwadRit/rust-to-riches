@@ -207,13 +207,13 @@ func tags() -> Array:
 func done() -> bool:
 	return step >= 7
 
-## Connected, you step back so that you see the tube and the engine beside it.
+## Connected, you step back so that you see the tube and the car beside it. The tube stands left of the middle: the list of steps hangs on the right.
 func view() -> Transform3D:
 	if step < 2:
 		return Transform3D.IDENTITY
 	var at := _cart.global_transform * Vector3(0, 1.03, 0.22)
-	var e := at + _cart.global_basis.z * 0.70 - _cart.global_basis.x * 0.12 + Vector3.UP * 0.10
-	return Transform3D(Basis.looking_at(at - _cart.global_basis.x * 0.13 - e, Vector3.UP), e)
+	var e := at + _cart.global_basis.z * 0.70 + _cart.global_basis.x * 0.02 + Vector3.UP * 0.10
+	return Transform3D(Basis.looking_at(at + _cart.global_basis.x * 0.05 - e, Vector3.UP), e)
 
 func turns() -> bool:
 	return step < 2

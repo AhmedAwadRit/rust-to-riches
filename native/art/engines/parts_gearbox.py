@@ -70,11 +70,11 @@ def gearbox():
     for sg, xf in ((1, -194), (-1, -316)):
         q = dc + (xf, 0, 0)
         add.append(lathe([(25, -4), (32.5, -4), (32.5, .8), (31, 1.6), (25, 1)], q, (sg, 0, 0), 26, 'rubber', closed=True))
-        fl = [(14, -8), (24.6, -8), (24.6, 4), (37, 6), (38, 7), (38, 14), (37, 15), (17, 15), (16, 9), (0, 9)]
+        fl = [(14, -8), (24.6, -8), (24.6, 4), (37, 6), (38, 7), (38, 14), (37, 15), (17, 15), (16, 9), (9.4, 8.4), (8.8, 11.6), (7.4, 12.8), (0, 13.2)]
         if sg > 0:
-            fl = [(14, -8), (24.6, -8), (24.6, 2), (33, 3.4), (34, 4.2), (34, 9.4), (33, 10.2), (17, 10.2), (16, 4), (0, 4)]
+            fl = [(14, -8), (24.6, -8), (24.6, 2), (33, 3.4), (34, 4.2), (34, 9.4), (33, 10.2), (17, 10.2), (16, 4), (9.4, 3.6), (8.8, 6.8), (7.4, 8), (0, 8.4)]
         add.append(lathe(fl, q, (sg, 0, 0), 28, 'steel_bare'))
-        h = fl[5][1] + .85
+        h = fl[6][1] + .03
         for a in np.radians(np.arange(6) * 60):
             r = fl[5][0] - 7.5
             add.append(lathe([(3.6, .02), (0, .02)], q + (sg * h, r * np.cos(a), r * np.sin(a)), (sg, 0, 0), 8, 'steel_black'))
@@ -87,7 +87,9 @@ def gearbox():
     add.append(lathe([(17, -254), (27, -254), (29, -251), (29, -250.6), (17, -250.6)], (0, 0, 0), X, 28, 'spring_steel', closed=True))
     fk = extrude(np.concatenate([arc(36, -10, 190, 12), arc(29.4, 190, -10, 12)]), 'x', -258, -254, .5, mat='steel_black')
     add.append(fk)
-    add.append(lathe([(0, 20), (7, 20), (7, 136), (0, 136)], (-240, 42, 0), Z, 12, 'steel_bare'))
+    add.append(lathe([(0, 79), (6, 79), (7, 80), (7, 136), (0, 136)], (-240, 42, 0), Z, 12, 'steel_bare'))
+    # its arm goes down behind the clutch to the fork
+    add.append(shade(sweep(spline([(-240, 42, 86), (-249, 42, 82), (-255, 41, 66), (-256.4, 37, 40), (-256, 30.5, 18)], 3), 1, section=rect(-3.4, -5, 3.4, 5, 1.6, 2), mat='steel_black', up=X), 40))
     # release lever with an open fork for the cable
     lv = round_poly([(-250, 32), (-230, 32), (-226, 62), (-228, 90), (-236, 90), (-238, 66)], [9, 9, 4, 2, 2, 4], 3)
     add.append(extrude(lv, 'z', 124, 130, .8, mat='steel_black'))
@@ -159,9 +161,9 @@ def synchro_set():
     A, B = (0.0, 0.0), O2
     out = []
     # input shaft: pilot, splines for the clutch disc, then the gears it carries
-    out.append(lathe([(0, 178.5), (7.5, 178.5), (8.6, 180), (8.6, 189), (10, 190), (10, 234), (12.6, 236), (12.6, 270), (15, 271), (15, 283), (13, 284), (13, 446), (11, 447), (11, 462), (10, 463), (0, 463)], (0, 0, 0), -X, 20, 'steel_bare'))
+    out.append(lathe([(0, 178.5), (6.7, 178.5), (7.8, 180), (7.8, 189), (10, 190.6), (10, 234), (12.6, 236), (12.6, 270), (15, 271), (15, 283), (13, 284), (13, 446), (11, 447), (11, 462), (10, 463), (0, 463)], (0, 0, 0), -X, 20, 'iron_machined'))
     out.append(extrude(gear(10, 9.8, 11.5, .5, .4), 'x', -233, -191, .4, mat='steel_bare'))
-    out.append(lathe([(0, 274), (13, 274), (16, 275), (16, 446), (12, 447), (12, 462), (0, 462)], (0, *B), -X, 20, 'steel_bare'))
+    out.append(lathe([(0, 274), (13, 274), (16, 275), (16, 446), (12, 447), (12, 462), (0, 462)], (0, *B), -X, 20, 'iron_machined'))
     pairs = [(-292, 17, 51, 13, 12, 32), (-334, 25, 43, 13, 16, 27), (-360, 31, 37, 13, 20, 24), (-408, 36, 32, 13, 23, 20), (-436, 40, 28, 12, 25, 18)]
     for x, ra, rb, w, na, nb in pairs:
         out.append(helical(na, ra, w, x, A, 0, twist=.5, bore=12.8))
@@ -185,23 +187,16 @@ def synchro_set():
         arm = extrude(ccw([u * 34 + w2 * 13, u * 51 + w2 * 7, u * 51 - w2 * 7, u * 34 - w2 * 13]), 'x', -3, 3, .6, mat=ALC)
         boss = lathe([(5, -10), (8, -10), (8, 10), (5, 10)], c + (0, RAIL[0] - B[0], RAIL[1] - B[1]), X, 14, ALC, closed=True)
         out += [f.move(c), arm.move(c), boss]
-    out.append(lathe([(0, 301), (5, 302), (5, 446), (0, 447)], (0, *RAIL), -X, 12, 'steel_bare'))
+    out.append(lathe([(0, 301), (5, 302), (5, 446), (0, 447)], (0, *RAIL), -X, 12, 'iron_machined'))
     # bearings at both ends
     for c, xs, ro in ((A, (-277, -451), (17.6, 26)), (B, (-276, -451), (25.6, 27))):
         for x, r in zip(xs, ro):
             ri = 15 if c == A else 16
             if x < -300: ri = 11.6
-            out.append(lathe([(ri, -5), (ri + (r - ri) * .3, -5), (ri + (r - ri) * .34, -3.4), (ri + (r - ri) * .66, -3.4), (ri + (r - ri) * .7, -5), (r, -5), (r, 5), (ri + (r - ri) * .7, 5), (ri + (r - ri) * .66, 3.4), (ri + (r - ri) * .34, 3.4), (ri + (r - ri) * .3, 5), (ri, 5)], V(x, *c), X, 26, 'steel_chrome', closed=True))
-            if r > 25 and x < -300:
-                for a in np.arange(9) * 2 * np.pi / 9:
-                    rm = (ri + r) / 2
-                    out.append(sphere_(V(x, c[0] + rm * np.cos(a), c[1] + rm * np.sin(a)), 4.3))
+            w = r - ri
+            pr = [(ri, 5), (ri + w * .28, 5), (ri + w * .32, 4), (ri + w * .68, 4), (ri + w * .72, 5), (r - .8, 5), (r, 4.2), (r, -5), (ri, -5)][::-1]
+            out.append(lathe(pr, V(x, *c), X if x > -300 else -X, 24, 'steel_chrome', closed=True, mats=[None] * 4 + ['steel_black'] + [None] * 4))
     store.save('synchro_set', join(*[outward(shade(o)) if o.n is None else o for o in out]), (-366, 0, 0))
-
-
-def sphere_(c, r):
-    a = np.radians(np.linspace(-90, 90, 6))
-    return shade(lathe([(max(0, r * np.cos(t)) if abs(np.cos(t)) > 1e-6 else 0, r * np.sin(t)) for t in a], c, X, 8, 'steel_chrome'), 80)
 
 
 def clutch_cable():

@@ -162,7 +162,9 @@ def glove(A, uv, tri, tuv, nrm):
     for _ in range(6):  # iron out nails and knuckles
         s, c = np.zeros_like(p), np.zeros(len(p)); np.add.at(s, e[:, 0], p[e[:, 1]]); np.add.at(s, e[:, 1], p[e[:, 0]]); np.add.at(c, e.reshape(-1), 1); p = p * .5 + s / np.maximum(c, 1)[:, None] * .5
     n = glb.normals(p, glb.tris(A["fv"])); lost = ((A["pos"] - p) * n).sum(1); thick = .0016 + np.maximum(lost, 0); band = np.clip((.004 - y) / .012, 0, 1); p = p + n * (thick + .0008 * band)[:, None]
-    keep = (y[tri] > -.052).all(1); return p, tri[keep], tuv[keep], glb.normals(p, glb.tris(A["fv"]))
+    end = -.055; keep = (y[tri] > end).any(1); n = glb.normals(p, glb.tris(A["fv"])); axis = dict((n_, m) for n_, _, m in A["bones"])["hand"][:3, 1]
+    past = y < end; p[past] -= axis * (y[past] - end)[:, None]  # a straight hem
+    p += n * (np.exp(-((y - end) / .004) ** 2) * .0009)[:, None]; return p, tri[keep], tuv[keep], n
 
 
 if __name__ == "__main__":
@@ -172,7 +174,8 @@ if __name__ == "__main__":
     sl, info = sleeve(A); nb = len(A["bones"]); M = np.diag([-1., 1, 1, 1]); names = [n for n, _, _ in A["bones"]]
     bones = [("r_" + n, names.index(p) if p else -1, m) for n, p, m in A["bones"]] + [("l_" + n, nb + names.index(p) if p else -1, M @ m @ M) for n, p, m in A["bones"]]
     sk = G.skeleton(bones, "arms"); arm_only = A["w"][:, A["idx"]["hand"]:].sum(1) < .02
-    is_arm = arm_only[tri].all(1); sf = lambda q: both(surface(A["pos"], nrm, uv, A["w"], tri[q], tuv[q], mats[0]), nb)
+    H4 = R["hand"]; along = (A["pos"] - H4[:3, 3]) @ H4[:3, 1]; is_arm = (along[tri] < -.030).all(1)  # reaches 2 cm into the glove
+    sf = lambda q: both(surface(A["pos"], nrm, uv, A["w"], tri[q], tuv[q], mats[0]), nb)
     G.mesh("skin_hands", [sf(~is_arm)], sk); G.mesh("skin_arms", [sf(is_arm)], sk); G.mesh("sleeves", [both(sl, nb)], sk)
     gp, gt, gu, gn = glove(A, uv, tri, tuv, nrm); G.mesh("gloves", [both(surface(gp, gn, uv, A["w"], gt, gu, mats[2]), nb)], sk); G.save(OUT + "/hands.glb")
     print("both arms: skin", len(tri) * 2, "sleeves", len(sl["tri"]) * 2, "gloves", len(gt) * 2)

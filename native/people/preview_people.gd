@@ -9,12 +9,18 @@ func _init() -> void:
 		print("took too long")
 		quit(1))
 
-func _v(a: Array) -> Vector3:
+static func _v(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 
 func _go() -> void:
-	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_cmdline_user_args()[0]))
+	await shoot(self, JSON.parse_string(FileAccess.get_file_as_string(OS.get_cmdline_user_args()[0])))
+	quit(0)
+
+static func shoot(tree: SceneTree, j: Dictionary) -> void:
+	var root := tree.root
 	root.unfocusable = true
+	root.msaa_3d = Viewport.MSAA_2X
+	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 	var world := Node3D.new()
 	root.add_child(world)
 	load("res://people/preview_glb.gd").light(world, j.get("light", "day"))
@@ -47,7 +53,6 @@ func _go() -> void:
 			var kind: GDScript = load("res://people/actor.gd")
 			if kind == null or not kind.can_instantiate():
 				print("actor.gd does not compile")
-				quit(1)
 				return
 			who = kind.new()
 			world.add_child(who)
@@ -71,7 +76,7 @@ func _go() -> void:
 		cam.fov = o.get("fov", 30)
 		for f in 40 if i == 0 else 14:
 			root.size = s
-			await process_frame
+			await tree.process_frame
 		await RenderingServer.frame_post_draw
 		var im := root.get_texture().get_image()
 		im.convert(Image.FORMAT_RGB8)
@@ -81,4 +86,5 @@ func _go() -> void:
 	if j.has("out"):
 		sheet.save_jpg(j.out, 0.9)
 		print("saved ", j.out)
-	quit(0)
+	world.queue_free()
+	await tree.process_frame

@@ -23,23 +23,29 @@ def slug(n): return re.sub(r"[^a-z]+", "_", n.lower()).strip("_")
 def person(name, sex, years, race, skin, clothes, hair=None, build=(.5, .5), height=.5, face=None, spread=.42, prop=.55, **more):
     r = np.random.default_rng(int(hashlib.md5(name.encode()).hexdigest()[:8], 16)); pick = r.choice(len(FACE), 15, replace=False); extra = {FACE[i]: float(np.clip(r.normal() * spread, -.8, .8)) for i in pick}; age = .5 + (years - 25) / 130 if years >= 25 else .1875 + (years - 1) / 24 * .3125
     if years > 45: extra["eyes/*-eye-bag-decr|incr"] = .3; extra["mouth/mouth-laugh-lines-in|out"] = -.3
-    extra.update(face or {}); s = slug(name); NAMES[name] = s; CAST[s] = S(shape=S(gender=sex, age=age, muscle=build[0], weight=build[1], height=height, proportions=prop, race=race, extra=extra), skin=skin, clothes=clothes, hair=hair, years=years, **more)
+    extra.update(face or {}); s = slug(name); NAMES[name] = s; CAST[s] = S(shape=S(gender=sex, age=age, muscle=build[0], weight=build[1], height=.5 + (height - .5) * .62, proportions=prop, race=race, extra=extra), skin=skin, clothes=clothes, hair=hair, years=years, **more)
+    if any(c["piece"] == "skirt" for c in clothes): CAST[s]["tights"] = ("#2a2422", "#1c1c20", "#5a463c")[int(r.integers(0, 3))]
     k = int(r.integers(0, 6)); c = CAST[s]  # shoes: what fits the clothes, in this person's color
     asset_, more_ = dict(shoes01=("sneaker", SNEAKERS[k]), shoes02=[("shoes04", {}), ("shoes01", S(shoe_tint="#9a7a62"))][k % 2], shoes03=[("sneaker", SNEAKERS[(k + 3) % 6]), ("shoes01", {})][k % 2], shoes04=("shoes01", S(shoe_tint=("#6d5a4a", "#8a6a50", "#5a5048")[k % 3])), shoes05=("shoes03", {}), shoes06=[("shoes04", {}), ("shoes01", S(shoe_tint="#7a4a3c"))][k % 2])[c["shoes"]]; c.update(shoes=asset_, **more_)
-    CAST[s].setdefault("brows", ("eyebrow%03d" % int(r.choice([1, 3, 6, 9, 11] if sex > .5 else [2, 4, 5, 7, 8]))))
+    CAST[s].setdefault("brows", ("eyebrow%03d" % int(r.choice([1, 4, 8, 9, 12] if sex > .5 else [2, 3, 5, 10, 11]))))
 
 
 def look(r):
     """What the game needs to dress the meshes: textures and colors by material name."""
-    keys = ("skin", "tint", "hair", "hair_color", "grey", "fur_color", "fur_grey", "eye", "brows", "shoes", "shoe_tint", "sneaker", "years", "frame", "frame_metal", "lens", "hat"); d = {k: r[k] for k in keys if r.get(k) is not None}
+    keys = ("skin", "tint", "hair", "hair_color", "grey", "fur_color", "fur_grey", "eye", "brows", "shoes", "shoe_tint", "sneaker", "tights", "years", "frame", "frame_metal", "lens", "hat"); d = {k: r[k] for k in keys if r.get(k) is not None}
     d["cloth"] = {c.get("as", c["piece"]): {k: v for k, v in dict(c, tex=c["piece"]).items() if k not in ("piece", "cut", "as", "bare")} for c in r["clothes"]}; return d
 
 
 # ---------------------------------------------------------------- the wardrobe: garments with the right cloth, any color
-def jeans(a="#3d5678", slim=False, worn=.35): return S(piece="jeans_slim" if slim else "jeans", a=a, b="#8a6238", weave="twill", worn=worn)
+def dull(h, k=.72):
+    """Blue cloth looks bluer outdoors than on a color card."""
+    c = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = sum(c) / 3; return "#%02x%02x%02x" % tuple(int(g + (x - g) * k) for x in c)
+
+
+def jeans(a="#3d5678", slim=False, worn=.35): return S(piece="jeans_slim" if slim else "jeans", a=dull(a), b="#8a6238", weave="twill", worn=worn)
 def trousers(a="#3b3a3c"): return S(piece="trousers", a=a, weave="plain", rough=.88)
-def skirt(a="#3a3d44"): return S(piece="skirt", a=a, weave="plain")
-def dungarees(a="#2f4468"): return S(piece="dungarees", a=a, b="#b8bcc0", weave="twill", worn=.5, cut=[T.thicker(.004)])
+def skirt(a="#3a3d44"): return S(piece="skirt", a=a, weave="plain", cut=[T.even_hem(.10)])
+def dungarees(a="#2f4468"): return S(piece="dungarees", a=dull(a), b="#b8bcc0", weave="twill", worn=.5, cut=[T.thicker(.004)])
 def tee(a, b=None, slim=False, under=False): return S(piece="tee_under" if under else "tee_slim" if slim else "tee", a=a, b=b or a, c=b or a, weave="plain", rough=.95, bare=2)
 def polo(a, b=None): return S(piece="polo", a=a, b=b or a, c="#e8e4da", weave="plain", rough=.95, bare=2, cut=[T.collar(.034, fold=True)])
 def sweater(a, b=None): return S(piece="sweater", a=a, b=b or a, weave="knit", rough=.97, fuzz=.12, cut=[T.thicker(.003, cuff=.004, hem=.006)])
@@ -49,7 +55,7 @@ def fleece(a, b="#24282d"): return S(piece="fleece", a=a, b=b, c="#8f9498", weav
 def track(a, b, c="#ece7dc"): return S(piece="track", a=a, b=b, c=c, weave="nylon", rough=.45, cut=[T.thicker(.012, cuff=.012, hem=.016), T.collar(.048, .009, .012)])
 def track_pants(a, b="#ece7dc", c=None): return S(piece="track_pants", a=a, b=b, c=c or a, weave="nylon", rough=.45, cut=[T.thicker(.005)])
 def shirt(a, b=None, button="#e6e2d8"): return S(piece="shirt", a=a, b=b or a, c=button, weave="plain")
-def flannel(a, b, c="#e8e0cc", size=9.0): return S(piece="shirt", a=a, b=b, c=c, check=1.0, check_size=size, weave="twill", rough=.97, fuzz=.08, cut=[T.thicker(.003)])
+def flannel(a, b, c="#e8e0cc", size=15.0): return S(piece="shirt", a=a, b=b, c=c, check=1.0, check_size=size, weave="twill", rough=.97, fuzz=.08, cut=[T.thicker(.003)])
 def blouse(a, b=None, button="#efebe2"): return S(piece="blouse", a=a, b=b or a, c=button, weave="plain", rough=.8)
 def jacket(a, inner=None, stripe=None, leather=False, wax=False):
     return [S(piece="jacket", a=a, weave="plain" if not leather else "nylon", rough=.42 if leather else .62 if wax else .9, worn=.3 if wax or leather else .12), S(piece="jacket_shirt", a=inner or "#d8d2c4", b=stripe or inner or "#d8d2c4", c="#e8e4da", weave="plain")]
@@ -65,7 +71,7 @@ beanie = lambda a: S(a=a, b=a, weave="knit", rough=1.0, fuzz=.2)
 F = lambda **k: {n.replace("__", "/").replace("_", "-"): v for n, v in k.items()}
 
 # ---- the rival
-person("Rico Valdane", 1, 44, CAUC, "mid_caucasian_male", [blazer("#4B2A66", "#E9E4DA", "#B98A2F"), trousers("#2A2730")], "short04", (.55, .58), .52, hair_color="#1c1613", eye="brown", shoes="shoes02", brows="eyebrow006", extra=[T.growth("moustache", .005)],
+person("Rico Valdane", 1, 44, CAUC, "mid_caucasian_male", [blazer("#4B2A66", "#E9E4DA", "#B98A2F"), trousers("#2A2730")], "short04", (.55, .58), .52, hair_color="#1c1613", eye="brown", shoes="shoes02", brows="eyebrow012",
        face={"head/head-square": .5, "chin/chin-width-decr|incr": .4, "nose/nose-hump-decr|incr": .5, "nose/nose-scale-depth-decr|incr": .35, "cheek/*-cheek-bones-decr|incr": .4, "mouth/mouth-scale-horiz-decr|incr": .3, "eyes/*-eye-height2-decr|incr": -.4, "eyebrows/eyebrows-angle-down|up": .4})
 # ---- sellers: moving house
 person("Dana Okafor", 0, 38, AFR, "mid_african_female", [sweater("#3c7f8c"), jeans("#34486a", True)], "ponytail01", (.5, .6), .5, hair_color=BLACK, eye="brown", shoes="shoes06")

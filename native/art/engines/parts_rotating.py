@@ -35,7 +35,7 @@ def crankshaft():
     nose = lathe([(0, 188), (7.05, 190), (7.05, 233.8), (8, 235), (14.8, 235), (16, 233.8), (16, 178), (24, 178)][::1], (0, 0, 0), X, 26, GROUND, mats=['steel_black', 'steel_thread', GROUND, GROUND, GROUND, GROUND, GROUND])
     nose = Piece(nose.v, nose.t[:, ::-1], nose.m)
     out.append(shade(nose))
-    out.append(extrude(rect(200, -2.5, 230, 2.5, 1.2), 'z', 13, 18.2, .3, mat=GROUND))
+    out.append(extrude(rect(200, -2.5, 230, 2.5, 1.2), 'z', 13, 17.0, .3, mat=GROUND))
     fl = lathe([(0, 178), (35, 178), (36, 178.8), (36, 189.3), (35.3, 190), (11, 190), (10, 189), (10, 172), (0, 170)], (0, 0, 0), -X, 36, GROUND)
     fl = boolean(fl, [drill((-190, f.seat[1], f.seat[2]), -X, 5.05, 11, .6, 12, 'steel_black', tip=False, segs=12) for f in L.F if f.part == 'flywheel'])
     out.append(shade(fl))
@@ -45,7 +45,8 @@ def crankshaft():
 def piston_parts():
     prof = [(0, -22), (33.4, -22), (35.8, -20.6), (35.93, 0), (35.9, 9.6), (32.2, 9.6), (32.2, 13.4), (35.8, 13.4), (35.8, 16.8), (32.4, 16.8), (32.4, 18.7), (35.75, 18.7), (35.7, 22.4),
             (32.4, 22.4), (32.4, 24.1), (35.6, 24.1), (35.4, 31.2), (34.6, 32), (24.5, 32), (22.8, 30.8), (0, 30.8)]
-    b = lathe(prof, segs=26, mat='alloy_machined')
+    top = shade(lathe(prof[4:], segs=24, mat='alloy_machined'))
+    b = lathe(prof[:5] + [(0, 9.6)], segs=24, mat='alloy_machined')
     s = Sdf().add(cyl((0, 0, -60), (0, 0, 14), 31.4, 30.4, r=5), k=0)
     for sx in (1, -1):
         s.cut(Sdf().add(cyl((sx * 13.5, 0, 0), (sx * 40, 0, 0), 14.5, r=1.5), box((sx * 13.5, -10, 0), (sx * 40, 10, 30), 2), k=4), k=2)
@@ -54,11 +55,13 @@ def piston_parts():
     b = boolean(b, cav)
     b = boolean(b, win)
     b = boolean(b, lathe([(0, -50), (9.05, -50), (9.05, 50), (0, 50)], (0, 0, 0), X, 18, 'alloy_machined'))
-    b = tidy(b, 1150, guard=(), angle=36)
+    b = tidy(b, 430, guard=(), angle=36)
+    k = b.v[b.t][:, :, 2].min(1) < 9.55                 # the lid where the two meet is not needed
+    b = join(Piece(b.v, b.t[k], b.m[k]) if b.n is None else Piece(b.v, b.t[k], b.m[k], b.n[k], None if b.uv is None else b.uv[k]), top)
     pin = lathe([(5.4, -27), (8.2, -27), (9, -26.2), (9, 26.2), (8.2, 27), (5.4, 27)], (0, 0, 0), X, 14, 'steel_chrome', closed=True)
     rings = []
     for z0, z1, a0, mt in ((22.55, 23.95, 80, 'spring_steel'), (16.95, 18.55, 200, 'spring_steel'), (9.8, 13.2, 320, 'steel_bare')):
-        o = np.concatenate([arc(35.98, 3, 357, 21), arc(32.8, 357, 3, 21)])
+        o = np.concatenate([arc(35.98, 3, 357, 17), arc(33.2, 357, 3, 13)])
         rings.append(extrude(o, 'z', z0, z1, 0, mat=mt).rot(Z, a0))
     # rod: eye, I-beam, upper half of the big end, bolts
     r = Sdf()
@@ -174,17 +177,17 @@ def flywheel():
 def clutch():
     # pressed cover: flange, wall, inner ring; three windows show the pressure plate
     th = 2.4
-    out = [(101, 0), (101, th), (87, th), (83, 5), (80.5, 19), (77, 24), (62, 26.5), (58, 26.5)]
-    inn = [(58, 24.2), (61.6, 24.2), (75.6, 21.8), (78.2, 18), (80.6, 3.6), (85.6, 0)]
+    out = [(101, 0), (101, th), (86.6, th), (84.6, 5), (83.4, 19), (79.6, 24), (62, 26.5), (58, 26.5)]
+    inn = [(58, 24.2), (61.6, 24.2), (78, 21.8), (81, 18), (82.2, 3.6), (85.2, 0)]
     c = lathe(out + inn, (-214, 0, 0), -X, 36, 'steel_painted', closed=True)
     win = []
     for a in np.radians((30, 90, 150, 210, 270, 330)):
-        w = extrude(rect(-15, 0, 15, 14, 3), 'z', 66, 95, 0, mat='steel_painted')
+        w = extrude(rect(-15, 0, 15, 14, 3, 2), 'z', 66, 95, 0, mat='steel_painted')
         u = V(0, np.cos(a), np.sin(a))
         win.append(w.turn(np.cross(-X, u), -X, u, (-214 - 6.5, 0, 0)))
-    holes = [drill((-216.4, f.seat[1], f.seat[2]), -X, 4.5, 30, 0, 10, 'steel_painted', tip=False, segs=10) for f in L.F if f.part == 'clutch']
+    holes = [drill((-216.4, f.seat[1], f.seat[2]), -X, 4.5, 30, 0, 10, 'steel_painted', tip=False, segs=8) for f in L.F if f.part == 'clutch']
     c = shade(boolean(boolean(c, win), holes))
-    plate = lathe([(58, 8.4), (86, 8.4), (80, 17), (66, 19.5), (59, 17)], (-214, 0, 0), -X, 30, RAW, closed=True, mats=['steel_bare'] + [RAW] * 4)
+    plate = lathe([(58, 8.4), (79.6, 8.4), (78.6, 17), (66, 19.5), (59, 17)], (-214, 0, 0), -X, 30, RAW, closed=True, mats=['steel_bare'] + [RAW] * 4)
     fing = []
     n = 15
     for i in range(n):
@@ -205,11 +208,11 @@ def clutch():
     riv = [lathe([(4.2, 0), (4.0, 1.6), (2.2, 2.8), (0, 2.8)], (-214 - 26.4, 68 * np.cos(a), 68 * np.sin(a)), -X, 8, 'steel_zinc') for a in np.radians(np.arange(9) * 40)]
     # friction disc
     g = []
-    lin = lambda h0, h1: extrude(circle((0, 0), 85, 32), 'x', -214 - h1, -214 - h0, 0, holes=[circle((0, 0), 59, 32)], mat='friction')
+    lin = lambda h0, h1: extrude(circle((0, 0), 80, 32), 'x', -214 - h1, -214 - h0, 0, holes=[circle((0, 0), 59, 32)], mat='friction')
     d1, d2 = lin(.15, 3.4), lin(5.0, 8.3)
     grooves = [slab((-216, -.9, 58), (-213, .9, 90), 'steel_black').rot(X, k * 30 + 15) for k in range(12)]
     d1 = shade(boolean(d1, grooves))
-    rv = [lathe([(2.6, 0), (2.6, .05), (1.2, .05), (1.2, 1.0), (0, 1.0)][:2] + [(0, .05)], (-214.1, r * np.cos(a), r * np.sin(a)), X, 6, 'brass') for r in (66, 78) for a in np.radians(np.arange(12) * 30)]
+    rv = [lathe([(2.6, 0), (2.6, .05), (1.2, .05), (1.2, 1.0), (0, 1.0)][:2] + [(0, .05)], (-214.1, r * np.cos(a), r * np.sin(a)), X, 6, 'brass') for r in (64.5, 74.5) for a in np.radians(np.arange(12) * 30)]
     web = extrude(circle((0, 0), 62, 30), 'x', -219, -217.4, 0, holes=[circle((0, 0), 13, 14)] + [ccw(rect(-9, 25, 9, 37, 2)) @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) for a in np.radians(np.arange(4) * 90 + 45)], mat='steel_zinc')
     spr = [coil(4.3, 1.4, 17, 4, 6, 4, 'spring_steel').turn(V(1, 0, 0), V(0, np.cos(a), np.sin(a)), V(0, -np.sin(a), np.cos(a)), V(-221.2, 31 * np.cos(a), 31 * np.sin(a)) - 8.5 * V(0, -np.sin(a), np.cos(a))) for a in np.radians(np.arange(4) * 90 + 45)]
     hub = extrude(circle((0, 0), 15.5, 18), 'x', -230, -215.4, .6, holes=[gear(10, 10.4, 11.8, .5, .4)], mat='steel_bare')

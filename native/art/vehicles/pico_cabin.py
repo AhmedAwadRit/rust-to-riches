@@ -180,7 +180,7 @@ def belts():
 # ---------------------------------------------------------------- lining and trim
 def lining():
     """Headliner, visors, mirror, dome lamp, grab handle."""
-    m = MB(); C = Rev(ROOFC, .030); y1 = .268; q = np.linspace(-1.392, y1, 26); px = lambda q: .548 + 0 * q; o = np.vstack([np.stack([px(q), q], 1), np.stack([np.linspace(.53, -.53, 18)[1:-1], y1 + .030 * (1 - (np.linspace(.53, -.53, 18)[1:-1] / .53) ** 2)], 1), np.stack([-px(q), q], 1)[::-1]]); vs = np.unique(np.round(np.r_[np.linspace(-1.36, .24, 18), -1.0, -.995, -1.005, -.5, -.495, -.505, .0, .005, -.005], 4))
+    m = MB(); C = Rev(ROOFC, .030); y1 = .268; q = np.linspace(-1.392, y1, 26); px = lambda q: .548 + 0 * q; o = np.vstack([np.stack([px(q), q], 1), np.stack([np.linspace(.53, -.53, 18)[1:-1], y1 + .030 * (1 - (np.linspace(.53, -.53, 18)[1:-1] / .53) ** 2)], 1), np.stack([-px(q), q], 1)[::-1], np.stack([np.linspace(-.53, .53, 18)[1:-1], np.full(16, -1.392)], 1)]); vs = np.unique(np.round(np.r_[np.linspace(-1.36, .24, 18), -1.0, -.995, -1.005, -.5, -.495, -.505, .0, .005, -.005], 4))
     L = Func(lambda ab: C(ab)[0] + V(0, 0, -.006) * (1 - np.minimum.reduce([np.abs(np.sin((ab[:, 1:2] + 0) * np.pi / .5))[:, 0] ** .35, 0 * ab[:, 0] + 1])[:, None] * 1.0) * -1, 1); L.sign = 1; _, N = L(np.array([[0, -.3]])); L.sign = 1 if N[0][2] < 0 else -1
     panel(m, L, o, us=np.linspace(-.52, .52, 15), vs=vs, cell=.06, e=edge(gap=0, r=.006, fold=.010), mat='headliner')
     v = MB()

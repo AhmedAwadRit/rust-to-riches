@@ -192,9 +192,10 @@ run. `tests/shaders` runs both ways.
 - `gd.sh -s res://tests/run.gd -- shaders`, with and without `--headless`.
 
 ## Known weak spots
-- **The Pico's atlas overlaps itself** (build of 30 December 2026, 12:21): 8.7 % of the painted metal shares its texels with another place, and 64 % of the
-  inner fender tops do. Rust and baked shade from elsewhere show there as short parallel spikes. No shader can repair that, the atlas has to be packed again.
-  `test_models.gd` fails until then. `pico_ao.png` also has three black windows on each inner fender, softened here with a lowest shade of 0.35.
+- The Pico built on 30 December 2026 at 12:21 had an atlas that overlapped itself: 9.4 % of the used texels belonged to two places, 64 % of the inner fender
+  tops. It showed as short parallel spikes there and as straight-edged dark bands on outer panels. In the `pico.glb` of 13:40 it is 0.07 %, with 6 % of the
+  fender tops left. That was read from the file; no picture of the new build has been taken, and Godot has to import it first.
+- `pico_ao.png` has three black windows on each inner fender, in the newest build too. The shader never lets baked shade go below 0.35.
 - Up close and without anti-aliasing the paint flickers more than a plain material: at 1 m 3.2 % of the pixels jump by more than 16 of 255 for a quarter
   of a pixel of camera movement, against 0.01 % **[M]**. Part of that is just the detail a plain material does not have. At 3 m and 10 m there is no difference.
 - The first car of a model blocks for 2 to 4 s.
@@ -203,4 +204,4 @@ run. `tests/shaders` runs both ways.
 - Hidden rust is meant to be nearly invisible head on. Whether players find it at a glancing angle has not been tried with a player.
 - A position in a browser save cannot be carried over, only its shares: the old grid belonged to another car shape.
 - Render settings from MSAA down were measured while other programs used the card. See the note there.
-- Panels, doors and the hood carry dents for looks only. The outline of a door does not bend.
+- Dents land on metal that can be seen from outside, but trim is not considered: one can sit half under a rubbing strip. The outline of a door does not bend.

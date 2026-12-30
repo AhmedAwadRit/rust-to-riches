@@ -8,7 +8,7 @@ signal acted
 ## what the face does in each mood
 const MOODS := {
 	"neutral": {},
-	"happy": {"smile": 0.8, "squint": 0.32, "brow_up": 0.12},
+	"happy": {"smile": 1.0, "squint": 0.42, "brow_up": 0.2},
 	"annoyed": {"brow_down": 0.6, "press": 0.45, "frown": 0.3, "squint": 0.28, "sneer": 0.12},
 	"angry": {"brow_down": 1.0, "squint": 0.4, "sneer": 0.5, "frown": 0.45, "wide_mouth": 0.15},
 	"shocked": {"brow_up": 0.95, "wide": 0.9, "open": 0.42, "brow_worry": 0.3},
@@ -136,6 +136,7 @@ func pose(name_: String, blend := -1.0) -> void:
 	if name_ == pose_now or not _poses.has(name_):
 		return
 	pose_now = name_
+	_fingers_set = false
 	var d: PackedFloat32Array = _poses[name_]
 	_from = _q.duplicate()
 	_hip_from = _hip
@@ -160,6 +161,51 @@ func pose(name_: String, blend := -1.0) -> void:
 		_mix(1.0)
 	if name_ == "handshake":
 		act.call_deferred("pump", 1.5, 0.55)
+	if name_ == "phone" and _phone == null:
+		_phone = _brick_phone()
+
+## A cordless telephone of 1994, lying in the right hand the way the pose holds it (see ear_point in person_pose.py).
+func _brick_phone() -> Node3D:
+	var hold := BoneAttachment3D.new()
+	hold.bone_name = "hand_r"
+	skeleton.add_child(hold)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring := func(w: float, h: float, z: float, cut: float) -> Array[Vector3]:
+		return [Vector3(w - cut, -h, z), Vector3(w, -h + cut, z), Vector3(w, h - cut, z), Vector3(w - cut, h, z), Vector3(-w + cut, h, z), Vector3(-w, h - cut, z), Vector3(-w, -h + cut, z), Vector3(-w + cut, -h, z)]
+	# the phone, then the battery on its back
+	for b: Array in [[0.026, 0.088, -0.013, 0.010, 0.0], [0.022, 0.052, 0.009, 0.019, -0.022]]:
+		var rings: Array = [ring.call(b[0] - 0.004, b[1] - 0.004, b[2], 0.007), ring.call(b[0], b[1], b[2] + 0.004, 0.009), ring.call(b[0], b[1], b[3] - 0.004, 0.009), ring.call(b[0] - 0.004, b[1] - 0.004, b[3], 0.007)]
+		var up := Vector3(0, b[4], 0)
+		for r in 3:
+			for i in 8:
+				var j := (i + 1) % 8
+				for v: Vector3 in [rings[r][i], rings[r + 1][j], rings[r][j], rings[r][i], rings[r + 1][i], rings[r + 1][j]]:
+					st.add_vertex(v + up)
+		for i in range(1, 7):
+			for v: Vector3 in [rings[0][0], rings[0][i], rings[0][i + 1], rings[3][0], rings[3][i + 1], rings[3][i]]:
+				st.add_vertex(v + up)
+	st.generate_normals()
+	var plastic := StandardMaterial3D.new()
+	plastic.albedo_color = Color("1f2022")
+	plastic.roughness = 0.5
+	plastic.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = plastic
+	m.transform = Transform3D(Basis(Quaternion(0.0289, -0.1379, 0.4248, 0.8943).normalized()), Vector3(-0.004, 0.088, -0.031) * size)
+	hold.add_child(m)
+	var rod := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.0032
+	c.bottom_radius = 0.0042
+	c.height = 0.075
+	c.radial_segments = 8
+	rod.mesh = c
+	rod.material_override = plastic
+	rod.position = Vector3(0.017, 0.122, 0.002)
+	m.add_child(rod)
+	return hold
 
 ## Straight into a pose, for pictures.
 func still(name_: String, mood_: String, at: Transform3D) -> void:
@@ -225,6 +271,8 @@ func live(dt: float, at: Transform3D) -> void:
 	if _bt < 1.0:
 		_bt = minf(1.0, _bt + dt / _blend)
 		_mix(_bt)
+	if _phone:
+		_phone.visible = (_bt > 0.45) if pose_now == "phone" else (_bt < 0.45)
 	_walk(dt, at)
 	_minds(dt, at)
 	_stand(dt, at)
@@ -387,7 +435,7 @@ func _stand(dt: float, at: Transform3D) -> void:
 		sole[i] = rq
 		joint[i] = hq * (_rel["thigh_" + SIDE[i]] as Transform3D).origin
 		var d := Vector2(joint[i].x + hip.x - ankle[i].x, joint[i].z + hip.z - ankle[i].z).length()
-		var reach := (_leg.x + _leg.y) * 0.988
+		var reach := (_leg.x + _leg.y) * lerpf(0.9975, 0.99, walk)
 		need = minf(need, ankle[i].y + sqrt(maxf(reach * reach - d * d, 0.01)) - joint[i].y - hip.y)
 	_drop = lerpf(_drop, need, 1.0 - exp(-dt * 28.0))
 	hip.y += _drop
@@ -397,7 +445,7 @@ func _stand(dt: float, at: Transform3D) -> void:
 		var s := SIDE[i]
 		var a := hip + joint[i]
 		var to := ankle[i] - a
-		var l := minf(to.length(), (_leg.x + _leg.y) * 0.995)
+		var l := minf(to.length(), (_leg.x + _leg.y) * 0.998)
 		to = to.normalized()
 		var c := clampf((_leg.x * _leg.x + l * l - _leg.y * _leg.y) / (2.0 * _leg.x * l), -1.0, 1.0)
 		var flat := sole[i] * Y
@@ -504,10 +552,11 @@ func _stand(dt: float, at: Transform3D) -> void:
 		_fingers_set = _bt >= 1.0
 		for i in rest.size():
 			var n := skeleton.get_bone_name(i)
-			if _lag[i] >= 0.24 or n.contains("twist"):
+			if _lag[i] > 0.22 or n.contains("twist"):
 				skeleton.set_bone_pose_rotation(i, _q[i])
 
 var _look := Vector2.ZERO
+var _phone: Node3D
 var _fingers_set := false
 
 func _along(y: Vector3, front: Vector3) -> Quaternion:

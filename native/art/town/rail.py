@@ -143,9 +143,9 @@ def cottage(K):
         line_post(K, (-3.4, -d / 2 - 2), (3.2, -d / 2 - 2.4), (('sheet', '#EDE9DE'), ('shirt', '#4E6E8C')) if False else ())
     with K.at(-65.4, p['floor'], -149.6, 180): picket(M, 16.8, .95, '#EDE9DE')
     BEDS.append((-79.4, -145.4, -78.3, -142, 'garden', p['floor'])); BEDS.append((-79.4, -139.6, -78.3, -137, 'garden', p['floor'])); BEDS.append((-70, -149, -65.5, -134, 'rough', p['floor']))
-def bigshell(K, i, sgn, sign_face, tint, roof, seed, H, wins, lit_door=None, ch=None, doors_=(), saw=False):
+def bigshell(K, i, sgn, sign_face, tint, roof, seed, H, wins, lit_door=None, ch=None, doors_=(), saw=False, painted=0):
     """An old factory: brick piers, tall windows with holes in them, a painted name."""
-    p = plot(i); b = p['buildings'][0]; w, d, h = dims(b); M, F = K.M, K.F; r = K.r; s = ('brick', tint, 0)
+    p = plot(i); b = p['buildings'][0]; w, d, h = dims(b); M, F = K.M, K.F; r = K.r; s = ('brick', tint, 0); name_ = painted  # width of a name painted on the front: no upper windows and low piers there
     with seat(K, p, b):
         M.mat('concrete', (.75, .74, .7)); M.box(-w / 2 - .1, -.4, -d / 2 - .1, w / 2 + .1, .3, d / 2 + .1, .015)
         for q, a in (('front', w), ('back', w), ('left', d), ('right', d)):
@@ -154,9 +154,9 @@ def bigshell(K, i, sgn, sign_face, tint, roof, seed, H, wins, lit_door=None, ch=
                 for k in range(nb):
                     u = P_ * (k + .5)
                     if any(o[0] - 1.3 < u < o[2] + 1.3 for o in dr): continue
-                    ops.append((u - 1.1, 1.8, u + 1.1, 4.4)); (ops.append((u - 1.1, 5.6, u + 1.1, H - 1.1)) if H > 7.5 else None)
+                    ops.append((u - 1.1, 1.8, u + 1.1, 4.4)); (ops.append((u - 1.1, 5.6, u + 1.1, H - 1.1)) if H > 7.5 and not (q == 'front' and name_ and abs(u - a / 2) < name_ / 2 + 1.1) else None)
             with K.face(q, w, d):
-                rs = h - H if q in ('left', 'right') and not saw else 0; dress(K, s, ops + dr, a, H, rs, base=.2); M.mat('brick', np.array(tint) * .92); [M.box(P_ * k - .28 if 0 < k < nb else (0 if k == 0 else a - .5), .3, .0, P_ * k + .28 if 0 < k < nb else (.5 if k == 0 else a), H - .4, .14, .01, 'xXYZ') for k in range(nb + 1) if not any(o[0] < P_ * k < o[2] for o in dr)]; M.mat('concrete', (.85, .84, .8)); M.box(-.05, H - .45, .0, a + .05, H - .25, .18, .015)
+                rs = h - H if q in ('left', 'right') and not saw else 0; dress(K, s, ops + dr, a, H, rs, base=.2); M.mat('brick', np.array(tint) * .92); [M.box(P_ * k - .28 if 0 < k < nb else (0 if k == 0 else a - .5), .3, .0, P_ * k + .28 if 0 < k < nb else (.5 if k == 0 else a), 4.75 if q == 'front' and abs(P_ * k - a / 2) < painted / 2 + .3 else H - .4, .14, .01, 'xXYZ') for k in range(nb + 1) if not any(o[0] < P_ * k < o[2] for o in dr)]; M.mat('concrete', (.85, .84, .8)); M.box(-.05, H - .45, .0, a + .05, H - .25, .18, .015)
                 for o in ops:
                     M.mat('concrete', (.82, .81, .77)); M.box(o[0] - .1, o[1] - .16, .0, o[2] + .1, o[1], .10, .012); M.box(o[0] - .1, o[3], .0, o[2] + .1, o[3] + .22, .03, .01); M.mat('plain', '#0F1211'); M.quad((o[0], o[1], -.5), (o[2], o[1], -.5), (o[2], o[3], -.5), (o[0], o[3], -.5)); M.mat('plain', '#1B1F1D'); [M.quad(*v) for v in (((o[0], o[1], -.1), (o[0], o[1], -.5), (o[0], o[3], -.5), (o[0], o[3], -.1)), ((o[2], o[1], -.5), (o[2], o[1], -.1), (o[2], o[3], -.1), (o[2], o[3], -.5)), ((o[0], o[3], -.5), (o[2], o[3], -.5), (o[2], o[3], -.1), (o[0], o[3], -.1)), ((o[0], o[1], -.1), (o[2], o[1], -.1), (o[2], o[1], -.5), (o[0], o[1], -.5)))]
                     nx, ny = 4, max(3, round((o[3] - o[1]) / .55)); M.mat('steel', '#6E7A72', decay=.75); [M.box(o[0] + (o[2] - o[0]) * k / nx - .018, o[1], -.12, o[0] + (o[2] - o[0]) * k / nx + .018, o[3], -.09, 0, 'xXzZ') for k in range(nx + 1)]; [M.box(o[0], o[1] + (o[3] - o[1]) * k / ny - .018, -.12, o[2], o[1] + (o[3] - o[1]) * k / ny + .018, -.09, 0, 'yYzZ') for k in range(ny + 1)]
@@ -182,9 +182,9 @@ def bigshell(K, i, sgn, sign_face, tint, roof, seed, H, wins, lit_door=None, ch=
         K.box(-w / 2, 0, -d / 2, w / 2, H, d / 2); K.occlude(-w / 2 + .3, 0, -d / 2 + .3, w / 2 - .3, H - .2, d / 2 - .6)
     return p
 def cannery(K):
-    p = bigshell(K, 'F3', ('canneryw', 16.0, 8.5 if False else 5.0), 'none', (.98, .86, .78), '#7F8482', 95, 8.2, ('front', 'left', 'right', 'back'), 1, 9.0, ((15.0, .3, 19.0, 4.0), (24.4, .3, 25.5, 2.4)), saw=True); b = p['buildings'][0]; w, d, h = dims(b)
+    p = bigshell(K, 'F3', ('canneryw', 16.0, 8.5 if False else 5.0), 'none', (.98, .86, .78), '#7F8482', 95, 8.2, ('front', 'left', 'right', 'back'), 1, 9.0, ((15.0, .3, 19.0, 4.0), (24.4, .3, 25.5, 2.4)), saw=True, painted=15.6); b = p['buildings'][0]; w, d, h = dims(b)
     with seat(K, p, b):
-        with K.face('front', w, d): sign(K, 'canneryw', w / 2, 5.0, .16, w=15.0) if False else None
+        with K.face('front', w, d): sign(K, 'canneryw', w / 2, 6.35, .03, w=15.4)
         with K.face('left', w, d): pass
     with K.at(0, p['floor'], 0):
         with K.at(-200, 0, 39.3): chain_fence(K, 18, 1.8, 3.1, decay=.7)

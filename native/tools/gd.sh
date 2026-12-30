@@ -6,6 +6,8 @@ lock="${TMPDIR:-/tmp}/rtr-godot.lock"; limit="${GD_TIMEOUT:-540}"
 until mkdir "$lock" 2>/dev/null; do
   age=$(( $(date +%s) - $(stat -c %Y "$lock" 2>/dev/null || date +%s) )); [ "$age" -gt 620 ] && rmdir "$lock" 2>/dev/null; sleep 1
 done
-trap 'rmdir "$lock" 2>/dev/null' EXIT
+# Whoever holds the lock says so every minute, so a long import is not taken for a dead one.
+me=$$; ( while kill -0 "$me" 2>/dev/null && [ -d "$lock" ]; do touch "$lock"; sleep 60; done ) > /dev/null 2>&1 &
+beat=$!; trap 'kill "$beat" 2>/dev/null; rmdir "$lock" 2>/dev/null' EXIT
 place=(); case " $* " in *" --headless "*) ;; *) [ -z "$GD_SHOW" ] && { export RTR_DEV=1; place=(--windowed --resolution 1280x720 --position -6000,-6000); } ;; esac
 timeout -k 5 "$limit" "$godot" --path "$here" "${place[@]}" "$@"

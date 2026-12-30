@@ -15,6 +15,7 @@ def save(name, items, data=None, blend=True):
     tk.clear(); n = 0
     for nm, m, mat, props in items:
         if m.n: tk.to_blender(nm, m, mat, props); n += m.tris()
+    if not n: [os.remove(q) for q in (os.path.join(OUT, name + '.glb'), os.path.join(OUT, name + '.glb.import')) if os.path.exists(q)]; print(f'  {name}: nothing left to build, file removed'); return
     if data: tk.empty('data', data)
     tk.export(os.path.join(OUT, name + '.glb'), os.path.join(BLEND, name + '.blend') if blend else None); import_settings(os.path.join(OUT, name + '.glb'), name != 'plants'); print(f'  {name}: {len(items)} nodes, {n} triangles')
 def roads():

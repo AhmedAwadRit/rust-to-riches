@@ -4,23 +4,30 @@ What is wrong or missing in the native game today. Newest state: 2026-12-30.
 
 ## Serious
 
-1. **The graphics driver reset twice in long test runs** (`Vulkan device was lost`). Both times several other programs were drawing on the same card and
-   the garage used 1.4 GB of video memory. The reflection store is now 460 MB smaller; the indirect-light grid (535 MB) is being made smaller. Not yet proven to be gone:
-   needs a long run on a quiet PC.
-2. **Too many draw calls close to an engine** (2,973 before the hidden-parts rule). Not measured on a quiet PC yet.
-3. **Only one car has its own body.** The other twelve models borrow the Pico's shape.
+1. **The graphics driver reset in long test runs** (`Vulkan device was lost`), each time with several programs drawing on the same card. One reset came from a
+   test script that switched on the most expensive light effects. The game uses 1.2 to 1.9 GB of video memory. Needs a long run on a quiet PC.
+2. **Only one car has its own body, and only one engine exists.** The other twelve models borrow the Pico's shape and the four-cylinder.
+3. **No frame rate has been measured on a quiet PC.** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 
 ## Missing
 
-- The town is not in the game, so there are no test drives and sellers stand on a plain concrete slab.
-- People are plain figures until the real ones arrive.
-- Hands are modeled but not shown while you work.
-- Raising the car, so wheels, brakes and exhaust cannot be taken off yet.
-- Puddles, steam, car photos in the paper, and the receipt value in the parts catalog (all in the browser game).
+- Puddles and steam, which the browser game had.
 - Sounds for wipers, windows and turn signals. Walls do not muffle sound.
+- The dash lamps and seats of every car but the Pico.
+
+## In the game, not yet played through by a person
+
+- Test drives in the town, raising a car on stands, hoisting the engine, the measuring tools, photos in the paper, Rico's lot across the road.
 
 ## Never checked by a person
 
 - How anything sounds. All sounds are made by calculation and were judged by measurement only.
 - A real controller. The buttons are mapped and the screens show them, nobody has held one.
 - How long a first career takes and whether it is fun.
+
+## Traps for whoever builds it
+
+- Load scenes in the background without sub threads (see the performance report).
+- The finished game does not forgive what the development engine only reports: a missing file becomes a crash. `tools/make_exe.sh` runs the finished
+  game's own check for that reason. Never hand out a build that did not pass it.
+- Never read from the graphics card inside the answer of another read. Use `call_deferred`.

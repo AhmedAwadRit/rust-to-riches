@@ -62,6 +62,12 @@ func build(id: String) -> bool:
 				hair = m
 	return true
 
+## The skin pictures were not all lit alike.
+func _warmth() -> float:
+	if String(look.skin).contains("african"):
+		return 0.74 if String(look.skin).begins_with("old") else 1.05
+	return 1.22 if float(look.get("years", 40)) < 58.0 else 0.98
+
 func _tex(n: String) -> Texture2D:
 	return load(TEX + n) if ResourceLoader.exists(TEX + n) else null
 
@@ -72,14 +78,23 @@ func _shade(shader: String) -> ShaderMaterial:
 
 func _dress(part: String) -> Material:
 	var m: ShaderMaterial
+	var where := ""
+	if part.begins_with("fur_"):
+		where = part
+		part = "fur"
 	match part:
 		"skin_head", "skin_body":
 			m = _shade("skin")
 			m.set_shader_parameter("map", _tex("skin_%s_%s.jpg" % [look.skin, part.substr(5)]))
 			m.set_shader_parameter("pores", _tex("weave_fleece.png"))
-			m.set_shader_parameter("tint", Color(look.get("tint", "#ffffff")))
+			var tint := Color(look.get("tint", "#ffffff"))
+			if String(look.skin).begins_with("old_african"):
+				tint *= Color(0.90, 1.08, 1.0)   # that picture is too red
+			m.set_shader_parameter("tint", tint)
 			if part == "skin_body":
-				m.set_shader_parameter("pore_scale", Vector2(20, 20))
+				m.set_shader_parameter("pore_scale", Vector2(52, 72))
+				m.set_shader_parameter("pore_depth", 0.2)
+			m.set_shader_parameter("warmth", look.get("warmth", _warmth()))
 		"eye":
 			m = _shade("eye")
 			m.set_shader_parameter("map", _tex("eye_%s.jpg" % look.get("eye", "brown")))
@@ -96,8 +111,16 @@ func _dress(part: String) -> Material:
 		"fur":
 			m = _shade("fur")
 			m.set_shader_parameter("map", _tex("fur.png"))
+			m.set_shader_parameter("region", _tex(where + ".png"))
 			m.set_shader_parameter("color", Color(look.get("fur_color", look.get("hair_color", "#2a1d14"))))
 			m.set_shader_parameter("grey", look.get("fur_grey", look.get("grey", 0.0)))
+		"tights":
+			var t := StandardMaterial3D.new()
+			t.albedo_color = Color(look.get("tights", "#2a2422"))
+			t.roughness = 0.62
+			t.rim_enabled = true
+			t.rim = 0.25
+			return t
 		"frame":
 			var t := StandardMaterial3D.new()
 			t.albedo_color = Color(look.get("frame", "#20180f"))
@@ -115,8 +138,9 @@ func _dress(part: String) -> Material:
 		"teeth":
 			var t := StandardMaterial3D.new()
 			t.albedo_texture = _tex("mouth.jpg")
-			t.albedo_color = Color(0.82, 0.78, 0.74)
-			t.roughness = 0.3
+			t.albedo_color = Color(0.50, 0.46, 0.43)   # it is dark in there
+			t.roughness = 0.75
+			t.metallic_specular = 0.1
 			return t
 		"shoes" when look.shoes == "sneaker":
 			m = _shade("cloth")

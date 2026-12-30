@@ -32,6 +32,7 @@ def unit(v):
 class Mesh:
     def __init__(s, seed=1):
         s.V, s.N, s.U, s.D, s.C, s.T = [], [], [], [], [], []
+        s.shade = None; s.skip = set()  # shade: a simple stand-in that throws the shadow for the pieces in `skip`
         s.n = 0; s.x = np.eye(4); s.foot = None; s.r = random.Random(seed); s.mat('plain')
     # ---- state
     def mat(s, layer='plain', tint=(1, 1, 1), decay=0.0, lit=0.0):
@@ -72,7 +73,16 @@ class Mesh:
         """Adds another mesh, placed by the current transform."""
         if not o.n: return
         V, N, U, D, C, T = o.arrays(); s.V.append(V @ s.x[:3, :3].T + s.x[:3, 3]); s.N.append(N @ s.x[:3, :3].T); s.U.append(U); s.D.append(D); s.C.append(C); s.T.append(T + s.n); s.n += len(V)
-    def arrays(s): return tuple(np.concatenate(a) for a in (s.V, s.N, s.U, s.D, s.C, s.T))
+    @contextmanager
+    def stand_in(s):
+        """What is added inside throws no shadow itself; yields the mesh for its simple stand-in, or None."""
+        a = len(s.V)
+        if s.shade is not None: s.shade.x = s.x
+        try: yield s.shade
+        finally:
+            if s.shade is not None: s.skip.update(range(a, len(s.V)))
+    def arrays(s):
+        q = [np.concatenate(a) for a in (s.V, s.N, s.U, s.D, s.C, s.T)]; l = np.linalg.norm(q[1], axis=1); q[1] = np.where((l < .5)[:, None], [0, 1., 0], q[1] / np.maximum(l, .5)[:, None]); return tuple(q)  # slivers have no direction of their own
     # ---- shapes
     def quad(s, a, b, c, d, uv=None, **k):
         """Four corners, counterclockwise seen from outside. UV runs along a-b and a-d in meters, from `uv` (an offset)."""

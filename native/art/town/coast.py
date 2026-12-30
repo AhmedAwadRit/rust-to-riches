@@ -44,8 +44,17 @@ def bollard(M):
     M.mat('steel', (.36, .36, .37), decay=.55); M.lathe([(.26, 0), (.26, .03), (.17, .06), (.14, .12), (.13, .26), (.16, .33), (.22, .37), (.235, .41), (.21, .455), (.12, .48), (.0001, .485)], 18)
 def boulder(seed, n=2):
     """Lump of rock: a subdivided block, pushed about."""
-    import bmesh
-    b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=n, radius=1); r = np.random.default_rng(seed); V = np.array([tuple(v.co) for v in b.verts]); F = [[v.index for v in f.verts] for f in b.faces]; b.free(); D = unit(r.normal(size=(9, 3))); h = r.uniform(.55, .95, 9)
+    g = (1 + 5 ** .5) / 2; V = [(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)]; V = [unit(np.array(v, float)) for v in V]
+    F = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(n):
+        mid, F2 = {}, []
+        def m(a, b):
+            k = (min(a, b), max(a, b))
+            if k not in mid: mid[k] = len(V); V.append(unit(V[a] + V[b]))
+            return mid[k]
+        for a, b, c in F: x, y, z = m(a, b), m(b, c), m(c, a); F2 += [(a, x, z), (b, y, x), (c, z, y), (x, y, z)]
+        F = F2
+    V = np.array(V); F = [list(f) for f in F]; r = np.random.default_rng(seed); D = unit(r.normal(size=(9, 3))); h = r.uniform(.55, .95, 9)
     for d, k in zip(D, h): p = V @ d; V = V - np.maximum(p - k, 0)[:, None] * d  # flat broken faces
     V *= np.array([1.0, .75, .9]); V = V[:, [0, 2, 1]] * [1, .9, 1]; F = [f[::-1] for f in F]; return V, F
 def boulder_mesh(seed):
@@ -61,7 +70,7 @@ def build(out):
     for x0, x1, z1 in ((-90, -25, 23.4), (44, 176, 23.55), (24, 28, 23.4)):
         n = round((x1 - x0) / 3); 
         for i in range(n): a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n; M.box(a + .004, -.5, 22.99, b - .004, -.138, z1, .008, 'xXYzZ')
-    out.append(('quays', M, 'town_solid', dict(boxes=C)))
+    out.append(('quays', M, 'town_solid', dict(boxes=C, shadow=0)))
     # seawall with a railing
     M = Mesh(6); C = []; x0, x1, z = 44, 176, 24; prof = [(0, -7), (.55, -7), (.50, -1.6), (.34, -1.05), (.16, -.62), (.10, -.42), (.20, -.34), (.20, -.10), (.17, -.07), (-.42, -.07), (-.45, -.10), (-.45, -.5), (0, -.5)]; r = random.Random(8); n = 44; stairs = ((71.0, 73.4), (131.0, 133.4))
     for i in range(n):
@@ -80,7 +89,7 @@ def build(out):
         for k in range(8): y = -.15 - .17 * (k + 1); M.box(a, y - .8, z + .2 + k * .28, b, y, z + .2 + (k + 1) * .28 + .03, .012, 'xXYZ')
         for s in (a, b): M.box(s - .12, -2.2, z + .2, s + .12, -.12, z + .55, .015); M.mat('plain', '#6E7A7C', decay=.6); M.tube([(s, -.1, z - .1), (s, .85, z + .1), (s, -.62, z + 2.5), (s, -1.5, z + 2.5)], .022, 7, bend=.1); M.mat('concrete', (.88, .87, .84))
         C.append([(a + b) / 2, -1.6, z + 1.2, b - a, .6, 2.4, 0])
-    out.append(('seawall', M, 'town_solid', dict(boxes=C)))
+    out.append(('seawall', M, 'town_solid', dict(boxes=C, shadow=0)))
     # beach
     xs, zs = np.arange(42, 182.1, 2.0), np.concatenate([np.arange(24, 33, 1.0), np.arange(33, 41, .5), np.arange(41, 70, 3.)]); X, Z = np.meshgrid(xs, zs); q = np.stack([X.ravel(), Z.ravel()], 1); y = np.interp(q[:, 1], [24, 27, 30, 36, 50, 70], [-1.15, -1.45, -1.62, -3.0, -4.9, -6.8]) + (noise(q, 14, 5) - .5) * .30 + (noise(q, 4, 6) - .5) * .10 * smooth((33 - q[:, 1]) / 4) + .10 * np.sin(q[:, 0] * .42) * smooth((q[:, 1] - 27) / 4)
     M = Mesh(); H = y.reshape(X.shape); nn = unit(np.stack([-np.gradient(H, xs, axis=1), np.ones_like(H), -np.gradient(H, zs, axis=0)], 2)).reshape(-1, 3); col = np.zeros((len(q), 4)); up = smooth((29.5 - q[:, 1]) / 4); col[:, 1] = .75 * up * noise(q, 4, 3); col[:, 0] = np.clip(up * 1.2 - .5, 0, .6) * noise(q, 5, 9); w = len(xs); i = (np.arange(len(zs) - 1)[:, None] * w + np.arange(w - 1)[None]).ravel(); T = np.stack([i, i + w, i + w + 1, i, i + w + 1, i + 1], 1).reshape(-1, 3)
@@ -102,12 +111,15 @@ def build(out):
         P2.append(P0[-1]); NN.append(NN[-1]); P2, NN = np.array(P2), np.array(NN); 
         for _ in range(4): NN[1:-1] = unit(NN[:-2] + NN[1:-1] * 2 + NN[2:])
         yt = free_height(P2 - NN * .3); yt = np.maximum(yt, TOP - .2); rows = []
-        for f in (0, .12, .3, .5, .72, 1.0):
-            o = f * 6.5 * (.6 + .4 * np.clip((yt + 3) / 8, .3, 1.4)) + (noise(P2 + f * 31, 4, 3) - .5) * (2.6 if 0 < f < 1 else .3); yy = yt * (1 - f) + -6.8 * f + (noise(P2 + f * 17, 3, 4) - .5) * (1.6 if 0 < f < 1 else 0) + (1.2 * math.sin(f * math.pi)); rows.append(np.stack([P2[:, 0] + NN[:, 0] * o, yy, P2[:, 1] + NN[:, 1] * o], 1))
+        big = np.clip((yt - 1) / 7, 0, 1)  # the headland: a broken cliff with ledges; low edges stay low
+        for f in np.linspace(0, 1, 12):
+            led = f + .055 * math.sin(f * 6 * math.pi) * (1 if 0 < f < 1 else 0); out_ = (noise(P2, 11, 8) - .3) * 7.5 * big * min(f * 3, 1) + (noise(P2 + f * 31, 3.2, 3) - .5) * (2.6 if f else 0)
+            o = led * 6.5 * (.6 + .4 * np.clip((yt + 3) / 8, .3, 1.4)) + np.maximum(out_, -led * 5); yy = yt * (1 - f) + -6.8 * f + (noise(P2 + f * 17, 3, 4) - .5) * (1.6 if 0 < f < 1 else 0) + (1.2 * math.sin(f * math.pi)) * (1 - .5 * big); rows.append(np.stack([P2[:, 0] + NN[:, 0] * o, yy, P2[:, 1] + NN[:, 1] * o], 1))
         M.mat('rock', (.82, .81, .79)); G = np.array(rows[::-1]); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P2, axis=0), axis=1))]); UV = np.stack([np.broadcast_to(s[None], G.shape[:2]), np.cumsum(np.concatenate([np.zeros((1, G.shape[1])), np.linalg.norm(np.diff(G, axis=0), axis=2)]), 0)], 2) / 2.7; M.grid(G, UV, flip=False)
         g = M.N[-1]; 
         if (g[:, 1].mean() < 0): M.N[-1] = -g; M.T[-1] = M.T[-1][:, ::-1]
         for i in range(0, len(P2)):
+            if big[i] > .4 and i % 2 == 0: o = r.uniform(3.5, 9.5); rocks[r.randrange(4)].append([P2[i][0] + NN[i][0] * o, -3.0 + max(0, 8 - o) * .5, P2[i][1] + NN[i][1] * o, r.uniform(0, 360), r.uniform(1.8, 3.2), r.uniform(-25, 25), r.uniform(-25, 25)])
             for _ in range(2): o = r.uniform(2.0, 6.0); rocks[r.randrange(4)].append([P2[i][0] + NN[i][0] * o + r.uniform(-1, 1), -3.1 + (4.4 - o) * .42 + r.uniform(-.4, .3), P2[i][1] + NN[i][1] * o + r.uniform(-1, 1), r.uniform(0, 360), r.uniform(.5, 1.5), r.uniform(-25, 25), r.uniform(-25, 25)])
     out.append(('rock_edge', M, 'town_solid', dict(col='mesh', surface='concrete', grip=.8)))
     # breakwater: rubble on both sides, a cap and a parapet toward the open sea
@@ -124,7 +136,7 @@ def build(out):
     for a in np.linspace(-1.9, 1.9, 9):
         for o in (4, 5.6, 7): d = t[-1] * math.cos(a) + n[-1] * math.sin(a); p = c[-1] + d * o; rocks[r.randrange(4)].append([p[0], .9 - (o - 2.6) * .9, p[1], r.uniform(0, 360), r.uniform(.8, 1.4), r.uniform(-30, 30), r.uniform(-30, 30)])
     out.append(('breakwater', M, 'town_solid', dict(boxes=boxes)))
-    for i, k in enumerate(rocks): out.append((f'boulder_{i}', boulder_mesh(40 + i), 'town_solid', dict(inst=[[round(v, 2) for v in q] for q in k], cell=90)))
+    for i, k in enumerate(rocks): out.append((f'boulder_{i}', boulder_mesh(40 + i), 'town_solid', dict(shadow=0, inst=[[round(v, 2) for v in q] for q in k], cell=90)))
     out.append(('harbor_light', harbor_light(*S['harbor_light']['at'], top), 'town_solid', dict(boxes=[[*[S['harbor_light']['at'][0], top + 4.5, S['harbor_light']['at'][1]], 2.6, 9, 2.6]])))
     M = Mesh(); M.mat('plain', (1, .95, .85), lit=1.0); hx, hz = S['harbor_light']['at']; M.lathe([(.0001, top + 8.62), (.22, top + 8.7), (.30, top + 9.0), (.22, top + 9.3), (.0001, top + 9.38)], 14, x=hx, z=hz); out.append(('beacon', M, 'town_beacon', dict(shadow=0)))
     # the sea: fine near the town, coarse toward the horizon
@@ -151,9 +163,9 @@ def harbor_light(x, z, y0):
 
 def far(out):
     """Land outside the map: hills behind, headlands either side, the other shore. Only seen, never reached."""
-    M = Mesh(); r = np.random.default_rng(5); xs = np.concatenate([[-2600, -1900, -1400, -1050], np.arange(-800, 801, 25), [1050, 1400, 1900, 2600]]); zs = np.concatenate([[-2000, -1500, -1150], np.arange(-900, 51, 25)]); X, Z = np.meshgrid(xs, zs); q = np.stack([X.ravel(), Z.ravel()], 1); c = np.clip(q, [-224, -253], [224, 39]); d = np.linalg.norm(q - c, axis=1); base = lattice(c)
-    hill = 42 * smooth((d - 60) / 700) * (.5 + 1.1 * noise(q, 260, 2)) + 10 * smooth(d / 160) * (noise(q, 90, 3) - .35); shore = smooth((60 - q[:, 1]) / 90); y = (base + np.maximum(hill, -1)) * np.where(d > 0, np.clip(shore + .15, 0, 1), 1) - np.where(d <= 0, 1.6, .06); y = np.where((q[:, 1] > 25) & (d > 0), np.minimum(y, 2.0), y)
-    col = np.array([92, 98, 66]) / 255 * (.8 + .4 * noise(q, 60, 7))[:, None]; wood = noise(q, 140, 11) > .47; col = np.where(wood[:, None], np.array([54, 66, 46]) / 255 * (.85 + .3 * noise(q, 20, 9))[:, None], col); y = y + np.where(wood & (d > 40), 7, 0) * smooth((d - 40) / 60); H = y.reshape(X.shape); N = unit(np.stack([-np.gradient(H, xs, axis=1), np.ones_like(H), -np.gradient(H, zs, axis=0)], 2)).reshape(-1, 3); w = len(xs); i = (np.arange(len(zs) - 1)[:, None] * w + np.arange(w - 1)[None]).ravel(); T = np.stack([i, i + w, i + w + 1, i, i + w + 1, i + 1], 1).reshape(-1, 3); inside = (np.abs(q[T].mean(1)[:, 0]) < 212) & (q[T].mean(1)[:, 1] > -240) & (q[T].mean(1)[:, 1] < 60); T = T[~inside]; M.mat('plain'); k = len(M.V); M.add(np.stack([q[:, 0], y, q[:, 1]], 1), T, N, tint=None); M.C[-1][:, :3] = col; out.append(('land_beyond', M, 'town_far', dict(shadow=0)))
+    M = Mesh(); r = np.random.default_rng(5); xs = np.concatenate([[-2600, -1900, -1400, -1050], np.arange(-800, 801, 25), [1050, 1400, 1900, 2600]]); zs = np.concatenate([[-2000, -1500, -1150], np.arange(-900, 151, 25)]); X, Z = np.meshgrid(xs, zs); q = np.stack([X.ravel(), Z.ravel()], 1); c = np.clip(q, [-224, -253], [224, 39]); d = np.linalg.norm(q - c, axis=1); base = lattice(c)
+    hill = 42 * smooth((d - 60) / 700) * (.5 + 1.1 * noise(q, 260, 2)) + 10 * smooth(d / 160) * (noise(q, 90, 3) - .35); y = (base + np.maximum(hill, -1)) - np.where(d <= 0, 1.6, .06); side = smooth((np.abs(q[:, 0]) - 240) / 160); coast = 44 + side * (90 * noise(np.stack([q[:, 0], q[:, 0] * 0], 1), 210, 6) - 62); k_ = smooth((coast - q[:, 1]) / (26 + 60 * side)); y = -7 + (y + 7) * k_
+    col = np.array([92, 98, 66]) / 255 * (.8 + .4 * noise(q, 60, 7))[:, None]; wood = noise(q, 140, 11) > .47; col = np.where(wood[:, None], np.array([54, 66, 46]) / 255 * (.85 + .3 * noise(q, 20, 9))[:, None], col); y = y + np.where(wood & (d > 40), 7, 0) * smooth((d - 40) / 60); rock = smooth((1.5 - y) / 3); col = col * (1 - rock[:, None]) + np.array([104, 98, 88]) / 255 * rock[:, None]; H = y.reshape(X.shape); N = unit(np.stack([-np.gradient(H, xs, axis=1), np.ones_like(H), -np.gradient(H, zs, axis=0)], 2)).reshape(-1, 3); w = len(xs); i = (np.arange(len(zs) - 1)[:, None] * w + np.arange(w - 1)[None]).ravel(); T = np.stack([i, i + w, i + w + 1, i, i + w + 1, i + 1], 1).reshape(-1, 3); inside = (np.abs(q[T].mean(1)[:, 0]) < 212) & (q[T].mean(1)[:, 1] > -240); T = T[~inside]; M.mat('plain'); k = len(M.V); M.add(np.stack([q[:, 0], y, q[:, 1]], 1), T, N, tint=None); M.C[-1][:, :3] = col; out.append(('land_beyond', M, 'town_far', dict(shadow=0)))
     M = Mesh(); M.mat('plain')  # other shore of the bay, three ridges one behind the other
     for dist, h0, sd, colr, a0, a1 in ((1500, 26, 1, (74, 84, 72), -74, -38), (2300, 60, 2, (84, 96, 92), -80, -6), (3300, 105, 3, (98, 112, 116), -58, 38), (2700, 44, 4, (86, 98, 94), 30, 80), (900, 14, 5, (70, 78, 62), 52, 82)):
         a = np.radians(np.linspace(a0, a1, 90)); e = smooth((np.arange(90)) / 14) * smooth((89 - np.arange(90)) / 14); p = np.stack([np.arange(90) * .13, np.full(90, sd * 7.7)], 1); h = h0 * e * (.35 + .5 * noise(p, 1.6, sd) + .32 * noise(p, .5, sd + 3) + .12 * noise(p, .16, sd + 5)) + 1; x, z = np.sin(a) * dist, np.cos(a) * dist; G = np.array([np.stack([x, np.full(90, SEA - 1.), z], 1), np.stack([x * 1.02, SEA + h * .55, z * 1.02], 1), np.stack([x * 1.06, SEA + h, z * 1.06], 1)]); M.grid(G, np.zeros((3, 90, 2)), flip=True); M.C[-1][:, :3] = np.array(colr) / 255

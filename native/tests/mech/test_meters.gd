@@ -26,7 +26,6 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 		parts[id] = [car.engine.part_nodes[id].global_transform, car.engine.part_nodes[id].visible]
 	await tree().physics_frame
 	Engine.time_scale = FAST
-	var t0 := Time.get_ticks_msec()
 	if stop_after > 0.0:
 		tree().create_timer(stop_after).timeout.connect(func() -> void:
 			var e := InputEventAction.new()
@@ -38,16 +37,24 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	m.hud.connect(func(method: String, args: Array) -> void:
 		if method == "checklist":
 			step.text = str(args[0]))
-	var limit := tree().create_timer(LIMIT)
-	var over := func() -> void:
-		ok(false, "%s hangs at %s" % [kind, step.text])
-		m._away = true
-	limit.timeout.connect(over)
+	var sump := {"on_ramps": false, "drawn": false}
+	var clock := {"t": 0.0} # what the instrument has lived through, however slow the PC is
+	var tick := func() -> void:
+		clock.t += minf(m.get_process_delta_time(), 0.05)
+		if kind == "ramps" and not sump.on_ramps and m.job and m.job.get("up") == 1.0 and m.job.get("_settle") == 0:
+			sump.on_ramps = true
+			sump.drawn = car.engine._own.oil_pan.all(func(n: MeshInstance3D) -> bool: return n.layers != 0)
+		if clock.t > LIMIT and not m._away:
+			ok(false, "%s hangs at %s" % [kind, step.text])
+			m._away = true
+	tree().process_frame.connect(tick)
 	var done := await m.run(kind, car, cam)
-	limit.timeout.disconnect(over)
-	var took := (Time.get_ticks_msec() - t0) / 1000.0 * FAST
+	tree().process_frame.disconnect(tick)
 	await m.done(cam)
 	Engine.time_scale = 1.0
+	if kind == "ramps" and stop_after == 0.0:
+		ok(sump.on_ramps and sump.drawn, "from under the car you see the engine, though the hood is shut")
+	ok(not car.from_below, "%s: nobody lies under it any more" % kind)
 	await tree().process_frame
 	var moved := []
 	for id: String in parts:
@@ -62,7 +69,7 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	m.free()
 	car.free()
 	cam.free()
-	return {"done": done, "took": took, "notes": notes}
+	return {"done": done, "took": clock.t, "notes": notes}
 
 func test_all_five_measure() -> void:
 	for j: Array in [["multimeter", ["alternator"], 5], ["compression", ["rings"], 5], ["stethoscope", ["waterPump"], 1], ["scanner", ["vacuumLeak"], 9], ["ramps", ["exhaust"], 10]]:

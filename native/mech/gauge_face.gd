@@ -243,7 +243,6 @@ func _live(u: float) -> void:
 		var to := func(v: float) -> float: return y + h - clampf((v - t[2]) / (t[3] - t[2]), 0.0, 1.0) * h
 		draw_rect(Rect2(x0, to.call(good[1]), w, to.call(good[0]) - to.call(good[1])), Color(GREEN, 0.13))
 		draw_rect(Rect2(x0, y, w, h), Color(GREEN, 0.35), false, 1.5)
-		_text("figure", Vector2(x0 + 1.5 * u, y + 5.5 * u), t[1], int(4.6 * u), Color(GREEN, 0.75))
 		var list: PackedFloat32Array = data.get("traces", {}).get(t[0], PackedFloat32Array())
 		if list.size() > 1:
 			var p := PackedVector2Array()
@@ -255,6 +254,8 @@ func _live(u: float) -> void:
 			var bad: bool = v < good[0] or v > good[1]
 			_text("figure_strong", Vector2(x0 + w + 3 * u, y + 11 * u), t[4] % v, int(11 * u), AMBER if bad else GREEN)
 			_text("figure", Vector2(x0 + w + 3 * u, y + 17.5 * u), "OK %d-%d" % [roundi(good[0]), roundi(good[1])], int(4.6 * u), Color(GREEN, 0.7))
+		draw_rect(Rect2(x0 + 0.8 * u, y + 0.8 * u, (t[1] as String).length() * 2.9 * u + 1.6 * u, 6.2 * u), TUBE) # the trace does not run through the words
+		_text("figure", Vector2(x0 + 1.5 * u, y + 5.5 * u), t[1], int(4.6 * u), Color(GREEN, 0.75))
 	var kv: Array = data.get("spark", [])
 	var y1 := 97 * u
 	_text("figure", Vector2(x0, 81.5 * u), "SPARK kV", int(4.6 * u), Color(GREEN, 0.75))

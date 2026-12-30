@@ -11,7 +11,7 @@ const DEFAULTS := {
 		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0},
 	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.9, "mute_unfocused": true},
 	"controls": {"sensitivity": 1.0, "pad_sensitivity": 1.0, "invert_y": false, "crouch_toggle": true, "sprint_toggle": false, "bindings": {}},
-	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "hold_time": 1.0, "reduced_motion": false, "autosave": true},
+	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "hold_time": 1.0, "reduced_motion": false, "autosave": true, "skin": 2, "gloves": false},
 }
 
 ## What each preset sets. Measured on the reference PC, see docs/PERFORMANCE_REPORT.md.
@@ -23,6 +23,7 @@ const PRESETS := {
 }
 
 var values := {}
+var _picked := false  ## the game has looked at this PC once, or the player has chosen
 var pad := false  ## the last thing touched was a controller
 
 func _init() -> void:
@@ -35,15 +36,31 @@ func _init() -> void:
 				var v: Variant = f.get_value(s, k, DEFAULTS[s][k])
 				if typeof(v) == typeof(DEFAULTS[s][k]) or (v is float and DEFAULTS[s][k] is int) or (v is int and DEFAULTS[s][k] is float):
 					values[s][k] = v
+		_picked = f.get_value("start", "picked", false) or values.graphics != DEFAULTS.graphics
 	Controls.install(values.controls.bindings)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if not _picked and DisplayServer.get_name() != "headless" and not OS.has_environment("RTR_DEV"):
+		var s := DisplayServer.screen_get_size(clampi(int(values.display.screen), 0, DisplayServer.get_screen_count() - 1))
+		values.graphics.merge(pick(RenderingServer.get_video_adapter_type(), s.x * s.y), true)
+		save()
 	apply_display()
 	apply_graphics()
 	get_tree().node_added.connect(func(n: Node) -> void:
 		if n is WorldEnvironment:
-			_environment.call_deferred(n))
+			_environment.call_deferred(n)
+		elif n is VoxelGI:
+			n.add_to_group("light_grid")
+			n.visible = values.graphics.gi > 0)
+
+## What suits a PC that starts the game for the first time. A big monitor is what costs most: the picture is drawn at about 1080p and scaled up.
+static func pick(card: RenderingDevice.DeviceType, pixels: int) -> Dictionary:
+	var own := card == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU
+	var out: Dictionary = PRESETS["high" if own else "low"].duplicate()
+	out.preset = "high" if own else "low"
+	out.render_scale = clampf(snappedf(sqrt((2.2e6 if own else 1.2e6) / maxf(1.0, pixels)), 0.01), 0.5, 1.0)
+	return out
 
 func _input(e: InputEvent) -> void:
 	var was := pad
@@ -76,10 +93,14 @@ func save() -> void:
 	for s: String in values:
 		for k: String in values[s]:
 			f.set_value(s, k, values[s][k])
+	f.set_value("start", "picked", true)
 	f.save(PATH)
 
 func reset(section: String) -> void:
 	values[section] = DEFAULTS[section].duplicate(true)
+	if section == "graphics" and DisplayServer.get_name() != "headless":
+		var s := DisplayServer.window_get_size()
+		values.graphics.merge(pick(RenderingServer.get_video_adapter_type(), s.x * s.y), true)
 	if section == "controls":
 		Controls.install({})
 	apply_display()
@@ -132,6 +153,8 @@ func apply_graphics() -> void:
 	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM, RenderingServer.ENV_SSAO_QUALITY_HIGH][g.ssao], true, 0.5, 2, 50.0, 300.0)
 	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, true, 0.5, 4, 50.0, 300.0)
 	RenderingServer.gi_set_use_half_resolution(g.gi < 2)
+	for n: Node3D in get_tree().get_nodes_in_group("light_grid"):
+		n.visible = g.gi > 0
 	for n in get_tree().get_nodes_in_group("world_env"):
 		_environment(n)
 

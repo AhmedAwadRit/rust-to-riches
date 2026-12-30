@@ -1,3 +1,4 @@
+class_name Person
 extends CharacterBody3D
 ## Somebody. set_person(name, look) always makes the same person from the same name; everything else is what they do.
 ##   pose("crossed")   mood("annoyed")   say(2.5)   look_at_point(p)   watch(node)
@@ -58,12 +59,15 @@ func set_person(name_: String, look: Dictionary) -> void:
 static func who(name_: String, look: Dictionary, _two := false) -> String:
 	if _list.is_empty():
 		_list = JSON.parse_string(FileAccess.get_file_as_string(LIST))
-	if _list.who.has(name_):
+	if _made(_list.who.get(name_, "")):
 		return _list.who[name_]
-	var some: Array = _list.kin.get(String(look.get("hair", "")), [])
+	var some: Array = _list.kin.get(String(look.get("hair", "")), []).filter(_made)
 	if some.is_empty():
-		some = _list.kin.any
-	return some[absi(hash(name_)) % some.size()]
+		some = _list.kin.any.filter(_made)
+	return some[absi(hash(name_)) % some.size()] if not some.is_empty() else "rico_valdane"
+
+static func _made(i: String) -> bool:
+	return i != "" and ResourceLoader.exists("res://assets/people/cast/%s.res" % i)
 
 func pose(p: String, blend := -1.0) -> void:
 	body.pose(p, blend)
@@ -109,7 +113,10 @@ func _turn_to(p: Vector3) -> void:
 		return
 	var a := atan2(-d.x, -d.z)
 	if _fresh:
-		global_rotation.y = a
+		if is_inside_tree():
+			global_rotation.y = a
+		else:
+			rotation.y = a
 		_heading = null
 	else:
 		_heading = a

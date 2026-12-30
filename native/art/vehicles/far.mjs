@@ -10,7 +10,7 @@ import { deflateSync } from 'node:zlib';
 const need = createRequire(resolve(dirname(fileURLToPath(import.meta.url)), '../../tools/gltf/package.json'));
 const { NodeIO, Document } = await import(pathToFileURL(need.resolve('@gltf-transform/core')));
 const { MeshoptSimplifier } = await import(pathToFileURL(need.resolve('meshoptimizer')));
-const [src, dst, loose = '2'] = process.argv.slice(2);
+const [src, dst, loose = '3'] = process.argv.slice(2);
 
 // sRGB colors of the strip
 const PALETTE = { dark: '#0b0b0c', plastic: '#2a2b2c', rubber: '#1d1d1e', glass: '#1c2422', metal: '#a4a6a8', rim: '#a9abad', amber: '#d9730f', red: '#8e1213', lamp: '#b9bfc0', plate: '#dcd9cb', under: '#1b1a1a', mirror: '#7b8286' };

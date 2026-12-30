@@ -22,7 +22,7 @@ def lockups(K):
             sign(K, 'lockups', w - 1.5, H - .02, .06, w=.01) if False else None
         with K.face('back', w, d): M.mat('block', (.74, .75, .70)); wall(M, w, H, [], 'flat', base=-.2); [decal(K, 'moss', 2 + 4 * i, .45, .01, 4.0, 1.1, a=.8, flip=i % 2) for i in range(6)]
         for q in ('left', 'right'):
-            with K.face(q, d, w): M.mat('block', (.78, .77, .74)); wall(M, d, H + .2, [], 'flat', base=-.2); decal(K, 'damp', d / 2, .7, .01, 5.2, 1.6, a=.35); decal(K, 'runs_b', d / 2, 1.9, .012, 5.2, 1.3, a=.7)
+            with K.face(q, w, d): M.mat('block', (.78, .77, .74)); wall(M, d, H + .2, [], 'flat', base=-.2); decal(K, 'damp', d / 2, .7, .01, 5.2, 1.6, a=.35); decal(K, 'runs_b', d / 2, 1.9, .012, 5.2, 1.3, a=.7)
         # corrugated roof falling to the back
         M.mat('zinc', (.66, .67, .66), decay=.5)
         with M.at(-w / 2 - .1, H + .02, -d / 2 - .25): sheet_slope(M, 0, w + .2, .33 - .13, d + .22, .33 - .13, 0, seg=3) if False else None
@@ -122,7 +122,7 @@ def barn(K, p, b, tint, trim, roof_t, seed, hay=True):
         with K.face('back', w, d): skin(M, s, .4); wall(M, w, H, [], 'board', rise, base=.03)
         for q in ('left', 'right'):
             ops = [(3.0, 1.6, 4.0, 2.4), (7.5, 1.6, 8.5, 2.4), (12.0, 1.6, 13.0, 2.4)]
-            with K.face(q, d, w): skin(M, s, .5); wall(M, d, H, ops, 'board', base=.03); [reveal(M, o, t) for o in ops]; M.mat('siding', trim, decay=.4); [M.box(o[0] - .1, o[1] - .1, 0, o[2] + .1, o[1], .05, .005) for o in ops]; [window(K, o, 'metal', trim, .1, fill='', rm=False, munt=(2, 2)) for o in ops]
+            with K.face(q, w, d): skin(M, s, .5); wall(M, d, H, ops, 'board', base=.03); [reveal(M, o, t) for o in ops]; M.mat('siding', trim, decay=.4); [M.box(o[0] - .1, o[1] - .1, 0, o[2] + .1, o[1], .05, .005) for o in ops]; [window(K, o, 'metal', trim, .1, fill='', rm=False, munt=(2, 2)) for o in ops]
         # inside: boards, posts, tie beams, hay loft at the back
         M.mat('wood_old', (.52, .50, .46)); a, c = w / 2 - t, d / 2 - t; wy = [(-c, c)]
         M.quad((-a, 0, -c), (a, 0, -c), (a, H, -c), (-a, H, -c)); M.poly([(-a, H, -c), (a, H, -c), (0, H + rise, -c)])
@@ -175,7 +175,7 @@ def rail_fence(K, a, c, h=1.2):
             for y in (.35, .75, 1.1): t = r.uniform(.8, 1.05); M.mat('wood_old', (t, t, t)); M.beam((L * i / n - .05, y + r.uniform(-.03, .03), .075), (L * (i + 1) / n + .05, y + r.uniform(-.03, .03), .075), .035, .10, .004)
         K.box(0, 0, -.06, L, h, .1, 'wood')
 def silo(K, x, z):
-    M = K.M; M.mat('zinc', (.74, .75, .74), decay=.42); pr = []; y = .1
+    M = K.M; M.mat('zinc', (.80, .81, .80), decay=.16); pr = []; y = .1
     while y < 8.8: pr += [(2.0, y), (2.03, y + .14), (2.0, y + .28)]; y += .30
     M.lathe(pr, 26, x=x, z=z); M.lathe([(2.05, 8.9), (1.4, 9.5), (.5, 9.95), (.2, 10.0), (.2, 10.2), (.0001, 10.2)], 26, x=x, z=z); M.mat('concrete_old'); M.lathe([(2.3, -.3), (2.3, .12), (2.0, .12)], 26, x=x, z=z); K.box(x - 1.8, 0, z - 1.8, x + 1.8, 9, z + 1.8, 'metal'); ladder(K.F, (x, .3, z + 2.12), (x, 8.8, z + 2.12), .4, (.7, .7, .7))
 def trough(K, x, z): M = K.M; M.mat('zinc', decay=.5); M.box(x - 1, .12, z - .3, x + 1, .5, z + .3, .03, 'xXyzZ'); M.quad((x + .97, .46, z - .27), (x - .97, .46, z - .27), (x - .97, .2, z - .27), (x + .97, .2, z - .27)); M.mat('plain', '#26302C'); M.quad((x - .97, .42, z + .27), (x + .97, .42, z + .27), (x + .97, .42, z - .27), (x - .97, .42, z - .27)); M.mat('steel', decay=.6); [M.box(x + q - .04, 0, z - .28, x + q + .04, .12, z + .28, .005) for q in (-.8, .8)]; K.box(x - 1, 0, z - .3, x + 1, .5, z + .3, 'metal')

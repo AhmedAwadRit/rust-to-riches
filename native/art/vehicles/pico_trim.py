@@ -170,7 +170,10 @@ def cowl():
     for c in np.r_[np.arange(-.555, -.20, .044), np.arange(.20, .57, .044)]:
         a = (HOOD_BACK(c) - .0045 + WS(c, .9135)) / 2; H_.append(rpoly([(c - .017, a - .010, .003), (c + .017, a - .010, .003), (c + .017, a + .012, .003), (c - .017, a + .012, .003)], .1, arc=2))
     panel(m, HOOD.shifted(-.004), [(A([*map(tuple, o[0][0]), ]), o[0][1]), (o[1][0], o[1][1])], [(h, edge(gap=0, r=.001, fold=.006, seg=1)) for h in H_], us=x[1:-1], cell=.03, mat=PB)
-    q = np.stack([[HOOD(np.array([[a, lerp(HOOD_BACK(a) - .006, WS(a, .9135), k)]]), -.017)[0][0] for k in (0, 1)] for a in np.linspace(-.60, .60, 15)]); grid(m, q, mat='black_void'); fixf(m.p[-1], V(0, 0, 1)); return m
+    q = np.stack([[HOOD(np.array([[a, lerp(HOOD_BACK(a) - .006, WS(a, .9135), k)]]), -.017)[0][0] for k in (0, 1)] for a in np.linspace(-.60, .60, 15)]); grid(m, q, mat='black_void'); fixf(m.p[-1], V(0, 0, 1))
+    for x_ in (-.27, .27):                                                      # washer jets
+        J = on(HOOD, (x_, (HOOD_BACK(x_) - .0045 + WS(x_, .9135)) / 2 - .016), -.004, V(1, 0, 0)); rbox(m, (0, 0, .0030), (.020, .013, .0065), .0025, 2, J, PB); rbox(m, (0, .0060, .0040), (.006, .003, .0025), .0008, 1, J, 'black_void')
+    return m
 def wiper(pivot, tip, blade, M_=None, ch=SCREEN, left=1):
     """Arm from the pivot to the middle of the blade; blade ends given in chart coordinates."""
     m = MB(); Pb, Nb = ch(np.linspace(blade[0], blade[1], 13), .0095); P0, N0 = ch(np.array([pivot]), 0); mid = Pb[6]; Nm = Nb[6]; base = P0[0] + N0[0] * .002

@@ -123,7 +123,7 @@ def wall_run(M, C, run, nrm, f):
         if np.abs(A[:, 1] - f).max() < .012: i = j; continue
         face = -n3 if up else n3; lo, hi2 = (F, A) if up else (A, F); d = A[-1] - A[0]; L = np.linalg.norm(d[[0, 2]]); u = np.linalg.norm((A - A[0])[:, [0, 2]], axis=1)
         if not hi:
-            M.mat('soil', (.62, .6, .55)); o = n3 * .01; P0, P1 = lo - [0, .08, 0] + o * 0, hi2 + [0, .0, 0]
+            M.mat('soil', (.46, .42, .34)); dh = np.maximum(hi2[:, 1] - lo[:, 1], 0)[:, None]; P0, P1 = lo + face * np.minimum(.05 + 1.3 * dh, .30) - [0, .012, 0], hi2 + [0, .003, 0] - face * .03  # a crumbled edge, not a cut
             for k in range(len(seg) - 1):
                 q = [P0[k], P0[k + 1], P1[k + 1], P1[k]]; q = q if np.cross(q[1] - q[0], q[3] - q[0]) @ face > 0 else q[::-1]; M.quad(*q, uv=(u[k], 0))
         else:
@@ -171,4 +171,4 @@ def paths(out):
     M.grid(np.stack([r, l]), UV(0)); K.mat('concrete'); K.grid(np.stack([r, l])); dn = np.array([0, .4, 0]); M.grid(np.stack([r - dn, r])); M.grid(np.stack([l, l - dn])); M.mat('plain', '#5C6468', decay=.5)
     rail = l + [0, .95, 0]; M.tube(rail[1:-1] + np.c_[nn[1:-1, 0], np.zeros(len(nn) - 2), nn[1:-1, 1]] * .08, .02, 7)
     for i in range(1, len(l) - 1, 1): M.tube([l[i] + np.array([nn[i, 0], 0, nn[i, 1]]) * .08 - [0, .1, 0], rail[i] + np.array([nn[i, 0], 0, nn[i, 1]]) * .08], .016, 6)
-    out.append(('back_lane', M, 'town_solid', {})); out.append(('hidden_lane', K, 'town_solid', dict(col='mesh', surface='concrete', grip=1.0, hidden=1)))
+    out.append(('back_lane', M, 'town_solid', dict(shadow=0))); out.append(('hidden_lane', K, 'town_solid', dict(col='mesh', surface='concrete', grip=1.0, hidden=1)))

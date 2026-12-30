@@ -1,5 +1,5 @@
 extends "res://tests/play/career_steps.gd"
-## A free workshop with one tired Pico, and pictures of everything worth judging: gd.sh -s res://tests/play/pictures.gd -- <folder> [only these]
+## A free workshop with one tired Pico, and pictures of everything worth judging: gd.sh -s res://tests/play/pictures.gd -- <folder> [only these] [model=pico]
 
 var cam := Camera3D.new()
 var only: Array = []
@@ -44,7 +44,12 @@ func census() -> void:
 func _go() -> void:
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
-	only = a.slice(1)
+	var model := "pico"
+	for x: String in a.slice(1):
+		if x.begins_with("model="):
+			model = x.trim_prefix("model=")
+		else:
+			only.append(x)
 	DirAccess.make_dir_recursive_absolute(out)
 	get_node("/root/Saves").set("folder", "user://test_saves")
 	main = (load(MAIN) as PackedScene).instantiate()
@@ -61,7 +66,7 @@ func _go() -> void:
 	await until(free_hands, "walking in the garage", 60)
 	add_child(cam)
 	cam.near = 0.03
-	var c: Dictionary = SimCar.create(SimRng.make(5), "pico", "pictures", 0.55)
+	var c: Dictionary = SimCar.create(SimRng.make(5), model, "pictures", 0.55)
 	for f: String in ["rockerGasket", "plugs", "bald", "battery"]:
 		if SimFaults.FAULTS.has(f) and not c.signs.has(f):
 			c.signs[f] = SimFaults.FAULTS[f].signs.keys()
@@ -202,6 +207,12 @@ func _go() -> void:
 		main.set_hour(16.0)
 		await pic("outside_front", Vector3(9, 1.7, 17), Vector3(0, 2.2, 0), 55)
 		await pic("outside_wide", Vector3(-26, 6, 34), Vector3(2, 2, -4), 50)
+	if want("far"):
+		main.set_hour(11.0)
+		await pic("far_near", w.call(1.5, 1.6, 12.0), w.call(0.0, 0.7, 0.0), 14)
+		await numbers("far_near")
+		await pic("far_far", w.call(1.9, 1.7, 16.5), w.call(0.0, 0.7, 0.0), 10)
+		await numbers("far_far")
 	if want("town") and main.town:
 		main.set_hour(10.5)
 		for v: Array in [["town_yard", Vector3(4, 1.7, 8), Vector3(-40, 2, 17)], ["town_east", Vector3(0, 1.7, 12), Vector3(60, 2, 14)], ["town_row", Vector3(20, 1.7, -99), Vector3(60, 2, -101)], ["town_rico", Vector3(-6, 1.7, 14), Vector3(14, 1.5, 34)], ["town_high", Vector3(-60, 45, 70), Vector3(20, 0, -40)]]:

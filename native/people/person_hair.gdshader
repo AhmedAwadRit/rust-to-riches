@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, depth_prepass_alpha;
+render_mode cull_disabled, alpha_to_coverage;
 // Hair in any color. map: R strands (0.5 = as dyed), G slow light and dark, A shape.
 uniform sampler2D map : filter_linear_mipmap_anisotropic;
 uniform vec3 color : source_color = vec3(0.12, 0.08, 0.05);
@@ -15,6 +15,8 @@ void fragment() {
 	ALBEDO = c;
 	ALPHA = clamp(t.a, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = cut;
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = UV * 1024.0;
 	ROUGHNESS = 0.52;
 	SPECULAR = 0.35;
 	ANISOTROPY = 0.5;

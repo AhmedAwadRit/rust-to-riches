@@ -31,6 +31,7 @@ func open(listing: Dictionary) -> void:
 	car.ask = _car_prompt
 	car.act = _car_use
 	car.park(true)
+	car.drip(3.0) # it has stood there a while
 	car.reset_physics_interpolation()
 	if not l.car.body.get("map"):
 		l.car.body.metrics = car.surface.measure()

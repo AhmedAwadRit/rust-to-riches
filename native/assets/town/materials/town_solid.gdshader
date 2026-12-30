@@ -32,10 +32,11 @@ void fragment() {
 	if (amt > 0.01) {
 		float nz; float m;
 		if (L.w > 1.5) { // paint and render let go board by board, in flakes
-			float bd = floor(p.y / 0.128 + 0.02); vec4 f = texture(noise_tex, vec2(p.x * 0.5 + fract(sin(bd * 12.9898) * 43758.5) * 3.0, p.y * (v_what.x < 1.5 ? 1.7 : 0.6)));
+			bool wood = v_what.x < 1.5; vec2 q = wood ? UV * 2.0 : p; // boards of 14 cm along U; render and brick are one skin
+			float bd = wood ? floor(q.y / 0.14 + 0.02) : 0.0; vec4 f = texture(noise_tex, vec2(q.x * 0.5 + fract(sin(bd * 12.9898) * 43758.5) * 3.0, q.y * (wood ? 1.7 : 0.55)));
 			nz = 0.40 * f.r + 0.12 * f.g + 0.18 * a.a + 0.30 * g2.r; float t = 0.82 - 0.36 * amt; m = smoothstep(t, t + 0.035, nz);
 		} else { nz = 0.45 * g.r + 0.25 * g.g + 0.2 * a.a + 0.25 * streak * side + 0.12; m = smoothstep(1.06 - amt, 1.14 - amt * 0.92, nz); }
-		vec3 bare = L.w < 0.5 ? c * 0.55 : L.w < 1.5 ? mix(vec3(0.105, 0.042, 0.018), vec3(0.20, 0.085, 0.032), g.g) : L.w < 2.5 ? vec3(0.25, 0.23, 0.20) * (0.65 + 0.6 * a.a) : vec3(0.23, 0.215, 0.19) * (0.7 + 0.5 * g.g);
+		vec3 bare = L.w < 0.5 ? c * 0.55 : L.w < 1.5 ? mix(vec3(0.070, 0.036, 0.022), vec3(0.150, 0.076, 0.040), g.g) : L.w < 2.5 ? vec3(0.25, 0.23, 0.20) * (0.65 + 0.6 * a.a) : vec3(0.23, 0.215, 0.19) * (0.7 + 0.5 * g.g);
 		c = mix(c, bare, m * 0.94); rough = mix(rough, 0.92, m); metal *= 1.0 - m;
 		float halo = smoothstep(0.90 - amt, 1.06 - amt, nz) * (1.0 - m) * step(0.5, L.w) * step(L.w, 1.5); c = mix(c, c * vec3(0.72, 0.52, 0.38), 0.5 * halo);
 	}

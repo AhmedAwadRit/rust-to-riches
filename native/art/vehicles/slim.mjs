@@ -43,6 +43,21 @@ const names = new Map();
 for (const n of doc.getRoot().listNodes()) if (n.getMesh() && !names.has(n.getMesh())) names.set(n.getMesh(), n.getName());
 await doc.transform(weld());
 
+/** When a small step closes, both of its sides can end as the same triangle. Two of them lie in one place, flicker, and share texels in the atlas. Keep one; on paint drop both when they face opposite ways (elsewhere that can be a thin sheet made on purpose, seen from both sides). */
+function single(ix, pos, paint) {
+  const key = (k) => `${pos[k * 3].toFixed(6)},${pos[k * 3 + 1].toFixed(6)},${pos[k * 3 + 2].toFixed(6)}`;
+  const seen = new Map(), dead = new Set();
+  for (let t = 0; t < ix.length; t += 3) {
+    const k = [key(ix[t]), key(ix[t + 1]), key(ix[t + 2])];
+    if (k[0] === k[1] || k[1] === k[2] || k[0] === k[2]) { dead.add(t); continue; }
+    const low = k.indexOf([...k].sort()[0]), a = k[low], b = k[(low + 1) % 3], c = k[(low + 2) % 3];
+    if (seen.has(`${a}|${b}|${c}`)) dead.add(t);
+    else if (paint && seen.has(`${a}|${c}|${b}`)) { dead.add(t); dead.add(seen.get(`${a}|${c}|${b}`)); seen.delete(`${a}|${c}|${b}`); }
+    else seen.set(`${a}|${b}|${c}`, t);
+  }
+  return dead.size ? new Uint32Array([...Array(ix.length / 3).keys()].filter((t) => !dead.has(t * 3)).flatMap((t) => [ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]])) : ix;
+}
+
 let before = 0, after = 0;
 const rows = [];
 for (const [mesh, name] of names) {
@@ -68,8 +83,10 @@ for (const [mesh, name] of names) {
     // A texture may slide by about the same distance as the surface; on the atlas 1.0 is roughly 4.6 m.
     const u = painted ? 1.2 : 0.12;
     const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, at, k, [w, w, w, u * 0.25, u * 0.25], null, 3, m, painted || !rule.open ? ['ErrorAbsolute'] : ['ErrorAbsolute', 'Permissive', 'PreserveFolds']);
-    p.getIndices().setArray(out.length ? out : idx);
-    b += (out.length || idx.length) / 3;
+    let kept = out.length ? single(out, pos, painted) : idx;
+    if (!kept.length) { kept = idx; console.log(`${name}: ${p.getMaterial()?.getName()} would vanish, left as it is`); } // a tiny piece that would vanish stays as it was: Godot refuses a whole car for one empty mesh
+    p.getIndices().setArray(kept);
+    b += kept.length / 3;
   }
   const times = doc.getRoot().listNodes().filter((x) => x.getMesh() === mesh).length;
   before += a * times; after += b * times;

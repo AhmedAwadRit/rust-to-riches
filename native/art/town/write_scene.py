@@ -23,11 +23,11 @@ def ground(x, z):
 node('town', 'Node3D', None, script=res('world/town/town.gd', 'Script'))
 for n in ('roads', 'ground', 'coast', 'masses', 'houses', 'front', 'shops', 'works', 'rail', 'street', 'plants', 'far'):
     if os.path.exists(f'{NAT}/assets/town/{n}.glb'): node(n, None, '.', res(f'assets/town/{n}.glb'))
-sky = sub('Sky', sky_material=sub('ShaderMaterial', shader=res('world/garage/sky.gdshader', 'Shader'), shader_parameter__noise_tex=res('assets/materials/textures/grunge.png', 'Texture2D')), process_mode=2, radiance_size=2)
+sky = sub('Sky', sky_material=sub('ShaderMaterial', shader=res('assets/town/materials/town_sky.gdshader', 'Shader'), shader_parameter__noise_tex=res('assets/materials/textures/grunge.png', 'Texture2D')), process_mode=2, radiance_size=2)
 env = sub('Environment', background_mode=2, sky=sky, ambient_light_source=3, ambient_light_sky_contribution=1.0, ambient_light_energy=1.0, reflected_light_source=2, tonemap_mode=4, tonemap_exposure=1.0, tonemap_agx_contrast=1.25, tonemap_agx_white=8.0, ssao_enabled='true', ssao_radius=1.2, ssao_intensity=1.8, ssao_power=1.5, ssao_light_affect=.1,
           glow_enabled='true', glow_intensity=.35, glow_bloom=0.0, glow_hdr_threshold=1.6, fog_enabled='true', fog_mode=0, fog_density=.0009, fog_aerial_perspective=.55, fog_sky_affect=0.0, fog_sun_scatter=.08, fog_height=-3.0, fog_height_density=.004)
 node('environment', 'WorldEnvironment', environment=env)
-node('sun', 'DirectionalLight3D', light_energy=2.6, shadow_enabled='true', directional_shadow_mode=2, directional_shadow_max_distance=140.0, directional_shadow_split_1=.07, directional_shadow_split_2=.2, directional_shadow_split_3=.45, directional_shadow_blend_splits='true', shadow_bias=.04, shadow_normal_bias=1.4, shadow_blur=1.0, light_angular_distance=.5)
+node('sun', 'DirectionalLight3D', light_energy=2.6, shadow_enabled='true', directional_shadow_mode=2, directional_shadow_max_distance=140.0, directional_shadow_split_1=.07, directional_shadow_split_2=.2, directional_shadow_split_3=.45, directional_shadow_blend_splits='true', shadow_bias=.04, shadow_normal_bias=1.4, shadow_blur=1.0, light_angular_distance=0.0)
 node('spots', 'Node3D')
 def mark(n, x, z, ry, y=None, **m): node(n, 'Marker3D', 'spots', transform=tf(x, ground(x, z) if y is None else y, z, ry), **{f'metadata__{a}': q(b) for a, b in m.items()})
 snake = lambda s: re.sub(r'\W+', '_', s.lower())

@@ -90,6 +90,8 @@ func _build() -> void:
 		jack.to(Vector3(-0.018 + 0.036 * i, -0.066, 0.001), Vector3(90, 0, 0)).lathe([Vector2(0.0072, 0), Vector2(0.0072, 0.006), Vector2(0.0042, 0.006), Vector2(0.0042, 0.018), Vector2(0, 0.018)], 20)
 		shape(_body, jack, mat("17191b" if i == 0 else "b3271e", 0.0, 0.4))
 		_wires.append(add(MechCable.make(Color("141618") if i == 0 else Color("b02a20"), 0.0021, 0.10)) as MechCable)
+	_wires.append(add(MechCable.make(Color("141618"), 0.0021 * Meters.SMALL, 0.01)) as MechCable)
+	_wires[2].visible = false
 	_black = add(_probe("17191b")) as Node3D
 	_red = add(_probe("b3271e")) as Node3D
 	_lcd.show_data({"value": "0.00", "unit": "V", "mode": "DC", "bar": 0.0})
@@ -231,6 +233,9 @@ func _hands(dt: float) -> void:
 			_black_out = from if _black_out == Vector3.INF else _black_out.lerp(from, 1.0 - exp(-5.0 * dt))
 			from = _black_out
 			away = Vector3.ZERO
+			var jack := _body.global_transform * Vector3(-0.018, -0.066, 0.018) # and its other end leaves the meter
+			_wires[2].visible = true
+			_wires[2].between(jack, jack + c.global_basis.x * 0.05 - c.global_basis.y * 0.09, -c.global_basis.y * 0.5 + c.global_basis.z * 0.4, Vector3.ZERO)
 		_wires[i].between(p.global_transform * Vector3(0, 0.133, 0), from, p.global_basis.y * 0.6, away)
 
 func items() -> Array:

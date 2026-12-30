@@ -110,7 +110,12 @@ def skin_faces():
 
 def push_inside(inner, tri_in, outer, tri_out, gap=.0035, reach=.03):
     """Moves points of an inner garment (or skin) under the outer one where they would show through."""
-    n = glb.normals(outer, tri_out); q = outer[tri_out].mean(1); qn = unit(n[tri_out].sum(1)); P, N_ = np.concatenate([outer, q]), np.concatenate([n, qn]); d, i = cKDTree(P).query(inner, k=4); w = 1 / (d + 1e-4); w /= w.sum(1, keepdims=True); h = (((inner[:, None] - P[i]) * N_[i]).sum(2) * w).sum(1); nn = unit((N_[i] * w[..., None]).sum(1)); m = (d[:, 0] < reach) & (h > -gap); out = inner.copy(); out[m] -= nn[m] * (h[m] + gap)[:, None]; return out
+    n = glb.normals(outer, tri_out); q = outer[tri_out].mean(1); qn = unit(n[tri_out].sum(1)); P, N_ = np.concatenate([outer, q]), np.concatenate([n, qn]); d, i = cKDTree(P).query(inner, k=4); w = 1 / (d + 1e-4); w /= w.sum(1, keepdims=True); h = (((inner[:, None] - P[i]) * N_[i]).sum(2) * w).sum(1); nn = unit((N_[i] * w[..., None]).sum(1)); m = (d[:, 0] < reach) & (h > -gap); D = np.zeros_like(inner); D[m] = -nn[m] * (h[m] + gap)[:, None]
+    if tri_in is not None and m.any():  # the cloth around it gives way too, or collars crumple
+        e = np.unique(np.sort(np.concatenate([tri_in[:, [0, 1]], tri_in[:, [1, 2]], tri_in[:, [2, 0]]]), 1), axis=0); c = np.bincount(e.ravel(), minlength=len(inner))[:, None] + 1e-9
+        for _ in range(4): s = np.zeros_like(D); np.add.at(s, e[:, 0], D[e[:, 1]]); np.add.at(s, e[:, 1], D[e[:, 0]]); s /= c; D = np.where(m[:, None], .55 * D + .45 * s, .35 * D + .65 * s)
+        return push_inside(inner + D, None, outer, tri_out, gap * .75, reach)
+    return inner + D
 
 
 def build(rec, detail=1.0):
@@ -127,7 +132,7 @@ def build(rec, detail=1.0):
         for cut in w.get("cut", []): cut(a, ctx)
         worn.append(a); hide[hidden(w["piece"], w.get("bare", 0))] = True
     for i, a in enumerate(worn):
-        for b in worn[:i]: a["pos"] = push_inside(a["pos"], a["tri"], b["pos"], b["tri"], gap=.007 if a["w"]["piece"] == "jacket_shirt" else .0035)
+        for b in worn[:i]: a["pos"] = push_inside(a["pos"], a["tri"], b["pos"], b["tri"], gap=.007 if a["w"]["piece"] == "jacket_shirt" or b["w"]["piece"] == "dungarees" else .0035)
     for a in worn: body.append(solid(a["pos"], a["tri"], a["uv"], a["tuv"], a["wgt"], a["w"].get("as", a["w"]["piece"])))
     if rec.get("shoes"):
         c = mh.clothes("clothes", rec["shoes"]); q = put(c, v); T, U = fan(c); uv = c["vt"].copy(); uv[:, 1] = 1 - uv[:, 1]; wg = bound_weights(c)
@@ -136,9 +141,11 @@ def build(rec, detail=1.0):
         body.append(solid(q, T, uv, U, wg, "shoes")); hide[c["delete"]] = True
     # skin
     ok = ~hide[S["fv"]].all(1); Q = lambda m: (glb.tris(S["fv"][m]), glb.tris(S["ft"][m]))
-    t, u = Q(S["head"] & ok); patch = np.tile([[.02, .02]], (len(mh.base()["vt"]), 1)); hm = [solid(g, t, S["uv_head"], u, BW, "skin_head", mg, nrm)]
-    for k, x in (("mouth", .02), ("socket", .058)): t, u = Q(S[k] & ok); hm.append(solid(g, t, patch * 0 + [x, .02], u, BW, "skin_head", mg, nrm))
-    head.append(join(hm, "skin_head")); bs = [solid(g, *(lambda t, u: (t, S["uv_" + k], u))(*Q(S[k] & ok)), BW, "skin_body", None, nrm) for k in ("hands", "body") if (S[k] & ok).any()]; body.append(join(bs, "skin_body"))
+    t, u = Q(S["head"] & ok); patch = np.zeros((len(mh.base()["vt"]), 2)); hm = [solid(g, t, S["uv_head"], u, BW, "skin_head", mg, nrm)]
+    for k, x in (("mouth", 20), ("socket", 60)): t, u = Q(S[k] & ok); hm.append(solid(g, t, patch + [(W.PATCH[0] + x) / 1024, (W.PATCH[1] + 20) / 1024], u, BW, "skin_head", mg, nrm))
+    head.append(join(hm, "skin_head")); legs = (g[S["fv"]].mean(1)[:, 1] < G["pelvis"][1, 3] + .05) & S["body"] if rec.get("tights") else np.zeros(len(S["fv"]), bool)
+    bs = [solid(g, *(lambda t, u: (t, S["uv_" + k], u))(*Q(S[k] & ok & ~legs)), BW, "skin_body", None, nrm) for k in ("hands", "body") if (S[k] & ok & ~legs).any()]; body.append(join(bs, "skin_body"))
+    if (legs & ok).any(): body.append(solid(g, *(lambda t, u: (t, S["uv_body"], u))(*Q(legs & ok)), BW, "tights", None, nrm))
     # eyes, brows, lashes, teeth
     c = mh.clothes("eyes", "low-poly"); T, U = fan(c); uv = c["vt"].copy(); uv[:, 1] = 1 - uv[:, 1]; wg = np.zeros((len(c["idx"]), len(NAMES))); q = put(c, v); wg[q[:, 0] > 0, NAMES.index("eye_r")] = 1; wg[q[:, 0] <= 0, NAMES.index("eye_l")] = 1; still = {k: q for k in FACE}; body_eye = solid(q, T, uv, U, wg, "eye", still); head.append(body_eye)
     for kind, name, mat in (("eyebrows", rec.get("brows", "eyebrow001"), "brow"), ("eyelashes", rec.get("lashes", "eyelashes01"), "lash")):
@@ -188,7 +195,7 @@ def avg_head():
 def write(b, path):
     out = glb.Glb(); mats = {}
     def mat(n):
-        if n not in mats: mats[n] = out.material(n, two_sided=n in ("hair", "eyebrows", "eyelashes", "fur"))
+        if n not in mats: mats[n] = out.material(n, two_sided=n in ("hair", "eyebrows", "eyelashes") or n.startswith("fur"))
         return mats[n]
     skin = out.skeleton(b["bones"])
     for name in ("body", "head", "hair"):

@@ -28,13 +28,13 @@ PROPS = [
  # left wall
  w('compressor', 'compressor', -7.17, 3.62, 0, -90, ('compressor', 'Air compressor', 'Switch on')), w('hose_reel', 'hose_reel', PL, 2.86, 1.86, -90), w('sink', 'sink', -XI, 1.55, 0, -90, ('sink', 'Sink', 'Wash hands')), w('first_aid', 'first_aid', PL, 2.20, 1.66, -90), w('bucket', 'bucket', -7.30, .86, 0, 60),
  w('broom', 'broom', -7.36, .42, 0, -84), w('creeper', 'creeper', -7.36, -.55, 0, -90), w('poster_oil', 'poster_oil', PL, .0, 0, -90) if 0 else w('rope_hung_1', 'rope_hung', -7.42, -1.62, 2.28, -90),
- # bay 1: only what gets used there, off the car
- w('parts_cart', 'parts_cart', -3.42, -2.55, 0, 96), w('floor_jack', 'floor_jack', -3.12, .55, 0, 196), w('jack_stand_1', 'jack_stand', -2.82, 1.30, 0, 12), w('jack_stand_2', 'jack_stand', -3.12, 1.42, 0, 50), w('jack_stand_3', 'jack_stand', -2.90, 1.62, 0, -20), w('jack_stand_4', 'jack_stand', -3.20, 1.74, 0, 8), w('drain_pan', 'drain_pan', -3.62, 1.95, 0, 30), w('extension_reel', 'extension_reel', -3.95, 2.62, 0, 150),
+ # bay 1: only what gets used there. 0.9 m stays free around a car of 4.6 x 1.8 m in every bay (tests: x center +- 1.8, 3.2 m before and behind the marker); between bays that leaves x -3.4 to -2.6 for jack, stands and tires
+ w('parts_cart', 'parts_cart', -7.32, -2.40, 0, 92), w('floor_jack', 'floor_jack', -3.12, .55, 0, 196), w('jack_stand_1', 'jack_stand', -2.82, 1.30, 0, 12), w('jack_stand_2', 'jack_stand', -3.12, 1.42, 0, 50), w('jack_stand_3', 'jack_stand', -2.90, 1.62, 0, -20), w('jack_stand_4', 'jack_stand', -3.20, 1.74, 0, 8), w('drain_pan', 'drain_pan', -3.05, 2.14, 0, 30), w('extension_reel', 'extension_reel', -3.95, 2.62, 0, 150),
  w('tire_1', 'tire', -3.02, -4.16, 0, 0), w('tire_2', 'tire', -3.00, -4.18, .136, 40), w('tire_3', 'tire', -3.04, -4.15, .272, 80), w('tire_4', 'tire', -3.01, -4.17, .408, 10), w('rim_1', 'rim', -3.02, -4.16, .60, 20), w('rim_2', 'rim', -3.03, -4.15, .712, 65), w('fire_extinguisher', 'fire_extinguisher', -2.70, ff, .95, 0),
  w('shutter_control', '../shell/shutter_control', -3.0, -4.57, 1.24, 0, ('shutter', 'Roller shutter 1', 'Close')), w('light_switch_bay', '../shell/light_switch', -3.0, -4.57, 1.50, 0, ('light_switch', 'Workshop lights', 'Switch')), w('light_switch_door', '../shell/light_switch', 5.72, ff, 1.26, 0, ('light_switch', 'Workshop lights', 'Switch')),
  # behind the bays
- w('engine_stand', 'engine_stand', -2.10, 2.30, 0, 150), w('engine_hoist', 'engine_hoist', .05, 2.75, 0, 168), w('oil_drum', 'oil_drum', 3.72, 4.34, 0, 170), w('oil_drum_2', 'oil_drum', 3.10, 4.42, 0, 60), w('welder', 'welder', 1.62, 3.72, 0, 172),
- w('panel_hood', 'panel_hood', OFF_X - .27, 2.35, 0, 90), w('panel_door', 'panel_door', OFF_X - .14, 2.62, 0, 94), w('panel_fender', 'panel_fender', OFF_X - .15, 3.62, 0, 90), w('poster_engine', 'poster_engine', 2.30, PB, 1.84, 180), w('poster_boat', 'poster_boat', 3.42, PB, 1.86, 181),
+ w('engine_stand', 'engine_stand', -2.10, 2.44, 0, 150), w('engine_hoist', 'engine_hoist', .05, 2.85, 0, 168), w('oil_drum', 'oil_drum', 3.72, 4.34, 0, 170), w('oil_drum_2', 'oil_drum', 3.10, 4.42, 0, 60), w('welder', 'welder', 1.62, 3.72, 0, 172),
+ w('panel_hood', 'panel_hood', OFF_X - .27, 2.53, 0, 90), w('panel_door', 'panel_door', OFF_X - .14, 2.62, 0, 94), w('panel_fender', 'panel_fender', OFF_X - .15, 3.62, 0, 90), w('poster_engine', 'poster_engine', 2.30, PB, 1.84, 180), w('poster_boat', 'poster_boat', 3.42, PB, 1.86, 181),
  # by the people's door
  w('bicycle', 'bicycle', XI - .43, -1.55, 0, -90), w('customer_chair', 'customer_chair', 6.56, 1.10, 0, 176), w('door_mat', 'door_mat', DOOR[0], -4.42, 0, 2), w('sign_smoke', 'sign_smoke', PR, -3.10, 1.86, 90), w('poster_jack', 'poster_jack', PR, -2.40, 1.84, 90.6), w('poster_oil', 'poster_oil', PR, -1.62, 1.82, 89.5), w('sign_exit', 'sign_exit', DOOR[0], ff + .02, 2.30, 0) if 0 else w('ladder', 'ladder', XI - .42, .42, 0, 90),
  # office
@@ -49,11 +49,14 @@ PROPS = [
  # on the office roof
  *[j(3, n, f, x, y, OFF_Z + .165, r) for n, f, x, y, r in (('roof_boxes', 'boxes_pile', 5.2, 3.6, 10), ('roof_pot', 'crab_pot', 6.7, 2.6, 70), ('roof_crate_1', 'fish_crate', 4.9, 2.1, 84), ('roof_sail', 'sail_roll', 6.3, 4.2, 6), ('roof_rope', 'rope_coil', 5.8, 2.2, 0), ('roof_buoy', 'buoy', 6.1, 1.85, 200))],
 ]
-MARK = {'spawn_player': (-1.9, .15, 0, 145), 'bay_1': (SHUT[0][0], -1.35, 0, 180), 'bay_2': (SHUT[1][0], -1.35, 0, 180), 'bay_3': (SHUT[2][0], -1.35, 0, 180), 'engine_stand': (-2.1, 2.3, 0, 0), 'bench_top': (BX, 4.45, .91, 180),
-        'customer_spot': (5.3, .55, 0, 90), 'lift_post_left': (SHUT[0][0] - 1.62, -.55, 0, 0), 'lift_post_right': (SHUT[0][0] + 1.62, -.55, 0, 0)}
+MARK = {'spawn_player': (-3.0, -.95, 0, 145), 'bay_1': (SHUT[0][0], -1.35, 0, 180), 'bay_2': (SHUT[1][0], -1.35, 0, 180), 'bay_3': (SHUT[2][0], -1.69, 0, 180), 'engine_stand': (-2.1, 2.44, 0, 0), 'bench_top': (BX, 4.45, .91, 180),
+        'customer_spot': (5.65, .55, 0, 90), 'lift_post_left': (SHUT[0][0] - 1.62, -.55, 0, 0), 'lift_post_right': (SHUT[0][0] + 1.62, -.55, 0, 0)}
 CAMS = [('title_camera_a', (-6.68, -7.65, 1.48), (-6.66, 3.0, 1.30)), ('title_camera_b', (-6.75, -6.85, 1.32), (-6.75, 3.0, 1.22))]   # fov 42. Outside, a slow walk toward bay 1: the dark end of the front wall fills the left 45 %, the car stands on the right
-TUBES = [('tube_1', (-5.2, -1.9, 4.05), 90), ('tube_2', (-5.2, 1.2, 4.05), 90), ('tube_3', (-.8, -.4, 4.05), 90), ('tube_4', (3.0, .4, 4.05), 90), ('tube_office', (5.95, 3.1, 2.33), 0)]
+# the two over bay 1 hang beside the car, not over it: from straight above they light the roof and leave both sides in flat dark. tube_1 hangs before an open hood, not behind it, so the engine gets light too
+TUBES = [('tube_1', (-3.3, -3.4, 4.05), 90), ('tube_2', (-6.7, 1.2, 4.05), 90), ('tube_3', (-.8, -.4, 4.05), 90), ('tube_4', (3.0, .4, 4.05), 90), ('tube_office', (5.95, 3.1, 2.33), 0)]
 for n, p, r in TUBES: PROPS.append(('lamps', n, P + 'batten', p, r, None))
+# over roller shutter 1, shining in: an open hood leans over the engine like a roof, so light from the ceiling never gets there
+DOOR_LAMP = (-5.0, ff + .02, 4.16); PROPS.append(('lamps', 'door_lamp', P + 'bench_lamp', DOOR_LAMP, 0, None))
 FAILING = 'tube_4'   # flickers; kept out of the light grid, which would have to be worked out again with every flash
 DEAD = ('tube_3',)     # has no tubes that work; the landlord was told
 def extra(w):
@@ -67,11 +70,12 @@ def extra(w):
     node('sun', 'DirectionalLight3D', 'lights', light_energy=2.6, shadow_enabled='true', directional_shadow_mode=0, directional_shadow_max_distance=34.0, shadow_caster_mask=1, shadow_bias=.03, shadow_normal_bias=1.0, shadow_blur=1.0, light_angular_distance=.0, light_volumetric_fog_energy=1.2)
     for n, (x, y, z), rz in TUBES:
         off = n == 'tube_office'; dead = n in DEAD
-        node(n, 'OmniLight3D', 'lights', groups=['garage_tubes'], transform=tf((x, y, z - .10)), light_color=col('#eaf2e6'), light_energy=0.0 if dead else (1.0 if off else 1.9), omni_range=5.0 if off else 9.0, omni_attenuation=1.1, shadow_enabled='false' if dead else 'true', shadow_bias=.06, shadow_blur=2.5, light_size=.0, light_volumetric_fog_energy=.35, light_specular=.6, light_bake_mode=0 if n == FAILING else 2, **({'visible': 'false'} if dead else {}))
+        node(n, 'OmniLight3D', 'lights', groups=['garage_tubes'], transform=tf((x, y, z - .10)), light_color=col('#eaf2e6'), light_energy=0.0 if dead else (1.0 if off else 2.4 if n == 'tube_1' else 1.9), omni_range=5.0 if off else 9.0, omni_attenuation=1.1, shadow_enabled='false' if dead else 'true', shadow_bias=.06, shadow_blur=2.5, light_size=.0, light_volumetric_fog_energy=.35, light_specular=.6, light_bake_mode=0 if n == FAILING else 2, **({'visible': 'false'} if dead else {}))
     # the failing tube's share of the light grid, without its flicker: lights no surface itself (cull mask 0), only what bounces
     fx, fy, fz = dict((n, p) for n, p, _ in TUBES)[FAILING]
     node(FAILING + '_bounce', 'OmniLight3D', 'lights', groups=['garage_tubes'], transform=tf((fx, fy, fz - .10)), light_color=col('#eaf2e6'), light_energy=1.7, omni_range=9.0, omni_attenuation=1.1, light_cull_mask=0, light_bake_mode=2, light_volumetric_fog_energy=0.0, light_specular=0.0)
     node('bench_lamp', 'SpotLight3D', 'lights', transform=tf((BX, PB - .52, 2.14), 0, -86), light_color=col('#ffc58f'), light_energy=4.0, spot_range=5.0, spot_angle=64.0, spot_attenuation=1.0, spot_angle_attenuation=.7, shadow_enabled='true', shadow_bias=.04, shadow_blur=1.5)
+    x, y, z = DOOR_LAMP; node('door_lamp', 'SpotLight3D', 'lights', transform=tf((x, y + .52, z - .12), 2, -63), light_color=col('#ffe6c4'), light_energy=5.0, spot_range=8.0, spot_angle=36.0, spot_attenuation=1.0, spot_angle_attenuation=.8, shadow_enabled='true', shadow_bias=.04, shadow_blur=2.0, light_volumetric_fog_energy=.4)
     for n, (x, y, z) in LAMPS: node('light_' + n, 'SpotLight3D', 'lights', groups=['garage_outdoor'], transform=tf((x, y - .52, z), 0, -84), light_color=col('#ff9a3d'), light_energy=6.0, spot_range=9.0, spot_angle=68.0, spot_attenuation=1.0, spot_angle_attenuation=.8, shadow_enabled='true', shadow_bias=.05, visible='false')
     # what a second and third bounce would give at night; no shadow, weak, garage.gd fades it out by day
     node('night_fill', 'OmniLight3D', 'lights', transform=tf((5.0, -3.7, 2.4)), light_color=col('#cfd8cf'), light_energy=.0, omni_range=9.5, omni_attenuation=.7, light_specular=0.0, light_volumetric_fog_energy=0.0, light_bake_mode=0, visible='false')

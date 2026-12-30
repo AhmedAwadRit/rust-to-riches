@@ -5,9 +5,30 @@ import numpy as np
 from contextlib import contextmanager
 from tk import *
 
+WIRE = {'rubber': (.10, .10, .11), 'rope': (.60, .52, .40), 'steel': (.42, .43, .43), 'zinc': (.68, .70, .71), 'wood_old': (.5, .47, .43)}
+def wire(W, path, r, name='rubber', tint=(1, 1, 1), seg=4):
+    """Line thinner than a finger: the shader keeps it at least a pixel wide and fades it instead of breaking it into dashes."""
+    W.mat('plain', tuple(a * b for a, b in zip(WIRE.get(name, (1, 1, 1)), tint)), lit=float(r)); Mesh.tube(W, path, r, seg, caps=False)
+def thin(K, F):
+    def tube(path, r, seg=8, caps=True, bend=None):
+        if not np.isscalar(r) or r > .0085: return Mesh.tube(F, path, r, seg, caps, bend)
+        o = K.W.x; K.W.x = F.x; wire(K.W, path, r, F.name, F.tint, min(seg, 4)); K.W.x = o
+    F.tube = tube
+
+def shade(M, least=.05):
+    """The shape that throws the shadow: big faces and the stand-ins, without boards, tiles and trim."""
+    o = Mesh(); n = 0
+    for i, (V, T) in enumerate(zip(M.V, M.T)):
+        T = T - n; n += len(V)
+        if i in M.skip: continue
+        a = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1) / 2; T = T[a > least]
+        if len(T): u, k = np.unique(T, return_inverse=True); o.add(V[u], k.reshape(-1, 3), np.array([[0, 1., 0]]), np.zeros((len(u), 2)))
+    if M.shade is not None and M.shade.n: o.join(M.shade)
+    return o if o.n else None
+
 class Kit:
     """One building or place: solid parts, small parts that vanish at a distance, glass, collision boxes, lamps, occluders."""
-    def __init__(s, seed=1): s.M, s.F, s.G, s.N, s.S, s.D = (Mesh(seed + i) for i in range(6)); s.col, s.occ, s.lamps = [], [], []; s.r = random.Random(seed); s.lit = 0.0
+    def __init__(s, seed=1): s.M, s.F, s.G, s.N, s.S, s.D, s.W = (Mesh(seed + i) for i in range(7)); thin(s, s.F); thin(s, s.M); s.M.shade = Mesh(seed); s.col, s.occ, s.lamps = [], [], []; s.r = random.Random(seed); s.lit = 0.0
     @contextmanager
     def at(s, x=0, y=0, z=0, ry=0):
         with s.M.at(x, y, z, ry), s.F.at(x, y, z, ry), s.G.at(x, y, z, ry), s.N.at(x, y, z, ry), s.S.at(x, y, z, ry), s.D.at(x, y, z, ry): yield s
@@ -28,9 +49,12 @@ class Kit:
         if s.col: p['boxes'] = s.col
         if s.occ: p['occ'] = s.occ
         if s.lamps: p['lamps'] = s.lamps
-        if s.M.n: out.append((name, s.M, 'town_solid', dict(p, shadow=main_shadow)))
+        sh = shade(s.M) if main_shadow and s.M.n > 6000 else None
+        if s.M.n: out.append((name, s.M, 'town_solid', dict(p, shadow=0 if sh else main_shadow)))
+        if sh: out.append((name + '_shade', sh, 'town_solid', dict(shadow=2)))
         if s.F.n: out.append((name + '_fine', s.F, 'town_solid', dict(vis_end=fine, shadow=fine_shadow)))
         if s.G.n: out.append((name + '_glass', s.G, 'town_glass', dict(shadow=0, vis_end=150)))
+        if s.W.n: out.append((name + '_wire', s.W, 'town_wire', dict(shadow=0, vis_end=max(fine, 90))))
         if s.N.n: out.append((name + '_mesh', s.N, 'town_net', dict(shadow=0, vis_end=90)))
         if s.S.n: out.append((name + '_sign', s.S, 'town_sign', dict(shadow=0)))
         if s.D.n: out.append((name + '_decal', s.D, 'town_decal', dict(shadow=0, vis_end=70)))
@@ -46,7 +70,13 @@ def _pieces(v0, v1, L, R, ops):
         a0 = max(a0, u1); a1 = max(a1, u1)
     if R(v0) > a0 + 1e-4: out.append((a0, R(v0), a1, max(R(v1), a1)))
     return out
+def flat_shade(P, W, H, ops, rise, peak, base, z):
+    L, R = _gable(W, H, rise, peak); e = sorted({v for v in {base, H, H + rise} | {o[1] for o in ops} | {o[3] for o in ops} if base <= v <= H + rise}); q = [(a0, b0, a1, b1, v0, v1) for v0, v1 in zip(e, e[1:]) if v1 - v0 > 1e-4 for a0, b0, a1, b1 in _pieces(v0, v1, L, R, ops)]
+    if q: a = np.array(q); f = lambda i, j: np.stack([a[:, i], a[:, j], np.full(len(a), z)], 1); P.quads(f(0, 4), f(1, 4), f(3, 5), f(2, 5), None, np.zeros((len(a) * 4, 2)))
 def wall(M, W, H, ops=(), kind='flat', rise=0, peak=.5, lap=.14, base=0.0, z=0.0, uv=None):
+    if kind not in ('siding', 'board'): return _wall(M, W, H, ops, kind, rise, peak, lap, base, z, uv)
+    with M.stand_in() as P: _wall(M, W, H, ops, kind, rise, peak, lap, base, z, uv); P is not None and flat_shade(P, W, H, ops, rise, peak, base, z)
+def _wall(M, W, H, ops=(), kind='flat', rise=0, peak=.5, lap=.14, base=0.0, z=0.0, uv=None):
     """kind: flat (brick, render, block), siding (real boards that overlap), board (upright boards with battens). ops: (u0, v0, u1, v1)."""
     L, R = _gable(W, H, rise, peak); top = H + rise; e = {base, H, top} | {o[1] for o in ops} | {o[3] for o in ops}; e = {v for v in e if base <= v <= top}; o2 = uv or (M.r.random() * 3, 0)
     if kind == 'siding': e |= {base + lap * i for i in range(int((top - base) / lap) + 1)}
@@ -57,7 +87,13 @@ def wall(M, W, H, ops=(), kind='flat', rise=0, peak=.5, lap=.14, base=0.0, z=0.0
         for a0, b0, a1, b1 in _pieces(v0, v1, L, R, ops):
             A.append((a0, v0, z0)); B.append((b0, v0, z0)); C.append((b1, v1, z1)); D.append((a1, v1, z1)); U += [(a0 + off, v0), (b0 + off, v0), (b1 + off, v1), (a1 + off, v1)]
             if course: A.append((a0, v0, z + .001)); B.append((b0, v0, z + .001)); C.append((b0, v0, z0)); D.append((a0, v0, z0)); U += [(a0, v0 - .02), (b0, v0 - .02), (b0, v0), (a0, v0)]
-    M.quads(A, B, C, D, None, (np.array(U) + o2) / M.tile)
+    A_, B_, D_ = (np.array(q, float).reshape(-1, 3) for q in (A, B, D)); f_ = unit(np.cross(B_ - A_, D_ - A_)); edge = f_[:, 1] < -.9; NN = np.where(edge[:, None], np.array([[0, -.45, .89]]), f_)
+    U = np.array(U) + o2
+    if kind == 'siding': U[:, 1] -= base
+    if kind == 'board': U = np.stack([U[:, 1], (U[:, 0] - o2[0]) * .14 * round(W / .2) / W], 1)
+    C_ = np.array(C, float).reshape(-1, 3); U4 = U.reshape(-1, 4, 2) / M.tile; k_ = ~edge; M.quads(A_[k_], B_[k_], C_[k_], D_[k_], NN[k_], U4[k_].reshape(-1, 2))
+    if edge.any():
+        o_ = M.tint; M.tint = tuple(.66 * q for q in o_); M.quads(A_[edge], B_[edge], C_[edge], D_[edge], NN[edge], U4[edge].reshape(-1, 2)); M.tint = o_  # the shadow line under each board
     if kind == 'board':
         n = round(W / .2)
         for i in range(n + 1):
@@ -66,6 +102,11 @@ def wall(M, W, H, ops=(), kind='flat', rise=0, peak=.5, lap=.14, base=0.0, z=0.0
                 if o[0] - .02 < u < o[2] + .02: seg = [s for a, b in seg for s in ((a, min(b, o[1])), (max(a, o[3]), b)) if s[1] - s[0] > .02]
             for a, b in seg: M.box(max(u - .022, 0), a, z, min(u + .022, W), b - (.02 if rise else 0), z + .018, .003, 'xXYZ')
 def sheets(M, W, H, ops=(), rise=0, peak=.5, pitch=.076, amp=.018, seg=6, base=0.0, z=0.0, rib=False, joint=2.4):
+    with M.stand_in() as P: _sheets(M, W, H, ops, rise, peak, pitch, amp, seg, base, z, rib, joint); P is not None and flat_shade(P, W, H, ops, rise, peak, base, z)
+    if z > .02:  # sheets that stand off the frame: a folded strip closes the corner
+        e = z + amp + .012
+        for u0, u1 in ((-e + .002, .10), (W - .10, W + e - .002)): M.box(u0, base, 0, u1, H, e, .004, 'xXZ')
+def _sheets(M, W, H, ops=(), rise=0, peak=.5, pitch=.076, amp=.018, seg=6, base=0.0, z=0.0, rib=False, joint=2.4):
     """Upright corrugated sheets, real waves. rib: the wide flat-topped kind for big sheds."""
     if rib: pitch, prof = pitch if pitch > .1 else .25, [(0, 0), (.42, 0), (.52, 1), (.90, 1), (1, 0)]
     n = max(1, round(W / pitch)); p = W / n; us, zs = [], []
@@ -89,8 +130,8 @@ def sheets(M, W, H, ops=(), rise=0, peak=.5, pitch=.076, amp=.018, seg=6, base=0
     A, B, C, D = map(np.array, (A, B, C, D)); k = len(A); i = np.arange(k) * 4; M.add(np.stack([A, B, C, D], 1).reshape(-1, 3), np.stack([np.stack([i, i + 1, i + 2], 1), np.stack([i, i + 2, i + 3], 1)], 1).reshape(-1, 3), unit(np.array(N, float)), np.array(U) / M.tile)
 def reveal(M, o, depth=.09, z=0.0, bottom=True):
     """The sides of an opening, going in."""
-    u0, v0, u1, v1 = o; a, b = z, z - depth; M.quad((u0, v0, b), (u0, v0, a), (u0, v1, a), (u0, v1, b), uv=(0, v0)); M.quad((u1, v0, a), (u1, v0, b), (u1, v1, b), (u1, v1, a), uv=(0, v0)); M.quad((u0, v1, a), (u1, v1, a), (u1, v1, b), (u0, v1, b))
-    if bottom: M.quad((u0, v0, b), (u1, v0, b), (u1, v0, a), (u0, v0, a))
+    u0, v0, u1, v1 = o; a, b = z, z - depth; M.quad((u0, v0, a), (u0, v0, b), (u0, v1, b), (u0, v1, a), uv=(0, v0)); M.quad((u1, v0, b), (u1, v0, a), (u1, v1, a), (u1, v1, b), uv=(0, v0)); M.quad((u0, v1, b), (u1, v1, b), (u1, v1, a), (u0, v1, a))
+    if bottom: M.quad((u0, v0, a), (u1, v0, a), (u1, v0, b), (u0, v0, b))
 def casing(M, o, b=.10, t=.026, tint=IVORY, sill=True, z=.004, decay=.1, head=True):
     """Boards round an opening in a wooden wall, with a drip cap and a sloping sill."""
     u0, v0, u1, v1 = o; M.mat('siding', tint, decay=decay); M.box(u0 - b, v0 - (0 if sill else 0), z, u0, v1, z + t, .004, 'xXYZy'); M.box(u1, v0, z, u1 + b, v1, z + t, .004, 'xXYZy'); M.box(u0 - b, v1, z, u1 + b, v1 + b * 1.15, z + t + .003, .004)
@@ -105,7 +146,7 @@ CURTAINS = ['#D9D2C0', '#A9785C', '#8C9A86', '#C7B27A', '#7D8794', '#B5A0A8', '#
 def room(K, o, depth=1.5, z=-.18, tint=None, lit=None, floor=-.65, ceil=.3, side=.35, dark=.42):
     """A shallow room behind a window."""
     M = K.M; u0, v0, u1, v1 = o; r = K.r; c = np.array(srgb(tint or r.choice(ROOMS))); lit = K.lit if lit is None else lit; a, b, y0, y1, zb = u0 - side, u1 + side, v0 + floor, v1 + ceil, z - depth; k = dark
-    M.mat('plaster', c * k, lit=lit); M.quad((a, y0, zb), (b, y0, zb), (b, y1, zb), (a, y1, zb)); M.mat('plaster', c * k * 1.25, lit=lit); M.quad((a, y0, z), (a, y0, zb), (a, y1, zb), (a, y1, z)); M.quad((b, y0, zb), (b, y0, z), (b, y1, z), (b, y1, zb)); M.mat('plaster', np.array([.8, .78, .74]) * k * .8, lit=lit); M.quad((a, y1, zb), (b, y1, zb), (b, y1, z), (a, y1, z)); M.mat('floorboard', np.array([.7, .7, .7]) * k * 1.3, lit=lit); M.quad((a, y0, z), (b, y0, z), (b, y0, zb), (a, y0, zb))
+    M.mat('plain', c * k, lit=lit); M.quad((a, y0, zb), (b, y0, zb), (b, y1, zb), (a, y1, zb)); M.mat('plain', c * k * 1.25, lit=lit); M.quad((a, y0, z), (a, y0, zb), (a, y1, zb), (a, y1, z)); M.quad((b, y0, zb), (b, y0, z), (b, y1, z), (b, y1, zb)); M.mat('plain', np.array([.8, .78, .74]) * k * .8, lit=lit); M.quad((a, y1, zb), (b, y1, zb), (b, y1, z), (a, y1, z)); M.mat('floorboard', np.array([.7, .7, .7]) * k * 1.3, lit=lit); M.quad((a, y0, z), (b, y0, z), (b, y0, zb), (a, y0, zb))
     if u1 - u0 > .7:  # something in the room: a picture, a lamp, a cupboard
         M.mat('plain', np.array([.55, .42, .3]) * k); x = r.uniform(a + .3, b - .5); M.box(x, y0, zb, x + r.uniform(.6, 1.0), y0 + r.uniform(.8, 1.7), zb + .4, .01, 'xXYZ'); x = r.uniform(u0, u1 - .4); M.mat('plain', np.array(srgb(r.choice(['#5E6B5A', '#7A5B4A', '#C9B98C', '#4F5E70']))) * .6, lit=lit); M.box(x, v0 + .45, zb, x + .4, v0 + .8, zb + .02, .004, 'xXyYZ')
 def drapes(K, o, z=-.2, tint=None, part=.24, lit=None, wave=9, drop=0.0):
@@ -194,6 +235,10 @@ def steps(K, w, n, tread=.28, rise=.17, x=0.0, z=0.0, tint=(.95, .94, .9), side=
 
 # ---------- roofs
 def slope(M, x0, x1, y0, z0, y1, z1, kind, lap, t=.014, under=True, ragged=0.0):
+    with M.stand_in() as P:
+        _slope(M, x0, x1, y0, z0, y1, z1, kind, lap, t, under, ragged)
+        if P is not None: q = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1)]; P.quad(*(q if z0 > z1 else [q[1], q[0], q[3], q[2]]))
+def _slope(M, x0, x1, y0, z0, y1, z1, kind, lap, t=.014, under=True, ragged=0.0):
     """One roof slope from the eaves (y0, z0) up to the ridge (y1, z1), in overlapping courses."""
     L = math.hypot(y1 - y0, z1 - z0); d = np.array([0, y1 - y0, z1 - z0]) / L; s = 1 if z0 > z1 else -1; n = np.array([0, abs(d[2]), abs(d[1]) * s]); A, B, C, D, U = [], [], [], [], []; k = int(math.ceil(L / lap - 1e-6)); p = lambda u, h: np.array([0, y0, z0]) + d * u + n * h
     for i in range(k):
@@ -202,7 +247,7 @@ def slope(M, x0, x1, y0, z0, y1, z1, kind, lap, t=.014, under=True, ragged=0.0):
         U += [((x if s > 0 else -x), v) for (x, _), v in zip(q, (u0, u0, u1, u1))]; q = [(x0, a2), (x1, a2), (x1, a), (x0, a)] if s > 0 else [(x1, a2), (x0, a2), (x0, a), (x1, a)]
         for lst, (x, w) in zip((A, B, C, D), q): lst.append((x, w[1], w[2]))
         U += [((x if s > 0 else -x), v) for (x, _), v in zip(q, (u0 - .02, u0 - .02, u0, u0))]
-    M.quads(A, B, C, D, None, np.array(U) / M.tile)
+    NN = np.tile(np.array([n, unit(n - d * .55)]), (k, 1)); M.quads(A, B, C, D, NN, np.array(U) / M.tile)
 def sheet_slope(M, x0, x1, y0, z0, y1, z1, pitch=.076, amp=.018, seg=5, rib=False, over=0.0):
     """Corrugated roof slope, waves run down the slope."""
     L = math.hypot(y1 - y0, z1 - z0); s = 1 if z0 > z1 else -1; a = math.degrees(math.atan2(y1 - y0, abs(z0 - z1))); W = x1 - x0
@@ -314,7 +359,7 @@ def cloth(M, x, y, z, w, h, tint, ry=0, blow=.1, seed=0):
     """Laundry on a line."""
     r = np.random.default_rng(seed); xs, ys = np.linspace(-w / 2, w / 2, 9), np.linspace(0, -h, 7); ph = r.uniform(0, 6)
     with M.at(x, y, z, ry):
-        G = np.array([[(a, b + .015 * math.cos(a / w * 6.28), blow * (b / h) ** 2 * -1 * (1 + .4 * math.sin(a * 7 + ph)) + .02 * math.sin(a * 14 + ph + b * 3)) for a in xs] for b in ys]); M.mat('fabric', tint); M.grid(G[::-1]); M.grid(G[::-1], flip=True)
+        G = np.array([[(a, b + .015 * math.cos(a / w * 6.28), blow * (b / h) ** 2 * -1 * (1 + .4 * math.sin(a * 7 + ph)) + .02 * math.sin(a * 14 + ph + b * 3)) for a in xs] for b in ys]); M.mat('fabric', tint); M.grid(G[::-1] + (0, 0, .003)); M.grid(G[::-1] - (0, 0, .003), flip=True)
         M.mat('wood_new'); [M.box(a - .008, -.03, -.008, a + .008, .05, .008, .002) for a in (-w / 2 + .03, w / 2 - .03)]
 def bench(M, tint='#5A6B5C'):
     """Park bench, sits facing +z."""

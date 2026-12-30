@@ -192,6 +192,8 @@ func _gameplay() -> void:
 	_slide("gameplay", "hold_time", "Holding time", 0.25, 2.0, 0.25, "How long you hold a key for things that take a moment.", func(v: float) -> String: return "x%s" % str(snappedf(v, 0.01)))
 	_onoff("gameplay", "hints", "First week hints", "Explains things the first time you meet them.")
 	_onoff("gameplay", "subtitles", "Subtitles", "Shows what people say, and what you hear from an engine.")
+	_pick("gameplay", "skin", "Your hands", [["Very light", 0], ["Light", 1], ["Olive", 2], ["Tan", 3], ["Brown", 4], ["Dark brown", 5], ["Very dark", 6]], "The skin of the hands you work with.")
+	_onoff("gameplay", "gloves", "Work gloves", "Puts gloves on them. They change nothing about the work.")
 	_slide("gameplay", "head_bob", "Head movement", 0, 1, 0.1, "How much the view moves as you walk. Zero keeps it level.")
 	_onoff("gameplay", "reduced_motion", "Less motion", "Menus change without sliding, and the view does not shake.")
 	_onoff("gameplay", "autosave", "Save by itself", "At the end of each day and after every deal.")

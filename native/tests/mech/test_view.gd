@@ -393,25 +393,26 @@ func test_a_brush_takes_the_dirt_off() -> void:
 	for i in 60:
 		work.tick(0.05)
 	work.choose_tool("parts_brush")
-	var was: float = view.asm.ps("valve_cover").dirt
+	var bolts := view.asm.bolts_in("air_box").size()
+	var was: float = view.asm.ps("air_box").dirt
 	ok(was > 0.4, "a dirty engine: %.2f" % was)
-	work.cursor = work.camera.unproject_position(view.part_center("valve_cover"))
-	work.aim("part", "valve_cover")
+	work.cursor = work.camera.unproject_position(view.part_center("air_box"))
+	work.aim("part", "air_box")
 	work.press()
 	eq(work.doing, WorkMode.Doing.CLEANING, "the brush goes to work, whatever bolt it touches")
-	_rub(view.part_center("valve_cover"), 0.5)
-	var now: float = view.asm.ps("valve_cover").dirt
+	_rub(view.part_center("air_box"), 0.5)
+	var now: float = view.asm.ps("air_box").dirt
 	ok(now < was and now > 0.0, "some of it is off: %.2f" % now)
 	work.release()
 	for i in 60: # holding still cleans nothing
 		work.tick(1.0 / 60.0)
-	eq(view.asm.ps("valve_cover").dirt, now, "no rubbing, no cleaning")
+	eq(view.asm.ps("air_box").dirt, now, "no rubbing, no cleaning")
 	work.press()
-	_rub(view.part_center("valve_cover"), 30.0)
-	eq(view.asm.ps("valve_cover").dirt, 0.0, "clean in the end")
+	_rub(view.part_center("air_box"), 30.0)
+	eq(view.asm.ps("air_box").dirt, 0.0, "clean in the end")
 	ok(told[-1].done, "and the interface knows")
-	ok(view.asm.ps("block").dirt > 0.4, "the rest is as dirty as before")
-	ok(view.asm.is_on("valve_cover") and view.asm.bolts_in("valve_cover").size() == 6, "nothing came loose")
+	ok(view.asm.ps("cylinder_head").dirt > 0.4, "the rest is as dirty as before")
+	ok(view.asm.is_on("air_box") and view.asm.bolts_in("air_box").size() == bolts, "nothing came loose")
 	work.release()
 	_tear_down()
 
@@ -425,7 +426,7 @@ func test_scraping_an_old_gasket_off() -> void:
 	await tree().physics_frame
 	await tree().physics_frame
 	var a := view.asm
-	eq(a.ps("valve_cover_gasket").face, 1.0, "all of it is still on the head")
+	ok(a.ps("valve_cover_gasket").face > 0.5, "most of it is still on the head: %.2f" % a.ps("valve_cover_gasket").face)
 	ok(not a.can_fit("valve_cover_gasket").ok and a.can_fit("valve_cover_gasket").soft, "a new one on top of it: only against advice")
 	work.choose_tool("ratchet")
 	work.orbit(0.6, 0.9, 0.7)

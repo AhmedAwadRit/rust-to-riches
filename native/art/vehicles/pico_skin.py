@@ -38,7 +38,7 @@ def skins():
     out = {}; W = lambda lo, hi, n: np.linspace(lo, hi, n); d = door_loop(); dw = door_window(); qw = quarter_window()
     e = edge(); under = edge(gap=.001, r=.002, fold=.010)
     # hood
-    ho = hood_outline(); m = MB(); us = np.r_[-.72, -.68, -.64, -.60, W(-.55, -.34, 6), -.316, -.300, -.285, W(-.24, .24, 7), .285, .300, .316, W(.34, .55, 6), .60, .64, .68, .72]
+    ho = hood_outline(); m = MB(); us = np.r_[-.72, -.70, -.68, -.66, -.64, -.60, W(-.55, -.34, 6), -.316, -.300, -.285, W(-.24, .24, 7), .285, .300, .316, W(.34, .55, 6), .60, .64, .66, .68, .70, .72]
     panel(m, HOOD, ho, us=us, vs=np.r_[W(.86, 1.56, 17), 1.61, 1.65, 1.68, 1.71, 1.74], e=edge(fold=.014, hem=.012), back=.0011); out['hood'] = m
     # fender: shoulder seam, lamp edge, wheel opening, door gap
     yl = 1.668; m = MB(); a = arch(YF, .50, .175); w = W(YD, yl, 26); top = np.stack([w, zs(w)], 1)
@@ -65,6 +65,9 @@ def skins():
     fr = P[-1]; xg = np.linspace(fr[-1, 0], -fr[-1, 0], 26); zg = fr[-1, 2] + .0135 * (1 - (xg / fr[-1, 0]) ** 2); yg = ws_pt(xg, zg); fl = V(-1, 1, 1)
     half = [(inv(yg), under), (inv(fr[::-1] * fl), BUTT), (inv(C * fl), under), (inv(hs * fl), BUTT), (inv(top), e), (inv(hs[::-1]), BUTT), (inv(C[::-1]), under), (inv(fr), BUTT)]
     panel(m, ROOFC, half, us=np.r_[-.6, -.57, -.54, -.51, W(-.47, .47, 17), .51, .54, .57, .6], vs=np.r_[-1.44, -1.41, W(-1.37, .17, 24), .20, .23, .26, .29], e=e); out['roof'] = m
+    for q in m.p:                                                               # the outline is open between the two rear tips, and the triangulation bridges them
+        w = np.ptp(q['P'][q['F']][:, :, 0], axis=1) > .30
+        if w.any(): q['F'], q['UV'] = q['F'][~w], q['UV'][~w]; q['N'] = None if q['N'] is None else q['N'][~w]
     # hatch
     h = hatch_loop(); m = MB(); us = np.r_[W(-.56, .56, 25)]; panel(m, HATCH, h, [(hatch_window(), edge(gap=0, r=.002, fold=.012))], us=us, vs=np.r_[W(.56, .84, 8), .875, .895, .91, .925, W(.96, 1.16, 6), W(1.19, 1.42, 9)], e=edge(fold=.012, hem=.012), back=.0011); out['hatch'] = m
     # strip under the lamps, and the panel under the hatch

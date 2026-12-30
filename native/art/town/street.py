@@ -33,16 +33,16 @@ def poles(out):
             a = ry; inst.append([x, y, z, a + r.uniform(-1.5, 1.5), 1.0, r.uniform(-1, 1), r.uniform(-1, 1)]); K.col.append([x, y + 2.5, z, .32, 5, .32, 0, 'wood'])
             if i % 2 == (1 if line != 'h' else 0) or line == 'h' and x == -16.5: street_lamp(lamps, x, z, {'h': 0, 'm': 90, 'c': 0, 'r': 0}[line], 7.6, 2.0, y, wood=True, order=min(.9, .15 + (x + 220) / 700))
             if line == 'h' and i in (2, 5, 8) or line in 'cr' and i in (3, 6) or line == 'm' and i == 2:  # transformer
-                with K.at(x, y, z, a): M = K.M; M.mat('plain', '#7C868A', decay=.5); M.lathe([(.26, 6.75), (.27, 6.8), (.27, 7.55), (.28, 7.58), (.24, 7.66), (.0001, 7.7)], 16, x=-.02, z=.46); M.mat('steel', decay=.5); M.box(-.06, 7.0, .10, .06, 7.08, .22, .004); M.box(-.06, 7.4, .10, .06, 7.48, .22, .004); [M.box(-.29 + q * .06, 6.9, .30, -.27 + q * .06, 7.5, .62, .002) for q in (0, 9)]; M.mat('plain', '#8A5A44'); [M.lathe([(.03, 7.66), (.045, 7.72), (.03, 7.78), (.04, 7.84), (.015, 7.9)], 8, x=-.1 + q * .16, z=.46) for q in range(2)]; W_.tube([(x, y + 7.9, z + .4), (x + .1, y + 8.4, z + .3), (x + .145, y + 8.9, z + .5)], .008, 4) if ry == 0 else None
+                with K.at(x, y, z, a): M = K.M; M.mat('plain', '#7C868A', decay=.5); M.lathe([(.26, 6.75), (.27, 6.8), (.27, 7.55), (.28, 7.58), (.24, 7.66), (.0001, 7.7)], 16, x=-.02, z=.46); M.mat('steel', decay=.5); M.box(-.06, 7.0, .10, .06, 7.08, .22, .004); M.box(-.06, 7.4, .10, .06, 7.48, .22, .004); [M.box(-.29 + q * .06, 6.9, .30, -.27 + q * .06, 7.5, .62, .002) for q in (0, 9)]; M.mat('plain', '#8A5A44'); [M.lathe([(.03, 7.66), (.045, 7.72), (.03, 7.78), (.04, 7.84), (.015, 7.9)], 8, x=-.1 + q * .16, z=.46) for q in range(2)]; wire(W_, [(x, y + 7.9, z + .4), (x + .1, y + 8.4, z + .3), (x + .145, y + 8.9, z + .5)], .008) if ry == 0 else None
         for (a, b) in zip(P3, P3[1:]):
             d = unit(np.array([b[0] - a[0], 0, b[2] - a[2]])); s = np.array([-d[2], 0, d[0]]); L = math.dist(a, b)
             for k, (h, o) in enumerate(WIRES_AT):
-                A, B = np.array(a) + (0, h, 0) + s * o + d * .145, np.array(b) + (0, h, 0) + s * o + d * .145; W_.tube(sag(A, B, L * (.016 if k < 5 else .022) + r.uniform(0, .15), 11), .0095 if k < 5 else .019, 4, caps=False)
-    j = lambda a, b, ks=((8.3, 8.3), (6.45, 6.45)): [W_.tube(sag((a[0], a[1] + p, a[2]), (b[0], b[1] + q, b[2]), math.dist(a, b) * .02, 9), .011, 4, caps=False) for p, q in ks]
+                A, B = np.array(a) + (0, h, 0) + s * o + d * .145, np.array(b) + (0, h, 0) + s * o + d * .145; wire(W_, sag(A, B, L * (.016 if k < 5 else .022) + r.uniform(0, .15), 11), .0095 if k < 5 else .019)
+    j = lambda a, b, ks=((8.3, 8.3), (6.45, 6.45)): [wire(W_, sag((a[0], a[1] + p, a[2]), (b[0], b[1] + q, b[2]), math.dist(a, b) * .02, 9), .011) for p, q in ks]
     j(top['h'][4], top['m'][0]); j(top['m'][-1], top['c'][1]); j(top['c'][-1], top['h'][-1]) if False else None
     # a wire to every building in use, a cut stub at the dead ones
     def drop(line, to, h=6.6): 
-        a = min(top[line], key=lambda q: math.hypot(q[0] - to[0], q[2] - to[2])); A = (a[0], a[1] + h, a[2]); W_.tube(sag(A, to, math.dist(A, to) * .035, 9), .010, 4, caps=False); W_.lathe([(.0001, -.03), (.03, -.02), (.03, .03), (.0001, .04)], 7, x=to[0], z=to[2]) if False else None
+        a = min(top[line], key=lambda q: math.hypot(q[0] - to[0], q[2] - to[2])); A = (a[0], a[1] + h, a[2]); wire(W_, sag(A, to, math.dist(A, to) * .035, 9), .010); W_.lathe([(.0001, -.03), (.03, -.02), (.03, .03), (.0001, .04)], 7, x=to[0], z=to[2]) if False else None
     e = {'N': 3.2, 'S': 5.1}
     for p in P['plots']:
         for b in p['buildings'][:1]:
@@ -59,7 +59,7 @@ def poles(out):
             elif i == 'A2': drop('h', (x - 3.6, f + 3.1, z - 2.6))
             elif i == 'A4': drop('h', (x + 1.4, f + 3.2, z - 1.0))
             elif i == 'A1': drop('h', (-7.0, 4.9, -.1))
-    out.append(('pole', pole_mesh(), 'town_solid', dict(inst=[[round(v, 3) for v in q] for q in inst], cell=120))); out.append(('wires', W_, 'town_solid', dict(shadow=0, lod_bias=6, vis_end=190))); K.emit(out, 'pole_things', 110); lamps.emit(out, 'pole_lamps', 110)
+    out.append(('pole', pole_mesh(), 'town_solid', dict(inst=[[round(v, 3) for v in q] for q in inst], cell=120))); out.append(('wires', W_, 'town_wire', dict(shadow=0, lod_bias=8, vis_end=260))); K.emit(out, 'pole_things', 110); lamps.emit(out, 'pole_lamps', 110)
 
 # ---------- things in the road
 def manhole():
@@ -135,7 +135,7 @@ def road_signs(K):
     corner(K, -55.9, 12.5, 'harbor', 'market', 0); corner(K, -57.2, -99.4, 'caulkers', 'market', 0); corner(K, 165.6, -99.5, 'caulkers', 'customs', 0); corner(K, 165.4, 12.4, 'harbor', 'customs', 0); corner(K, 165.7, -195.3, 'railside', 'customs', 0); corner(K, -88.5, 22.9, 'harbor', 'slip', 0); corner(K, -194.6, 12.6, 'harbor', 'ropewalk', 0) if False else None
     signpost(K, -67.4, 9.6, 180, 'stop') if False else None
     signpost(K, -66.9, 11.9, 180, 'stop'); signpost(K, 165.3, 9.4, 180, 'stop'); signpost(K, 158.6, -195.2, -90, 'stop'); signpost(K, 163.6, -90.4, -90, 'stop')
-    signpost(K, 44.8, 12.3, 90, 'speed'); signpost(K, -72.5, 22.6, -90, 'speed'); signpost(K, -8.0, -91.0, -90, 'speed'); signpost(K, 174.6, -30, 0, 'hill') ; signpost(K, 165.4, -178, 180, 'hill'); signpost(K, -96.4, 24.0, 90, 'rough'); signpost(K, -185.6, 25.8, -90, 'rough'); signpost(K, -194.8, 2, 0, 'curve', two=None); signpost(K, -144.5, -205.2, 90, 'curve')
+    signpost(K, 44.8, 12.3, 90, 'speed'); signpost(K, -72.5, 22.6, -90, 'speed'); signpost(K, -8.0, -91.0, -90, 'speed'); signpost(K, 174.6, -30, 0, 'hill') ; signpost(K, 165.4, -178, 180, 'hill'); signpost(K, -91.4, 25.2, 0, 'rough'); signpost(K, -191.2, 23.8, 0, 'rough'); signpost(K, -194.8, 2, 0, 'curve', two=None); signpost(K, -144.5, -205.2, 90, 'curve')
     for x, z, ry in ((-203.4, -186, 90), (-203.5, -168, 80), (-145.2, -104, -100), (-145.0, -92, -90), (-195.2, -50, 100), (-196.0, -34, 90)): signpost(K, x, z, ry, 'chevron', 1.3, .62)
     signpost(K, 176.5, -192.6, -90, 'gravel', 1.7, .4); signpost(K, 53.0, 22.9, 180, 'tax', 1.5, .4); signpost(K, 86.0, 22.9, 180, 'noparking', 1.9, .55)
 
@@ -155,4 +155,4 @@ def border(K):
         for a, b in zip(Q_, Q_[1:]): d = b - a; n = outn(a, b); m = (a + b) / 2 - n * .06; K.col.append([m[0], .6, m[1], float(np.linalg.norm(d)), 1.7, .12, math.degrees(math.atan2(-d[1], d[0])), 'metal'])
     for x, z, w, d in ((0, -252.5, 470, 1), (-226, -105, 1, 300), (226, -105, 1, 300), (112, 40, 140, 1), (182.5, 60, 1, 60), (-205, 60, 1, 50)): K.col.append([x, 12, z, w, 34, d, 0, 'rock'])
 def build(out):
-    K = surface_things(out); road_signs(K); railway(K); border(K); poles(out); rails(out); K.emit(out, 'street', 80); y = P['railway']['elevation']; out.append(('sleeper', sleeper(), 'town_solid', dict(inst=[[round(-224.6 + i * .68, 2), y, -209, .0, 1.0] for i in range(660) if not 97.5 < -224.6 + i * .68 < 102.5], cell=60, vis_end=90)))
+    K = surface_things(out); road_signs(K); railway(K); border(K); poles(out); rails(out); K.emit(out, 'street', 80); y = P['railway']['elevation']; out.append(('sleeper', sleeper(), 'town_solid', dict(shadow=0, inst=[[round(-224.6 + i * .68, 2), y, -209, .0, 1.0] for i in range(660) if not 97.5 < -224.6 + i * .68 < 102.5], cell=60, vis_end=90)))
