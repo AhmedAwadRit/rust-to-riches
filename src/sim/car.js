@@ -5,6 +5,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const LABOR_RATE = 40;
 
 // ---------- generation ----------
+const WEAK_ODDS = 34; // against 3 to 9 for an ordinary fault
+export const oddsOf = (m, f) => (m.weak.includes(f.id) ? WEAK_ODDS : m.solid.includes(f.id) ? f.odds * 0.15 : f.odds);
 
 // `rough` 0..1: how badly treated the car is. Drives fault count, rust and dirt together.
 export function createCar(rng, { model, id, rough = 0.5 }) {
@@ -20,7 +22,7 @@ export function createCar(rng, { model, id, rough = 0.5 }) {
     signs[f.id] = Object.entries(f.signs).filter(([, p]) => p >= 1 || rng.chance(p)).map(([s]) => s);
   };
   while (Object.keys(signs).length < count) {
-    const f = rng.weighted(pool, (x) => (signs[x.id] ? 0 : x.odds));
+    const f = rng.weighted(pool, (x) => (signs[x.id] ? 0 : oddsOf(m, x)));
     if (!signs[f.id]) add(f);
   }
   // False alarms keep a symptom from ever being a certainty.

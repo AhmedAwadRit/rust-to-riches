@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import INFO from './cars.json';
-import { model, texture } from './assets.js';
+import { model, texture, remember } from './assets.js';
 import { buildLayout, Surface, W, H } from '../surface/surface.js';
 import { makeRng } from '../sim/rng.js';
 
@@ -14,8 +14,7 @@ function reach(layout, img) {
   const open = new Uint8Array(W * H); let n = 0; for (const v of layout.valid) if (px[v * 4] > 140) { open[v] = 1; n++; } layout.open = open; layout.openCount = n;
 }
 async function prepare(id) {
-  if (layouts.has(id)) return layouts.get(id);
-  const p = (async () => {
+  return remember(layouts, id, async () => {
     const [src, ao] = await Promise.all([model(id), texture(id + '_ao', { color: false })]);
     src.updateMatrixWorld(true); const tris = [], parts = [], names = [];
     src.traverse((o) => {
@@ -27,8 +26,7 @@ async function prepare(id) {
       const nm = new THREE.Vector3(), idx = g.index, uv = g.attributes.uv; for (let i = 0; i < idx.count; i++) { const j = idx.getX(i); nm.fromBufferAttribute(g.attributes.normal, j).transformDirection(o.matrixWorld); tris.push(rest[j * 3], rest[j * 3 + 1], rest[j * 3 + 2], nm.x, nm.y, nm.z, uv.getX(j), uv.getY(j)); if (i % 3 === 2) parts.push(k); }
     });
     const layout = buildLayout(Float32Array.from(tris), Uint8Array.from(parts), names); reach(layout, ao.image); return { src, ao, layout };
-  })();
-  layouts.set(id, p); return p;
+  });
 }
 // Surface numbers for a car nobody is looking at yet.
 export async function measureCar(car) { const { layout } = await prepare(car.model); const s = new Surface(layout); if (!(car.body.map && s.decode(car.body.map))) s.generate(car, INFO[car.model]); return s; }

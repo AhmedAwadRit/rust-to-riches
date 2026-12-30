@@ -10,5 +10,5 @@ export async function photo(stage, car) {
     const r = stage.renderer; r.setRenderTarget(rt); r.render(scene, cam); const px = new Uint8Array(RW * RH * 4); r.readRenderTargetPixels(rt, 0, 0, RW, RH, px); r.setRenderTarget(null);
     const c = document.createElement('canvas'); c.width = RW; c.height = RH; const x = c.getContext('2d'), im = x.createImageData(RW, RH); for (let j = 0; j < RH; j++) for (let i = 0; i < RW; i++) { const a = ((RH - 1 - j) * RW + i) * 4, b = (j * RW + i) * 4, d = (((i & 1) ^ (j & 1)) - 0.5) * 7; for (let k = 0; k < 3; k++) im.data[b + k] = Math.round((Math.pow(px[a + k] / 255, 1 / 2.2) * 255 + d) / 10) * 10; im.data[b + 3] = 255; } x.putImageData(im, 0, 0); return c.toDataURL();
   });
-  kit.queue = job.catch(() => {}); shots.set(key, job); return job;
+  kit.queue = job.catch(() => {}); shots.set(key, job); job.catch(() => shots.delete(key)); return job;
 }

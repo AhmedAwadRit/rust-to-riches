@@ -22,7 +22,7 @@ MATS = {  # name: (color, metallic, roughness)
     'under': ((.09, .09, .095), 0, .95), 'block': ((.32, .34, .35), .4, .6), 'cover': ((.55, .12, .1), .1, .5),
     'plastic': ((.06, .06, .065), 0, .6), 'brass': ((.6, .45, .2), .7, .4), 'battery': ((.09, .12, .3), 0, .6),
     'plate': ((.85, .85, .78), 0, .6), 'rotor': ((.45, .43, .42), .8, .45), 'hose': ((.03, .03, .03), 0, .8),
-    'coolant': ((.2, .65, .3), 0, .3),
+    'coolant': ((.2, .65, .3), 0, .3), 'canvas': ((.12, .11, .10), 0, .95),
 }
 
 def smooth(t):
@@ -45,20 +45,36 @@ CARS = {
                   A0=.78, A1=.30, C1=-2.02, C0=-2.32, roof=1.46, splits=[-.20, -1.10], doors=['F', 'R'], hood=(.86, 2.18), trunk=None, lamps='rect', rim='alloy', bumper='trim',
                   grille=(.62, .16), seats=2, tuck=.07, rails=True, stripe=True),
     'sedan': dict(xF=2.10, xR=-2.22, axF=1.35, axR=-1.22, r=.30, W=1.66, sill=.23, top=[(-2.22, .84), (-2.12, .90), (-1.4, .90), (.66, .89), (1.95, .80), (2.10, .74)],
-                  A0=.66, A1=.14, C1=-.92, C0=-1.42, roof=1.38, splits=[-.24, -1.02], doors=['F', 'R'], hood=(.74, 1.98), trunk=(-2.12, -1.50), lamps='twin', rim='alloy', bumper='trim',
-                  grille=(.22, .15), seats=2, tuck=.10),
+                  A0=.66, A1=.14, C1=-1.14, C0=-1.45, roof=1.38, splits=[-.24, -1.02], doors=['F', 'R'], hood=(.74, 1.98), trunk=(-2.12, -1.50), lamps='twin', rim='alloy', bumper='trim',
+                  grille=(.22, .15), seats=2, tuck=.10, seatX=.80),
     'sprint': dict(xF=2.10, xR=-2.12, axF=1.30, axR=-1.16, r=.30, W=1.68, sill=.19, top=[(-2.12, .82), (-2.02, .87), (-1.5, .86), (.60, .83), (1.90, .70), (2.10, .60)],
                    A0=.60, A1=.0, C1=-.70, C0=-1.52, roof=1.23, splits=[-.56], doors=['F'], hood=(.68, 1.96), trunk=(-2.02, -1.60), lamps='slim', rim='sport', bumper='paint',
-                   grille=(.0, .0), seats=2, tuck=.13, spoiler=True),
+                   grille=(.0, .0), seats=2, tuck=.13, seatX=.70, spoiler=True),
     'brute': dict(xF=2.46, xR=-2.40, axF=1.56, axR=-1.26, r=.345, W=1.90, sill=.24, top=[(-2.40, .86), (-2.30, .94), (-1.4, .96), (-.9, .97), (.52, .93), (2.36, .90), (2.46, .84)],
-                  A0=.52, A1=-.04, C1=-.66, C0=-1.46, roof=1.30, splits=[-.62], doors=['F'], hood=(.60, 2.34), trunk=(-2.30, -1.54), lamps='quad', rim='rally', bumper='chrome',
-                  grille=(1.40, .18), seats=2, tuck=.08, scoop=True, engineS=1.15),
+                  A0=.52, A1=-.04, C1=-.78, C0=-1.48, roof=1.30, splits=[-.62], doors=['F'], hood=(.60, 2.34), trunk=(-2.30, -1.54), lamps='quad', rim='rally', bumper='chrome',
+                  grille=(1.40, .18), seats=2, tuck=.08, seatX=.70, scoop=True, engineS=1.15),
     'hauler': dict(xF=2.26, xR=-2.64, axF=1.50, axR=-1.62, r=.37, W=1.94, sill=.42, top=[(-2.64, 1.06), (.72, 1.08), (2.12, 1.05), (2.26, .98)],
                    A0=.70, A1=.36, C1=-.52, C0=-.64, roof=1.72, splits=[-.50], doors=['F'], hood=(.80, 2.14), trunk=None, bed=(-2.56, -.76), lamps='rect', rim='steel', bumper='chrome',
                    grille=(1.20, .20), seats=1, tuck=.04, engineS=1.15),
     'cuneo': dict(xF=2.14, xR=-2.06, axF=1.28, axR=-1.26, r=.325, W=1.94, sill=.15, top=[(-2.06, .84), (-1.96, .88), (-.9, .87), (.9, .80), (1.36, .77), (1.72, .62), (2.14, .38)],
                   A0=.96, A1=-.06, C1=-.70, C0=-1.02, roof=1.11, splits=[-.34], doors=['F'], hood=(1.02, 1.98), trunk=(-1.96, -1.10), lamps='popup', rim='sport', bumper='paint',
                   grille=(.0, .0), seats=1, tuck=.16, engineX=-1.45, engineS=.95, mid=True, wing=True),
+    # Rear engine, so the lid with the slats in it is the interesting one.
+    'nonna': dict(xF=1.52, xR=-1.52, axF=.98, axR=-.98, r=.255, W=1.38, sill=.20, top=[(-1.52, .62), (-1.44, .74), (-1.02, .89), (.62, .89), (1.05, .84), (1.38, .73), (1.52, .60)],
+                  A0=.62, A1=.24, C1=-.66, C0=-1.00, roof=1.35, splits=[-.36], doors=['F'], hood=(.68, 1.38), trunk=(-1.44, -1.04), lamps='round', rim='steel', bumper='chrome',
+                  grille=(.0, .0), seats=1, tuck=.16, engineX=-1.20, engineS=.5, mid=True, tails='round', slats=(-1.12, 4, .075)),
+    'magpie': dict(xF=1.86, xR=-1.80, axF=1.16, axR=-1.06, r=.28, W=1.52, sill=.19, top=[(-1.80, .66), (-1.70, .78), (-.9, .84), (.34, .84), (1.3, .77), (1.70, .69), (1.86, .56)],
+                   A0=.32, A1=-.02, C1=-.66, C0=-.98, roof=1.20, splits=[-.56], doors=['F'], panels=[1], hood=(.40, 1.68), trunk=(-1.70, -1.06), lamps='round', rim='wire', bumper='chrome',
+                   grille=(.56, .09), seats=1, tuck=.12, seatX=.60, soft=True, tails='round'),
+    'quarry': dict(xF=2.06, xR=-2.12, axF=1.32, axR=-1.24, r=.38, W=1.78, sill=.44, top=[(-2.12, 1.10), (.76, 1.11), (1.94, 1.09), (2.06, 1.03)],
+                   A0=.76, A1=.56, C1=-1.98, C0=-2.06, roof=1.80, splits=[-.18, -1.04], doors=['F', 'R'], hood=(.84, 1.96), trunk=None, lamps='round', rim='steel', bumper='trim',
+                   grille=(.86, .17), seats=2, tuck=.03, rack=True, spare=True),
+    'kanzler': dict(xF=2.40, xR=-2.44, axF=1.54, axR=-1.40, r=.325, W=1.84, sill=.23, top=[(-2.44, .84), (-2.34, .92), (-1.7, .94), (.74, .93), (2.26, .88), (2.40, .82)],
+                    A0=.74, A1=.18, C1=-1.40, C0=-1.76, roof=1.43, splits=[-.28, -1.18], doors=['F', 'R'], hood=(.82, 2.28), trunk=(-2.34, -1.82), lamps='rect', rim='alloy', bumper='chrome',
+                    grille=(.46, .19), seats=2, tuck=.06, crest=True, engineS=1.15),
+    'goshawk': dict(xF=2.32, xR=-2.10, axF=1.40, axR=-1.18, r=.325, W=1.70, sill=.20, top=[(-2.10, .62), (-1.98, .76), (-1.5, .86), (-.4, .88), (.14, .87), (1.2, .85), (1.9, .75), (2.18, .65), (2.32, .52)],
+                    A0=.12, A1=-.28, C1=-.86, C0=-1.62, roof=1.23, splits=[-.78], doors=['F'], hood=(.20, 2.14), trunk=(-2.00, -1.68), lamps='round', rim='wire', bumper='chrome',
+                    grille=(.50, .09), seats=1, tuck=.15, seatX=.62, wallEnd=1.62, tails='round', bulge=True, engineX=1.10, engineS=1.05),
 }
 
 class Builder:
@@ -199,8 +215,8 @@ class Builder:
         topx = [s['A1'], *[c - (.05 if s['A0'] - s['A1'] > .4 else .02) for c in s['splits']], s['C1']]
         lo = [Vector((x, self.halfw(x) * .895, zb(x))) for x in cuts]
         hi = [Vector((x, wr * (1 if 0 < i < len(cuts) - 1 else .97), zr - (.0 if 0 < i < len(cuts) - 1 else .025))) for i, x in enumerate(topx)]
-        solid = set(s.get('panels', []))
-        def window(part, quad, sided, inset=.045, lower=.02):
+        solid = set(s.get('panels', [])); skin = 'canvas' if s.get('soft') else 'paint'
+        def window(part, quad, sided, inset=.045, lower=.02, frame='paint'):
             """A painted frame with glass set into it."""
             c = sum(quad, Vector()) / 4; n = (quad[1] - quad[0]).cross(quad[3] - quad[0]).normalized()
             inner = []
@@ -210,19 +226,19 @@ class Builder:
                 q = v + (e1 + e2) * (inset / max(.35, e1.cross(e2).length))
                 inner.append(q)
             put = (lambda vs, m: both(part, vs, m, sided)) if sided is not None else (lambda vs, m: face(part, vs, m))
-            for k in range(4): put([quad[k], quad[(k + 1) % 4], inner[(k + 1) % 4], inner[k]], 'paint')
+            for k in range(4): put([quad[k], quad[(k + 1) % 4], inner[(k + 1) % 4], inner[k]], frame)
             put([v - n * .012 for v in inner], 'glass')
         for i in range(len(cuts) - 1):
             q = [lo[i + 1], lo[i], hi[i], hi[i + 1]]
             d = ('door' + s['doors'][i]) if i < len(s['doors']) else 'body'
-            if i in solid: both('body', q)
-            else: window(d, q, i < len(s['doors']))
+            if i in solid: both('body', q, skin)
+            else: window(d, q, i < len(s['doors']), frame=skin)
         m = lambda v: Vector((v.x, -v.y, v.z))
         window('body', [lo[0], m(lo[0]), m(hi[0]), hi[0]], None, .05)                      # windshield
-        window('body', [m(lo[-1]), lo[-1], hi[-1], m(hi[-1])], None, .06 if s['C0'] - s['xR'] > .3 else .09)  # rear glass
+        window('body', [m(lo[-1]), lo[-1], hi[-1], m(hi[-1])], None, .13 if s.get('soft') else .06 if s['C0'] - s['xR'] > .3 else .09, frame=skin)  # rear glass
         for i in range(len(hi) - 1):                                                       # roof
             mid = lambda k: Vector((hi[k].x, 0, hi[k].z + (.022 if 0 < k < len(hi) - 1 else 0)))
-            both('body', [hi[i + 1], hi[i], mid(i), mid(i + 1)])
+            both('body', [hi[i + 1], hi[i], mid(i), mid(i + 1)], skin)
         self.make_parts(parts)
 
     def make_parts(self, parts):
@@ -234,14 +250,14 @@ class Builder:
             for i, d in enumerate(s['doors']):
                 x = [s['A0'], *s['splits']][i]; pivots[f'door{d}{side}'] = (x, sg * self.halfw(x), .5)
         for name, faces in parts.items():
-            bm = bmesh.new(); mats = ['paint', 'inner', 'glass', 'glass']
+            bm = bmesh.new(); mats = ['paint', 'inner', 'glass', 'glass', 'canvas', 'inner']
             for vs, mat in faces:
                 c = sum(vs, Vector()) / len(vs); n = (vs[1] - vs[0]).cross(vs[2] - vs[0])
                 if len(vs) > 3: n += (vs[2] - vs[0]).cross(vs[3] - vs[0])
                 if n.dot(c - Vector((c.x * .7, 0, .5))) < 0: vs = list(reversed(vs))
                 try: f = bm.faces.new([bm.verts.new(v) for v in vs])
                 except ValueError: continue
-                f.material_index = 0 if mat == 'paint' else 2
+                f.material_index = {'paint': 0, 'glass': 2, 'canvas': 4}[mat]
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008)
             bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=.0005)
             me = bpy.data.meshes.new(name)
@@ -300,7 +316,8 @@ class Builder:
             pair(lambda q: self.box('lampdoor', (xF - .42, q * (self.halfw(xF - .4) - .32), self.ztop(xF - .42) + .024), (.26, .30, .012), 'inner', .004, ('Y', math.atan2(.24, .42))))
             pair(lambda q: self.box('sig', (xF + .01, q * (y - .16), zc - .06), (.04, .22, .045), 'signal', .006))
         # grille
-        gw, gh = s['grille']
+        gw, gh = s['grille']; zl -= .045 if s.get('crest') else 0
+        if s.get('crest'): g.append(self.box('crest', (x - .02, 0, zl), (.05, gw + .06, gh + .05), 'chrome', .012)); g.append(self.box('star', (x - .05, 0, zl + gh / 2 + .075), (.012, .05, .07), 'chrome', .004))
         if gw:
             g.append(self.box('grille', (x - .012, 0, zl), (.035, gw, gh), 'trim', .006))
             if self.id == 'sedan':
@@ -311,8 +328,11 @@ class Builder:
                 for k in range(n): g.append(self.box('bar', (x + .008, 0, zl - gh / 2 + gh * (k + .5) / n), (.02, gw * .96, .012), 'chrome' if s['bumper'] == 'chrome' else 'plastic', 0))
         # tail lamps
         xr = xR - .012; y = tail_w / 2; zr = (self.zcrease(xR) + self.ztop(xR)) / 2 + .01
-        tall = self.id in ('wagon', 'hauler', 'loaf', 'pico')
-        if self.id in ('brute', 'cuneo', 'sprint'):
+        tall = self.id in ('wagon', 'hauler', 'loaf', 'pico', 'quarry')
+        if s.get('tails') == 'round':
+            for k, m_ in ((.13, 'tail'), (.27, 'signal')) if s['W'] > 1.5 else ((.15, 'tail'),):
+                pair(lambda q: self.cyl('tail', (xr - .004, q * (y - k), zr), .058, .05, m_, 'X', 12)); pair(lambda q: self.cyl('ring', (xr + .004, q * (y - k), zr), .07, .046, 'chrome', 'X', 12))
+        elif self.id in ('brute', 'cuneo', 'sprint'):
             pair(lambda q: self.box('tail', (xr, q * (y - .30), zr), (.04, .46, .085), 'tail', .008)); pair(lambda q: self.box('tsig', (xr - .002, q * (y - .09), zr), (.04, .07, .085), 'signal', .006))
         else:
             hh = .24 if tall else .13
@@ -344,6 +364,16 @@ class Builder:
             for q in (1, -1): g.append(self.arch(ax, q))
         if s.get('rails'):
             pair(lambda q: self.box('rail', ((s['A1'] + s['C1']) / 2 - .1, q * W * .33, s['roof'] + .045), (abs(s['A1'] - s['C1']) - .5, .03, .025), 'trim', .006))
+        if s.get('rack'):
+            z = s['roof'] + .075; a, b = s['A1'] - .25, s['C1'] + .15
+            pair(lambda q: self.box('rail', ((a + b) / 2, q * W * .33, z), (a - b, .03, .035), 'trim', .006)); g += [self.box('bar', (b + (a - b) * (k + .5) / 7, 0, z), (.05, W * .66, .022), 'trim', .004) for k in range(7)]
+            for xx in (a - .1, b + .1): pair(lambda q: self.box('foot', (xx, q * W * .33, z - .045), (.05, .03, .07), 'trim', 0))
+        if s.get('spare'):
+            c = (s['xR'] - .13, -.12, 1.0); g += [self.cyl('spare', c, s['r'] * .95, .21, 'tire', 'X', 16), self.cyl('spdish', (c[0] - .10, c[1], c[2]), s['r'] * .58, .03, 'rim', 'X', 16), self.cyl('spcup', (c[0] - .118, c[1], c[2]), s['r'] * .24, .03, 'trim', 'X', 10)]
+        if s.get('slats'):
+            x0, n, d = s['slats']; tilt = math.atan2(self.ztop(x0) - self.ztop(x0 - n * d), n * d)
+            for k in range(n): self.attach(self.box('slat', (x0 - k * d, 0, self.ztop(x0 - k * d) + .032), (.045, W * .42, .012), 'trim', .003, ('Y', -tilt - .3)), 'trunk')
+        if s.get('bulge'): self.attach(self.box('bulge', (.95, 0, self.ztop(.95) + .016), (1.10, .40, .08), 'paint', .018, ('Y', .05), .8), 'hood')
         if s.get('spoiler'):
             g.append(self.box('lip', (s['xR'] + .10, 0, self.ztop(s['xR'] + .1) + .075), (.16, W * .80, .022), 'paint', .006)); pair(lambda q: self.box('post', (s['xR'] + .12, q * W * .33, self.ztop(s['xR'] + .1) + .04), (.07, .03, .07), 'trim', .004))
         if s.get('wing'):
@@ -390,7 +420,7 @@ class Builder:
         o.append(self.box('tunnel', ((xf + xr) / 2 + .1, 0, z0 + .09), (xf - xr - .3, .20, .16), 'cabin', .02))
         o.append(self.tube('shift', [(s['A0'] - .55, 0, z0 + .16), (s['A0'] - .60, 0, z0 + .36)], .012, 'plastic')); o.append(self.box('knob', (s['A0'] - .60, 0, z0 + .37), (.04, .04, .05), 'plastic', .01))
         roomy = s['roof'] - dz
-        sx = s['A0'] - .92; sh = z0 + .17; back = min(.56, s['roof'] - sh - .20)
+        sx = s['A0'] - s.get('seatX', .92); sh = z0 + .17; back = min(.56, s['roof'] - sh - .20)
         for q in (1, -1):
             y = q * W * .215
             o.append(self.box('cushion', (sx, y, sh), (.50, .46, .15), 'seat', .04)); o.append(self.box('back', (sx - .28, y, sh + back / 2 + .02), (.13, .44, back), 'seat', .04, ('Y', -.18)))
@@ -408,7 +438,8 @@ class Builder:
         # bay walls
         a, b = (s['hood'] if not mid else s['trunk']); a -= .02; b += .02
         o.append(self.box('bayfloor', ((a + b) / 2, 0, max(s['sill'] + .05, z - h * .75)), (b - a, W * .70, .03), 'under', 0))
-        for q in (1, -1): o.append(self.box('baywall', ((a + b) / 2, q * W * .40, top - .15), (b - a, .03, .34), 'inner', 0))
+        e = s.get('wallEnd', b if mid else b - .22)
+        for q in (1, -1): o.append(self.box('baywall', ((a + e) / 2, q * W * .40, top - .15), (e - a, .03, .34), 'inner', 0))
         o.append(self.box('firewall', (a if not mid else b, 0, top - .14), (.03, W * .8, .36), 'inner', 0))
         wide = MODELS_ENGINE[self.id] == 'v8'
         o.append(self.box('block', (x, 0, z), (.50 * k, (.40 if wide else .26) * k, h), 'block', .02))
@@ -421,7 +452,8 @@ class Builder:
         else:
             o.append(self.box('cover', (x, .0, z + h * .56), (.46 * k, .16 * k, .07), 'cover', .02)); o.append(self.cyl('cap', (x + .12 * k, 0, z + h * .56 + .05), .028, .03, 'plastic', 'Z', 8))
             o.append(self.box('filterbox', (x + .05, -W * .24, top - .10), (.26, .22, .14), 'plastic', .02)); o.append(self.tube('duct', [(x + .05, -W * .20, top - .06), (x + .02, -W * .10, top - .03), (x, -.06, top - .10)], .035, 'hose'))
-            for i in range(4): o.append(self.tube('lead', [(x + (i - 1.5) * .10 * k, .05, z + h * .5), (x + (i - 1.5) * .06, .16, z + h * .62), (x - .22, .22, z + h * .3)], .009, 'hose', 5))
+            n = int(MODELS_ENGINE[self.id][1])
+            for i in range(n): o.append(self.tube('lead', [(x + (i - (n - 1) / 2) * .40 / n * k, .05, z + h * .5), (x + (i - (n - 1) / 2) * .24 / n, .16, z + h * .62), (x - .22, .22, z + h * .3)], .009, 'hose', 5))
             self.p_intake = (x + .05, -W * .24, top - .05)
         fx = x + .25 * k + .03 if not mid else x - .25 * k - .03
         for (yy, zz, rr) in ((0, z - .06, .07), (.13 * k, z + .08, .045), (-.12 * k, z + .06, .05)): o.append(self.cyl('pulley', (fx, yy, zz), rr, .03, 'rotor', 'X', 10))
@@ -466,7 +498,7 @@ class Builder:
         o.append(self.cyl('barrel', (0, 0, 0), r * .64, w * .9, 'rim', 'Y', n, cap=False)); me = o[-1].data; me.flip_normals()
         o.append(self.cyl('rotor', (0, -w * .1, 0), r * .50, .02, 'rotor', 'Y', 14)); o.append(self.box('caliper', (r * .36, -w * .08, .02), (.08, .06, .14), 'block', .01))
         o.append(self.cyl('hub', (0, face - .02, 0), r * .16, .05, 'rim' if style != 'steel' else 'trim', 'Y', 8))
-        spokes, sw = {'steel': (0, 0), 'alloy': (10, .035), 'sport': (5, .075), 'rally': (5, .10)}[style]
+        spokes, sw = {'wire': (18, .012), 'steel': (0, 0), 'alloy': (10, .035), 'sport': (5, .075), 'rally': (5, .10)}[style]
         for i in range(spokes):
             a = 2 * math.pi * i / spokes; c = (r * .38 * math.cos(a), face - .03, r * .38 * math.sin(a))
             b = self.box('spoke', (0, 0, 0), (r * .52, .025, sw), 'rim', .004); b.data.transform(Matrix.Translation(c) @ Matrix.Rotation(-a, 4, 'Y')); o.append(b)
@@ -543,7 +575,7 @@ class Builder:
         self.unwrap(); self.bake()
         return self.spots()
 
-MODELS_ENGINE = dict(pico='i4', loaf='i4', wagon='i4', sedan='i4', sprint='i4', brute='v8', hauler='v8', cuneo='v8')
+MODELS_ENGINE = dict(pico='i4', loaf='i4', wagon='i4', sedan='i4', sprint='i4', brute='v8', hauler='v8', cuneo='v8', nonna='i2', magpie='i4', quarry='i4', kanzler='v8', goshawk='i6')
 
 def fresh():
     bpy.ops.wm.read_factory_settings(use_empty=True)

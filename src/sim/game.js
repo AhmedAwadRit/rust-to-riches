@@ -10,6 +10,7 @@ import { money } from './haggle.js';
 import { BIDDERS, limitFor, stepFor } from './auction.js';
 import { RIVAL, newRival, anger, trading, arrived, mood, takeIn, rivalFinding, rivalNight, rivalEyes, atAuction } from './rival.js';
 
+import { isWeak, learn, meet, minutes, sold } from './notebook.js';
 import { ORDER_HOURS, TAKE_MAX, QUIET, taken, fits, inspect, offList, lastTry, ordersNight } from './orders.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -47,7 +48,7 @@ const NEWS = [
 export function newGame(seed = (Math.random() * 2 ** 31) | 0) {
   const g = {
     v: 1, seed, rng: seed, nextId: 1, day: 1, used: 0, cash: 1500, rep: 40,
-    tools: ['magnet'], bay: 0, cars: [], listings: [], auction: null, rival: newRival(), orders: [], orderNext: 0, visits: [], comebacks: [], mail: [],
+    tools: ['magnet'], bay: 0, cars: [], listings: [], auction: null, rival: newRival(), orders: [], orderNext: 0, notes: {}, visits: [], comebacks: [], mail: [],
     news: { text: 'Local paper: a new name has taken the lease on the corner garage.', tags: {} },
     stats: { bought: 0, sold: 0, profit: 0, best: null, lies: 0, honest: 0 }, ledger: [], ownsLot: false, over: null, tips: {},
   };
@@ -56,7 +57,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) | 0) {
 }
 // Saves from before a feature existed get it from here on.
 // Old saves may have Rico after a car before Rico is due: let that one go.
-export function upgradeSave(g) { g.orders ??= []; g.orderNext ??= 0; g.rival ??= newRival(); if (!arrived(g)) g.rival.eye = null; return g; }
+export function upgradeSave(g) { g.notes ??= {}; g.orders ??= []; g.orderNext ??= 0; g.rival ??= newRival(); if (!arrived(g)) g.rival.eye = null; return g; }
 export function withRng(g, fn) {
   const r = makeRng(0); r.state = g.rng;
   const out = fn(r);
@@ -157,8 +158,8 @@ export function enterAuction(g) {
   return { ok: true, auction: a };
 }
 export function checkLot(g, lot, checkId) {
-  const a = g.auction, c = CHECKS[checkId]; if (a.left < c.min) return { ok: false, why: 'No time for that. They are about to start.' };
-  a.left -= c.min; return { ok: true, ...runCheck(lot.car, checkId) };
+  const a = g.auction, min = minutes(g, lot.car, checkId); if (a.left < min) return { ok: false, why: 'No time for that. They are about to start.' };
+  a.left -= min; return { ok: true, ...look(g, lot.car, checkId) };
 }
 export function buyLotCar(g, lot, price) {
   const r = buy(g, { car: lot.car, sellerName: 'the auction' }, price); if (!r.ok) return r;
@@ -172,15 +173,17 @@ export function startVisit(g, id) {
   if (hoursLeft(g) < hours) return { ok: false, why: l.rico ? 'Too late. Rico has locked up.' : 'Not enough of the day left to drive out there.' };
   g.used += hours;
   if (l.left == null) l.left = l.minutes;
-  l.seen = true;
+  l.seen = true; meet(g, l.car);
   return { ok: true, listing: l };
 }
+// Look at something, and write down anything it teaches you about this kind of car.
+function look(g, car, checkId) { const out = runCheck(car, checkId); meet(g, car); return { ...out, learned: learn(g, car) }; }
 export const canCheck = (g, checkId) => !CHECKS[checkId].tool || g.tools.includes(CHECKS[checkId].tool);
 export function checkListing(g, l, checkId) {
-  const c = CHECKS[checkId];
-  if (l.left < c.min) return { ok: false, why: `${l.sellerName.split(' ')[0]} is checking the time. No patience left for that.` };
-  l.left -= c.min;
-  return { ok: true, ...runCheck(l.car, checkId) };
+  const min = minutes(g, l.car, checkId);
+  if (l.left < min) return { ok: false, why: `${l.sellerName.split(' ')[0]} is checking the time. No patience left for that.` };
+  l.left -= min;
+  return { ok: true, ...look(g, l.car, checkId) };
 }
 export function buy(g, l, price) {
   if (price > g.cash) return { ok: false, why: `You have ${money(g.cash)}.` };
@@ -201,8 +204,11 @@ export const SHOP_CHECK_HOURS = 0.2;
 export function checkOwn(g, car, checkId) {
   if (hoursLeft(g) < SHOP_CHECK_HOURS) return { ok: false, why: 'The day is over.' };
   g.used += SHOP_CHECK_HOURS;
-  return { ok: true, ...runCheck(car, checkId) };
+  return { ok: true, ...look(g, car, checkId) };
 }
+// Buyers who know the model ask about its weak spots, and pay for a receipt that says it is done.
+export const WEAK_BONUS = 0.35;
+export const receiptFor = (car, id, source, cost) => (SOURCES[source].bonus ? Math.round(cost * (SOURCES[source].bonus + (isWeak(car.model, id) ? WEAK_BONUS : 0))) : 0);
 export const SOURCES = {
   scrap: { id: 'scrap', name: 'Junkyard', dud: 0.28, extraHours: 1, bonus: 0, note: 'Cheap. One in four is as bad as yours.' },
   new: { id: 'new', name: 'Aftermarket', dud: 0.03, extraHours: 0, bonus: 0.1, note: 'Fine. Nobody will ask.' },
@@ -232,7 +238,7 @@ export function fitPart(g, car, id, source, care = 0.6) {
   k.seen = k.seen.filter((s) => !touched.includes(s));
   k.checks = k.checks.filter((c) => !CHECKS[c].shows.some((s) => touched.includes(s)));
   k.fitted[id] = { source, day: g.day };
-  if (!f.benign) car.receipts.push({ id, part: f.part, source, bonus: Math.round(cost * SOURCES[source].bonus) });
+  if (!f.benign) car.receipts.push({ id, part: f.part, source, bonus: receiptFor(car, id, source, cost) });
   return { ok: true, cost, hours, over: Math.max(0, g.used - DAY_HOURS) };
 }
 
@@ -324,8 +330,9 @@ function buyerView(g, r, car, P) {
   const findings = [];
   const active = activeSymptoms(car);
   for (const c of P.checks) for (const s of CHECKS[c].shows) {
-    if (!active.has(s) || !r.chance(skill)) continue;
-    const fault = Object.keys(car.signs).find((f) => car.signs[f].includes(s));
+    if (!active.has(s)) continue;
+    // They have heard what goes wrong with these, so they look twice at that.
+    const fault = Object.keys(car.signs).find((f) => car.signs[f].includes(s)); if (!r.chance(isWeak(car.model, fault) ? 1 - (1 - skill) * 0.6 : skill)) continue;
     if (disclosed.includes(fault) || disclosed.includes(s) || findings.some((x) => x.fault === fault)) continue;
     const benign = Boolean(FAULTS[fault].benign);
     const drop = benign ? suspicionDrop(car, s) * 0.4 : faultDrop(car, fault) * 0.85;
@@ -370,7 +377,7 @@ export function startBuyer(g, id) {
 export function sell(g, car, price, h) {
   earn(g, price - (h?.deposit ?? 0), `Sold ${fullName(car)}`);
   const profit = price - car.paid - car.spent;
-  g.stats.sold++; g.stats.profit += profit;
+  g.stats.sold++; g.stats.profit += profit; sold(g, car, profit);
   if (!g.stats.best || profit > g.stats.best.profit) g.stats.best = { profit: Math.round(profit), name: `${car.year} ${fullName(car)}` };
   g.cars = g.cars.filter((c) => c !== car);
   g.visits = g.visits.filter((v) => v.carId !== car.id);

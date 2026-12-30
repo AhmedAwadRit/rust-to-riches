@@ -3,6 +3,7 @@ import { makeRng } from '../src/sim/rng.js';
 import * as G from '../src/sim/game.js';
 import { SELLERS, BUYERS } from '../src/sim/people.js';
 import { dirtOn, burn } from '../src/sim/rival.js';
+import { bluffs } from '../src/sim/notebook.js';
 import { offers, taken, fits, needs, AREAS } from '../src/sim/orders.js';
 import { FAULTS, TOOLS, CHECKS } from '../src/sim/faults.js';
 import { yourEstimate, appraise, cleanValue, partCost, suspicions, roundMoney } from '../src/sim/car.js';
@@ -74,7 +75,7 @@ export function play(seed, style, days = 40, setup) {
       for (const c of ['panels', 'start', 'hood', 'compression', 'under', 'floorIt', 'brakeHard', 'multimeter', 'wheels', 'gears', 'potholes', 'cabin']) if (G.canCheck(g, c)) G.checkListing(g, l, c);
       l.car.known.magnet = true;
       const P = SELLERS[l.seller], h = openBuy(r, P, l, l.car);
-      for (const c of evidenceCards(l.car).slice(0, 5)) { const x = playCard(h, r, P, c, l.car); if (x.reveal && !l.car.known.proven.includes(x.reveal)) l.car.known.proven.push(x.reveal); }
+      for (const c of [...bluffs(g, l.car).slice(0, 1), ...evidenceCards(l.car).slice(0, 5)]) { const x = playCard(h, r, P, c, l.car); if (x.reveal && !l.car.known.proven.includes(x.reveal)) l.car.known.proven.push(x.reveal); }
       const est = yourEstimate(l.car).value, clean = cleanValue(l.car);
       const fix = l.car.known.proven.reduce((n, f) => n + (FAULTS[f].fixable ? partCost(l.car, f) + FAULTS[f].hours * 40 : clean * 0.2), 0) + l.car.body.metrics.rust * 100 * 25 + suspicions(l.car).length * 120;
       const cap = Math.min(g.cash - 150, style === 'liar' ? est * 0.95 : clean * 0.86 - fix);

@@ -72,6 +72,16 @@ Rico Valdane is a person with a plan you can read, not a random penalty.
   lot has a closing sale and shuts for a week.
 `tools/rival-survey.mjs` plays with and without Rico: a careful player should end up about as well off either way.
 
+### The notebook
+Every model has three weak spots and a few parts that hardly ever fail. The game never says which.
+- **Getting better at the game is the reward.** Money buys tools; the notebook is what *you* learned. Each of the three weak
+  spots turns up on roughly a third of the cars of that kind, often enough to be worth knowing and never certain.
+- **It works at the car, not in a menu.** Notes sit beside the next one you look at, the usual cause is named first on a yellow
+  sticker, and once you know all three every check on that model is a minute quicker.
+- **It gives you a bluff.** "They all go there" can shift a seller who does not know, once, and costs patience if they do.
+  A refusal never tells you the car is fine. It does not work on a room of bidders, who want proof.
+- **Buyers know too.** They look harder at the usual trouble and pay a little more for a receipt that says it is done.
+
 ### Car orders
 A customer wants one kind of car, names what has to be right, and does not mind the rest.
 - **It asks a new question.** Not "what is wrong with it?" but "what is wrong with it that matters to them?" Leaving

@@ -47,8 +47,9 @@ export function openBuy(rng, P, listing, car) {
 }
 
 export function playCard(h, rng, P, card, car) {
-  if (h.over || h.played.includes(card.id)) return { effect: 'none' };
+  if (h.over || h.played.includes(card.id) || (card.kind === 'habit' && h.bluffed)) return { effect: 'none' };
   h.played.push(card.id);
+  if (card.kind === 'habit') return bluff(h, rng, P, card, car);
   const truth = card.body ? card.id : card.kind === 'proven' ? card.id
     : SYMPTOMS[card.id].causes.find((c) => car.signs[c] && car.signs[c].includes(card.id));
   const knew = h.knows.includes(truth);
@@ -70,6 +71,14 @@ export function playCard(h, rng, P, card, car) {
   shift(h, card.drop * priced * (1.08 - h.stubborn * 0.3));
   say(h, rng, P, 'cave');
   return { effect: 'cut', knew };
+}
+
+// "They all go there." You have not looked, and they may well say so.
+function bluff(h, rng, P, card, car) {
+  h.bluffed = true; const f = FAULTS[card.fault], has = Boolean(car.signs[card.fault]), knew = h.knows.includes(card.fault);
+  if (has && knew && rng.chance(P.honest)) { shift(h, faultDrop(car, card.fault) * 0.42); h.line = `So you know these. ${f.ad} It is the ${f.part.toLowerCase()}.`; return { effect: 'confess', reveal: card.fault }; }
+  if (rng.chance(has ? h.stubborn : Math.max(h.stubborn, P.knows))) { if (h.temper > 1) h.temper--; h.line = rng.pick(['Not on this one. Did you look?', 'You read that somewhere. This one is fine.', 'They all say that about these. Show me.']); return { effect: 'shrug', bluff: true }; }
+  shift(h, card.drop); say(h, rng, P, 'cave'); return { effect: 'cut', bluff: true };
 }
 
 function shift(h, amount) {

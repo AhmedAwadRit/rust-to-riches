@@ -74,6 +74,7 @@ export function jump(A, cash, r) {
 // Read a proven fault out for the room. Anyone who already knew just shrugs.
 export function tell(A, card) {
   if (A.over) return { ok: false, why: 'The hammer is down.' };
+  if (card.kind === 'habit' || card.kind === 'suspect') return { ok: false, why: 'A room wants proof. That is still a guess.' };
   if (PLAIN.includes(card.id)) return { ok: false, why: 'They can all see that for themselves.' };
   if (A.told.includes(card.id)) return { ok: false, why: 'Everybody heard you the first time.' };
   if (A.told.length >= 2) return { ok: false, why: 'The auctioneer has asked you to be quiet.' };

@@ -21,12 +21,14 @@ export const sfx = (n) => { if (ctx && !muted) SFX[n]?.(); };
 const HOLD = { grinder: { vol: 0.34, filter: ['bandpass', 2700, 2.2] }, washer: { vol: 0.24, filter: ['highpass', 2400] }, paint: { vol: 0.2, filter: ['bandpass', 5200, 0.8] }, primer: { vol: 0.2, filter: ['bandpass', 4100, 0.8] }, road: { vol: 0.16, filter: ['lowpass', 420] } };
 export function hold(name, on, rate = 1) { if (!ctx) return; if (on && !loops[name]) loops[name] = play(noise(), { ...HOLD[name], loop: true, rate }); else if (!on && loops[name]) { loops[name].stop(0.05); delete loops[name]; } }
 let motor;
-// sym: Set of symptom ids. v8 fires twice as often with a lope.
-export function engineOn(sym, v8 = false) {
+// sym: Set of symptom ids. How often it fires, and how deep, comes from the number of cylinders. A v8 lopes, a twin putters.
+const FIRE = { i2: 17, i4: 28, i6: 40, v8: 46 }, PITCH = { i2: 98, i4: 84, i6: 72, v8: 62 };
+export function engineOn(sym, kind = 'i4') {
+  const v8 = kind === 'v8';
   if (!ctx) return 0; engineOff(); const slow = sym.has('slowCrank'), turns = slow ? 7 : 5, gap = slow ? 0.42 : 0.16; for (let i = 0; i < turns; i++) { hit(320, gap * 0.75, 0.42, 1.2, 'bandpass', i * gap); tone(slow ? 74 : 104, { t: i * gap, dur: gap * 0.8, vol: 0.16, type: 'sawtooth', to: slow ? 58 : 92 }); }
-  const delay = turns * gap, fire = v8 ? 46 : 28, sec = 2, total = fire * sec; const loop = buf(sec, (d, sr, n) => {
+  const delay = turns * gap, fire = FIRE[kind], sec = 2, total = fire * sec; const loop = buf(sec, (d, sr, n) => {
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); const add = (at, len, fn) => { const o = Math.floor(at * sr), l = Math.floor(len * sr); for (let i = 0; i < l; i++) d[(o + i) % n] += fn(i / sr, i / l); };
-    const rough = sym.has('roughIdle'), loud = sym.has('blowing') ? 2.1 : 1; for (let k = 0; k < total; k++) { const at = k / fire + (v8 ? ((k % 4) - 1.5) * 0.0022 : 0), miss = rough && (k % 4 === 1 || rnd() < 0.12), a = (miss ? 0.12 : 1) * (v8 ? 0.8 + 0.4 * (k % 2) : 0.9 + 0.2 * rnd()), f0 = v8 ? 62 : 84, ph = rnd();
+    const rough = sym.has('roughIdle'), loud = sym.has('blowing') ? 2.1 : 1; for (let k = 0; k < total; k++) { const at = k / fire + (v8 ? ((k % 4) - 1.5) * 0.0022 : 0), miss = rough && (k % 4 === 1 || rnd() < 0.12), a = (miss ? 0.12 : 1) * (v8 ? 0.8 + 0.4 * (k % 2) : 0.9 + 0.2 * rnd()), f0 = PITCH[kind], ph = rnd();
       add(at, 0.05, (t, q) => a * Math.sin(6.283 * (f0 * t + ph * 0.02)) * Math.exp(-q * 4.5) * 0.55); add(at, 0.03, (t, q) => a * (rnd() * 2 - 1) * Math.exp(-q * 5) * 0.16 * loud);
       if (sym.has('knock') && k % 4 === 0) { add(at + 0.004, 0.07, (t, q) => (Math.sin(6.283 * 190 * t) * 0.6 + Math.sin(6.283 * 870 * t) * 0.35) * Math.exp(-q * 6) * 0.95); } if (sym.has('tick') && k % 2 === 0) add(at, 0.008, (t, q) => Math.sin(6.283 * 4300 * t) * Math.exp(-q * 5) * 0.42); if (sym.has('blowing')) add(at, 0.035, (t, q) => (rnd() * 2 - 1) * Math.exp(-q * 3) * 0.24); }
     if (sym.has('squeal')) { let p = 0; for (let i = 0; i < n; i++) { const t = i / sr; p += (2350 + 60 * Math.sin(6.283 * 3 * t)) / sr; d[i] += (Math.sin(6.283 * p) + 0.4 * Math.sin(12.566 * p)) * 0.055 * (0.65 + 0.35 * Math.sin(6.283 * 1.5 * t)); } } });

@@ -34,9 +34,9 @@ test('buying the car Rico wanted is noticed', () => {
 });
 test('Rico paints over rust, and you still know about it if you went to see the car first', () => {
   let seen = 0, blind = 0; for (let s = 1; s <= 30; s++) {
-    const g = eyed(s * 5), l = g.listings.find((x) => x.id === g.rival.eye), visit = s % 2 === 0, rust = l.car.body.metrics.rust, hid = l.car.body.metrics.hidden;
+    const g = eyed(s * 5), l = g.listings.find((x) => x.id === g.rival.eye), visit = s % 2 === 0, rust = l.car.body.metrics.rust, hid = l.car.body.metrics.hidden, painted = l.car.body.cover >= 0.9;
     if (visit) { G.startVisit(g, l.id); G.checkListing(g, l, 'hood'); G.checkListing(g, l, 'start'); } const knew = l.car.known.proven.slice(); G.endDay(g);
-    const m = l.car.body.metrics; assert.ok(m.rust < rust || rust < 0.002); assert.ok(m.hidden >= hid); assert.deepEqual(l.car.known.proven, knew);
+    const m = l.car.body.metrics; assert.ok(m.rust < rust || rust < 0.002 || painted, 'unless the last owner had already hidden it all'); assert.ok(m.hidden >= hid); assert.deepEqual(l.car.known.proven, knew);
     const can = V.dirtOn(g.rival.lot.find((x) => x.car === l.car)).some((d) => d.id === 'hidden'); if (m.hidden > 0.012) { assert.equal(can, visit); visit ? seen++ : blind++; }
   }
   assert.ok(seen > 5 && blind > 5);
