@@ -1,0 +1,155 @@
+extends Node
+## Player settings: loads, saves, applies. Everything that draws asks here and listens to `changed`.
+
+signal changed(section: String, key: String)
+signal device_changed(pad: bool)
+
+const PATH := "user://settings.cfg"
+const DEFAULTS := {
+	"display": {"mode": "borderless", "width": 0, "height": 0, "screen": 0, "vsync": true, "max_fps": 0, "ui_scale": 1.0, "fov": 72.0},
+	"graphics": {"preset": "high", "render_scale": 1.0, "sharpness": 0.2, "aa": "msaa2", "shadows": 2, "gi": 1, "ssao": 1, "ssil": 0, "ssr": 0, "fog": 1, "glow": true,
+		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0},
+	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.9, "mute_unfocused": true},
+	"controls": {"sensitivity": 1.0, "pad_sensitivity": 1.0, "invert_y": false, "crouch_toggle": true, "sprint_toggle": false, "bindings": {}},
+	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "hold_time": 1.0, "reduced_motion": false, "autosave": true},
+}
+
+## What each preset sets. Measured on the reference PC, see docs/PERFORMANCE_REPORT.md.
+const PRESETS := {
+	"low": {"render_scale": 0.77, "aa": "fxaa", "shadows": 0, "gi": 0, "ssao": 0, "ssil": 0, "ssr": 0, "fog": 0, "glow": true, "dof": false, "textures": 1, "detail": 0},
+	"medium": {"render_scale": 1.0, "aa": "smaa", "shadows": 1, "gi": 0, "ssao": 1, "ssil": 0, "ssr": 0, "fog": 0, "glow": true, "dof": true, "textures": 2, "detail": 1},
+	"high": {"render_scale": 1.0, "aa": "msaa2", "shadows": 2, "gi": 1, "ssao": 1, "ssil": 0, "ssr": 0, "fog": 1, "glow": true, "dof": true, "textures": 2, "detail": 2},
+	"ultra": {"render_scale": 1.0, "aa": "msaa4", "shadows": 3, "gi": 2, "ssao": 2, "ssil": 1, "ssr": 1, "fog": 2, "glow": true, "dof": true, "textures": 2, "detail": 3},
+}
+
+var values := {}
+var pad := false  ## the last thing touched was a controller
+
+func _init() -> void:
+	for s: String in DEFAULTS:
+		values[s] = DEFAULTS[s].duplicate(true)
+	var f := ConfigFile.new()
+	if f.load(PATH) == OK:
+		for s: String in DEFAULTS:
+			for k: String in DEFAULTS[s]:
+				var v: Variant = f.get_value(s, k, DEFAULTS[s][k])
+				if typeof(v) == typeof(DEFAULTS[s][k]) or (v is float and DEFAULTS[s][k] is int) or (v is int and DEFAULTS[s][k] is float):
+					values[s][k] = v
+	Controls.install(values.controls.bindings)
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	apply_display()
+	apply_graphics()
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if n is WorldEnvironment:
+			_environment.call_deferred(n))
+
+func _input(e: InputEvent) -> void:
+	var was := pad
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.4):
+		pad = true
+	elif e is InputEventKey or e is InputEventMouseButton or (e is InputEventMouseMotion and e.relative.length() > 2.0):
+		pad = false
+	if pad != was:
+		device_changed.emit(pad)
+
+func get_value(section: String, key: String, fallback: Variant = null) -> Variant:
+	return values.get(section, {}).get(key, fallback)
+
+func set_value(section: String, key: String, v: Variant) -> void:
+	values[section][key] = v
+	if section == "graphics" and key == "preset" and PRESETS.has(v):
+		values.graphics.merge(PRESETS[v], true)
+	elif section == "graphics" and key in PRESETS.high:
+		values.graphics.preset = "custom"
+	if section == "graphics":
+		apply_graphics()
+	elif section == "display":
+		apply_display()
+	elif section == "controls" and key == "bindings":
+		Controls.install(v)
+	changed.emit(section, key)
+
+func save() -> void:
+	var f := ConfigFile.new()
+	for s: String in values:
+		for k: String in values[s]:
+			f.set_value(s, k, values[s][k])
+	f.save(PATH)
+
+func reset(section: String) -> void:
+	values[section] = DEFAULTS[section].duplicate(true)
+	if section == "controls":
+		Controls.install({})
+	apply_display()
+	apply_graphics()
+	changed.emit(section, "")
+
+# ---------- applying ----------
+
+func apply_display() -> void:
+	if DisplayServer.get_name() == "headless" or OS.has_feature("editor_runtime_embedded") or OS.has_environment("RTR_DEV"):
+		return
+	var d: Dictionary = values.display
+	var w := get_window()
+	if d.screen < DisplayServer.get_screen_count() and w.current_screen != d.screen:
+		w.current_screen = d.screen
+	match d.mode:
+		"fullscreen":
+			w.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
+		"borderless":
+			w.mode = Window.MODE_FULLSCREEN
+		_:
+			w.mode = Window.MODE_WINDOWED
+			w.borderless = false
+			var room := DisplayServer.screen_get_usable_rect(w.current_screen)
+			var want := Vector2i(d.width, d.height) if d.width > 0 else Vector2i(1600, 900)
+			w.size = want.min(room.size)
+			w.position = room.position + (room.size - w.size) / 2
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = int(d.max_fps)
+	w.content_scale_factor = clampf(d.ui_scale, 0.75, 1.6)
+
+func apply_graphics() -> void:
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	var g: Dictionary = values.graphics
+	var v := get_viewport()
+	v.scaling_3d_scale = clampf(g.render_scale, 0.5, 1.5)
+	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if g.render_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	v.fsr_sharpness = clampf(1.0 - g.sharpness * 2.0, 0.0, 2.0)
+	v.msaa_3d = {"msaa2": Viewport.MSAA_2X, "msaa4": Viewport.MSAA_4X}.get(g.aa, Viewport.MSAA_DISABLED)
+	v.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA, "msaa2": Viewport.SCREEN_SPACE_AA_SMAA}.get(g.aa, Viewport.SCREEN_SPACE_AA_DISABLED)
+	v.use_taa = g.aa == "taa"
+	v.use_debanding = true
+	v.positional_shadow_atlas_size = [1024, 2048, 4096, 8192][g.shadows]
+	v.mesh_lod_threshold = [3.0, 1.8, 1.0, 0.6][g.detail]
+	RenderingServer.directional_shadow_atlas_set_size([2048, 2048, 4096, 8192][g.shadows], true)
+	var q: int = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][g.shadows]
+	RenderingServer.directional_soft_shadow_filter_set_quality(q)
+	RenderingServer.positional_soft_shadow_filter_set_quality(q)
+	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM, RenderingServer.ENV_SSAO_QUALITY_HIGH][g.ssao], true, 0.5, 2, 50.0, 300.0)
+	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, true, 0.5, 4, 50.0, 300.0)
+	RenderingServer.gi_set_use_half_resolution(g.gi < 2)
+	for n in get_tree().get_nodes_in_group("world_env"):
+		_environment(n)
+
+## Scenes describe the light they want. Settings only takes away what the player's PC should not pay for.
+func _environment(n: Node) -> void:
+	if not (n is WorldEnvironment) or n.environment == null:
+		return
+	if not n.is_in_group("world_env"):
+		n.add_to_group("world_env")
+	var e: Environment = n.environment
+	if not n.has_meta("wants"):
+		n.set_meta("wants", {"sdfgi": e.sdfgi_enabled, "ssao": e.ssao_enabled, "ssil": e.ssil_enabled, "ssr": e.ssr_enabled, "fog": e.volumetric_fog_enabled, "glow": e.glow_enabled, "exposure": e.tonemap_exposure})
+	var want: Dictionary = n.get_meta("wants")
+	var g: Dictionary = values.graphics
+	e.sdfgi_enabled = want.sdfgi and g.gi > 0
+	e.ssao_enabled = want.ssao and g.ssao > 0
+	e.ssil_enabled = want.ssil and g.ssil > 0
+	e.ssr_enabled = want.ssr and g.ssr > 0
+	e.volumetric_fog_enabled = want.fog and g.fog > 0
+	e.glow_enabled = want.glow and g.glow
+	e.tonemap_exposure = want.exposure * clampf(g.brightness, 0.6, 1.6)

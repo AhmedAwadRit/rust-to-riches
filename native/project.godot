@@ -1,0 +1,59 @@
+; Rust to Riches, native Windows game. Input actions live in core/controls.gd so players can rebind them.
+config_version=5
+
+[application]
+config/name="Rust to Riches"
+config/version="0.1.0"
+config/description="Buy damaged cars, find out what is wrong, fix them by hand and sell them."
+run/main_scene="res://main/main.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Rust to Riches"
+boot_splash/bg_color=Color(0.0627, 0.0706, 0.0784, 1)
+boot_splash/show_image=false
+
+[autoload]
+Settings="*res://core/settings.gd"
+Saves="*res://core/saves.gd"
+
+[audio]
+driver/mix_rate=44100
+
+[debug]
+gdscript/warnings/untyped_declaration=0
+gdscript/warnings/integer_division=0
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/window_width_override=1600
+window/size/window_height_override=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[layer_names]
+3d_physics/layer_1="world"
+3d_physics/layer_2="interact"
+3d_physics/layer_3="player"
+3d_physics/layer_4="props"
+3d_physics/layer_5="vehicle"
+3d_physics/layer_6="parts"
+3d_physics/layer_7="people"
+
+[physics]
+3d/physics_engine="Jolt Physics"
+common/physics_interpolation=true
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="forward_plus"
+rendering_device/driver.windows="vulkan"
+textures/default_filters/anisotropic_filtering_level=3
+textures/vram_compression/import_s3tc_bptc=true
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/positional_shadow/atlas_size=4096
+lights_and_shadows/use_physical_light_units=false
+occlusion_culling/use_occlusion_culling=true
+environment/defaults/default_clear_color=Color(0.0627, 0.0706, 0.0784, 1)
+shader_compiler/shader_cache/enabled=true
