@@ -14,14 +14,18 @@ if [ "$1" = "--import" ]; then shift; timeout -k 5 "$limit" "$godot" --path "$(c
   [ ! -e "$here/$i" ] && [ -e "$here/${i%.import}" ] && grep -q '^dest_files=' "$i" && cp "$i" "$here/$i" && echo "gd_copy: new $i"; done )
 [ $# -eq 0 ] && exit 0
 place=(); case " $* " in *" --headless "*) ;; *) [ -z "$GD_SHOW" ] && { export RTR_DEV=1; place=(--windowed --resolution "${GD_SIZE:-1280x720}" --position -6000,-6000); } ;; esac
-# Two games at a time on this computer, everybody's mirrors together: each takes one to two gigabytes. The place of a run that died is freed after 45 minutes.
+# Two games at a time on this computer, everybody's mirrors together: each takes one to two gigabytes. The place knows who holds it,
+# so one whose owner was killed is free at once (after 45 minutes if it never said who).
 slot=""; base="${TMPDIR:-/tmp}/rtr-godot"
 while [ -z "$slot" ]; do
   for i in 1 2; do
-    age=$(( $(date +%s) - $(stat -c %Y "$base.$i" 2>/dev/null || date +%s) )); [ "$age" -gt 2700 ] && rmdir "$base.$i" 2>/dev/null
-    mkdir "$base.$i" 2>/dev/null && { slot="$base.$i"; break; }
+    if [ -d "$base.$i" ]; then
+      who=$(cat "$base.$i/pid" 2>/dev/null); age=$(( $(date +%s) - $(stat -c %Y "$base.$i" 2>/dev/null || date +%s) ))
+      { [ -n "$who" ] && ! kill -0 "$who" 2>/dev/null; } || { [ -z "$who" ] && [ "$age" -gt 2700 ]; } && { rm -f "$base.$i/pid"; rmdir "$base.$i" 2>/dev/null; }
+    fi
+    mkdir "$base.$i" 2>/dev/null && { slot="$base.$i"; echo $$ > "$slot/pid"; break; }
   done
   [ -z "$slot" ] && sleep 3
 done
-trap 'rmdir "$slot" 2>/dev/null' EXIT
+trap 'rm -f "$slot/pid"; rmdir "$slot" 2>/dev/null' EXIT
 timeout -k 5 "$limit" "$godot" --path "$(cygpath -m "$to")" "${place[@]}" "$@"

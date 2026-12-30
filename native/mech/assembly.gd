@@ -80,7 +80,7 @@ static func restore(d: Dictionary, saved: Dictionary) -> Assembly:
 	a._index(d)
 	a._birth(saved.get("born", {}))
 	for k: String in saved:
-		if k != "parts":
+		if k != "parts" and k != "id": # the car may have been given another engine since
 			a.state[k] = saved[k].duplicate(true) if saved[k] is Dictionary or saved[k] is Array else saved[k]
 	for k in ["v", "seed", "units"]: # JSON only knows floats
 		if a.state.has(k):

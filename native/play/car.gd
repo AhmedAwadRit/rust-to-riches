@@ -37,6 +37,8 @@ var hinges := {}
 var spots := {}                ## name: place in the car's own space
 var size := Vector3(1.55, 1.42, 3.64)
 var lit := false
+var _lids_of_lamps: Array = []     ## pop-up head lamps: [node, how it lies shut, axis, degrees, seconds to rise]
+var _lamps_up := 0.0
 var voice: Node
 var smoke_kind := ""
 var _smoke: GPUParticles3D
@@ -218,6 +220,8 @@ func _find_spots() -> void:
 
 func _lids() -> void:
 	for n: Node3D in model.find_children("hinge_*", "Node3D", true, false):
+		if String(n.name) in info.get("lamps_up", {}).get("nodes", []):
+			continue # its own motor moves it, not your hand
 		var id := String(n.name).trim_prefix("hinge_")
 		var d: Array = LIDS.get(id, [Vector3.RIGHT, 60.0, id.replace("_", " ")]).duplicate()
 		var own: Dictionary = info.get("hinges", {}).get(id, info.get("hinges", {}).get("hinge_" + id, {}))
@@ -317,6 +321,25 @@ func set_lights(on: bool) -> void:
 	for s in _beams:
 		s.visible = on
 		s.light_energy = 7.0 if on else 0.0
+	if _lids_of_lamps.is_empty():
+		_find_lamp_lids()
+
+## Head lamps that hide until they are switched on. One motor is always a little lazier than the other, as on every old car.
+func _find_lamp_lids() -> void:
+	var up: Dictionary = info.get("lamps_up", {})
+	var a: Array = up.get("axis", [1, 0, 0])
+	for id: String in up.get("nodes", []):
+		var n := find(id)
+		if n:
+			_lids_of_lamps.append([n, n.transform, Vector3(a[0], a[1], a[2]).normalized(), float(up.get("degrees", -48.0)), 0.7 + 0.35 * float(_lids_of_lamps.size() == int(car.get("seed", 1)) % 2)])
+
+func _raise_lamps(dt: float) -> void:
+	var goal := 1.6 if lit else 0.0 # in seconds of motor: enough for the lazy one
+	if _lamps_up == goal:
+		return
+	_lamps_up = move_toward(_lamps_up, goal, dt)
+	for l: Array in _lids_of_lamps:
+		l[0].transform = l[1] * Transform3D(Basis(l[2], deg_to_rad(l[3] * smoothstep(0.0, 1.0, _lamps_up / l[4]))), Vector3.ZERO)
 
 func _needle_nodes() -> void:
 	for k: String in ["speed", "temp", "fuel", "rpm"]:
@@ -337,7 +360,7 @@ func add_engine() -> void:
 		return
 	var id: String = SimModels.MODELS.get(car.get("model", STAND_IN), {}).get("engine", "i4")
 	var d := Assembly.load_data(ENGINES % id)
-	if d.is_empty():
+	if d.is_empty() or not ResourceLoader.exists(d.get("model", "")): # not built yet: the four-cylinder fits everywhere
 		d = Assembly.load_data(ENGINES % "i4")
 	if d.is_empty():
 		return
@@ -652,6 +675,8 @@ func _process(dt: float) -> void:
 			_smoke.speed_scale = clampf(0.7 + rpm / 3500.0, 0.7, 2.0)
 			_smoke.amount_ratio = clampf(0.35 + rpm / 4500.0, 0.3, 1.0)
 	_boil()
+	if _lids_of_lamps:
+		_raise_lamps(dt)
 	_needle("speed", absf(speed) * 3.6 / 180.0)
 	_needle("rpm", rpm / 7000.0)
 	_needle("temp", temp)

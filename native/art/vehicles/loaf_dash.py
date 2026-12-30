@@ -16,7 +16,8 @@ def dash():
     m = MB(); X = np.r_[-W_D, -W_D + .008, np.linspace(-.56, .56, 27), W_D - .008, W_D]; Xl, Xm, Xr = np.r_[X[X < BL], BL], np.r_[BL, X[(X > BL) & (X < BR)], BR], np.r_[BR, X[X > BR]]
     pad = [(yw, ZT), (lambda x: yw(x) - .05, ZT + .002), (off(.120), ZT + .001), (off(.050), ZT - .001), (off(.018), ZT - .006), (off(.004), ZT - .017), (off(0), ZT - .032), (off(.001), ZT - .046), (off(.007), ZT - .055), (off(.017), ZT - .058)]
     for q in (Xl, Xr): loft(m, pad, q, DT, ('from', V(0, .66, .88)))
-    loft(m, [*pad[:4], (off(.040), ZT - .002)], Xm, DT, V(0, 0, 1)); XX = np.linspace(-.585, .585, 21); loft(m, [(lambda x: yw(x) - .034, ZT + .0018), (lambda x: yw(x) - .033, ZT + .014), (lambda x: yw(x) - .030, ZT + .024), (lambda x: WS(x, ZT + .040) - .020, ZT + .035), (lambda x: WS(x, ZT + .048) - .013, ZT + .046)], XX, DT, V(0, -1, .4), 60)
+    loft(m, [*pad[:4], (off(.040), ZT - .002)], Xm, DT, V(0, 0, 1)); lip_ = [(lambda x: yw(x) - .034, .0018), (lambda x: yw(x) - .033, .014), (lambda x: yw(x) - .030, .024), (lambda x: WS(x, ZT + .040) - .020, .035), (lambda x: WS(x, ZT + .048) - .013, .046)]; XX = np.linspace(-1, 1, 23)          # the lip along the glass runs on until it is behind the covers of the pillars
+    sheet(m, rows(*[np.stack([XX * (float(XS(ZT + h)) - .006), y(XX * (float(XS(ZT + h)) - .006)), 0 * XX + ZT + h], 1) for y, h in lip_]), V(0, -1, .4), 0, DT, 60)
     # two long grooves in the pad
     for o in (.075, .150): P = np.stack([Xr, fy(Xr) + o, 0 * Xr + ZT + .0016], 1); sweep(m, P, [(-.0012, 0), (.0012, 0)], V(0, 0, 1), mat='black_void')
     # open shelf from the instruments to the right end: ceiling, back, floor, lip
