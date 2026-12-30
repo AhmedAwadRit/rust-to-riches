@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of people.  gd.sh -s res://people/preview_people.gd -- <shots.json>
-## {"out": "a.jpg", "size": [w,h], "cols": 4, "light": "day|shop|plain", "shots": [{"id": "rico_valdane", "pose": "neutral", "mood": "happy", "turn": 0, "from": [x,y,z], "aim": [x,y,z], "fov": 30, "face": {"smile": 1}, "say": 0.3}]}
+## {"out": "a.jpg", "size": [w,h], "cols": 4, "light": "day|shop|plain", "shots": [{"id": "rico_valdane", "pose": "neutral", "mood": "happy", "turn": 0, "from": [x,y,z], "aim": [x,y,z], "fov": 30, "face": {"smile": 1}, "say": 0.3, "version": "near|mid|far"}]}
 ## from and aim: y counts from the floor; with "head": true both are measured from the middle of the face.
 
 func _init() -> void:
@@ -61,6 +61,7 @@ static func shoot(tree: SceneTree, j: Dictionary) -> void:
 			last = o.id
 		who.rotation.y = deg_to_rad(o.get("turn", 0))
 		who.gaze = _v(o.gaze) if o.has("gaze") else (_v(o.from) + (Vector3(0, who.face_rest().y, 0) if o.get("head", false) else Vector3.ZERO) if o.get("look", false) else null)
+		who.show_only(o.get("version", ""))
 		who.still(o.get("pose", "neutral"), o.get("mood", "neutral"), who.global_transform)
 		who._blink_t = 5.0
 		who._blink = 0.0

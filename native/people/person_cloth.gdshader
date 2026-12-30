@@ -37,15 +37,16 @@ void fragment() {
 	col *= 0.82 + 0.36 * w.a;
 	col = mix(col, col * 1.35 + 0.02, worn * smoothstep(0.5, 0.75, m.r));
 	col = mix(col, vec3(0.03, 0.026, 0.02), worn * 0.4 * smoothstep(0.5, 0.2, m.r));
+	// Wool is lighter at its edges. Not with RIM: on something this rough it covers everything and leaves dark holes where the folds face the eye.
+	col *= 1.0 + fuzz * (0.6 + 3.5 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0));
 	ALBEDO = col;
 	ROUGHNESS = mix(rough, 0.35, m.a);
 	METALLIC = m.a * 0.6;
 	SPECULAR = 0.3;
 	vec3 n = texture(map_n, UV).rgb;
-	n.xy += (w.rg - 0.5) * weave_depth;
+	vec2 fold = n.xy - 0.5;
+	n.xy = 0.5 + fold / (1.0 + min(1.0, fuzz * 8.0) * 5.0 * length(fold)) + (w.rg - 0.5) * weave_depth;   // soft cloth has no sharp folds
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = relief;
 	AO = 0.72 + 0.28 * w.b;
-	RIM = fuzz;
-	RIM_TINT = 0.8;
 }

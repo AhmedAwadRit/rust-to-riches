@@ -57,6 +57,9 @@ var _free_to := Vector3.ONE
 var _bt := 9.0
 var _blend := 0.6
 var _feet: Array[Foot] = [Foot.new(), Foot.new()]
+var touch: Variant = null    ## a point in the world for the right hand: the knuckles go there, or point there if it is too far
+var _touch_w := 0.0
+var _touched := Vector3.ZERO
 var _loose := true
 var _last := Vector3.ZERO
 var _vel := Vector3.ZERO
@@ -204,6 +207,9 @@ func _brick_phone() -> Node3D:
 	rod.mesh = c
 	rod.material_override = plastic
 	rod.position = Vector3(0.017, 0.122, 0.002)
+	for g: GeometryInstance3D in [m, rod]:   # too small to matter from farther away
+		g.visibility_range_end = Figure.NEAR if g == rod else Figure.MID
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.add_child(rod)
 	return hold
 
@@ -215,6 +221,12 @@ func still(name_: String, mood_: String, at: Transform3D) -> void:
 	mood(mood_)
 	for i in 45:
 		live(0.03, at)
+
+## A first pose right after coming, so that nobody is seen with the arms spread before the first step of time.
+func settle(at: Transform3D) -> void:
+	for i in 4:
+		live(0.05, at)
+	_loose = true
 
 func mood(name_: String) -> void:
 	mood_now = name_
@@ -265,6 +277,7 @@ func live(dt: float, at: Transform3D) -> void:
 		_plant(at)
 	var v := (at.origin - _last) / maxf(dt, 0.001)
 	v.y = 0.0
+	v = v.limit_length(4.0)   # being moved aside in one go is no running
 	_last = at.origin
 	_vel = _vel.lerp(v, 1.0 - exp(-dt * 14.0))
 	speed = _vel.length()
@@ -548,6 +561,11 @@ func _stand(dt: float, at: Transform3D) -> void:
 		_put("lowerarm_" + s, _q[bone["lowerarm_" + s]] * Quaternion(X, deg_to_rad(bend)))
 		var loose := sin(_clock * 0.9 + i * 2.0) * 1.5 * free + (sin(turn + 0.8) * -sg * 5.0) * walk * free - beat * 8.0
 		_put("hand_" + s, _q[bone["hand_" + s]] * Quaternion(X, deg_to_rad(loose)))
+	_touch_w = move_toward(_touch_w, 0.0 if touch == null else 1.0, dt * 2.2)
+	if touch != null:
+		_touched = touch
+	if _touch_w > 0.0:
+		_reach(inv * _touched, _soft(_touch_w), knock)
 	if _bt < 1.0 or not _fingers_set:
 		_fingers_set = _bt >= 1.0
 		for i in rest.size():
@@ -558,6 +576,30 @@ func _stand(dt: float, at: Transform3D) -> void:
 var _look := Vector2.ZERO
 var _phone: Node3D
 var _fingers_set := false
+
+## The right arm on top of its pose, so that the knuckles meet a point of the figure's space. knock: 1 is drawn back.
+func _reach(p: Vector3, w: float, knock: float) -> void:
+	var a := skeleton.get_bone_global_pose(bone.upperarm_r)
+	var b := skeleton.get_bone_global_pose(bone.lowerarm_r)
+	var c := skeleton.get_bone_global_pose(bone.hand_r)
+	var tip := c * (Vector3(0, 0.085, 0) * size)
+	var l1 := a.origin.distance_to(b.origin)
+	var l2 := b.origin.distance_to(tip)
+	var to := p - a.origin
+	var l := clampf(to.length() - knock * 0.06, 0.2 * size, (l1 + l2) * 0.985)
+	to = to.normalized()
+	var pole := Vector3(0.55, -1.0, 0.35)
+	pole = (pole - to * pole.dot(to)).normalized()
+	var k := clampf((l1 * l1 + l * l - l2 * l2) / (2.0 * l1 * l), -1.0, 1.0)
+	var elbow := a.origin + to * l1 * k + pole * l1 * sqrt(1.0 - k * k)
+	var base := skeleton.get_bone_global_pose(bone.clavicle_r).basis.get_rotation_quaternion()
+	var qa := a.basis.get_rotation_quaternion()
+	var qb := b.basis.get_rotation_quaternion()
+	var na := Quaternion((b.origin - a.origin).normalized(), (elbow - a.origin).normalized()) * qa
+	var turned := na * qa.inverse()
+	var nb := Quaternion((turned * (tip - b.origin)).normalized(), (a.origin + to * l - elbow).normalized()) * turned * qb
+	_put("upperarm_r", (base.inverse() * qa).slerp(base.inverse() * na, w))
+	_put("lowerarm_r", (qa.inverse() * qb).slerp(na.inverse() * nb, w))
 
 func _along(y: Vector3, front: Vector3) -> Quaternion:
 	var z := (front - y * front.dot(y)).normalized()

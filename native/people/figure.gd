@@ -6,7 +6,14 @@ const CAST := "res://assets/people/cast/"
 const TEX := "res://assets/people/tex/"
 const WEAVE := {"twill": [60.0, 0.45, 0.92], "plain": [70.0, 0.35, 0.9], "knit": [34.0, 0.9, 0.95], "nylon": [5.0, 0.5, 0.42], "fleece": [22.0, 0.6, 1.0]}
 
+const NEAR := 8.0          ## meters: up to here every hair, from here on one surface
+const MID := 20.0          ## from here on the simplest body
+const SLACK := 0.4         ## so nobody flickers between two versions
+const ROOM := AABB(Vector3(-0.9, -0.1, -0.9), Vector3(1.8, 2.3, 1.8))   ## the same box for all parts, or they would change over at different distances
+
+static var lost: Array[String] = []   ## pictures that were asked for and are not there, for check_people.gd
 static var _shared := {}   ## materials that several people use
+var _caster: MeshInstance3D
 
 var skeleton: Skeleton3D
 var body: MeshInstance3D
@@ -60,7 +67,69 @@ func build(id: String) -> bool:
 				face = m
 			"hair":
 				hair = m
+	_far(skin)
 	return true
+
+## Close by a person is a dozen surfaces. From NEAR on it is one with one picture, from MID on one with fewer triangles.
+## A simple body also throws the shadow: one surface in each shadow map, and no lash, brow or beard among them.
+func _far(skin: Skin) -> void:
+	if not data.has_meta("mid"):
+		return
+	if not data.has_meta("far_look"):
+		var m := _shade("far")
+		m.set_shader_parameter("map", ImageTexture.create_from_image(data.get_meta("far_map")))
+		data.set_meta("far_look", m)
+	if not _shared.has("shade"):
+		_shared.shade = _shade("shade")
+	for g: MeshInstance3D in [body, face, hair]:
+		if g:
+			g.custom_aabb = ROOM
+			g.visibility_range_end = NEAR
+			g.visibility_range_end_margin = SLACK
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for part: String in ["shade", "mid", "far"]:
+		var m := MeshInstance3D.new()
+		m.name = part
+		m.mesh = data.get_meta("far" if part == "far" else "mid")
+		m.skin = skin
+		skeleton.add_child(m)
+		m.skeleton = NodePath("..")
+		m.custom_aabb = ROOM
+		m.material_override = _shared.shade if part == "shade" else data.get_meta("far_look")
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		match part:
+			"shade":
+				m.set_instance_shader_parameter("head", data.get_meta("head_corner", 0.0))
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				_caster = m
+			"mid":
+				m.visibility_range_begin = NEAR
+				m.visibility_range_begin_margin = SLACK
+				m.visibility_range_end = MID
+				m.visibility_range_end_margin = SLACK
+			"far":
+				m.visibility_range_begin = MID
+				m.visibility_range_begin_margin = SLACK
+
+## Lamps do not care about visibility ranges, only the sun does. So one body alone throws the shadow at every distance, and gets simpler here.
+func shadow_from(away: float) -> void:
+	if _caster:
+		var m: Mesh = data.get_meta("far" if away > MID else "mid")
+		if _caster.mesh != m:
+			_caster.mesh = m
+
+## For looking at it: "near", "mid" or "far" whatever the distance; anything else puts it back.
+func show_only(version: String) -> void:
+	for g: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", false, false):
+		var part := String(g.name)
+		if part == "shade":
+			continue
+		var ranges: Array = {"mid": [NEAR, MID], "far": [MID, 0.0]}.get(part, [0.0, NEAR])
+		var mine := part if part in ["mid", "far"] else "near"
+		var free := version not in ["near", "mid", "far"]
+		g.visible = free or mine == version
+		g.visibility_range_begin = ranges[0] if free else 0.0
+		g.visibility_range_end = ranges[1] if free else 0.0
 
 ## The skin pictures were not all lit alike.
 func _warmth() -> float:
@@ -69,7 +138,10 @@ func _warmth() -> float:
 	return 1.22 if float(look.get("years", 40)) < 58.0 else 0.98
 
 func _tex(n: String) -> Texture2D:
-	return load(TEX + n) if ResourceLoader.exists(TEX + n) else null
+	var t: Texture2D = load(TEX + n) if ResourceLoader.exists(TEX + n) else null
+	if t == null and n != "shoes03_n.png" and not n in lost:   # those shoes have no bumps
+		lost.append(n)
+	return t
 
 func _shade(shader: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

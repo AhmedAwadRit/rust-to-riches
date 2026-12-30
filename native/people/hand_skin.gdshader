@@ -22,5 +22,4 @@ void fragment() {
 	NORMAL_MAP = texture(map_n, UV).rgb;
 	NORMAL_MAP_DEPTH = relief;
 	AO = 1.0 - m.b * 0.35;
-	SSS_STRENGTH = sss * (1.0 - g);
 }

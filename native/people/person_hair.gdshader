@@ -11,7 +11,7 @@ void fragment() {
 	float strand = t.r;
 	vec3 c = color * mix(0.45, 1.0, clamp(strand * 1.4, 0.0, 1.0)) * (0.7 + 0.6 * t.g);
 	c += color * smoothstep(0.55, 0.95, strand) * 0.9;
-	c = mix(c, vec3(0.50, 0.49, 0.47) * (0.5 + strand), grey * smoothstep(0.35, 0.65, fract(strand * 7.3 + t.g * 3.1)));
+	c = mix(c, vec3(0.50, 0.49, 0.47) * (0.5 + strand), grey * mix(0.5, smoothstep(0.2, 0.8, fract(strand * 7.3 + t.g * 3.1)), 0.4));   // single white hairs, but no noise
 	ALBEDO = c;
 	ALPHA = clamp(t.a, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = cut;
@@ -20,9 +20,10 @@ void fragment() {
 	ROUGHNESS = 0.52;
 	SPECULAR = 0.35;
 	ANISOTROPY = 0.5;
-	if (!FRONT_FACING) {
-		NORMAL = -NORMAL;
+	if (!FRONT_FACING) {   // the inside lies in the hair's own shade; the engine turns the normal by itself
 		ALBEDO *= 0.6;
+		SPECULAR = 0.05;
+		ROUGHNESS = 1.0;
 	}
 	AO = 0.6 + 0.4 * strand;
 }

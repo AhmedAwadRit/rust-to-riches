@@ -197,7 +197,7 @@ def chin_arm(s, G, g):
 
 def knee_arm(side_out=.0, up=.0):
     def f(s, G, g):
-        sd = "r" if g > 0 else "l"; K = G[f"calf_{sd}"][:3, 3]; T = G[f"thigh_{sd}"][:3, 1]; top = unit(np.cross(G[f"thigh_{sd}"][:3, 0], T)); top = top if top[1] > 0 or abs(top[1]) < .3 else -top; top = unit(top * v3(1, 1, 1)); up_ = unit(v3(0, 1, 0) - T * T[1]); w = K - T * (.055 + up) * s.size + up_ * .115 * s.size + v3(g * side_out, 0, 0); return w, hand(T + v3(-g * .25, -.45, 0), up_ + v3(g * .2, 0, 0) + T * .3), v3(g * 1, .1, .3), "wrap"
+        sd = "r" if g > 0 else "l"; K = G[f"calf_{sd}"][:3, 3]; T = G[f"thigh_{sd}"][:3, 1]; top = unit(np.cross(G[f"thigh_{sd}"][:3, 0], T)); top = top if top[1] > 0 or abs(top[1]) < .3 else -top; top = unit(top * v3(1, 1, 1)); up_ = unit(v3(0, 1, 0) - T * T[1]); w = K - T * (.055 + up) * s.size + up_ * .115 * s.size + v3(g * side_out, 0, 0); return w, hand(T + v3(-g * .25, -.45, 0), up_ + v3(g * .2, 0, 0) + T * .3), v3(g * .75, -.75, .25), "wrap"
     return f
 
 

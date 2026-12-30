@@ -28,6 +28,7 @@ func _go() -> void:
 	root.add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 160, 0)
+	sun.shadow_enabled = true
 	world.add_child(sun)
 	var cam := Camera3D.new()
 	cam.fov = 60
@@ -48,6 +49,8 @@ func _go() -> void:
 		var full := 0
 		var parts := 0
 		for m: MeshInstance3D in p.body.skeleton.find_children("*", "MeshInstance3D", false, false):
+			if String(m.name) in ["shade", "mid", "far"]:
+				continue
 			for k in m.mesh.get_surface_count():
 				full += (m.mesh as ArrayMesh).surface_get_array_index_len(k) / 3
 				parts += 1

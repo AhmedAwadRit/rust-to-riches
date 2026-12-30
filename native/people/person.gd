@@ -41,6 +41,8 @@ func set_person(name_: String, look: Dictionary) -> void:
 	add_child(body)
 	body.bring(id)
 	_head = body.face_rest()
+	if is_inside_tree():
+		body.settle(global_transform)
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.24
@@ -178,6 +180,11 @@ func _physics_process(dt: float) -> void:
 		else:
 			global_rotation.y += _spin * dt
 
+## Nobody is ever seen with the arms spread, not even when the game stands still while they come.
+func _ready() -> void:
+	if body:
+		body.settle(global_transform)
+
 func _process(dt: float) -> void:
 	if body == null:
 		return
@@ -188,9 +195,10 @@ func _process(dt: float) -> void:
 	if back and far > 3.0:
 		every = 8
 	body.detail = 1.0 if far < 9.0 else 0.0
+	body.shadow_from(far)
 	_wait += dt
 	_skip += 1
-	if _skip < every:
+	if _skip < every and not _fresh:   # whoever has just come gets a pose at once
 		return
 	if _seen and is_instance_valid(_seen):
 		body.gaze = _seen.global_position
@@ -217,8 +225,10 @@ func look_over(what: String, p: Vector3, sec := 2.2) -> void:
 		"window":
 			body.pose("bend")
 		"panel":
-			body.pose("knock")
-			await g.create_timer(0.6).timeout
+			# What is lower than the hand of a standing person needs a bent back.
+			body.pose("bend" if p.y - global_position.y < _head.y * 0.56 else "knock")
+			body.touch = p
+			await g.create_timer(0.9).timeout
 			body.act("knock", 0.9)
 		_:
 			body.pose("thinking")
@@ -226,7 +236,8 @@ func look_over(what: String, p: Vector3, sec := 2.2) -> void:
 	if what in ["wheel", "window"]:
 		await stand_up()
 	else:
-		body.pose("neutral")
+		body.touch = null
+		await stand_up()
 
 ## Where this person's hand is, to put something in it or to shake it.
 func palm(side := "r") -> Transform3D:

@@ -10,7 +10,7 @@ import os, sys
 from functools import lru_cache
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter as blur, distance_transform_edt as edt
+from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, gaussian_filter as blur, distance_transform_edt as edt
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 import glb, mh, raster, noise as N
@@ -130,7 +130,9 @@ def garment(name, size=1024):
         shade = np.clip(l / np.median(l[m]) * .5, .1, 1) * (.6 + .4 * ao); b = zero
     elif name == "blazer":
         white = step(.42, .62, l) * (sat < .2) * (np.abs(x) < .14) * (y > 1.1) + step(.42, .62, l) * (np.abs(x) > .4); tie = (d[..., 2] > d[..., 0] + .04) & (np.abs(x) < .06) & (y > 1.05); tie = blur(tie.astype(np.float32), 2.5) > .35
-        b = blur(np.clip(white * ~tie, 0, 1).astype(np.float32), 1.0); c = blur(tie.astype(np.float32), 1.0); cloth_l = np.where(tie, np.clip(l / .30 * .5, .2, 1), np.where(white > .5, np.clip(l / .8 * .5, 0, .6), np.clip(even(l, m & ~tie & (white < .5), 24), .5, 1.5) * .5)); shade = cloth_l; nm = from_height(l * (1 - np.clip(white + tie, 0, 1)) * 2.2, 1.6); shine = zero
+        # The dark creases between collar, shirt and tie are shirt in shadow. Left alone they would be dyed like the jacket.
+        disk = lambda r: np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r + .3; chest = (np.abs(x) < .14) & (y > 1.05); core = ((white > .4) & chest) | tie; gap = binary_closing(core, disk(9 * size // 1024)) & ~core & m; white = np.where(gap | ((white > .4) & chest), 1., white * ~chest); near_ = blur(binary_dilation(core | gap, disk(6 * size // 1024)).astype(np.float32), 2.)[..., None]
+        under = tie & binary_dilation((white > .5) & chest & ~tie, disk(5 * size // 1024)); b = blur(np.where(under, 1., np.clip(white * ~tie, 0, 1)).astype(np.float32), 1.0); c = blur(tie.astype(np.float32), 1.0); cloth_l = np.where(tie, np.clip(l / .30 * .5, .2, 1), np.where(white > .5, np.clip(l / .8 * .5, .26, .6), np.clip(even(l, m & ~tie & (white < .5), 24), .5, 1.5) * .5)); shade = cloth_l; nm = from_height(l * (1 - np.clip(white + tie, 0, 1)) * 2.2, 1.6); nm = nm * (1 - near_) + np.array([.5, .5, 1.], np.float32) * near_; shine = zero
     shade = spread(shade, m); save(name + "_m", np.stack([shade, spread(b, m), spread(c, m), spread(shine, m)], -1)); save(name + "_n", spread(nm, m & (nm[..., 2] > .45)))
 
 
@@ -150,9 +152,16 @@ def rect(a, r, w, h):
     H, W = a.shape[:2]; im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)[..., :3], "RGB"); return np.asarray(im.transform((w, h), Image.Transform.EXTENT, (r[0] * W, r[1] * H, r[2] * W, r[3] * H), Image.Resampling.BICUBIC)).astype(np.float32) / 255
 
 
+def close(a):
+    """The pictures have one flat color around the skin, and it shows as pale scratches where the skin's edges meet. Skin grows over it."""
+    q = (a * 255).round().astype(int); k = q @ [65536, 256, 1]; v, n = np.unique(k, return_counts=True); v = v[n.argmax()]; flat = np.abs(q - [v >> 16, v >> 8 & 255, v & 255]).max(-1) < 2; flat = binary_dilation(binary_erosion(flat, np.ones((7, 7))), np.ones((7, 7))); h, w = flat.shape; y, x = np.nonzero(a[h * 6 // 10:, w * 8 // 10:].min(-1) > .96)
+    if len(x) > 200: flat[max(h * 6 // 10 + y.min() - 8, 0):h * 6 // 10 + y.max() + 9, max(w * 8 // 10 + x.min() - 8, 0):] = True  # some have a white label in that corner
+    return spread(a, ~binary_dilation(flat, iterations=3))
+
+
 def skin(name):
-    a = asset("skins", SKINS[name][0]); h = rect(a, HEAD, 1024, 1024); x, y = PATCH; h[y:y + 40, x:x + 40] = (.30, .10, .09); h[y:y + 40, x + 40:x + 80] = (.62, .36, .32)  # inside of the mouth, eyelid lining
-    save(f"skin_{name}_head.jpg", h); b = np.concatenate([rect(a, HANDS, 1024, 512), rect(a, BODY, 1024, 512)]); save(f"skin_{name}_body.jpg", b)
+    a = asset("skins", SKINS[name][0])[..., :3]; h = close(rect(a, HEAD, 1024, 1024)); x, y = PATCH; h[y:y + 40, x:x + 40] = (.30, .10, .09); h[y:y + 40, x + 40:x + 80] = (.62, .36, .32)  # inside of the mouth, eyelid lining
+    save(f"skin_{name}_head.jpg", h); b = np.concatenate([close(rect(a, HANDS, 1024, 512)), close(rect(a, BODY, 1024, 512))]); save(f"skin_{name}_body.jpg", b)
 
 
 PATCH = (900, 92)  # two flat colors in the head picture, at a place no face, ear or arm of anybody uses
