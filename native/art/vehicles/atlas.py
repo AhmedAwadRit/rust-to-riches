@@ -1,9 +1,10 @@
-"""UV2 of the Pico: one atlas for everything painted. Collects the faces in Blender, lets pack_atlas.py find the places, writes them back.
+"""UV2 of a car: one atlas for everything painted. Collects the faces in Blender, lets pack_atlas.py find the places, writes them back.
 
 Islands keep their real proportions. Outer skins get the most room, inner panels 60%, the coated underside 42% (per meter)."""
 import bpy, numpy as np, os, time, hashlib, shutil, subprocess
-HERE = os.path.dirname(os.path.abspath(__file__)); CACHE = os.path.join(os.environ.get('TEMP', '/tmp'), 'pico_cache')
-OUTER = ('body_side', 'body_roof', 'body_ends', 'fender_', 'hinge_hood', 'hinge_hatch', 'hinge_door', 'hinge_fuel')
+from which import CACHE
+HERE = os.path.dirname(os.path.abspath(__file__))
+from which import OUTER
 def share(name, mat): return .42 if mat == 'paint_under' else 1.0 if name.startswith(OUTER) else .60
 def painted(s):
     """All faces with paint, as arrays in space: object, loops, corner positions, UV1."""

@@ -38,9 +38,25 @@ def hexhead(af, h, flange=0, mat='steel_zinc', hole=0, th=1.8, z0=0.0, washer_se
     return join(*p)
 
 
+def lighthead(af, h, flange, mat, hole=0, th=1.6):
+    """The same head with flat chamfers: for engines with so many bolts that every triangle counts two hundred times."""
+    k = lambda r, z, n=6: [(r * np.cos(t), r * np.sin(t), z) for t in np.arange(n) * 2 * np.pi / n]
+    R, c = af / 2 / np.cos(np.pi / 6), h * .17
+    v = k(R, th * .8) + k(R, h - c) + k(R * .87, h)
+    fs = [[i * 6 + j, i * 6 + (j + 1) % 6, i * 6 + 6 + (j + 1) % 6, i * 6 + 6 + j] for i in range(2) for j in range(6)]
+    if hole:
+        v += k(hole, h, 12) + k(hole, 0, 12)
+        fs += [[12 + j, 12 + (j + 1) % 6, 18 + (2 * j + 2) % 12, 18 + 2 * j + 1, 18 + 2 * j] for j in range(6)]
+        fs += [([18 + j, 18 + (j + 1) % 12, 30 + (j + 1) % 12, 30 + j], 'steel_thread') for j in range(12)]
+    else:
+        fs.append(list(range(12, 18)))
+    return join(shade(polys(np.array(v), fs, mat), 20), lathe([(hole or af * .22, 0), (flange, .1), (af / 2 * .94, th + .7)], segs=10, mat=mat))
+
+
 def shank(M, Lt, plain=0.0, mat='steel_thread', pitch=1.25, segs=8, end='steel_zinc'):
     """Threaded rod below the head: the thread texture runs along it at the true pitch."""
     r = M / 2
+    segs = min(segs, 6) if segs == 8 and getattr(L, 'LIGHT', False) else segs
     c = min(1.0, r * .3)
     pr = [(0, -Lt), (r - c, -Lt), (r, -Lt + c)] + ([(r, -plain), (r * .97, -plain + .3)] if plain else []) + [(r, .5)]
     p = lathe(pr, segs=segs, mat=mat, mats=[end] + [mat] * (len(pr) - 3 if plain else len(pr) - 2) + ([end] if plain else []))
@@ -53,13 +69,14 @@ def shank(M, Lt, plain=0.0, mat='steel_thread', pitch=1.25, segs=8, end='steel_z
 
 
 def bolt(M, hx, Lt, pitch, mat='steel_zinc'):
-    fl = {8: 5.6, 10: 7.1, 12: 8.3, 13: 9.1, 14: 9.4, 17: 11.2, 19: 12.6, 22: 15.0}[hx]
-    return join(hexhead(hx, HEAD_H[hx] + 1.5, fl, mat, th=1.6 if hx < 13 else 2.2), shank(M, Lt, Lt * .4 if Lt > 55 else 0, pitch=pitch, end=mat))
+    fl = {8: 5.6, 10: 7.1, 12: 8.3, 13: 9.1, 14: 9.4, 17: 11.2, 19: 12.6, 21: 13.6, 22: 15.0}[hx]
+    th = 1.6 if hx < 13 else 2.2
+    return join(lighthead(hx, HEAD_H[hx] + 1.5, fl, mat, th=th) if getattr(L, 'LIGHT', False) else hexhead(hx, HEAD_H[hx] + 1.5, fl, mat, th=th), shank(M, Lt, Lt * .4 if Lt > 55 else 0, pitch=pitch, end=mat))
 
 
 def nut(M, hx, h, pitch, mat='steel_zinc'):
     fl = {10: 7.1, 13: 9.1, 14: 9.4, 17: 11.2, 19: 12.6}[hx]
-    return hexhead(hx, h, fl, mat, hole=M / 2 + .05, th=1.6)
+    return lighthead(hx, h, fl, mat, M / 2 + .05) if getattr(L, 'LIGHT', False) else hexhead(hx, h, fl, mat, hole=M / 2 + .05, th=1.6)
 
 
 def wingnut():
@@ -113,7 +130,8 @@ def basis(f):
     if f.kind == 'clip':
         return Z, np.cross(f.d, Z), f.d
     if f.kind == 'clamp':
-        return np.cross(Y, f.d), Y, f.d
+        a = getattr(L, 'AXIS', {}).get(f.part, Y)
+        return np.cross(a, f.d), a, f.d
     u, v, d = S.frame(f.d)
     return u, v, d
 
@@ -123,7 +141,7 @@ def build():
         store.save('m_' + n, p, (0, 0, 0))
 
 
-def place(M, parts=None):
+def place(M, parts=None, turn=None):
     from mathutils import Matrix
     cache, out = {}, []
     for f in L.F:
@@ -135,8 +153,10 @@ def place(M, parts=None):
             cache[f.mesh] = o.data; o.data.name = f.mesh
         else:
             o = bpy.data.objects.new('bolt_' + f.id, cache[f.mesh]); bpy.context.scene.collection.objects.link(o)
-        u, v, d = basis(f)
-        m = Matrix(np.array([u, v, d]).T.tolist()).to_4x4(); m.translation = f.seat * .001
+        w, o_ = np.array(basis(f)), f.seat
+        if turn is not None:
+            w, o_ = w @ turn, o_ @ turn
+        m = Matrix(w.T.tolist()).to_4x4(); m.translation = o_ * .001
         o.matrix_world = m
         out.append(o)
     return out

@@ -62,8 +62,14 @@ func _hand_back() -> void:
 	Input.mouse_mode = _mouse_was
 	busy = false
 
-## Glides back to the player's own eyes.
-func done(to: Camera3D) -> void:
+## Glides back to the player's own eyes. With `facing`, the player ends up looking there: turned by the first parent of the camera that can `face(point)`.
+func done(to: Camera3D, facing := Vector3.INF) -> void:
+	if facing != Vector3.INF:
+		var who: Node = to
+		while who and not who.has_method("face"):
+			who = who.get_parent()
+		if who:
+			who.call("face", facing)
 	var a := camera.global_transform
 	var f := camera.fov
 	var t := 0.0

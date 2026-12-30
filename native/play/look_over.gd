@@ -88,10 +88,10 @@ func _panels() -> void:
 func _hood() -> void:
 	var e: Vector3 = _car.spots.engine
 	var s := signf(e.z)
-	var was := _car.is_open("hood")
+	var was := _car.is_open(_car.engine_lid())
 	if not was:
 		await _go(_pose(Vector3(0.1, 1.45, s * (_car.size.z * 0.5 + 0.75)), Vector3(0, 0.9, e.z)), 0.7)
-		_car.set_open("hood", true)
+		_car.set_open(_car.engine_lid(), true)
 		await _wait(0.75)
 	_car.add_engine()
 	await _go(_pose(Vector3(0.25, 1.32, e.z + s * 0.62), e + Vector3(0, 0.22, 0)), 0.8, 44.0)
@@ -159,7 +159,7 @@ func _instrument(id: String) -> void:
 	if id == "scanner":
 		await _go(_pose(_car.spots.eye, at + Vector3(0.05, -0.12, -0.05)), 0.8, 44.0)
 	else:
-		_car.set_open("hood", true)
+		_car.set_open(_car.engine_lid(), true)
 		_car.add_engine()
 		await _go(_pose(at + Vector3(0.18, 0.55, signf(at.z) * 0.5), at), 0.9, 40.0)
 	if id == "stethoscope" and not _car.engine_on:

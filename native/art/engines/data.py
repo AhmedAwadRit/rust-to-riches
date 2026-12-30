@@ -4,47 +4,24 @@ Bolts, sizes and torques come from layout.py, so the file and the model cannot d
 +Y front, +Z up); the file has Godot's. check.py proves the graph against the geometry: every part is slid out past everything that may still be there.
 Plain Python with numpy, no Blender needed:  python data.py
 """
-import json, os, sys
+import os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import layout as L
+from datakit import *
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../mech/data/engines/i4.json')
-UP, DOWN, FRONT, REAR, BELT, GEAR = (0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0)
+FRONT, REAR = (0, 1, 0), (0, -1, 0)
 PLUG = tuple(L.PLUG_D)
 DIP = tuple((L.DIP1 - L.DIP0) / np.linalg.norm(L.DIP1 - L.DIP0))
 HEAD, BOX = 'cylinder_head', 'gearbox'
-P = []
-
-
-def part(i, name, about, sys_, kg, price, slide, travel, by=(), holds=(), on=None, shows=(), cures=(), where='bay', wear=False, **more):
-    d = dict(id=i, name=name, about=about, sys=sys_, kg=kg, price=price, consumable=wear,
-             slide=[round(float(x), 4) + 0.0 for x in (slide[0], slide[2], -slide[1])], travel=round(travel / 1000, 4),
-             blocked_by=list(by), holds=list(holds), fasteners=[fastener(f) for f in L.F if f.part == i], shows=list(shows), cures=list(cures), where=where)
-    if on:
-        d['rides_on'] = on
-    d.update(more)
-    P.append(d)
-
-
 NAMES = {'air_box_lid_1': 'Air cleaner wing nut', 'air_box_lid_2': 'Air cleaner clip', 'air_box_lid_3': 'Air cleaner clip', 'air_box_lid_4': 'Air cleaner clip',
          'alternator_1': 'Alternator pivot bolt', 'alternator_strap_1': 'Belt adjuster bolt', 'alternator_strap_2': 'Strap bolt', 'belt_tensioner_1': 'Tensioner pivot bolt',
          'belt_tensioner_2': 'Tensioner lock bolt', 'clutch_cable_1': 'Cable adjuster nut', 'clutch_cable_2': 'Cable bracket nut', 'crank_pulley_1': 'Crank bolt',
          'cam_pulley_1': 'Cam bolt', 'oil_cap': 'Oil filler cap', 'drain_plug': 'Sump plug'}
 
 
-def fastener(f):
-    head = 'hand' if f.head == 'hand' else f.head
-    typ = {'cap': 'plug', 'wingnut': 'nut'}.get(f.type, f.type)
-    size = f.hex if head == 'hex' else {'clamp': 7, 'clip': 0}.get(f.kind, 76 if f.type == 'filter' else f.M)
-    d = dict(id=f.id, type=typ, head=head, size=size, thread=max(int(round(f.L)), 8), pitch=f.pitch, torque=f.torque or 1)
-    if f.id in NAMES:
-        d['name'] = NAMES[f.id]
-    return d
-
-
-def names(p, n):
-    return [f'{p}_{i + 1}' for i in range(n)]
+part = (book := Book(L, NAMES)).part
 
 
 # ---- breathing and fuel
@@ -137,41 +114,7 @@ part('block', 'Engine block', 'Iron. The one part you cannot lose behind the ben
      by=['crankshaft', 'head_gasket', 'water_pump', 'alternator', 'alternator_strap', 'oil_filter', 'oil_pump', 'dipstick', 'engine_mount_1', 'starter', BOX, 'belt_tensioner', 'timing_cover'] + names('piston', 4))
 
 
-def write():
-    d = dict(id='i4', name='Fazzari 1108 cc four', model='res://assets/engines/i4.glb',
-             about='1108 cc, eight valves, one overhead camshaft on a belt, one carburetor. Fifty horsepower when it was new, and it has been old for a while.',
-             hoist={'off': ['air_box', 'clutch_cable', 'engine_mount_1', 'engine_mount_2', 'engine_mount_3']}, cure_any=[], parts=P)
-    for p in P:                                     # tightening order: the lists in layout.py are already in it
-        n = len(p['fasteners'])
-        if p['id'] == HEAD:
-            p['order'] = [f['id'] for f in p['fasteners']]
-        elif p['id'] in ('flywheel', 'clutch'):
-            p['order'] = [p['fasteners'][k]['id'] for k in (0, 3, 1, 4, 2, 5)]
-    ids = {p['id'] for p in P}
-    for p in P:
-        for k in ('blocked_by', 'holds'):
-            assert set(p[k]) <= ids, (p['id'], k)
-        for h in p['holds']:
-            q = next(q for q in P if q['id'] == h)
-            if p['id'] not in q['blocked_by']:
-                q['blocked_by'].append(p['id'])
-    left = {f.id for f in L.F} - {f['id'] for p in P for f in p['fasteners']}
-    assert not left, left
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    s = json.dumps(d, ensure_ascii=False)
-    # one part per line block: readable, and small changes give small diffs
-    lines = ['{'] + [f' {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)},' for k, v in d.items() if k != 'parts'] + [' "parts": [']
-    for i, p in enumerate(P):
-        f = p['fasteners']
-        a = {k: v for k, v in p.items() if k != 'fasteners'}
-        t = '  ' + json.dumps(a, ensure_ascii=False)[:-1] + ',\n   "fasteners": ['
-        t += ('\n' + ',\n'.join('    ' + json.dumps(x, ensure_ascii=False) for x in f) + '\n   ]}') if f else ']}'
-        lines.append(t + (',' if i < len(P) - 1 else ''))
-    lines += [' ]', '}']
-    open(OUT, 'w', encoding='utf8', newline='\n').write('\n'.join(lines) + '\n')
-    assert json.loads(open(OUT, encoding='utf8').read()) == json.loads(s)
-    print(len(P), 'parts,', sum(len(p['fasteners']) for p in P), 'fasteners')
-
-
 if __name__ == '__main__':
-    write()
+    book.write(OUT, order=[HEAD], ring=['flywheel', 'clutch'], id='i4', name='Fazzari 1108 cc four', model='res://assets/engines/i4.glb',
+               about='1108 cc, eight valves, one overhead camshaft on a belt, one carburetor. Fifty horsepower when it was new, and it has been old for a while.',
+               hoist={'off': ['air_box', 'clutch_cable', 'engine_mount_1', 'engine_mount_2', 'engine_mount_3']}, cure_any=[])

@@ -1,5 +1,6 @@
 """Bakes how much sky every painted spot sees, into the atlas: once with everything shut, once with everything open. Cycles on the processor."""
 import bpy, os, numpy as np
+from which import NAME
 SIZE = 1024                                                                      # shade is soft: half the size of the atlas is plenty
 def shade(s, pose, out, samples=32):
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.world = sc.world or bpy.data.worlds.new('w'); sc.world.light_settings.distance = .60
@@ -12,7 +13,7 @@ def shade(s, pose, out, samples=32):
     for o in objs: o.data.uv_layers.active = o.data.uv_layers['UV2']; o.data.uv_layers['UV2'].active_render = True
     for name, p in (('shut', (0, 0, 0)), ('open', (60, 66, 80))):
         pose(s, *p); im.pixels.foreach_set(np.ones(SIZE * SIZE * 4, np.float32)); [x.select_set(False) for x in sc.objects]; [o.select_set(True) for o in objs]; bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.bake(type='AO'); a = np.empty(SIZE * SIZE * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4)[..., 0]
-        np.save(os.path.join(out, f'pico_shade_{name}.npy'), (np.clip(a, 0, 1) * 255).astype(np.uint8)); print('shade', name, 'mean', a.mean().round(3), flush=True)
+        np.save(os.path.join(out, f'{NAME}_shade_{name}.npy'), (np.clip(a, 0, 1) * 255).astype(np.uint8)); print('shade', name, 'mean', a.mean().round(3), flush=True)
     pose(s)
     for m, t in nodes: m.node_tree.nodes.remove(t)
     for o, i in keep: o.data.uv_layers.active_index = i; o.data.uv_layers['UV1'].active_render = True

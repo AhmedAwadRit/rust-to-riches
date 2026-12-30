@@ -29,7 +29,7 @@ var _tip: Node3D
 var _clip: Node3D
 var _hand := Vector3.ZERO
 var _was_temp := 0.5
-var _needles: Array[Node3D] = []
+var _turning := false    ## the starter runs
 
 func begin() -> void:
 	await open_up()
@@ -46,8 +46,8 @@ func begin() -> void:
 func _build() -> void:
 	_cart = add(Node3D.new()) as Node3D
 	var f := m._front()
-	# Beside the fender on the driver's left, turned to whoever leans over the engine.
-	_cart.global_transform = car.global_transform * Transform3D(Basis(Vector3.UP, (0.0 if f > 0.0 else PI) + 0.42 * f), Vector3(car.size.x * 0.5 + 0.16, 0, f * car.size.z * 0.5 + f * 0.10))
+	# Beside the fender on the left of whoever leans over the engine, and turned to them. With the engine in the tail it is all half a turn round.
+	_cart.global_transform = car.global_transform * Transform3D(Basis(Vector3.UP, 0.0 if f < 0.0 else PI)) * Transform3D(Basis(Vector3.UP, PI - 0.42), Vector3(car.size.x * 0.5 + 0.16, 0, -car.size.z * 0.5 - 0.10))
 	var steel := MechShapes.new()
 	steel.to(Vector3(0, 0.13, 0)).block(Vector3(0.56, 0.62, 0.40), 0.006, 0.012)
 	shape(_cart, steel, mat("9b3a2e", 0.2, 0.42))
@@ -107,10 +107,9 @@ func tick(dt: float) -> void:
 		if m.pressed("use") and _over == ["hose", "pickup"][step]:
 			m.sound("hose_pull" if step == 0 else "clip", spots[_over].at)
 			step += 1
-	elif step == 2 and m.pressed("interact"):
+	elif step == 2 and m.pressed("interact") and not _turning:
 		m.sound("ignition_key")
 		_fire()
-		step = 3
 	elif m.pressed("interact") and car.engine_on and step >= 5:
 		page = "memory" if page == "live" else "live"
 		m.sound("switch", _cart.global_position + Vector3.UP)
@@ -118,15 +117,19 @@ func tick(dt: float) -> void:
 	_show(dt)
 
 func _fire() -> void:
+	_turning = true
 	await m.wait(car.crank())
-	if is_instance_valid(car):
+	_turning = false
+	if is_instance_valid(car) and m.job == self and not m._away:
 		car.start_engine()
+		step = 3
 
 func _run(dt: float) -> void:
 	gas = lerpf(gas, m.squeeze("use") if step > 2 and page == "live" else 0.0, 1.0 - exp(-6.0 * dt))
 	car.throttle = clampf(gas * 0.72, 0.0, 1.0)
-	rpm = car.rpm if car.engine_on else 0.0
+	rpm = car.rpm if car.engine_on else 190.0 + sin(_clock * 11.0) * 28.0 if _turning else 0.0
 	if not car.engine_on:
+		_still(dt)
 		return
 	warm = minf(1.0, warm + dt / WARM)
 	car.temp = lerpf(0.15, 0.94 if r.has("thermostat") else 0.5, warm)
@@ -161,6 +164,18 @@ func _run(dt: float) -> void:
 	for i in sparks.size():
 		sparks[i] += sin(_clock * 17.0 + i * 2.1) * 0.35 + gas * 1.0
 
+## It is connected, so it draws: plain air and no vacuum while the engine stands, a little of both while the starter turns it.
+func _still(dt: float) -> void:
+	_next -= dt
+	if step < 2 or _next > 0.0:
+		return
+	_next += EVERY
+	var beat := absf(sin(_clock * 12.0))
+	_push("mixture", 18.7 - (beat * 1.1 if _turning else 0.0))
+	_push("vacuum", 1.6 + beat * 2.2 if _turning else 0.15)
+	_push("temp", r.engine(850.0, 0.0, warm).temp)
+	sparks.assign(r.spark() if _turning else [])
+
 func _note(at: String) -> void:
 	var e := r.engine(850.0 if at != "3,000" else 3000.0, 0.0, 1.0)
 	m.sound("ui_notify", Vector3.INF, -8.0)
@@ -175,7 +190,7 @@ func _push(id: String, v: float) -> void:
 
 func _show(dt: float) -> void:
 	var ask: String = {0: "CONNECT VACUUM", 1: "CONNECT PICKUP", 2: "START ENGINE", 3: "IDLE %d" % ceili(maxf(0.0, HOLD - idle_for)), 4: "REV TO 3000", 5: "WARMING UP", 6: "PAGE 2 >", 7: "PAGE 1/2"}[step]
-	_screen.show_data({"page": page, "rpm": roundi(rpm / 10.0) * 10, "traces": traces, "spark": sparks if car.engine_on else [], "rows": r.history(), "ask": ask})
+	_screen.show_data({"page": page, "rpm": roundi(rpm / 10.0) * 10, "traces": traces, "spark": sparks if car.engine_on or _turning else [], "rows": r.history(), "ask": "CRANKING" if _turning else ask})
 	var list := _list()
 	var free := m.hand_at(list, 0.05) if step < 2 else Vector3.ZERO
 	var goal: Vector3 = spots[["hose", "pickup"][step]].at if step < 2 and _over == ["hose", "pickup"][step] and m.held_down("use") else free

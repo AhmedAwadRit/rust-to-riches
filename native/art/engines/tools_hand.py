@@ -137,14 +137,14 @@ def machine_body(zc, col, z_head, long=276):
     """Motor housing, rubber grip, switch, cable and the left handle. The right palm closes at x = 225 on a round of 30 mm."""
     s = Sdf().add(rev([(31, 49), (34, 54), (34.5, 80), (34, 112), (31, 136), (29.6, 160), (29.2, 176)], (0, 0, zc), X, r=1.5), k=0)
     s.add(box((56, -24, zc - 35.5), (128, 24, zc + 36), 7), k=8)
-    b = solid(s, col, 1.6, 620)
+    b = solid(s, col, 1.6, 570)
     v, f = [], []                                       # air slots: a dark strip bent round the housing, a lip along each
     for sg in (1, -1):
         for i in range(6):
             x = 67 + i * 8.4; k = len(v)
             for t in np.linspace(-22, 22, 4):
                 c_, s_ = sg * np.cos(np.radians(t)), np.sin(np.radians(t))
-                v += [(x + dx, rr * c_, zc + rr * s_) for dx, rr in ((0, 34.7), (4.2, 34.7), (4.6, 36.2), (6.8, 34.4))]
+                v += [(x + dx, rr * c_, zc + rr * s_) for dx, rr in ((0, 36.7), (4.2, 36.7), (4.6, 37.9), (6.8, 35.3))]
             for j in range(3):
                 for q, m in ((0, 'steel_black'), (1, col), (2, col)):
                     g = [k + j * 4 + q, k + j * 4 + 4 + q, k + j * 4 + 5 + q, k + j * 4 + 1 + q]

@@ -7,8 +7,8 @@ import fasteners as Fa
 
 ALC, ALM = 'alloy_cast', 'alloy_machined'
 XE = -456.0                       # end of the case, the cover sits here
-O2 = L.OUTPUT
-DY, DZ = L.DIFF
+O2 = getattr(L, 'OUTPUT', (0, 0))
+DY, DZ = getattr(L, 'DIFF', (0, 0))
 RAIL = (-4.0, -57.0)             # shift rail (y, z)
 
 

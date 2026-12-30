@@ -4,7 +4,7 @@ extends Node3D
 ## Green is coolant and lies under the nose, black is oil and lies under the engine. Which one a car has, the rules say.
 
 const KINDS := {
-	"greenPuddle": {"tint": Color("2f7d35"), "wet": 0.66, "stain": 0.35, "size": 0.95, "every": 2.6},
+	"greenPuddle": {"tint": Color("16401d"), "wet": 0.5, "stain": 0.3, "size": 0.95, "every": 2.6},
 	"oilPuddle": {"tint": Color("0b0806"), "wet": 0.96, "stain": 0.85, "size": 0.72, "every": 5.5},
 }
 

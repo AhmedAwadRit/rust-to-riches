@@ -693,12 +693,18 @@ func _seat() -> Transform3D:
 	var x := (_lead - out * _lead.dot(out)).normalized()
 	return Transform3D(Basis(x, out, x.cross(out)), s.origin)
 
+## How far the corners of the bolt are turned against the seat, so the hexagon of the socket sits on them and goes round with them.
+func _corner(seat: Transform3D, otherwise: float) -> float:
+	var c := view.corner_of(_bolt)
+	c -= seat.basis.y * c.dot(seat.basis.y)
+	return otherwise if c.length() < 0.1 else seat.basis.x.signed_angle_to(c, seat.basis.y)
+
 ## The mouse pushes on the end of the handle. Works from any side, because it asks the camera where the handle would go.
 func _push(by: Vector2) -> void:
 	if _bolt == "" or _halt or _hop > 0.0:
 		return
 	var along := _round()
-	var per := maxf(along.length(), 170.0)
+	var per := clampf(along.length(), 170.0, 1500.0)
 	var angle := by.dot(along.normalized()) / per * float(_setting("controls", "sensitivity", 1.0))
 	var ahead := angle if loosen else -angle
 	if ahead > 0.0:
@@ -719,6 +725,7 @@ func _round() -> Vector2:
 	elif absf(eye.dot(out)) < 0.35: # seen from the side a handle only comes and goes: then the near half of the circle counts
 		lever = (eye - out * eye.dot(out)).normalized()
 		arm = minf(arm, 0.15)
+	arm = minf(arm, camera.global_position.distance_to(seat.origin) * 0.5) # the end of a long bar can be beside your ear: push it where you see it
 	var a := camera.unproject_position(seat.origin + lever * arm)
 	var b := camera.unproject_position(seat.origin + Basis(out, 0.05) * lever * arm)
 	return (b - a) / 0.05
@@ -983,7 +990,7 @@ func _place_tool(dt: float) -> void:
 		seat.origin = from.origin.lerp(seat.origin, smoothstep(0.0, 1.0, k)) + seat.basis.y * sin(k * PI) * 0.035
 	var way := 1.0 if loosen else -1.0
 	tool_view.spin = clampf(_stroke * way, -deg_to_rad(_arc) * 0.5, deg_to_rad(_arc) * 0.5)
-	tool_view.socket_spin = way * _stroke
+	tool_view.socket_spin = _corner(seat, way * _stroke)
 	tool_view.place(seat, _lift)
 
 func _place_camera(dt: float) -> void:
@@ -1015,7 +1022,11 @@ func _place_hand(dt: float) -> void:
 	var goal := Vector3(0, 0, -far * _zoom) if inspect_open else Vector3(far * 0.34, -far * 0.24, -far * 1.25)
 	var turned := _turn_basis if inspect_open else Basis.from_euler(Vector3(0.35, -0.5, 0.05)) * Basis(camera.global_basis.get_rotation_quaternion().inverse())
 	var k := 1.0 - exp(-10.0 * dt)
-	hand.transform = Transform3D(Basis(hand.basis.get_rotation_quaternion().slerp(turned.get_rotation_quaternion(), k)), hand.position.lerp(goal, k))
+	# Carried parts would reach into the engine. So they are held nearer and made smaller by the same factor: that looks exactly the same and nothing cuts into them.
+	var small := 1.0 if inspect_open else clampf(minf(0.42, _dist * 0.62) / (goal.length() + view.part_radius(view.held)), 0.22, 1.0)
+	var was := hand.scale.x
+	small = lerpf(was, small, k)
+	hand.transform = Transform3D(Basis(hand.basis.get_rotation_quaternion().slerp(turned.get_rotation_quaternion(), k)).scaled(Vector3.ONE * small), (hand.position / was).lerp(goal, k) * small)
 	if inspect_open:
 		view.aim_rings(_seen_marks, camera.global_position)
 		for m in _seen_marks:
@@ -1086,13 +1097,41 @@ func focus_part(part: String) -> void:
 	view.feel = part
 	_focus = view.part_center(part)
 	_dist = clampf(view.part_radius(part) * 3.4, 0.35, 1.5)
-	var s: Array = asm.parts[part].get("slide", [0, 1, 0])
-	var out := view.global_basis * Vector3(s[0], s[1], s[2])
+	var out := view.way_out(part)
 	if absf(out.y) < 0.8:
 		_yaw = atan2(out.x, out.z) + 0.35
 		_pitch = 0.4
 	else:
 		_pitch = 0.75 if out.y > 0.0 else -0.6
+	_look_past_the_body(part, out)
+
+## An engine under the rear shelf cannot be looked at from above. When bodywork is in the way, the nearest direction without any is better.
+## Bolts are worked from above or from the side they face: a view along the metal is no use for turning them.
+func _look_past_the_body(part: String, out: Vector3) -> void:
+	var clear := view.part_radius(part) + 0.08
+	if not _body_between(_yaw, _pitch, clear):
+		return
+	var best := Vector2(_yaw, _pitch)
+	var least := INF
+	for i in 24:
+		for p: float in [0.05, 0.2, 0.4, 0.75, 1.1, -0.5]:
+			var y := _yaw + TAU * i / 24.0
+			var facing := Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)).dot(out)
+			var cost := absf(angle_difference(y, _yaw)) + absf(p - _pitch) * 1.2 + (0.8 if p < 0.0 and _pitch > 0.0 else 0.0) + maxf(0.0, 0.55 - facing) * 6.0
+			if cost < least and not _body_between(y, p, clear):
+				least = cost
+				best = Vector2(y, p)
+	_yaw = best.x
+	_pitch = best.y
+
+## `clear`: what is this near belongs to the part's surroundings, like the shield behind a brake disc, and hides nothing.
+func _body_between(yaw: float, pitch: float, clear: float) -> bool:
+	var eye := _focus + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * _dist
+	for pair: Array in [[eye, _focus], [_focus, eye]]: # metal has only one side to a ray
+		var hit := view._ray(pair[0], pair[1])
+		if hit and String(hit.collider.get_meta("part", "")) == "" and _focus.distance_to(hit.position) > clear:
+			return true
+	return false
 
 func orbit(yaw: float, pitch: float, dist: float) -> void:
 	_yaw = yaw

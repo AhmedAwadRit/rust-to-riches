@@ -1,22 +1,23 @@
-"""Proves i4.json against the metal: each part is slid out along `slide`, past every part and bolt that could still be there.
-What could still be there: everything the graph does not force off first. blender -b --python check.py -- [part ...]
+"""Proves <engine>.json against the metal: each part is slid out along `slide`, past every part and bolt that could still be there.
+What could still be there: everything the graph does not force off first. blender -b --python check.py -- [--fine] [part ...]      --fine: the parts as they were built, before the thinning
 """
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 import json
 import fasteners as Fa
+from datakit import from_game
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 
 LIMIT = .8          # mm: less is a fit, a thread or a facet of a round hole
 SKIN = .30          # mm taken off the moving part, so surfaces that only touch do not count
 # What is meant to touch: hoses on their nipples, teeth in their belt, shafts and bearings in their bores, plugs in their threads, and round things that both have flat facets.
-FIT = {('crank_pulley', 'crankshaft'), ('synchro_set', 'gearbox'), ('camshaft', 'cylinder_head'), ('drain_plug', 'oil_pan'), ('air_box', 'carburetor'), ('fuel_pump', 'carburetor'), ('vacuum_hose', 'distributor'), ('vacuum_hose', 'intake_manifold'), ('oil_cap', 'valve_cover'), ('belt_tensioner', 'timing_belt'),
+FIT = L.FIT if hasattr(L, 'FIT') else {('crank_pulley', 'crankshaft'), ('synchro_set', 'gearbox'), ('camshaft', 'cylinder_head'), ('drain_plug', 'oil_pan'), ('air_box', 'carburetor'), ('fuel_pump', 'carburetor'), ('vacuum_hose', 'distributor'), ('vacuum_hose', 'intake_manifold'), ('oil_cap', 'valve_cover'), ('belt_tensioner', 'timing_belt'),
        ('timing_belt', 'cam_pulley'), ('timing_belt', 'crank_sprocket'), ('fan_belt', 'water_pump'), ('fan_belt', 'crank_pulley'), ('fan_belt', 'alternator'), ('dipstick', 'block'),
        ('crankshaft', 'block'), ('distributor', 'valve_cover_gasket'), ('distributor', 'cylinder_head')} | {('ignition_leads', f'spark_plug_{i}') for i in range(1, 5)} \
     | {(f'{a}_{i}', b) for i in range(1, 5) for a, b in (('spark_plug', 'cylinder_head'), ('piston', 'block'))} \
     | {(f'{a}_{i}', b) for i in range(1, 9) for a, b in (('tappet', 'cylinder_head'), ('valve', 'cylinder_head'), ('valve', 'valve_seals'))}
-J = json.load(open(os.path.join(store.HERE, '../../mech/data/engines/i4.json'), encoding='utf8'))
+J = json.load(open(os.path.join(store.HERE, f'../../mech/data/engines/{store.ENGINE}.json'), encoding='utf8'))
 PT = {p['id']: p for p in J['parts']}
 RIDE = {i: p.get('rides_on') for i, p in PT.items()}
 
@@ -48,7 +49,8 @@ def tree(p, off=0.0, skin=0.0):
 
 
 store.clean_scene()
-mesh = {i: store.load(i, True) for i in PT}
+FINE = '--fine' in sys.argv
+mesh = {i: piece(i, not FINE) for i in PT}
 bolt = {}
 cache = {}
 for f in L.F:
@@ -77,7 +79,7 @@ def deep(o, x):
 
 
 bad, fits = 0, {}
-for i in store.args() or list(PT):
+for i in [a for a in store.args() if a[0] != '-'] or list(PT):
     gone = before(i)
     gone |= {j for j in PT if any(h in gone for h in host(j))} - {i}
     hs = [h for h in host(i) if h in before(i)]
@@ -87,7 +89,7 @@ for i in store.args() or list(PT):
         near = set(PT) - gone
     group = {i} | {j for j in PT if i in host(j) and j not in gone}
     near -= group
-    s = PT[i]['slide']; d = unit(np.array([s[0], -s[2], s[1]])); T = PT[i]['travel'] * 1000
+    d = unit(from_game(PT[i]['slide'], L)); T = PT[i]['travel'] * 1000
     P = join(*[mesh[g] for g in sorted(group)] + [b for g in group - {i} for b in bolt.get(g, [])])
     v0 = tree(P, skin=SKIN)
     tl = P.t.tolist()

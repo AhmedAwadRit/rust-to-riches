@@ -80,6 +80,12 @@ class Piece:
         a[i, i] = -1
         return self.turn(*a)
 
+    def scale(self, k):
+        """The same amount in all directions, about the origin."""
+        p = self.copy()
+        p.v = p.v * k
+        return p
+
     def rot(self, axis, deg, c=(0, 0, 0)):
         u, v, d = frame(axis)
         a = np.radians(deg)

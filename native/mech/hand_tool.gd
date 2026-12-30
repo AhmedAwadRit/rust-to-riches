@@ -53,11 +53,25 @@ func hold(tool: String, size := 0.0, head := "hex", reach := REACH) -> void:
 	if reach < 0.0: # no room for a socket: a ring spanner of the same size
 		_tool.add_child(_ring(maxf(size, 6.0) / 1000.0))
 		return
-	var model := _model(tool)
+	var model := _model("tool_" + tool)
 	if data.get("group", "") == "socket" or tool == "extractor_set":
-		_socket = MechShapes.instance(_socket_mesh(maxf(size, 6.0) / 1000.0, tool == "extractor_set", head, reach))
-		add_child(_socket)
 		_mesh_top = reach + 0.024
+		var real := _model("socket_%d" % roundi(size)) if head == "hex" and tool != "extractor_set" and is_equal_approx(size, roundf(size)) else null
+		if real:
+			var top := (real as MeshInstance3D).get_aabb().end.y
+			_socket = Node3D.new()
+			real.transform = Transform3D(Basis(Vector3.UP, PI / 6.0), Vector3.ZERO) # its flats are where a bolt has its corners
+			_socket.add_child(real)
+			var drive := float(data.get("drive", 9.5)) / 1000.0
+			if _mesh_top - top > 0.012:
+				_socket.add_child(MechShapes.instance(_extension(top, _mesh_top, drive)))
+			else: # no room for one: the handle goes straight into the socket
+				_mesh_top = top
+				if drive > 0.010:
+					_socket.add_child(MechShapes.instance(_collar(top, drive)))
+		else:
+			_socket = MechShapes.instance(_socket_mesh(maxf(size, 6.0) / 1000.0, tool == "extractor_set", head, reach))
+		add_child(_socket)
 	if model:
 		_tool.add_child(model)
 	else:
@@ -65,14 +79,16 @@ func hold(tool: String, size := 0.0, head := "hex", reach := REACH) -> void:
 	if data.grip == "spray":
 		_make_jet(tool)
 
-static func _model(tool: String) -> Node3D:
+static func _model(node: String) -> Node3D:
 	if not _looked:
 		_looked = true
 		if ResourceLoader.exists(MODELS):
-			_models = load(MODELS).instantiate()
+			var pack := load(MODELS) as PackedScene # null when one of its pictures is missing: then the stand-ins do
+			if pack:
+				_models = pack.instantiate()
 	if _models == null:
 		return null
-	var n := _models.find_child("tool_" + tool, true, false) as Node3D
+	var n := _models.find_child(node, true, false) as Node3D
 	if n == null:
 		return null
 	var c := n.duplicate() as Node3D
@@ -180,6 +196,34 @@ static func _socket_mesh(size: float, spiral: bool, head: String, reach: float) 
 	var m := s.commit(mat("dark_steel") if spiral else mat("chrome"))
 	_made[key] = m
 	return m
+
+## What stands between a real socket and the handle, from the top of the socket (`y0`) to the bottom of the handle (`y1`): an extension with a square
+## that goes down into the socket and a thick end that takes the drive of the handle.
+static func _extension(y0: float, y1: float, drive: float) -> Mesh:
+	var key := "e%.4f/%.4f/%.4f" % [y0, y1, drive]
+	if _made.has(key):
+		return _made[key]
+	var s := MechShapes.new()
+	var r := drive * 0.71 + 0.0019 # round the corners of the square, and a wall
+	s.to(Vector3(0, y0 - 0.010, 0)).block(Vector3(0.0095, 0.012, 0.0095), 0.0006)
+	s.to(Vector3.ZERO)
+	var boss := minf(0.016, (y1 - y0) * 0.55)
+	s.lathe([Vector2(0.0, y0 + 0.0012), Vector2(0.0072, y0 + 0.0012), Vector2(0.0078, y0 + 0.0018), Vector2(0.0078, y0 + 0.0055), Vector2(0.0052, y0 + 0.0085),
+		Vector2(0.0052, y1 - boss), Vector2(r, y1 - boss + 0.004), Vector2(r, y1 - 0.0060), Vector2(r - 0.0006, y1 - 0.0054), Vector2(r - 0.0006, y1 - 0.0040), Vector2(r, y1 - 0.0034),
+		Vector2(r, y1 - 0.0006), Vector2(r - 0.0006, y1), Vector2(0.0, y1)], 28)
+	var m := s.commit(mat("chrome"))
+	_made[key] = m
+	return m
+
+## The collar of an adapter: a half inch drive is wider than the end of a small three eighths socket.
+static func _collar(top: float, drive: float) -> Mesh:
+	var key := "c%.4f/%.4f" % [top, drive]
+	if not _made.has(key):
+		var s := MechShapes.new()
+		var r := drive * 0.71 + 0.0019
+		s.lathe([Vector2(0.0083, top - 0.0100), Vector2(r - 0.0008, top - 0.0100), Vector2(r, top - 0.0092), Vector2(r, top - 0.0008), Vector2(r - 0.0008, top), Vector2(0.0068, top)], 28)
+		_made[key] = s.commit(mat("chrome"))
+	return _made[key]
 
 static func _ring(size: float) -> Node3D:
 	var n := Node3D.new()

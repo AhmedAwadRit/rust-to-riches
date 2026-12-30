@@ -52,6 +52,7 @@ var _flex := {} ## fastener: degrees it gives while you lean on it
 var _up := {} ## part: the node it hangs on when it is fitted
 var _faces := {} ## gasket: what is left of the old one, stuck where it was
 var engine_root: Node3D ## the engine on its stand, or null while it is in the car
+var _engine: Node3D ## the engine's own model inside a whole car. Null when the model is nothing but an engine
 var turner := Callable() ## (degrees) turns that stand
 
 func _init() -> void:
@@ -82,6 +83,7 @@ func bind(m: Node3D, a: Assembly, lids: Array = []) -> void:
 	for fid: String in asm.fasteners:
 		if found.has("bolt_" + fid):
 			bolt_nodes[fid] = found["bolt_" + fid]
+	_engine = _find_engine()
 	# What rides on the head hangs under the head, whatever the file says. Bolts stay behind when their part slides away; clips do not.
 	for id: String in part_nodes:
 		var host: String = asm.parts[id].get("rides_on", "")
@@ -101,8 +103,7 @@ func bind(m: Node3D, a: Assembly, lids: Array = []) -> void:
 		var n: Node3D = part_nodes[id]
 		_home[id] = n.transform
 		_up[id] = n.get_parent()
-		var s: Array = asm.parts[id].get("slide", [0, 1, 0])
-		_slide[id] = ((n.get_parent() as Node3D).global_basis.inverse() * global_basis * Vector3(s[0], s[1], s[2])).normalized()
+		_slide[id] = ((n.get_parent() as Node3D).global_basis.inverse() * way_out(id)).normalized()
 		_own[id] = _meshes(n)
 		_box[id] = _bounds(n)
 		for i: MeshInstance3D in _own[id]:
@@ -121,6 +122,27 @@ func bind(m: Node3D, a: Assembly, lids: Array = []) -> void:
 	if not part_moved.is_connected(_moved_part):
 		part_moved.connect(_moved_part)
 	_dig()
+
+func _find_engine() -> Node3D:
+	if not asm.parts.values().any(func(p: Dictionary) -> bool: return p.get("of", "") == "car"):
+		return null
+	for id: String in part_nodes:
+		if asm.parts[id].get("of", "") != "car":
+			var n: Node = part_nodes[id]
+			while n and n.get_parent() != model:
+				n = n.get_parent()
+			return n as Node3D
+	return null
+
+## The axes the data of a part is written in: the engine's own for a part of the engine, however it lies in the car or hangs on the stand; the car's for the rest.
+func axes(part: String) -> Basis:
+	var of_car: bool = asm.parts.get(part, {}).get("of", "") == "car"
+	return (_engine.global_basis if _engine and not of_car else global_basis).orthonormalized()
+
+## Which way a part comes off, in the world.
+func way_out(part: String) -> Vector3:
+	var s: Array = asm.parts.get(part, {}).get("slide", [0, 1, 0])
+	return (axes(part) * Vector3(s[0], s[1], s[2])).normalized()
 
 ## What a part hangs on when its data names nothing: where the model has it (a wheel on the knuckle that steers and springs), but never under another part.
 func _stays_on(n: Node3D) -> Node3D:
@@ -387,6 +409,11 @@ func _stub(fid: String) -> Node3D:
 		i.transform = _bolt_home[fid]
 		_stubs[fid] = i
 	return _stubs[fid]
+
+## Which way one corner of its hexagon points, in the world. All bolt heads are modeled with a corner on +X.
+func corner_of(fid: String) -> Vector3:
+	var n: Node3D = bolt_nodes.get(fid)
+	return n.global_basis.x.normalized() if n else Vector3.ZERO
 
 ## The top of a fastener's head, +Y out of the hole, in world space: where a tool sits.
 func seat_of(fid: String) -> Transform3D:

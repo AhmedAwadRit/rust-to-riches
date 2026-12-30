@@ -56,11 +56,16 @@ static func merge(files: Array) -> Dictionary:
 		var list: Array = f.get("parts", []).duplicate(true)
 		for p: Dictionary in list:
 			p["of"] = "car"
-			if p.id in TIES and out.has("hoist"):
-				out.hoist.off = out.hoist.get("off", []) + [p.id]
+			if p.id in TIES or p.id in f.get("engine_ties", []):
+				tie(out, p.id)
 		out.parts.append_array(list)
 		out["cure_any"] = out.get("cure_any", []) + f.get("cure_any", [])
 	return out
+
+## One more thing that has to be off before the engine comes out: something every car has, or a panel this one has in the way.
+static func tie(d: Dictionary, id: String) -> void:
+	if d.has("hoist") and not id in d.hoist.get("off", []):
+		d.hoist.off = d.hoist.get("off", []) + [id]
 
 ## `car` is the dictionary of the simulation: seed, signs, miles, trueMiles, body.rustLevel, body.dirt. Missing things get middling values.
 static func create(d: Dictionary, car := {}) -> Assembly:

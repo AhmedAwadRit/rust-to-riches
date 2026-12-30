@@ -5,6 +5,7 @@ class_name ScreenStack extends CanvasLayer
 
 signal action(screen: String, id: String, data: Dictionary)
 signal emptied
+signal covered(on: bool)     ## a screen is open, or none is any more
 
 const PATH := "res://ui/screens/%s.tscn"
 
@@ -26,6 +27,7 @@ func show_screen(id: String, data := {}, replace := false) -> Screen:
 	add_child(s)
 	s.action.connect(func(a: String, d: Dictionary) -> void: action.emit(id, a, d))
 	s.open(data)
+	covered.emit(true)
 	return s
 
 func top() -> Screen:
@@ -52,11 +54,13 @@ func close_top() -> void:
 		s.modulate.a = 1.0
 		s._first.call_deferred(s.get_meta("lit", ""))
 	else:
+		covered.emit(false)
 		emptied.emit()
 
 func close_all() -> void:
 	while _open:
 		_open.pop_back().close()
+	covered.emit(false)
 	emptied.emit()
 
 ## Asks something over whatever is open: var yes: bool = await stack.ask({title, text, yes, no, danger})

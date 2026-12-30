@@ -14,6 +14,14 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2026-12-30, evening**
+- Demo 0.1 published: https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.1
+- Every car has its own license plate, made from its number.
+- The town has dark asphalt, lots with things on them, hedges, 146 lamps that light the road, and a dusk. The garage's dust no longer lies over it.
+- 70 people with faces, clothes and moods. They walk on the sidewalks, more at noon than at night, and jump out of the way of a car.
+- Buyers go round the car, crouch at the wheels, lean in at the window and knock on the panels.
+- A car alone in the bay went from 2,928 to 747 draw calls.
+
 **2026-12-30**
 - The game plays a whole career by itself in a test: new career, seller's driveway, five looks, haggling, work, parts, sale, order, auction with bidding, court,
   twenty nights, saving and loading. `tests/play/career.gd`.

@@ -35,6 +35,10 @@ func end() -> void:
 func view() -> Transform3D:
 	return Transform3D.IDENTITY
 
+## On the way to a new view of its own: a point (world) to swing round by, so that you do not go through the car. INF: straight there.
+func via() -> Vector3:
+	return Vector3.INF
+
 func turns() -> bool:
 	return true
 
@@ -54,10 +58,10 @@ func clear() -> void:
 
 # ---------- things most of them need ----------
 
-## Hood up, engine there, two physics frames so that rays find it.
+## The lid over the engine up, engine there, two physics frames so that rays find it.
 func open_up() -> void:
 	car.add_engine()
-	car.set_open("hood", true)
+	car.set_open(car.engine_lid(), true)
 	for i in 2:
 		await m.get_tree().physics_frame
 
@@ -67,17 +71,37 @@ func place(part: String, yaw := 0.0, pitch := 52.0, d := 0.8, up := 0.0) -> Dict
 	var on := car.engine != null and car.engine.part_nodes.has(part) and car.asm.is_on(part)
 	if on:
 		at = car.engine.part_center(part) + Vector3.UP * up
-	var s := m.sight(at, part if on else "", yaw, pitch, d)
+	var s := m.sight(at, part if on else "", _turned(yaw), pitch, d)
 	return {"at": s.at, "yaw": s.yaw, "pitch": s.pitch, "dist": d, "clear": s.clear}
+
+## The yaws in here are for an engine that lies across the front. One that lies lengthwise shows the same side somewhere else.
+func _turned(yaw: float) -> float:
+	var a := deg_to_rad(yaw)
+	var d := car.engine_turn * Vector3(sin(a), 0, -cos(a))
+	var to := rad_to_deg(atan2(d.x, d.z * m._front()))
+	return to if absf(to) <= 91.0 else yaw
 
 ## A node of the car itself, seen from above.
 func node_place(name: String, fallback: Vector3, yaw := 0.0, pitch := 52.0, d := 0.8) -> Dictionary:
 	var n := car.find(name)
-	return {"at": n.global_position if n else car.to_global(fallback), "yaw": yaw, "pitch": pitch, "dist": d, "clear": true}
+	var at := n.global_position if n else car.to_global(fallback)
+	return {"at": at, "yaw": yaw, "pitch": minf(pitch, 22.0) if m._low(car.to_local(at)) else pitch, "dist": d, "clear": true}
+
+## A thing at the other end of the car than the engine: a battery under the hood with the engine in the tail.
+func elsewhere(at: Vector3) -> bool:
+	return car.to_local(at).distance_to(m._middle()) > Meters.APART
+
+## Opens what is over a place that is not under the engine's lid.
+func open_over(at: Vector3) -> void:
+	if elsewhere(at):
+		for id: String in ["hood"] if car.to_local(at).z < 0.0 else ["engine", "trunk", "hatch", "tailgate"]:
+			if car.hinges.has(id):
+				car.set_open(id, true)
+				return
 
 func look(p: Dictionary) -> void:
 	if m.following():
-		m.focus = car.to_local(p.at).lerp(m._middle(), 0.3)
+		m.focus = m.aim_at(p.at, 0.3)
 		m.yaw = p.yaw
 		m.pitch = p.pitch
 		m.dist = p.dist

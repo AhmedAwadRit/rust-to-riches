@@ -11,7 +11,6 @@ What is wrong or missing in the native game today. Newest state: 2026-12-30.
 
 ## Missing
 
-- Puddles and steam, which the browser game had.
 - Sounds for wipers, windows and turn signals. Walls do not muffle sound.
 - The dash lamps and seats of every car but the Pico.
 

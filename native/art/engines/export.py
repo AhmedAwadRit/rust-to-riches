@@ -1,4 +1,4 @@
-"""Puts the engine together: i4.glb for the game and i4.blend to edit. blender -b --python export.py -- [engine] [tools]
+"""Puts the engine together: <engine>.glb for the game and <engine>.blend to edit. blender -b --python export.py -- [engine] [tools]
 Objects: part_<id> and bolt_<fastener id>, origins where a part is held or turns, meters, scale and rotation applied (bolts keep their placement).
 """
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -6,6 +6,7 @@ from common import *
 from lib import mats
 import bpy, json, struct
 import fasteners as Fa
+from datakit import turn
 
 DEST = os.path.normpath(os.path.join(store.HERE, '../../assets/engines'))
 
@@ -82,22 +83,39 @@ def jpegs():
             im.filepath = f; im.reload(); im.colorspace_settings.name = cs
 
 
+def turned(p, T):
+    q = Piece(p.v @ T, p.t, p.m, p.n @ T, p.uv)
+    q.o, q.c = p.o @ T, p.c
+    return q
+
+
 def engine():
+    """Parts named in TWIN use the mesh of the part they are equal to, so the graphics card draws both in one go."""
     store.clean_scene()
-    al = [n for n in store.names() if not n.startswith(('m_', 'tool_', 'socket_', 'fault_'))]
-    ps = {n: store.load(n, True) for n in al}
+    E, T = store.ENGINE, turn(getattr(L, 'TURN', 0))
+    al = [n for n in parts() if n not in TWIN]
+    ps = {n: turned(store.load(n, True), T) for n in al}
     used = {G.MATS[i] for p in ps.values() for i in set(p.m.tolist())} | {'steel_zinc', 'steel_black', 'steel_thread', 'spring_steel'}
     M = mats.build(store.TEX, sorted(used))
-    col = {}
-    for n, p in ps.items():
-        store.obj('part_' + n, p, M)
-    Fa.place(M)
+    recolor(M)
+    me = {n: store.obj('part_' + n, p, M).data for n, p in ps.items()}
+    for n, (src, m, t) in TWIN.items():
+        p = ps[src]
+        store.obj('part_' + n, p, M, origin=(p.o @ T.T @ m + t) @ T, mesh=me[src], turn=T.T @ m @ T)
+    Fa.place(M, turn=T)
     jpegs()
     bpy.context.view_layer.update()
-    blend(os.path.join(store.HERE, 'i4.blend'))
+    blend(os.path.join(store.HERE, E + '.blend'))
     simple(M)
     os.makedirs(DEST, exist_ok=True)
-    glb(os.path.join(DEST, 'i4.glb'), M)
+    glb(os.path.join(DEST, E + '.glb'), M)
+
+
+def recolor(M):
+    """An engine may have paint of its own: {material: linear color} in its layout."""
+    for n, c in getattr(L, 'COLOR', {}).items():
+        if n in M:
+            M[n]['pbr'] = [*c, *M[n]['pbr'][3:]]
 
 
 def hold(ob, name, o, x, up):

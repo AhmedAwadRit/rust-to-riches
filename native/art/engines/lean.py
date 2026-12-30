@@ -10,14 +10,19 @@ import bpy, bmesh
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 
-TOTAL = 159800          # everything, bolts included; tools/gltf/check.mjs stops at 160000
-WANT = dict(gearbox=11200, synchro_set=6000, block=9400, cylinder_head=11600, carburetor=5000, alternator=3300, clutch=3700, oil_pan=3200, crankshaft=4000,
+TOTAL = getattr(L, 'TOTAL', 159800)          # everything, bolts included; tools/gltf/check.mjs stops at 160000
+WANT = L.WANT if hasattr(L, 'WANT') else dict(gearbox=11200, synchro_set=6000, block=9400, cylinder_head=11600, carburetor=5000, alternator=3300, clutch=3700, oil_pan=3200, crankshaft=4000,
             ignition_leads=2700, oil_pump=2700, exhaust_manifold=3700, water_pump=2100, intake_manifold=3500, flywheel=3000, fuel_pump=1900, distributor=1600,
             starter=2700, valve_cover=3200, air_box=2900, timing_cover=2500, camshaft=2300, heat_shield=1700, gearbox_cover=2000, cam_pulley=1700, crank_pulley=1600,
             head_gasket=1300, engine_mount_3=1300, air_box_lid=1400, timing_belt=1700, air_filter=1300, rear_main_seal=1100, thermostat_housing=1350, vacuum_hose=800,
             engine_mount_1=1150, valve_seals=900, thermostat=1000, belt_tensioner=950, oil_filter=4000, valve_cover_gasket=750, oil_cap=650, engine_mount_2=700,
             clutch_cable=620, crank_sprocket=650, alternator_strap=420, dipstick=360, fan_belt=360, drain_plug=240)
-GROUP = dict(piston_=1650, main_cap_=480, cam_cap_=330, rod_cap_=300, valve_spring_=400, valve_=300, tappet_=190, spark_plug_=680)
+GROUP = L.GROUP if hasattr(L, 'GROUP') else dict(piston_=1650, main_cap_=480, cam_cap_=330, rod_cap_=300, valve_spring_=400, valve_=300, tappet_=190, spark_plug_=680)
+
+
+def kept(n):
+    """The rule for what stays, by the part's name or by its name without the number."""
+    return KEEP.get(n) or KEEP.get(n.rstrip('0123456789'))
 
 
 def want(n):
@@ -30,19 +35,25 @@ def want(n):
 
 
 # Collapsing suits castings. Turned and bent parts get uneven corners from it, so these go through as they are; lib/geo.STEPS sets how fine they are made.
-EVEN = ('clutch', 'ignition_leads', 'air_box', 'air_box_lid', 'oil_filter', 'crank_pulley', 'vacuum_hose', 'thermostat', 'belt_tensioner', 'fan_belt', 'dipstick')
+EVEN = L.EVEN if hasattr(L, 'EVEN') else ('clutch', 'ignition_leads', 'air_box', 'air_box_lid', 'oil_filter', 'crank_pulley', 'vacuum_hose', 'thermostat', 'belt_tensioner', 'fan_belt', 'dipstick')
 # Parts that are a casting with turned pieces on it: only the casting is thinned, and WANT is for the casting alone
 CAST = ('alloy_cast', 'alloy_machined')
 ROUND = lambda m: m == 'steel_zinc'
 KEEP = dict(gearbox=lambda m: m in ('steel_bare', 'steel_zinc'), synchro_set=lambda m: m in ('steel_chrome', 'iron_machined'), block=ROUND, cylinder_head=ROUND, fuel_pump=ROUND, alternator=lambda m: m not in CAST, water_pump=lambda m: m not in CAST, distributor=lambda m: m not in CAST)
 
 
+if hasattr(L, 'KEEP'):
+    KEEP = L.KEEP
+
+
 def fixed(p, name):
     """Triangles that stay as they are: threads, whatever has a UV layout of its own, and the turned pieces of KEEP."""
     fix = p.m == G.MI['steel_thread']
     fix |= np.abs(p.uv - G.box_uv(p)).max((1, 2)) > 1e-3
-    if name in KEEP:
-        fix |= np.array([KEEP[name](m) for m in G.MATS])[p.m]
+    if kept(name):
+        fix |= np.array([kept(name)(m) for m in G.MATS])[p.m]
+    if name in getattr(L, 'FIXED', {}):
+        fix |= L.FIXED[name](p.v[p.t])
     return fix
 
 
@@ -122,7 +133,8 @@ def normals_from(a, q):
 
 if __name__ == '__main__':
     store.clean_scene()
-    al = [n for n in store.names() if not n.startswith(('m_', 'tool_', 'socket_', 'fault_'))]
+    al = [n for n in store.names() if not n.startswith(('m_', 'tool_', 'socket_', 'fault_', 'dress_'))]
+    times = {n: 1 + sum(t[0] == n for t in TWIN.values()) for n in al}      # drawn that often
     pick = store.args() or al
     nb = sum(len(store.load('m_' + f.mesh)) for f in L.F if not f.own)
     P = {n: store.load(n) for n in al}
@@ -131,15 +143,15 @@ if __name__ == '__main__':
 
     def goal(n, k):
         free = len(P[n]) - nf[n]
-        return int(min(free, max(60, (want(n) or len(P[n])) * k - (0 if n in KEEP else nf[n]))))
+        return int(min(free, max(60, (want(n) or len(P[n])) * k - (0 if kept(n) else nf[n]))))
     a, b = .3, 1.3                                      # one share for all, so that the sum comes out right
     for _ in range(30):
         k = (a + b) / 2
-        a, b = (k, b) if nb + sum(nf[n] + goal(n, k) for n in al) < TOTAL else (a, k)
+        a, b = (k, b) if nb + sum((nf[n] + goal(n, k)) * times[n] for n in al) < TOTAL else (a, k)
     print(f'bolts {nb}, left alone {sum(nf.values())}, the rest scaled by {a:.3f}')
     tot = 0
     for n in pick:
         q = P[n] if n in EVEN else thin(P[n], goal(n, a), F[n])
         store.save_lean(n, q, P[n].o)
-        tot += len(q)
+        tot += len(q) * times[n]
     print('LEAN', tot, '+', nb, '=', tot + nb)

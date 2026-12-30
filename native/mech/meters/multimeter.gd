@@ -7,6 +7,7 @@ const NOTES := {"ground": "Black on ground", "battery": "Battery at rest", "star
 const ORDER := ["ground", "battery", "starter", "alternator", "fuse_out", "loom"]
 
 var spots := {}
+var block := {}       ## a second place for the black clip: bare metal on the engine, when the battery is at the other end of the car
 var got := {}         ## id: text of what you read
 var on := ""          ## where the red tip is held
 var grounded := false
@@ -31,6 +32,9 @@ func begin() -> void:
 		"battery": node_place("part_battery_lead_pos", car.spots.battery + Vector3(0.08, 0.17, -0.05), 12, 50, 0.72),
 		"starter": place("starter", -55, 60, 0.75), "alternator": place("alternator", 60, 60, 0.75),
 		"fuse_out": node_place("part_fuse_box", Vector3(-0.6, 0.75, car.spots.battery.z), -20, 55, 0.72), "loom": node_place("part_loom", Vector3(0, 0.7, car.spots.battery.z), -5, 50, 0.75)}
+	for id: String in ["ground", "fuse_out"]:
+		open_over(spots[id].at)
+	block = place("cylinder_head", 0, 50, 0.72) if elsewhere(spots.ground.at) else spots.ground
 	spots.fuse_out.at = _middle_of("part_fuse_box", spots.fuse_out.at)
 	spots.loom.at = _loose_end("part_loom", spots.loom.at)
 	_build()
@@ -65,7 +69,7 @@ func _loose_end(name: String, fallback: Vector3) -> Vector3:
 
 func _build() -> void:
 	_body = add(Node3D.new(), m.held) as Node3D
-	_body.position = Vector3(0.200, -0.078, -0.40)
+	_body.position = Vector3(0.200, -0.058, -0.40)
 	_body.rotation_degrees = Vector3(8, -14, -3)
 	var shell := MechShapes.new()
 	shell.to(Vector3(0, 0, 0), Vector3(90, 0, 0)).prism(MechShapes.round_rect(0.092, 0.176, 0.014), -0.030, 0.0, 0.003)
@@ -178,6 +182,9 @@ func _keys(dt: float) -> void:
 		if v:
 			v.turn_off()
 
+func _clip_at() -> Vector3:
+	return block.at if grounded and _first() in ["starter", "alternator"] else spots.ground.at
+
 func state() -> String:
 	return "run" if car.engine_on else "crank" if _crank > 0.12 else "off"
 
@@ -214,7 +221,7 @@ func _hands(dt: float) -> void:
 	var c := m.camera
 	if grounded:
 		hold_stick(_red, _tip, 1.0)
-		_black.global_transform = Transform3D(Basis.from_euler(Vector3(-0.35, 0.3, 0.5)), spots.ground.at + Vector3(0, 0.004, 0))
+		_black.global_transform = Transform3D(Basis.from_euler(Vector3(-0.35, 0.3, 0.5)), _clip_at() + Vector3(0, 0.004, 0))
 	else:
 		hold_stick(_black, _tip, 1.0)
 		hold_stick(_red, c.global_transform * Vector3(0.13, -0.16, -0.36), 1.0)

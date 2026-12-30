@@ -59,7 +59,7 @@ func _go() -> void:
 	await until(func() -> bool: return main.mode == 1, "the title", 60)
 	await sec(5.0)
 	if want("title"):
-		await sec(3.0)
+		await sec(9.0) # the bolt turns first, then the garage comes up
 		await shot("title")
 		await numbers("title")
 	await act("title", "workshop")
@@ -80,8 +80,8 @@ func _go() -> void:
 	var f: Vector3 = -car.global_basis.z
 	var r: Vector3 = -car.global_basis.x # towards the middle of the garage, the wall is on the other side
 	var w := func(side: float, up: float, front: float) -> Vector3: return o + r * side + Vector3.UP * up + f * front
-	await pic("car_front", w.call(2.6, 1.5, 3.6), w.call(0.0, 0.6, 0.3), 42)
-	await pic("car_rear", w.call(-2.7, 1.45, -3.5), w.call(0.0, 0.6, -0.3), 42)
+	await pic("car_front", w.call(1.9, 1.45, 3.0), w.call(0.0, 0.6, 0.3), 55)
+	await pic("car_rear", w.call(1.9, 1.45, -3.0), w.call(0.0, 0.6, -0.3), 55)
 	await pic("car_side", w.call(3.1, 1.1, 0.2), w.call(0.0, 0.65, 0.1), 50)
 	await pic("car_rust", w.call(1.7, 0.75, -1.9), w.call(0.75, 0.5, -1.1), 38)
 	await pic("car_wheel", w.call(1.65, 0.5, 1.55), w.call(0.7, 0.3, 1.15), 36)
@@ -93,7 +93,7 @@ func _go() -> void:
 	car.set_open("hatch", true, true)
 	car.add_engine()
 	await sec(0.5)
-	await pic("open_all", w.call(2.8, 1.8, 3.4), w.call(0.0, 0.7, 0.2), 45)
+	await pic("open_all", w.call(2.0, 1.7, 3.0), w.call(0.0, 0.7, 0.2), 58)
 	await pic("open_hatch", w.call(-1.2, 1.5, -2.9), w.call(0.0, 0.6, -0.9), 50)
 	await numbers("hood open")
 	await pic("bay", w.call(0.15, 1.42, 2.15), w.call(0.0, 0.62, 1.2), 46)
@@ -216,7 +216,11 @@ func _go() -> void:
 	if want("town") and main.town:
 		main.set_hour(10.5)
 		for v: Array in [["town_yard", Vector3(4, 1.7, 8), Vector3(-40, 2, 17)], ["town_east", Vector3(0, 1.7, 12), Vector3(60, 2, 14)], ["town_row", Vector3(20, 1.7, -99), Vector3(60, 2, -101)], ["town_rico", Vector3(-6, 1.7, 14), Vector3(14, 1.5, 34)], ["town_high", Vector3(-60, 45, 70), Vector3(20, 0, -40)]]:
-			await pic(v[0], v[1], v[2], 62)
+			# On the ground there, wherever the ground is: the streets climb.
+			var q := PhysicsRayQueryParameters3D.create(v[1] + Vector3.UP * 60.0, v[1] + Vector3.DOWN * 30.0, 1)
+			var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(q)
+			var up: float = maxf(0.0, hit.position.y + 1.7 - v[1].y) if hit and v[0] != "town_high" else 0.0
+			await pic(v[0], v[1] + Vector3.UP * up, v[2] + Vector3.UP * up, 62)
 			await numbers(v[0])
 		main.set_hour(18.6)
 		await pic("town_dusk", Vector3(-6, 1.7, 20), Vector3(40, 2, 10), 62)

@@ -10,19 +10,19 @@ import { deflateSync } from 'node:zlib';
 const need = createRequire(resolve(dirname(fileURLToPath(import.meta.url)), '../../tools/gltf/package.json'));
 const { NodeIO, Document } = await import(pathToFileURL(need.resolve('@gltf-transform/core')));
 const { MeshoptSimplifier } = await import(pathToFileURL(need.resolve('meshoptimizer')));
-const [src, dst, loose = '3'] = process.argv.slice(2);
+const [src, dst, loose = '2'] = process.argv.slice(2);
 
 // sRGB colors of the strip
 const PALETTE = { dark: '#0b0b0c', plastic: '#2a2b2c', rubber: '#1d1d1e', glass: '#1c2422', metal: '#a4a6a8', rim: '#a9abad', amber: '#d9730f', red: '#8e1213', lamp: '#b9bfc0', plate: '#dcd9cb', under: '#1b1a1a', mirror: '#7b8286' };
 const KEYS = Object.keys(PALETTE);
 // what is seen from far away, its color by material, and how many millimeters it may move
 const TRIM = [
-  [/^glass_(windshield|hatch|door|quarter)/, { '*': 'glass' }, 6], [/^bumper_/, { '*': 'plastic' }, 6], [/^grille$/, { '*': 'plastic' }, 9], [/^cowl_grille$/, { plastic_black: 'plastic' }, 9],
-  [/^(light_tail|light_brake)_/, { '*': 'red' }, 7], [/^light_indicator_/, { '*': 'amber' }, 7], [/^(glass_head|light_reverse)_/, { '*': 'lamp' }, 7], [/^mirror_[lr]$/, { '*': 'plastic' }, 7], [/^mirror_glass_[lr]$/, { '*': 'mirror' }, 7],
-  [/^trim_(side|door)_/, { plastic_black: 'plastic' }, 5], [/^plate_[fr]$/, { plate: 'plate' }, 5], [/^tire_(fl|fr|rl|rr)$/, { '*': 'rubber' }, 10], [/^part_wheel_(fl|fr|rl|rr)$/, { steel_wheel: 'rim' }, 9],
-  [/^body_floor$/, { '*': 'under' }, 30], [/^part_seal_windshield$/, { '*': 'dark' }, 6], [/^seal_(hatch_glass|quarter|door_glass)/, { '*': 'dark' }, 6], [/^part_exhaust_rear$/, { exhaust_steel: 'metal' }, 12], [/^body_trunk$/, { paint_under: 'dark' }, 25], [/^body_front$/, { paint_under: 'dark' }, 25],
+  [/^glass_(windshield|hatch|rear|door|quarter)/, { '*': 'glass' }, 6], [/^bumper_/, { chrome: 'metal', '*': 'plastic' }, 6], [/^roof_rack$/, { chrome: 'metal', '*': 'plastic' }, 6], [/^grille$/, { '*': 'plastic' }, 9], [/^cowl_grille$/, { plastic_black: 'plastic' }, 9],
+  [/^(light_tail|light_brake)_/, { '*': 'red' }, 7], [/^light_indicator_/, { '*': 'amber' }, 7], [/^(glass_head|light_reverse)_/, { '*': 'lamp' }, 7], [/^mirror_[lr]$/, { chrome: 'metal', '*': 'plastic' }, 7], [/^mirror_glass_[lr]$/, { '*': 'mirror' }, 7],
+  [/^trim_(side|door)_/, { plastic_black: 'plastic', chrome: 'metal' }, 5], [/^plate_[fr]$/, { plate: 'plate' }, 5], [/^tire_(fl|fr|rl|rr)$/, { '*': 'rubber' }, 10], [/^part_wheel_(fl|fr|rl|rr)$/, { steel_wheel: 'rim' }, 9],
+  [/^body_floor$/, { '*': 'under' }, 30], [/^part_seal_windshield$/, { '*': 'dark' }, 6], [/^seal_(hatch_glass|rear_glass|quarter|door_glass)/, { '*': 'dark' }, 6], [/^part_exhaust_rear$/, { exhaust_steel: 'metal' }, 12], [/^body_trunk$/, { paint_under: 'dark' }, 25], [/^body_front$/, { paint_under: 'dark' }, 25],
 ];
-const PAINT = /^(body_side|body_roof|body_ends|fender_|hinge_(hood|hatch|door|fuel)|drip_rail)/;
+const PAINT = /^(body_side|body_roof|body_ends|body_back|body_bed|fender_|part_tail_panel|hinge_(hood|hatch|trunk|tailgate|engine|door|fuel)|drip_rail)/;
 
 await MeshoptSimplifier.ready;
 const doc = await new NodeIO().read(src);
@@ -52,14 +52,15 @@ function add(to, node, prim, mm, color) {
   // one point where the normals or colors part would hold the mesh open, so shapes decide alone
   const map = new Map(), first = [], idx = new Uint32Array(keep.length);
   keep.forEach((k, j) => {
-    const key = uv2 ? k : `${Math.round(P[k * 3] * 5e3)},${Math.round(P[k * 3 + 1] * 5e3)},${Math.round(P[k * 3 + 2] * 5e3)}`;
+    const r = (a, n, q) => { const o = []; for (let i = 0; i < n; i++) o.push(Math.round(a[k * n + i] * q)); return o; };          // painted panels stay apart only where the shade picture or a crease parts them
+    const key = uv2 ? [r(P, 3, 5e3), r(N, 3, 50), r(uv2, 2, 4096)].join('|') : `${Math.round(P[k * 3] * 5e3)},${Math.round(P[k * 3 + 1] * 5e3)},${Math.round(P[k * 3 + 2] * 5e3)}`;
     if (!map.has(key)) { map.set(key, first.length); first.push(k); }
     idx[j] = map.get(key);
   });
   const q = new Float32Array(first.length * 3), at = new Float32Array(first.length * 3), nn = new Float32Array(first.length * 3);
   first.forEach((k, j) => { for (let r = 0; r < 3; r++) { q[j * 3 + r] = P[k * 3 + r]; at[j * 3 + r] = N[k * 3 + r]; } });
   keep.forEach((k, j) => { for (let r = 0; r < 3; r++) nn[idx[j] * 3 + r] += N[k * 3 + r]; });
-  const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, q, 3, at, 3, (uv2 ? [0.0022, 0.0022, 0.0022] : [0.003, 0.003, 0.003]), null, 3, mm * Number(loose) / 1000, ['ErrorAbsolute']);
+  const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, q, 3, at, 3, (uv2 ? [0.3, 0.3, 0.3] : [0.003, 0.003, 0.003]), null, 3, mm * Number(loose) / 1000, ['ErrorAbsolute']);
   const base = to.p.length / 3, used = new Map();
   for (const k of out) {
     if (!used.has(k)) {

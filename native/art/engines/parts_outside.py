@@ -6,7 +6,7 @@ from parts_core import plug_line
 import fasteners as Fa
 
 ALC, ALM = 'alloy_cast', 'alloy_machined'
-D = L.PLUG_D
+D = getattr(L, 'PLUG_D', Y)   # the V8 borrows shapes from here and has plugs in two directions
 W = np.cross(X, D)            # across the plug direction
 
 
@@ -207,7 +207,11 @@ def thermostat():
     add.append(join(Fa.hexhead(19, 8, 0, 'brass'), lathe([(7, 8), (7, 18), (6, 20), (2.4, 20), (2.4, 25), (0, 25)], segs=12, mat='plastic_black')).along(sd, c + (-32.6, -9, -9)))
     p = machine('thermostat_housing', s, ALC, cut, h=1.4, tris=1500, add=add)
     store.save('thermostat_housing', p, c)
-    # the thermostat itself: flange, bridge, wax capsule, spring
+    store.save('thermostat', thermostat_piece(c), c)
+
+
+def thermostat_piece(c):
+    """The thermostat itself: flange, bridge, wax capsule, spring. The warm side looks along +X."""
     q = [lathe([(18, 0), (26.4, 0), (26.8, .4), (26.8, 1.2), (26.4, 1.6), (18, 1.6), (17, 1.0)], c + (1.4 + 4, 0, 0), -X, 30, 'brass', closed=True)]
     q.append(lathe([(23.4, -.8), (27.1, -.8), (27.1, 2.4), (23.4, 2.4)], c + (1.4 + 4, 0, 0), -X, 30, 'rubber', closed=True))
     q.append(lathe([(0, -3), (12, -3), (17.6, .6), (17.6, 1.4), (12, -1.2), (6, -1.2), (6, 3), (0, 3)], c + (5.4, 0, 0), -X, 24, 'brass'))
@@ -216,7 +220,7 @@ def thermostat():
     for sg in (1, -1):
         q.append(sweep([c + (5, sg * 18, 0), c + (18, sg * 16.5, 0), c + (29, sg * 10, 0), c + (29.4, sg * 5, 0)], 1, section=rect(-.6, -4, .6, 4), mat='brass', up=(0, 1, 0)))
         q.append(sweep([c + (4, sg * 18, 0), c + (-6, sg * 13, 0), c + (-9, sg * 4, 0), c + (-9, 0, 0)], 1, section=rect(-.6, -3.4, .6, 3.4), mat='brass', up=(0, 1, 0)))
-    store.save('thermostat', join(*q), c)
+    return join(*q)
 
 
 # ---- ignition -------------------------------------------------------------------------------------------------------
@@ -267,17 +271,24 @@ def distributor():
     store.save('distributor', join(*out), c + (-178, 0, 0))
 
 
-def spark_plugs():
-    d0 = L.PLUG_SEAT
+def plug_piece(light=False):
+    """A spark plug on its seat, +Z out of the head. light: fewer steps and two ribs, for engines with many."""
+    n, m = (12, 10) if light else (18, 16)
+    rib = [(6.6, 21), (6.2, 26.4), (5.3, 28.6), (5.9, 31), (4.9, 34), (4.5, 48), (3.4, 49.5)] if light else \
+        [(6.6, 21), (6.4, 26), (5.6, 27.6), (5.9, 29), (5.3, 30.6), (5.6, 32), (5.0, 33.6), (5.3, 35), (4.7, 37), (4.5, 48), (3.4, 49.5)]
     hx = extrude(circle((0, 0), 21 / 2 / np.cos(np.pi / 6), 6), 'z', 6, 18, (.5, 1.4), mat='steel_chrome')
-    b = [Fa.shank(14, 19, pitch=1.25, segs=16), hx,
-         lathe([(7, -.2), (10.2, -.2), (10.4, .8), (10.2, 1.8), (7, 1.8)], segs=18, mat='steel_zinc', closed=True),
-         lathe([(7.2, 1.6), (10.2, 2.4), (10.2, 6.2)], segs=18, mat='steel_chrome'), lathe([(10.4, 17.8), (8.6, 20.6), (6.6, 21.6)], segs=18, mat='steel_chrome'),
-         lathe([(6.6, 21), (6.4, 26), (5.6, 27.6), (5.9, 29), (5.3, 30.6), (5.6, 32), (5.0, 33.6), (5.3, 35), (4.7, 37), (4.5, 48), (3.4, 49.5)], segs=16, mat='ceramic'),
-         lathe([(3.4, 49.3), (3.4, 53), (2.6, 54), (3.2, 55.4), (3.2, 57.4), (2.4, 58.4), (0, 58.4)], segs=12, mat='steel_chrome'),
-         lathe([(0, -21.8), (1.3, -21.8), (1.3, -20.4), (3, -19.2), (3.6, -16.8)], segs=10, mat='ceramic', mats=['steel_bare'] * 2 + [None] * 2),
+    b = [Fa.shank(14, 19, pitch=1.25, segs=m), hx,
+         lathe([(7, -.2), (10.2, -.2), (10.4, .8), (10.2, 1.8), (7, 1.8)], segs=n, mat='steel_zinc', closed=True),
+         lathe([(7.2, 1.6), (10.2, 2.4), (10.2, 6.2)], segs=n, mat='steel_chrome'), lathe([(10.4, 17.8), (8.6, 20.6), (6.6, 21.6)], segs=n, mat='steel_chrome'),
+         lathe(rib, segs=m, mat='ceramic'),
+         lathe([(3.4, 49.3), (3.4, 53), (2.6, 54), (3.2, 55.4), (3.2, 57.4), (2.4, 58.4), (0, 58.4)], segs=8 if light else 12, mat='steel_chrome'),
+         lathe([(0, -21.8), (1.3, -21.8), (1.3, -20.4), (3, -19.2), (3.6, -16.8)], segs=8 if light else 10, mat='ceramic', mats=['steel_bare'] * 2 + [None] * 2),
          sweep([(0, 5.6, -18.8), (0, 5.8, -21.2), (0, 4.6, -23.2), (0, 0, -23.6), (0, -.8, -23.6)], 1, section=rect(-.7, -1.4, .7, 1.4), mat='spring_steel', up=(0, 1, 0))]
-    p = join(*b)
+    return join(*b)
+
+
+def spark_plugs():
+    d0, p = L.PLUG_SEAT, plug_piece()
     for c in range(4):
         store.save(f'spark_plug_{c + 1}', p.turn(X, np.cross(D, X), D, plug_line(c, d0)), plug_line(c, d0))
 
@@ -316,9 +327,8 @@ def ignition_leads():
 
 
 # ---- service parts -----------------------------------------------------------------------------------------------------
-def oil_filter():
-    fx, fz = L.FILTER
-    c = V(fx, 90, fz)
+def filter_piece(c):
+    """Oil filter screwed on along +Y, its rubber ring at c."""
     w = lambda i, r, a: r - ({10: .8, 11: 1.9, 12: 1.2}.get(i, 0) * np.maximum(0, np.cos(a * 12)))
     can = lathe([(31, 3), (36, 3), (38, 4.4), (38.4, 6), (37.4, 8), (37.2, 33), (37.2, 38), (37.2, 40), (37.2, 57), (37.2, 58), (37.0, 66), (36.0, 76), (31, 82), (20, 84.5), (0, 85)], c, Y, 48, 'filter_paint', wave=w,
                 mats=['steel_zinc'] * 4 + [None, 'steel_painted', None, 'steel_painted'] + [None] * 6)
@@ -327,7 +337,12 @@ def oil_filter():
     gk = lathe([(26.4, 3), (26.4, .2), (27.2, -.4), (30.4, -.4), (31.2, .2), (31.2, 3)][::-1], c, Y, 32, 'rubber')
     gk = Piece(gk.v, gk.t[:, ::-1], gk.m)
     holes = [lathe([(0, 0), (2.8, 0)], c + (18 * np.cos(a), 3.35, 18 * np.sin(a)), -Y, 8, 'steel_black') for a in np.radians(np.arange(6) * 60)]
-    store.save('oil_filter', join(shade(can), flip_out(base, -Y), flip_out(gk, -Y), *holes), c)
+    return join(shade(can), flip_out(base, -Y), flip_out(gk, -Y), *holes)
+
+
+def oil_filter():
+    c = V(L.FILTER[0], 90, L.FILTER[1])
+    store.save('oil_filter', filter_piece(c), c)
 
 
 def flip_out(p, d):
@@ -617,19 +632,21 @@ def heat_shield():
 
 
 # ---- starter -----------------------------------------------------------------------------------------------------------
-def starter():
-    sy, sz = L.STARTER
+def starter_piece(sy, sz, F, toward, roll=0.0):
+    """Starter motor at (y, z), flange face at x = -178. F: its two bolts, toward: where the ring gear is, roll: degrees the solenoid is turned round the motor."""
+    ca, sa = np.cos(np.radians(roll)), np.sin(np.radians(roll))
+    rv = lambda x, y, z: V(x, y * ca - z * sa, y * sa + z * ca)
     c = V(0, sy, sz)
-    f1, f2 = (f.seat for f in L.F if f.part == 'starter')
+    f1, f2 = (f.seat for f in F)
     s = Sdf()
     s.add(ext(hull(((f1[1], f1[2]), 12.5), ((sy, sz), 34), ((f2[1], f2[2]), 12.5)), 'x', -181, -164, r=1.5), k=0)
     s.add(cyl(c + (-176, 0, 0), c + (-138, 0, 0), 36, 34, r=3), k=4)
-    so = c + V(0, -21, 47)
+    so = c + rv(0, -21, 47)
     s.add(cyl(so + (-164, 0, 0), so + (-134, 0, 0), 21, r=2), k=8)
     s.add(cyl(c + (-176, 0, 0), c + (-203, 0, 0), 25.5, 21, r=2), k=2)
     s.cut(cyl(c + (-210, 0, 0), c + (-150, 0, 0), 17.5, r=1), k=1)
-    s.cut(placed(box((0, -14, -40), (60, 14, 40), 3), c + (-215, 0, 0), unit((0, .834, -.551)), z=X), k=1)     # open toward the ring gear
-    b = machine('starter nose', s, ALC, [[], [slab((-140, -200, 0), (-120, 0, 160), ALM)], clears('starter', 'g_alloy', .8)], h=1.4, tris=1700)
+    s.cut(placed(box((0, -14, -40), (60, 14, 40), 3), c + (-215, 0, 0), unit(toward), z=X), k=1)     # open toward the ring gear
+    b = machine('starter nose', s, ALC, [[], [slab((-140, -200, 0), (-120, 0, 160), ALM) if not roll else slab(so + (-140, -26, -26), so + (-120, 26, 26), ALM)], clears('starter', 'g_alloy', .8, F=F)], h=1.4, tris=1700)
     out = [b]
     out.append(lathe([(34, 138), (34.4, 137), (34.4, 66), (33.8, 65), (0, 65)], c, -X, 34, 'steel_painted'))
     out.append(lathe([(34.8, 66), (34.8, 52), (32, 46), (26, 44), (12, 44), (11, 41), (0, 41)], c, -X, 34, ALC))
@@ -639,16 +656,21 @@ def starter():
     # solenoid with its three terminals, field strap, through bolts, end cap screws
     out.append(lathe([(20.4, 134), (21, 133), (21, 86), (20.2, 85), (18, 84.4), (18, 76), (16.6, 74.6), (0, 74.6)], so, -X, 26, 'steel_zinc', mats=[None] * 4 + ['plastic_black'] * 3))
     for a, r_ in ((90, 10.5), (-90, 10.5)):
-        q = so + V(-74.6, r_ * np.cos(np.radians(a)), r_ * np.sin(np.radians(a)))
+        q = so + rv(-74.6, r_ * np.cos(np.radians(a)), r_ * np.sin(np.radians(a)))
         out.append(join(lathe([(0, 0), (4, 0), (4, 15), (3.4, 15.8), (0, 15.8)], segs=10, mat='copper'), Fa.nut(8, 13, 6, 1.25, 'copper').move((0, 0, 1.4)), lathe([(7, 0), (7, 1.4), (4, 1.4)], segs=12, mat='steel_zinc')).along(X, q))
-    out.append(extrude(rect(-3.2, -.4, 3.2, .4), 'z', 0, 11, 0, mat='brass').along(X, so + V(-74.6, -12, 0)))
-    q = so + V(-70, 0, -10.5)
-    out.append(sweep([q, q + (6, 0, -3), q + (6, 4, -12), q + (2, 7, -20), q + (0, 8, -26)], 1, section=rect(-.9, -5, .9, 5), mat='copper', up=(1, 0, 0)))
+    out.append(extrude(rect(-3.2, -.4, 3.2, .4), 'z', 0, 11, 0, mat='brass').along(X, so + rv(-74.6, -12, 0)))
+    q = so + rv(-70, 0, -10.5)
+    out.append(sweep([q, q + rv(6, 0, -3), q + rv(6, 4, -12), q + rv(2, 7, -20), q + rv(0, 8, -26)], 1, section=rect(-.9, -5, .9, 5), mat='copper', up=(1, 0, 0)))
     for a in (25, 205):
         r = V(0, np.cos(np.radians(a)), np.sin(np.radians(a))) * 27
         out.append(Fa.hexhead(8, 5, 5.4, 'steel_zinc').along(X, c + r + (-45, 0, 0)))
     out.append(extrude(rect(-19, -11, 19, 11, 1.5), 'z', 0, .5, .15, mat='steel_chrome').turn(X, unit(V(0, .3, .95)), unit(V(0, -.95, .3)), c + V(-104, 0, 0) + unit(V(0, -.95, .3)) * 34.3))
-    store.save('starter', join(*out), c + (-170, 0, 0))
+    return join(*out)
+
+
+def starter():
+    F = [f for f in L.F if f.part == 'starter']
+    store.save('starter', starter_piece(*L.STARTER, F, (0, .834, -.551)), V(-170, *L.STARTER))
 
 
 def engine_mount_1():

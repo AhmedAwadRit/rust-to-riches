@@ -4,6 +4,7 @@ extends MeterJob
 
 const HIGH := 0.50
 const RUN := 1.30       ## how far back the car starts
+const SOLID := 1 | 1 << 1 | 1 << 4 ## walls, things to use, other cars
 const LOOK := 0.42      ## seconds of light until you have seen a thing
 
 ## place: [eye, target] in the car's own space, eye heights over the floor
@@ -27,9 +28,11 @@ var _rolled := 0.0
 var _presses := {}
 var _creak := 0.0
 var _below_was := false
+var _watch := Transform3D.IDENTITY ## where you stand while it rolls up
 
 func begin() -> void:
 	_home = car.global_transform
+	_watch = _from_the_side()
 	car.add_engine()
 	_below_was = car.from_below
 	car.from_below = true # or the engine is not drawn: the hood is shut
@@ -117,7 +120,7 @@ func _place() -> String:
 func _find(place: String) -> void:
 	for p in r.under(place):
 		var n: Node3D = car.find(p.node)
-		var at := car.to_global(POSES[place][1])
+		var at := car.to_global(_pose(place)[1])
 		if n is MeshInstance3D:
 			var b := n.global_transform * (n as MeshInstance3D).get_aabb()
 			# A long rail is looked at where you are, not in its middle.
@@ -134,8 +137,17 @@ func _find(place: String) -> void:
 		if p.kind:
 			_mark(p)
 
+## POSES were measured on the Pico. Another car has its axles somewhere else, and maybe its engine at the back.
+func _pose(place: String) -> Array:
+	var p: Array = POSES[place]
+	if place == "engine" and m._front() > 0.0:
+		var z: float = car.spots.engine.z
+		return [Vector3(p[0].x, p[0].y, z - 0.80), Vector3(p[1].x, p[1].y, z)]
+	var far: float = car.spots.wheel_fl.z / -1.18 if place in ["front", "engine"] else car.spots.wheel_rl.z / 1.18
+	return [Vector3(p[0].x, p[0].y, p[0].z * far), Vector3(p[1].x, p[1].y, p[1].z * far)]
+
 func _eye(place: String) -> Vector3:
-	return car.to_global(POSES[place][0] - Vector3(0, HIGH, 0))
+	return car.to_global(_pose(place)[0] - Vector3(0, HIGH, 0))
 
 ## A place on the metal you can see of an engine part from where you lie. For one that sits inside (the clutch), what covers it.
 func _skin(part: String, eye: Vector3) -> Vector3:
@@ -202,6 +214,11 @@ func tick(dt: float) -> void:
 			_settle = 3 # the new height has to reach every node before asking where things are
 		return
 	_light.light_energy = move_toward(_light.light_energy, 7.0, dt * 14.0)
+	if m.walking(): # on your back, on the way to the next place
+		on = ""
+		_t = 0.0
+		_shine(dt)
+		return
 	var o := _open()
 	var was := on
 	on = m.reach(points[_place()], on)
@@ -255,12 +272,61 @@ func tags() -> Array:
 func done() -> bool:
 	return up >= 1.0 and here == places.size() - 1 and not points[_place()].is_empty() and _open().is_empty()
 
+## Low beside the front bumper, so that both front wheels come up the ramps towards you. On the side you stand on, unless something is in the way there.
+func _from_the_side() -> Transform3D:
+	var nose := -car.size.z * 0.5
+	var axle: float = car.spots.wheel_fl.z
+	var side := -1.0 if (_home.affine_inverse() * m._from.origin).x < 0.0 else 1.0
+	var best := Transform3D.IDENTITY
+	var most := -1.0
+	for p: Vector3 in [Vector3(1.75, 0.46, nose - 0.95), Vector3(1.55, 0.46, nose - 0.60), Vector3(1.9, 0.55, nose - 0.1), Vector3(1.35, 0.46, nose - 0.35)]:
+		for s: float in [side, -side]:
+			var eye := _home * Vector3(p.x * s, p.y, p.z)
+			var at := _home * Vector3(s * 0.12, 0.44, axle + 0.10)
+			var free := _free(eye, [_home * Vector3(s * car.size.x * 0.5, 0.6, axle), _home * Vector3(0, 0.45, nose - 0.05), _home * Vector3(s * car.size.x * 0.5, 0.9, 0.4)])
+			if free > most + 0.01:
+				most = free
+				best = Transform3D(Basis.looking_at(at - eye, Vector3.UP), eye)
+	return best
+
+## 1: nothing stands between this eye and these points, and nothing is close around it. 0: in the middle of something.
+func _free(eye: Vector3, points: Array) -> float:
+	var space := m.get_world_3d().direct_space_state
+	var ball := PhysicsShapeQueryParameters3D.new()
+	ball.shape = SphereShape3D.new()
+	(ball.shape as SphereShape3D).radius = 0.28
+	ball.transform.origin = eye
+	ball.collision_mask = SOLID
+	for h: Dictionary in space.intersect_shape(ball, 8):
+		if not (h.collider == car or car.is_ancestor_of(h.collider)):
+			return 0.0
+	var n := 0
+	for p: Vector3 in points:
+		var q := PhysicsRayQueryParameters3D.create(p, eye, SOLID)
+		var out: Array[RID] = []
+		var ok := true
+		for i in 6: # through what belongs to the car itself
+			q.exclude = out
+			var h := space.intersect_ray(q)
+			if h.is_empty():
+				break
+			if h.collider == car or car.is_ancestor_of(h.collider):
+				out.append(h.rid)
+				continue
+			ok = false
+			break
+		n += int(ok)
+	return 0.2 + 0.8 * n / points.size()
+
+func via() -> Vector3: # round the bumper and in between the ramps
+	if here > 0 and up >= 1.0:
+		return Vector3.INF
+	return _home * Vector3(0.15 * signf((_home.affine_inverse() * _watch.origin).x), 0.26, -car.size.z * 0.5 - 0.75)
+
 func view() -> Transform3D:
 	if up < 1.0:
-		var side := -1.0 if m._from.origin.x < car.global_position.x else 1.0
-		var e := _home * Vector3(side * (car.size.x * 0.5 + 1.75), 1.30, -1.2)
-		return Transform3D(Basis.looking_at(_home * Vector3(0, 0.55, 0.35) - e, Vector3.UP), e)
-	var p: Array = POSES[_place()]
+		return _watch
+	var p := _pose(_place())
 	var e := _eye(_place())
 	return Transform3D(Basis.looking_at(car.to_global(p[1]) - e, Vector3.UP), e)
 
@@ -268,6 +334,12 @@ func turns() -> bool:
 	return false
 
 func end() -> void:
+	if up >= 1.0 and not m._setting("reduced_motion", false): # out from under it first, then it comes down
+		up = 0.999
+		var t := 0.0
+		while t < 0.1 or m.walking() and t < 2.5:
+			await m.get_tree().process_frame
+			t += m.get_process_delta_time()
 	_light.visible = false
 	car.from_below = _below_was
 	if not m._setting("reduced_motion", false) and up > 0.0:

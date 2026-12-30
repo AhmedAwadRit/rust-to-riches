@@ -4,6 +4,8 @@ extends "res://tests/mech/base.gd"
 const FAST := 6.0
 const LIMIT := 120.0
 
+var lay := Callable() ## (car): puts the engine somewhere else first
+
 func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	var d := SimCar.create(SimRng.make(7), "pico", "bench", 0.3)
 	d.signs = {}
@@ -11,6 +13,8 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 		d.signs[f] = SimFaults.FAULTS[f].signs.keys()
 	var car := Car.make(d)
 	tree().root.add_child(car)
+	if lay.is_valid():
+		lay.call(car)
 	car.add_engine()
 	var cam := Camera3D.new()
 	tree().root.add_child(cam)
@@ -40,7 +44,7 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	var sump := {"on_ramps": false, "drawn": false}
 	var clock := {"t": 0.0} # what the instrument has lived through, however slow the PC is
 	var tick := func() -> void:
-		clock.t += minf(m.get_process_delta_time(), 0.05)
+		clock.t += minf(m.get_process_delta_time(), 0.1)
 		if kind == "ramps" and not sump.on_ramps and m.job and m.job.get("up") == 1.0 and m.job.get("_settle") == 0:
 			sump.on_ramps = true
 			sump.drawn = car.engine._own.oil_pan.all(func(n: MeshInstance3D) -> bool: return n.layers != 0)
@@ -83,3 +87,14 @@ func test_put_away_halfway() -> void:
 	for kind: String in ["multimeter", "compression", "stethoscope", "scanner", "ramps"]:
 		var r := await _use(kind, [], 3.0)
 		ok(not r.done, "%s: put away, so nothing was measured" % kind)
+
+## The same instruments on an engine that lies lengthwise, on one in the tail, and on one in the tail with the body above it. The battery stays in front.
+func test_wherever_the_engine_is() -> void:
+	for l: Array in [["lengthwise", Vector3(0, 0.45, -1.15), 90.0, {}], ["in the tail", Vector3(0, 0.45, 1.25), 90.0, {"engine_lid": "hatch"}], ["under the tail", Vector3(0, 0.40, 1.35), 0.0, {"engine_lid": "hatch", "engine_out": "back"}]]:
+		lay = func(c: Node3D) -> void: lay_engine(c, l[1], l[2], l[3])
+		for k: Array in [["multimeter", ["alternator"], 5], ["compression", ["rings"], 5], ["stethoscope", ["waterPump"], 1], ["scanner", ["vacuumLeak"], 9], ["ramps", ["exhaust"], 10]]:
+			var r := await _use(k[0], k[1])
+			ok(r.done and r.took < 70.0, "%s, %s: measured in %.0f s" % [l[0], k[0], r.took])
+			eq(r.notes.size(), k[2], "%s, %s: things read off" % [l[0], k[0]])
+			print("       %s, %s: %.0f s" % [l[0], k[0], r.took])
+	lay = Callable()

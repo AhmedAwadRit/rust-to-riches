@@ -1,7 +1,7 @@
 """Pictures for checking. Workbench for clay, wire and zebra (fast), Cycles for the real look."""
 import bpy, math, os, time
 from mathutils import Vector
-OUT = os.environ.get('PICO_OUT', 'C:/Users/ghost/AppData/Local/Temp/claude/s/401056033049/scratchpad/pico')
+OUT = os.environ.get('CAR_SHOTS') or os.path.join(os.environ.get('TEMP', '/tmp'), os.environ.get('CAR', 'pico') + '_shots')          # where the pictures go
 VIEWS = {                              # camera, look at, lens (mm) or ortho width as negative
     'front': ((0, 8, .75), (0, 0, .70), -2.3), 'rear': ((0, -8, .75), (0, 0, .70), -2.3), 'right': ((8, .06, .72), (0, .06, .72), -4.0), 'left': ((-8, .06, .72), (0, .06, .72), -4.0),
     'top': ((0, .06, 8), (0, .061, 0), -4.0), 'under': ((0, .06, -8), (0, .061, 0), -4.0),

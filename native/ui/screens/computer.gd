@@ -1,7 +1,7 @@
 extends Screen
 ## The office computer, about 1994: eighty columns of letters on a paper-white tube, and a phone line.
 ## data: tab (ads, mail, orders, parts), day, clock ("9:30 am"), news, hours_left
-##   photos {ad id: Texture2D}, filled while you look; call photo_came(id) when one is there
+##   photos (a Photos: its `shots` are {ad id: Texture2D}, filled while you look). Call photo_came(id) when one is there
 ##   ads [{id, title, miles, ask, seller, text, days (until the ad is gone), rico, hours (what going there costs), why (you cannot go)}]
 ##   auction {text, hours (0: you have been in already), why (you cannot go)}, only on the day of an auction
 ##   mail [{id, from, subject, text, kind (refund, info), refund}], orders (how many wait), orders_new, cash
@@ -211,7 +211,7 @@ func photo_came(id: String) -> void:
 		_photo(_pane.find_child("Photo", true, false), id, true)
 
 func _photo(at: TextureRect, id: String, slowly := false) -> void:
-	var t: Texture2D = data.get("photos", {}).get(id)
+	var t: Texture2D = data.photos.shots.get(id) if data.get("photos") else null
 	if at == null or t == null:
 		return
 	at.texture = t

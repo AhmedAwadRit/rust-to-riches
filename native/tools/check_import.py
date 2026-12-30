@@ -11,6 +11,7 @@ for d, ds, fs in os.walk(root):
             if not os.path.exists(p[:-7]): continue
             if 'valid=false' in t: bad.append(rel + ': the import failed'); continue
             m = re.search(r'dest_files=\[(.*?)\]', t, re.S)
+            if not m and 'importer="keep"' not in t and 'importer="skip"' not in t: bad.append(rel + ': never finished importing'); continue
             for q in re.findall(r'"res://([^"]+)"', m[1] if m else ''):
                 if not os.path.isfile(os.path.join(root, q)) or not os.path.getsize(os.path.join(root, q)): bad.append(rel + ': ' + q + ' is not there')
         elif f.lower().endswith(('.glb', '.png', '.jpg', '.wav', '.ogg', '.ttf', '.otf', '.svg', '.exr', '.hdr')) and not os.path.exists(p + '.import'):

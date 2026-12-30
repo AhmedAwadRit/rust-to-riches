@@ -18,6 +18,7 @@ signal read_off(id: String, text: String) ## a value you have read, for the note
 const KINDS := ["multimeter", "compression", "stethoscope", "scanner", "ramps"]
 const TITLES := {"multimeter": "Multimeter", "compression": "Compression test", "stethoscope": "Stethoscope", "scanner": "Engine analyser", "ramps": "On the ramps"}
 const SMALL := 0.4 ## what you hold is this much smaller and nearer, so that it does not stick into a fender
+const APART := 1.2 ## meters from the engine: a place this far off is at the other end of the car
 const NEAR := 58.0 ## pixels at 1080p from which the hand finds a place by itself
 
 var held := Node3D.new()     ## what is in your other hand, fixed to your eyes
@@ -35,6 +36,9 @@ var steer := true            ## the view follows the next step
 var _pose := {}
 var _patience := 0.0
 var _taps := 0.0
+var _goal := Transform3D.IDENTITY ## where the eyes should be, without the sway
+var _own := false            ## the last view was the job's own
+var _leg := {}               ## on the way to a view somewhere else: {from, by, t}
 
 func _init() -> void:
 	super()
@@ -79,7 +83,10 @@ func run(k: String, c: Car, from_cam: Camera3D) -> bool:
 	r = Readings.of(car.car)
 	_take_over(from_cam)
 	cursor = _screen() * 0.5
-	held.position = Vector3(0, -0.35, 0)
+	held.position = Vector3(0, -0.12, 0)
+	_leg = {}
+	_own = false
+	_goal = Transform3D.IDENTITY
 	job = _job(k)
 	job.m = self
 	job.car = car
@@ -134,7 +141,7 @@ func _move_hand(d: Vector2) -> void:
 
 func _turn(d: Vector2) -> void:
 	yaw = clampf(yaw - d.x, -100.0, 100.0)
-	pitch = clampf(pitch + d.y, 24.0, 82.0)
+	pitch = clampf(pitch + d.y, _pitches().x, _pitches().y)
 	_patience = 3.0
 
 ## The place the hand is at, out of [{id, at (world)}], or "". Leaves the last one only when you clearly move away.
@@ -169,7 +176,7 @@ func hand_at(list: Array, over := 0.05) -> Vector3:
 ## Looks at a place (world) from where it can be seen: over the front panel and the fenders, with nothing of the engine before it.
 func look_at_place(at: Vector3, part := "", want_yaw := 0.0, want_pitch := 52.0, d := 0.8) -> void:
 	var v := sight(at, part, want_yaw, want_pitch, d)
-	focus = car.to_local(at).lerp(_middle(), 0.25)
+	focus = aim_at(at, 0.25)
 	yaw = v.yaw
 	pitch = v.pitch
 	dist = d
@@ -177,14 +184,30 @@ func look_at_place(at: Vector3, part := "", want_yaw := 0.0, want_pitch := 52.0,
 func _middle() -> Vector3:
 	return car.spots.engine + Vector3(0, 0.25, 0.1 * _front())
 
+## A place is looked at a little towards the middle of the engine, unless it is at the other end of the car.
+func aim_at(at: Vector3, share: float) -> Vector3:
+	var here := car.to_local(at)
+	return here.lerp(_middle(), share) if here.distance_to(_middle()) <= APART else here
+
 ## -1 with the engine in front, 1 with the engine in the back.
 func _front() -> float:
 	return -1.0 if car.spots.engine.z <= 0.0 else 1.0
 
+## The end of the car you stand at to look at this place (in the car's space): the engine's, or the other one.
+func _end(at: Vector3) -> float:
+	return _front() if at.distance_to(_middle()) <= APART or _front() < 0.0 else signf(at.z + 0.001)
+
+## The engine sits under the rear body: you look in from behind, not from above.
+func _low(at: Vector3) -> bool:
+	return car.info.get("engine_out", "") == "back" and _end(at) == _front()
+
+func _pitches() -> Vector2:
+	return Vector2(4.0, 48.0) if _low(focus) else Vector2(24.0, 82.0)
+
 func eye(y: float, p: float, d: float, at: Vector3) -> Vector3:
 	var a := deg_to_rad(y)
 	var b := deg_to_rad(p)
-	var s := _front()
+	var s := _end(at)
 	return at + Vector3(sin(a) * cos(b), sin(b), cos(a) * cos(b) * s) * d
 
 ## {yaw, pitch, at (world, on the metal), clear}
@@ -192,10 +215,14 @@ func sight(at: Vector3, part := "", want_yaw := 0.0, want_pitch := 52.0, d := 0.
 	var here := car.to_local(at)
 	var best := {"yaw": want_yaw, "pitch": want_pitch, "at": at, "clear": false}
 	var score := INF
-	var rim_z := absf((car.spots.radiator as Vector3).z) if car.spots.radiator.z * _front() > 0.0 else car.size.z * 0.44
+	var end := _end(here)
+	var low := _low(here)
+	if low:
+		want_pitch = minf(want_pitch, 24.0)
+	var rim_z := absf((car.spots.radiator as Vector3).z) if car.spots.radiator.z * end > 0.0 else car.size.z * 0.44
 	var rim_x := car.size.x * 0.37
 	for yi in range(-9, 10):
-		for pi in range(3, 9):
+		for pi: int in range(0, 5) if low else range(3, 9):
 			var y := yi * 10.0
 			var p := pi * 10.0
 			var cost := absf(y - want_yaw) * 0.6 + absf(p - want_pitch)
@@ -203,10 +230,14 @@ func sight(at: Vector3, part := "", want_yaw := 0.0, want_pitch := 52.0, d := 0.
 				continue
 			var e := eye(y, p, d, here)
 			var way := e - here
-			if e.y < 0.95: # below the rim of the fenders
+			if e.y < 0.95 and not low: # below the rim of the fenders
+				continue
+			if low and (e.y < 0.25 or e.z * end < car.size.z * 0.5):
 				continue
 			var blocked := false
-			for wall: Array in [[2, rim_z * _front()], [0, rim_x * signf(way.x)]]:
+			for wall: Array in [[2, rim_z * end], [0, rim_x * signf(way.x)]]:
+				if low and wall[0] == 2: # that is where the lid is
+					continue
 				var i: int = wall[0]
 				if absf(way[i]) > 0.001:
 					var t: float = (wall[1] - here[i]) / way[i]
@@ -232,23 +263,55 @@ func _look(dt: float) -> void:
 	if _pose.is_empty() or _blend == 0.0:
 		_pose = {"focus": focus, "yaw": yaw, "pitch": pitch, "dist": dist}
 	var k := 1.0 if still else 1.0 - exp(-5.0 * dt)
+	var far: bool = focus.distance_to(_pose.focus) > APART
+	if far: # to the other end of the car: round it
+		_pose = {"focus": focus, "yaw": yaw, "pitch": pitch, "dist": dist}
+		var side := -1.0 if car.to_local(camera.global_position).x < 0.0 else 1.0
+		if _blend >= 1.0 and not still:
+			_leg = {"from": camera.global_transform, "by": car.to_global(Vector3(side * (car.size.x * 0.5 + 1.9), 1.5, 0.0)), "past": car.to_global(Vector3(0, 0.8, 0)), "t": 0.0}
 	_pose.focus = (_pose.focus as Vector3).lerp(focus, k)
 	for n: String in ["yaw", "pitch", "dist"]:
 		_pose[n] = lerpf(_pose[n], get(n), k)
 	var goal := job.view()
-	if goal == Transform3D.IDENTITY:
+	var own := goal != Transform3D.IDENTITY
+	if not own:
 		var e := car.to_global(eye(_pose.yaw, _pose.pitch, _pose.dist, _pose.focus))
 		goal = Transform3D(Basis.looking_at(car.to_global(_pose.focus) - e, Vector3.UP), e)
+	# A view somewhere else is walked to, not cut to.
+	var jump := own != _own or own and (goal.origin.distance_to(_goal.origin) > 0.12 or goal.basis.get_rotation_quaternion().angle_to(_goal.basis.get_rotation_quaternion()) > 0.25)
+	_own = own
+	if jump and _blend >= 1.0 and not still:
+		_leg = {"from": camera.global_transform, "by": job.via(), "t": 0.0}
+	_goal = goal
+	if _leg:
+		_leg.t += dt / (2.2 if _leg.has("past") else 1.5 if _leg.by != Vector3.INF else 1.0)
+		var x := smoothstep(0.0, 1.0, _leg.t)
+		var from: Transform3D = _leg.from
+		var on := from.interpolate_with(goal, x)
+		if _leg.by != Vector3.INF:
+			on.origin = from.origin.lerp(_leg.by, x).lerp((_leg.by as Vector3).lerp(goal.origin, x), x)
+		if _leg.has("past"): # and the car stays in sight: turning on the spot would show you the floor
+			var ahead := from.origin - from.basis.z * dist
+			var there := goal.origin - goal.basis.z * dist
+			var look := ahead.lerp(_leg.past, x).lerp((_leg.past as Vector3).lerp(there, x), x)
+			on.basis = Basis.looking_at(look - on.origin, Vector3.UP)
+		goal = on
+		if _leg.t >= 1.0:
+			_leg = {}
 	var c := cursor / _screen() - Vector2(0.5, 0.5)
 	goal.basis = goal.basis * Basis.from_euler(Vector3(-c.y * 0.07, -c.x * 0.09, 0) * job.sway())
 	_fly(goal, fov, dt)
+
+## The eyes are on their way: nothing under the hand counts as looked at.
+func walking() -> bool:
+	return not _leg.is_empty()
 
 # ---------- every frame ----------
 
 func _process(dt: float) -> void:
 	if job == null or not is_instance_valid(car):
 		return
-	dt = minf(dt, 0.05) # a hitch is not a jump
+	dt = minf(dt, 0.1) # a hitch is not a jump. Down to 10 frames a second it still keeps real time
 	var step := job.next() if job.ready else {}
 	if auto:
 		_ghost.clear()
@@ -259,7 +322,7 @@ func _process(dt: float) -> void:
 	if job.ready:
 		job.tick(dt)
 	_look(dt)
-	held.position = held.position.lerp(Vector3.ZERO if job.ready else Vector3(0, -0.35, 0), 1.0 - exp(-7.0 * dt))
+	held.position = held.position.lerp(Vector3.ZERO if job.ready else Vector3(0, -0.12, 0), 1.0 - exp(-9.0 * dt))
 	_remember_keys()
 	if job.ready:
 		_tell(step)
@@ -283,7 +346,7 @@ func _sticks(step: Dictionary, dt: float) -> void:
 		var e := Vector2(maxf(0.0, c.x - 0.93) - maxf(0.0, 0.07 - c.x), maxf(0.0, c.y - 0.93) - maxf(0.0, 0.07 - c.y))
 		if e != Vector2.ZERO:
 			yaw = clampf(yaw - e.x * 900.0 * dt, -100.0, 100.0)
-			pitch = clampf(pitch - e.y * 700.0 * dt, 24.0, 82.0)
+			pitch = clampf(pitch - e.y * 700.0 * dt, _pitches().x, _pitches().y)
 			_patience = 2.0
 
 ## The hands do what `next` says.
@@ -294,7 +357,7 @@ func _play(step: Dictionary, dt: float) -> void:
 		var to := camera.unproject_position(step.at)
 		var u := _screen().y / 1080.0
 		cursor = cursor.lerp(to, 1.0 - exp(-7.0 * dt)).move_toward(to, 240.0 * u * dt)
-		if cursor.distance_to(to) > 24.0 * u or _blend < 1.0:
+		if cursor.distance_to(to) > 24.0 * u or _blend < 1.0 or walking():
 			return
 	_taps += dt
 	for a: String in step.get("hold", {}): # "tap": a press, and another one if the first came to nothing

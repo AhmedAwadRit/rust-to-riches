@@ -23,15 +23,15 @@ if (!src || !dst) { console.error('usage: node slim.mjs in.glb out.glb [scale]')
 const RULES = [
   [/^(col_|needle_|light_warn)/, null],
   [/^bolt_/, { mm: 0.12, n: 0.5, open: 1 }],
-  [/^(body_side|body_roof|body_ends|fender_|hinge_(hood|hatch|door|fuel))/, { mm: 0.25, n: 4, fixed: 1 }],
-  [/^glass_(windshield|hatch|door|quarter)/, { mm: 0.25, n: 3, fixed: 1 }],
+  [/^(body_side|body_roof|body_ends|body_back|body_bed|fender_|part_tail_panel|hinge_(hood|hatch|trunk|tailgate|engine|door|fuel))/, { mm: 0.25, n: 4, fixed: 1 }],
+  [/^glass_(windshield|hatch|rear|door|quarter)/, { mm: 0.25, n: 3, fixed: 1 }],
   [/^(part_wheel_spare|part_shoes|body_strikers|door_latch|part_pads)/, { mm: 1.0, n: 1.2, open: 1 }],
   [/^(tire_)/, { mm: 0.75, n: 1.5, open: 1 }],
   [/^part_wheel_/, { mm: 0.45, n: 1.8, open: 1 }],
   [/^(body_floor|body_trunk|body_lines|part_rail|part_tank|part_beam|part_subframe|part_exhaust|part_antiroll|part_arm|part_hub|part_strut|part_shock|part_spring|part_driveshaft|part_rack|part_tie|part_disc|part_drum|part_caliper)/, { mm: 0.8, n: 1.7, open: 1 }],
   [/^(seal_|part_seal|drip_|belts|part_loom|part_hose|carpet|mats|headliner|visors|trim_|parcel|trunk|cabin_fit|pedal)/, { mm: 0.7, n: 1.6, open: 1 }],
   [/^(part_seat|part_bench|door_card)/, { mm: 1.1, n: 2.2, open: 1 }],
-  [/^(body_front|body_shuts|hood_inner|hatch_inner|door_inner)/, { mm: 0.6, n: 1.7 }],
+  [/^(body_front|body_shuts|hood_inner|hatch_inner|trunk_inner|tailgate_inner|engine_inner|door_inner)/, { mm: 0.6, n: 1.7 }],
   [/^(cowl|bumper|grille|lamp_|light_|glass_head|wiper|mirror)/, { mm: 0.4, n: 2.0, open: 1 }],
   [/./, { mm: 0.5, n: 1.8, open: 1 }],
 ];
@@ -99,9 +99,10 @@ for (const [name, a, b, t] of rows.slice(0, 110)) console.log(String(Math.round(
 console.log(`${Math.round(before)} -> ${Math.round(after)} triangles`);
 
 // What is drawn with hood and hatch shut: without the lists of the data file, and without what hangs below them.
-const lists = JSON.parse(readFileSync(resolve(here, '../../vehicles/data/pico.json'), 'utf8')).hide_when;
+const lists = JSON.parse(readFileSync(resolve(here, `../../vehicles/data/${process.env.CAR ?? 'pico'}.json`), 'utf8')).hide_when;
+const LIDS = ['hood_shut', 'hatch_shut', 'trunk_shut', 'engine_shut'];
 const count = (...keys) => {
-  const res = keys.flatMap((k) => lists[k]).map((g) => new RegExp('^' + g.replaceAll('*', '.*') + '$'));
+  const res = keys.flatMap((k) => lists[k] ?? []).map((g) => new RegExp('^' + g.replaceAll('*', '.*') + '$'));
   let tris = 0, draws = 0;
   const walk = (n) => {
     if (n.getName().startsWith('col_') || res.some((r) => r.test(n.getName()))) return;
@@ -111,4 +112,4 @@ const count = (...keys) => {
   doc.getRoot().listScenes()[0].listChildren().forEach(walk);
   return `${tris} triangles, ${draws} surfaces`;
 };
-console.log('drawn, all: ' + count() + '\n  hood and hatch shut: ' + count('hood_shut', 'hatch_shut') + '\n  and wheels on: ' + count('hood_shut', 'hatch_shut', 'wheels_on') + '\n  and from more than 9 m: ' + count('hood_shut', 'hatch_shut', 'far'));
+console.log('drawn, all: ' + count() + '\n  hood and hatch shut: ' + count(...LIDS) + '\n  and wheels on: ' + count(...LIDS, 'wheels_on') + '\n  and from more than 9 m: ' + count(...LIDS, 'far'));

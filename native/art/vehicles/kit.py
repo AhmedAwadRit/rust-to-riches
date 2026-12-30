@@ -445,7 +445,7 @@ def on_chart(mb, ch, path, prof, off=0, closed=False, mat='rubber', caps=True, a
 
 # ---------------------------------------------------------------- scene
 class Scene:
-    def __init__(s, root='pico', mats=None):
+    def __init__(s, root, mats=None):
         s.mats = mats or {}; s.world = {}; s.o = {}; s.col = bpy.context.scene.collection
         s.root = bpy.data.objects.new(root, None); s.col.objects.link(s.root); s.world[root] = np.eye(4); s.o[root] = s.root
     def mat(s, name):
@@ -458,7 +458,8 @@ class Scene:
             if 'e' in d: b.inputs['Emission Color'].default_value = (*d['e'], 1); b.inputs['Emission Strength'].default_value = d.get('es', 1)
             for key, sock in (('tex', 'Base Color'), ('ntex', 'Normal')):
                 if key in d:
-                    p = os.path.join(TEXDIR, d[key] + '.png'); im = bpy.data.images.load(p, check_existing=True); t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = im; u = m.node_tree.nodes.new('ShaderNodeUVMap'); u.uv_map = 'UV1'; m.node_tree.links.new(u.outputs[0], t.inputs[0])
+                    p = next(x for x in (os.path.join(TEXDIR, s.root.name, d[key] + '.png'), os.path.join(TEXDIR, d[key] + '.png')) if os.path.exists(x));          # a car's own picture wins
+                    im = bpy.data.images.load(p, check_existing=True); t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = im; u = m.node_tree.nodes.new('ShaderNodeUVMap'); u.uv_map = 'UV1'; m.node_tree.links.new(u.outputs[0], t.inputs[0])
                     if key == 'tex': m.node_tree.links.new(t.outputs[0], b.inputs[sock])
                     else: im.colorspace_settings.name = 'Non-Color'; nm = m.node_tree.nodes.new('ShaderNodeNormalMap'); nm.uv_map = 'UV1'; nm.inputs['Strength'].default_value = d.get('ns', 1); m.node_tree.links.new(t.outputs[0], nm.inputs['Color']); m.node_tree.links.new(nm.outputs[0], b.inputs[sock])
             m.diffuse_color = (*d['c'], d.get('a', 1)); m.metallic = d.get('m', 0); m.roughness = d.get('r', .5); m.use_backface_culling = True

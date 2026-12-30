@@ -3,10 +3,12 @@ import bpy, os, sys, time, numpy as np
 from . import geo, mats
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORK = os.environ.get('RTR_ENGINE_WORK', 'C:/Users/ghost/AppData/Local/Temp/claude/s/401056033049/scratchpad/engine')
+ENGINE = os.environ.get('RTR_ENGINE', 'i4')          # which engine the scripts work on: i4, v8 ...
+BASE = os.environ.get('RTR_ENGINE_WORK') or os.path.join(__import__('tempfile').gettempdir(), 'rtr_engine')
+WORK = BASE if ENGINE == 'i4' else os.path.join(BASE, ENGINE)
 CACHE = os.path.join(WORK, 'cache')
 LEAN = os.path.join(WORK, 'lean')           # after lean.py: what is exported
-TEX = os.path.join(WORK, 'tex')
+TEX = os.path.join(BASE, 'tex')
 
 
 def clean_scene():
@@ -65,8 +67,8 @@ def names(prefix=''):
     return sorted(f[:-4] for f in os.listdir(CACHE) if f.endswith('.npz') and f.startswith(prefix))
 
 
-def obj(name, p, M, origin=None, mesh=None):
-    """A Blender object in meters with custom normals, UVs, grime color, origin moved to p.o."""
+def obj(name, p, M, origin=None, mesh=None, turn=None):
+    """A Blender object in meters with custom normals, UVs, grime color, origin moved to p.o. turn: rows of its rotation, for the second of two equal parts."""
     o = p.o if origin is None else np.asarray(origin, float)
     if mesh is None:
         me = bpy.data.meshes.new(name)
@@ -88,6 +90,10 @@ def obj(name, p, M, origin=None, mesh=None):
         me = mesh
     ob = bpy.data.objects.new(name, me)
     ob.location = o * .001
+    if turn is not None:
+        from mathutils import Matrix
+        m = Matrix(np.asarray(turn).T.tolist()).to_4x4(); m.translation = (o * .001).tolist()
+        ob.matrix_world = m
     bpy.context.scene.collection.objects.link(ob)
     return ob
 
@@ -103,6 +109,6 @@ def run(builders):
     for n in want:
         t = time.time()
         print(n, flush=True)
-        geo.DETAIL = geo.STEPS.get(n, 1.0)
+        geo.DETAIL = getattr(sys.modules.get('layout'), 'STEPS', geo.STEPS).get(n, 1.0)
         builders[n]()
         print(f'  [{time.time() - t:.1f} s]', flush=True)

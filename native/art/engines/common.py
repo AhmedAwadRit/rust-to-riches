@@ -7,16 +7,36 @@ from lib import geo as G, sdf as S, store
 from lib.sdf import Sdf, box, cyl, ext, rev, tube, torus, sphere, placed, mirror, unit
 from lib.geo import (Piece, join, lathe, extrude, sweep, boolean, solid, tidy, cast_normals, drill, spotface, slab, rect, circle, hull,
                      round_poly, ears, spline, shade, shell, text, offset_poly, ccw, decimate, polys)
-import layout as L
+import importlib
+L = importlib.import_module('layout' if store.ENGINE == 'i4' else 'layout_' + store.ENGINE)
+sys.modules['layout'] = L
+TWIN = getattr(L, 'TWIN', {})         # parts that are another part turned: {name: (source, rows of the turn, shift)}
 
 X, Y, Z = np.eye(3)
 V = lambda *a: np.array(a, float)
 
 
-def clears(part, mill='g_alloy', spot=None, extra=.45, skip=(), segs=12):
-    """Clearance holes and spot faces of the fasteners that pass through a part. spot: washer clearance added to the flange."""
+def parts():
+    """Every part of the engine that has been built, twins included."""
+    al = [n for n in store.names() if not n.startswith(('m_', 'tool_', 'socket_', 'fault_', 'dress_'))]
+    return sorted(al + [n for n, t in TWIN.items() if t[0] in al])
+
+
+def piece(n, lean=False):
+    """A part where it sits in the engine, also when it is the twin of another one."""
+    if n not in TWIN:
+        return store.load(n, lean)
+    src, m, t = TWIN[n]
+    p = store.load(src, lean)
+    q = Piece(p.v @ m + t, p.t, p.m, None if p.n is None else p.n @ m, p.uv)
+    q.o, q.c = p.o @ m + t, p.c
+    return q
+
+
+def clears(part, mill='g_alloy', spot=None, extra=.45, skip=(), segs=12, F=None):
+    """Clearance holes and spot faces of the fasteners that pass through a part. spot: washer clearance added to the flange. F: the fasteners, if not all."""
     out = []
-    for f in L.F:
+    for f in L.F if F is None else F:
         if part in f.thru and not f.own and f.M and f.kind in ('bolt', 'nut') and f.id not in skip:
             first = f.thru[0] == part
             depth = 60 if f.kind == 'nut' else f.L + 5
@@ -33,10 +53,10 @@ def head_r(f):
     return {8: 5.4, 10: 7, 12: 8.2, 13: 9, 14: 9.2, 17: 11, 19: 12.5, 21: 13, 22: 15}.get(f.hex, 6)
 
 
-def taps(part, off, mill='g_black', extra=3, segs=10, skip=()):
+def taps(part, off, mill='g_black', extra=3, segs=10, skip=(), F=None):
     """Tapped holes. off: distance from the bolt's seat to this part's surface, by owner of the bolt (prefix match)."""
     out = []
-    for f in L.F:
+    for f in L.F if F is None else F:
         if f.into != part or f.kind != 'bolt' or f.id in skip:
             continue
         o = next((v for k, v in off.items() if f.part.startswith(k)), None)

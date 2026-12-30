@@ -344,7 +344,7 @@ func _kid() -> void:
 
 func _computer(tab := "ads") -> void:
 	var d := Facts.computer(tab)
-	d.photos = photos.shots
+	d.photos = photos
 	_show("computer", d)
 	var ads: Array = Game.g.listings + (Game.g.rival.lot if d.ads.any(func(a: Dictionary) -> bool: return a.rico) else [])
 	photos.keep_only(ads)

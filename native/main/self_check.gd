@@ -64,7 +64,7 @@ func _go() -> void:
 	say("Rust to Riches %s, Godot %s, %s, %s" % [ProjectSettings.get_setting("application/config/version", ""), Engine.get_version_info().string, OS.get_processor_name(), RenderingServer.get_video_adapter_name()])
 	say("window %s, quality %s" % [get_tree().root.size, Settings.get_value("graphics", "preset", "")])
 	await until(func() -> bool: return main.mode == 1 and main.stack.find_screen("title") != null, "the title comes up", 180.0)
-	await sec(6.0)
+	await sec(11.0) # the bolt turns, then the garage comes up
 	await shot("1_title")
 	await pace("title")
 	await main._on_action("title", "workshop", {})
@@ -87,7 +87,7 @@ func _go() -> void:
 	await sec(1.0)
 	await shot("3_car")
 	await pace("one car")
-	car.set_open("hood", true, true)
+	car.set_open(car.engine_lid(), true, true)
 	main.shop.work_on(car)
 	await sec(2.0)
 	await shot("4_engine")
@@ -96,7 +96,7 @@ func _go() -> void:
 	ok(asm != null and asm.parts.size() > 100, "engine and chassis are in pieces: %d parts, %d fasteners" % [asm.parts.size(), asm.fasteners.size()])
 	main.shop.repair.work.leave()
 	await until(free_hands, "tools down")
-	car.set_open("hood", false, true)
+	car.set_open(car.engine_lid(), false, true)
 	main.shop.sit(car)
 	await sec(1.0)
 	main.shop.driver.turn_key()
@@ -110,12 +110,12 @@ func _go() -> void:
 	await main._on_action("new_career", "start", {"name": "The check", "slot": 0})
 	await until(free_hands, "a new career", 120.0)
 	Game.save()
-	var text := JSON.stringify(Game.g)
+	var text := JSON.stringify(Game.g, "", false, true) # every digit, like the save itself: the short text rounds, and one career in six looked wrong
 	var id := Saves.newest()
 	ok(id != "", "the career is on the disk")
 	if id != "":
 		var back: Dictionary = Saves.read(id)
-		ok(JSON.stringify(JSON.parse_string(text)) == JSON.stringify(back.get("g", {})), "and reads back the same")
+		ok(JSON.stringify(JSON.parse_string(text), "", false, true) == JSON.stringify(back.get("g", {}), "", false, true), "and reads back the same")
 		Saves.remove(id)
 	done()
 

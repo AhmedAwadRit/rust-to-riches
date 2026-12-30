@@ -1,17 +1,11 @@
 """The Fazzari Pico as a surface: one implicit body, the charts panels are drawn on, and every line two panels share.
-All lines are for the right side (+X); the left side is mirrored."""
+All lines are for the right side (+X); the left side is mirrored. Sizes and places come from pico_numbers.py."""
 from kit import *
-
-YF, YR = 1.18, -1.18                 # axles
-WR, WZ = .2735, .2735                # 155/70 R13
-TRACK_F, TRACK_R = .668, .670        # half
-ARCH_R, ARCH_Z, ARCH_N = .322, .286, 2.35
-
+from common_shape import *
+from pico_numbers import *
 zs = lambda y: .772 - .038 * np.asarray(y, float)              # shoulder crease; the hood is cut along it
 _T = Spline([(-1.80, -.050), (-1.45, -.022), (-1.0, -.007), (-.4, 0), (.3, -.001), (.8, -.008), (1.2, -.020), (1.5, -.036), (1.85, -.066)])
-def arch_d(y, z, yc):
-    """Distance outside a wheel opening: slightly squared circle above, straight down below."""
-    dy, dz = np.abs(y - yc), np.maximum(z - ARCH_Z, 0); return (dy ** ARCH_N + dz ** ARCH_N) ** (1 / ARCH_N) - ARCH_R
+WIDE = lambda y: .772 + _T(y)          # half width at the widest height, without the wheel flares
 def S(y, z):
     """Half width of the side, sill to roof."""
     y, z = np.asarray(y, float), np.asarray(z, float); t = hinge(z - zs(y), .0035); q = np.minimum(z, zs(y))
@@ -19,6 +13,9 @@ def S(y, z):
     for yc, h in ((YF, .0150), (YR, .0135)):
         d = arch_d(y, z, yc); fade = np.where((y - yc) * np.sign(yc) > 0, sstep((z - .480) / .10), .35 + .65 * sstep((z - .175) / .09)); w = w + h * fade * (1 - sstep((d - .020) / .034)) * np.where(d < .3, 1, 0)
     return w
+def smooth_side(y, z):
+    """The side without wheel flares: inner panels follow this."""
+    z = np.asarray(z, float); y = np.asarray(y, float); t = hinge(z - zs(y), .02); q = np.minimum(z, zs(y)); return .772 - .180 * (q - .54) ** 2 - .32 * hinge(.285 - z, .012) - .30 * t - .085 * t * t + _T(y)
 _H = Spline([(.6, .918), (.85, .905), (1.1, .886), (1.35, .857), (1.55, .823), (1.70, .787), (1.82, .752)])
 _k = Spline([(.6, .60), (1.2, .62), (1.8, .50)])
 def H(x, y):
@@ -37,62 +34,26 @@ def body(P):
 # ---- charts
 RHO = .165; Q = RHO * math.pi / 2; YA = 1.58
 YB = lambda z: REAR(.62, z) + .172                              # where the side starts to turn into the tail; follows the rear pillar
-def _side(ab):
-    """(w, z): w is y along the side, then the way round the corner. Continues across the nose and the tail."""
-    w, z = ab[:, 0], ab[:, 1]; yb = YB(z); y = np.clip(w, yb, YA); x0 = S(y, np.clip(z, .3, 1.3)) - .17; s = np.maximum(np.maximum(yb - w, w - YA), 0); a = np.minimum(s / RHO, math.pi / 2)
-    return np.stack([x0 - np.maximum(s - Q, 0), y, z], 1), np.stack([np.cos(a), np.sin(a) * np.where(w < yb, -1, 1), 0 * a], 1)
-SIDE = Chart(body, _side)
-def dome(p0, r, q0, q1, zc, ry=None):
-    """Seen from above, folding down over all four sides. q runs forward."""
-    ry = ry or r
-    def rays(ab):
-        p, q = ab[:, 0], ab[:, 1]; a = np.clip((np.abs(p) - p0) / r, 0, math.pi / 2) * np.sign(p); b = np.clip((q - q1) / ry, 0, math.pi / 2) - np.clip((q0 - q) / ry, 0, math.pi / 2)
-        return np.stack([np.clip(p, -p0, p0), np.clip(q, q0, q1), np.full(len(p), zc)], 1), unit(np.stack([np.sin(a), np.sin(b), np.cos(a) * np.cos(b)], 1))
-    return Chart(body, rays)
-HOOD = dome(.57, .17, .3, 1.62, .665)
-ROOFC = dome(.42, .16, -1.27, .17, 1.22)
-def _hatch(ab):
-    x, b = ab[:, 0], ab[:, 1]; a = np.clip((b - 1.16) / .24, 0, math.pi / 2); return np.stack([x, np.full(len(x), -1.26), np.minimum(b, 1.16)], 1), np.stack([0 * a, -np.cos(a), np.sin(a)], 1)
-HATCH = Chart(body, _hatch)
-FACE = Chart(body, lambda ab: (np.stack([ab[:, 0], np.full(len(ab), 1.3), ab[:, 1]], 1), np.broadcast_to(V(0, 1, 0), (len(ab), 3))))
-TAIL = Chart(body, lambda ab: (np.stack([ab[:, 0], np.full(len(ab), -1.3), ab[:, 1]], 1), np.broadcast_to(V(0, -1, 0), (len(ab), 3))))
-WSC = Chart(body, lambda ab: (np.stack([ab[:, 0], WS(ab[:, 0], ab[:, 1]) - .25, ab[:, 1] - .15], 1), np.broadcast_to(unit(V(0, .8, .5)), (len(ab), 3))))  # not used for panels
+SIDE = side_chart(body, S, YB, YA, RHO)
+HOOD = dome(body, .57, .17, .3, 1.62, .665)
+ROOFC = dome(body, .42, .16, -1.27, .17, 1.22)
+HATCH = hatch_chart(body, -1.26, 1.16, .24)
+FACE = flat_chart(body, 1.3, 1)
+TAIL = flat_chart(body, -1.3, -1)
 def w_tail(x, z):
     """Side chart w of a point on the tail."""
     x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); x, z = np.broadcast_arrays(x, z); P, _ = TAIL(np.stack([x, z], 1)); return SIDE.inv(P, np.stack([YB(z) - Q - np.maximum(.555 - x, -.12), z], 1))
 def w_face(x, z):
     """Side chart w of a point on the nose."""
     x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); x, z = np.broadcast_arrays(x, z); P, _ = FACE(np.stack([x, z], 1)); return SIDE.inv(P, np.stack([YA + Q + np.maximum(.55 - x, -.12), z], 1))
-def on(ch, ab, off=0, x=None):
-    """4x4 frame on a chart: z out of the surface, x along the first chart axis (or the given vector)."""
-    ab = A([ab], float); P, N = ch(ab, off); q, _ = ch(ab + [1e-3, 0], off); return xf(P[0], N[0], q[0] - P[0] if x is None else x)
 def ws_pt(x, z): x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); return np.stack([x, WS(x, z), z], 1)
-class Screen(Chart):
-    """The windshield itself, without the body around it: (x, z)."""
-    def __init__(s): pass
-    def __call__(s, ab, off=0):
-        ab = A(ab, float); h = 1e-3; P = ws_pt(ab[:, 0], ab[:, 1]); a = ws_pt(ab[:, 0] + h, ab[:, 1]) - P; b = ws_pt(ab[:, 0], ab[:, 1] + h) - P; N = unit(np.cross(b, a)); return P + N * off, N
-SCREEN = Screen()
+SCREEN = Screen(ws_pt)
 
 # ---- lines
-def arch(yc, z0, z1=None, n=26):
-    """From the front bottom of a wheel opening over the top to its rear bottom, in (y, z)."""
-    t = np.linspace(0, math.pi, n + 1); c, s = np.cos(t), np.sin(t); k = 2 / ARCH_N
-    P = np.stack([yc + ARCH_R * np.sign(c) * np.abs(c) ** k, ARCH_Z + ARCH_R * np.abs(s) ** k], 1); z1 = z0 if z1 is None else z1; P = resample(P, n=n + 1); k = len(P) // 2
-    def end(Q, z):                                          # Q runs from the top down; stop at z or go on straight
-        if z < ARCH_Z: return np.vstack([Q, [[Q[-1, 0], z]]])
-        i = np.argmax(Q[:, 1] < z); t = (Q[i-1, 1] - z) / (Q[i-1, 1] - Q[i, 1]); return np.vstack([Q[:i], [lerp(Q[i-1], Q[i], t)]])
-    return np.vstack([end(P[k::-1], z0)[::-1], end(P[k:], z1)[1:]])
-YD, YE = .655, -.530                 # door gap, front and rear
 A_DIR = unit(V(-.418, .432))         # the pillar in side view
 A0 = V(.706, .888)                   # rail starts here
-def along(p, d, y): return p + d * ((y - p[0]) / d[0])
 RAIL_ROOF = Spline([(.24, 1.329), (.0, 1.3365), (-.25, 1.3395), (-.60, 1.3390), (-1.0, 1.330), (-1.40, 1.303)])
-def meet(p, d, f):
-    """Where a line through p along d reaches the height f(y)."""
-    t = 0.
-    for _ in range(30): q = p + d * t; t += (float(f(q[0])) - q[1]) / d[1] * .9
-    return p + d * t
+XS = lambda z: .66 - (z - .9) * .355     # half width of the windshield
 def rail(ds=.03):
     """Drip rail, base of the A pillar to the top rear corner, in the side chart."""
     b = meet(A0, A_DIR, RAIL_ROOF); r = [(y, float(RAIL_ROOF(y))) for y in np.linspace(b[0] - .09, -1.425, 30)]
@@ -108,10 +69,18 @@ def quarter_window(ds=.03):
     t = lambda y: float(RAIL_ROOF(y)) - .058
     return rpoly([(-.605, t(-.6), .030), (-.636, .919, .020), (-1.06, .925, .10), (-1.292, 1.000, .040), (-1.170, t(-1.17), .055)], ds)
 XG = Spline([(.25, .585), (.80, .585), (.95, .578), (1.10, .556), (1.25, .527), (1.32, .512)])     # hatch gap, half width by height
-HZ0 = .537                           # hatch bottom gap
 def hatch_loop(ds=.04):
     """In the hatch chart (x, b)."""
     s = [(float(XG(z)), z) for z in np.linspace(.60, 1.16, 9)]; q = [(float(XG(z)), z) for z in (1.21, 1.26)]; bt = 1.355
     r = [(.585, HZ0, .045)] + s + q + [(.506, bt, .075)]; l = [(-p[0],) + tuple(p[1:]) for p in r[::-1]]; return rpoly(r + l, ds)
 def hood_line(w): return np.maximum(zs(np.clip(w, .5, 1.72)), .7066)
 HOOD_BACK = lambda x: .852 - .052 * (np.minimum(np.abs(x), .72) / .7) ** 2
+hood_outline = lambda: lid_outline(HOOD, .57, 1.62, .17, .72, HOOD_BACK, hood_line, 1.75, .7066)
+def tail_loop(ds=.025, g=0):
+    a, b = w_tail(.602 + g, .56)[0, 0], w_tail(.602 + g, .80)[0, 0]; return rpoly([(-1.590 - g, .560 + g, .014 - g), (-1.590 - g, .800 - g, .014 - g), (b, .800 - g, .014 - g), (a, .560 + g, .014 - g)], ds)
+def flap_loop(ds=.03): return rpoly([(-1.300, .690, .018), (-1.300, .800, .018), (-1.440, .800, .018), (-1.440, .690, .018)], ds)
+def hatch_window(ds=.035): return rpoly([(.520, .925, .045), (.466, 1.262, .060), (-.466, 1.262, .060), (-.520, .925, .045)], ds)
+def screen_loop(g=0, ds=.03):
+    """Windshield opening in (x, z), g inside the line where the body skin ends."""
+    x = lambda z: XS(z) - .02 * sstep((z - 1.30) / .06) - g; zz = np.linspace(.96, 1.27, 7); tp = [(q, 1.3500 + .0135 * (1 - (q / .485) ** 2) - g) for q in np.linspace(.40, -.40, 9)]
+    r = [(float(x(.917)), .9165 + g, .030)] + [(float(x(z)), z) for z in zz] + [(float(x(1.35)) - .004, 1.3495 - g, .045)]; l = [(-p[0],) + tuple(p[1:]) for p in r[::-1]]; return rpoly(r + tp + l, ds)

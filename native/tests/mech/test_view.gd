@@ -445,3 +445,82 @@ func test_scraping_an_old_gasket_off() -> void:
 	a.swap("valve_cover_gasket", "oem")
 	ok(a.can_fit("valve_cover_gasket").ok, "now a new one goes on: %s" % a.can_fit("valve_cover_gasket").why)
 	_tear_down()
+
+## The real sockets: one for every size there is a bolt for, down over the head, its hexagon on the hexagon, and no gap up to the handle.
+func test_the_socket_sits_on_the_bolt_and_the_handle_on_the_socket() -> void:
+	var sizes := {}
+	for path: String in ["res://mech/data/engines/i4.json", "res://vehicles/data/pico.json"]:
+		for p: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(path)).parts:
+			for f: Dictionary in p.get("fasteners", []):
+				if f.get("head", "hex") == "hex":
+					sizes[float(f.size)] = true
+	var t := HandTool.new()
+	tree().root.add_child(t)
+	for tool: String in ["ratchet", "breaker_bar", "torque_wrench", "impact_wrench"]:
+		for size: float in sizes:
+			for reach: float in [0.032, 0.002, 0.2]:
+				t.hold(tool, size, "hex", reach)
+				var s := t._socket.get_child(0) as MeshInstance3D
+				if not ok(s != null and s.name == "socket_%d" % int(size), "a real socket for %s mm" % size):
+					continue
+				var b := s.get_aabb()
+				var link := (t._socket.get_child(t._socket.get_child_count() - 1) as MeshInstance3D).get_aabb() # an extension, a collar, or the socket itself
+				ok(b.position.y < -0.35 * size / 1000.0, "%s mm: goes down over the head" % size)
+				ok(absf(link.end.y - t._mesh_top) < 0.0001 and link.position.y < b.end.y, "%s mm, %s: closed from the socket (%.4f) to the handle (%.4f, %.4f)" % [size, tool, b.end.y, link.end.y, t._mesh_top])
+	t.free()
+	await _set_up()
+	_quick_off("air_box")
+	_bolt("valve_cover_1", "ratchet", 10)
+	work.press()
+	work.tick(0.02)
+	for i in 25:
+		_along(9.0)
+		work.tick(1.0 / 60.0)
+		var bolt: Vector3 = view.bolt_nodes.valve_cover_1.global_basis.x
+		var up := work._seat().basis.y
+		var off := absf(wrapf(rad_to_deg(work.tool_view._socket.global_basis.x.signed_angle_to(bolt - up * bolt.dot(up), up)), -30.0, 30.0))
+		if off > 0.6:
+			ok(false, "the socket turns with the bolt, but is off by %.1f degrees" % off)
+			break
+	work.release()
+	_tear_down()
+
+## What you carry must not reach into the engine, however big it is. Seen from the eye it stays the same.
+func test_what_you_carry_stays_in_front_of_the_metal() -> void:
+	await _set_up()
+	for p in view.asm.path_to("valve_cover"):
+		if p != "valve_cover":
+			_quick_off(p)
+	for f in view.asm.bolts_in("valve_cover"):
+		MechDataCheck.undo(view.asm, box, f)
+	ok(view.take_off("valve_cover").ok, "in the hand")
+	await _wait(1.5)
+	var far := work.hand.position.length() + view.part_radius("valve_cover") * work.hand.scale.x
+	ok(far < maxf(work._dist * 0.66, 0.1), "its far side is %.2f m away, the engine %.2f" % [far, work._dist])
+	ok(work.hand.position.length() > 0.08, "but not in your face")
+	work.inspect(true)
+	await _wait(1.5)
+	ok(absf(work.hand.scale.x - 1.0) < 0.02, "held up to the light it has its real size again")
+	work.inspect(false)
+	_tear_down()
+
+## Half a meter of bar and your eye half a meter away: its end passes your ear, and the mouse has to move it all the same.
+func test_a_long_bar_turns_from_close_up() -> void:
+	await _set_up()
+	_quick_off("air_box")
+	_bolt("valve_cover_1", "breaker_bar", 10)
+	work.press()
+	var seat := work._seat()
+	var most := 0.0
+	var least := INF
+	for i in 24: # all round the bolt, from low to high
+		for up: float in [0.3, 0.8, 1.3]:
+			var d := Vector3(sin(TAU * i / 24.0) * cos(up), sin(up), cos(TAU * i / 24.0) * cos(up))
+			work.camera.look_at_from_position(seat.origin + d * 0.42, seat.origin)
+			var r := work._round().length()
+			most = maxf(most, r)
+			least = minf(least, r)
+	ok(most < 2000.0, "never more than %.0f pixels a radian" % most)
+	ok(least > 100.0, "never less than %.0f" % least)
+	work.release()
+	_tear_down()

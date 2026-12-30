@@ -24,6 +24,18 @@ def studio(res=(960, 720), bg=.32, samples=32):
     nt.links.new(g.outputs[0], b.inputs[0]); nt.links.new(b.outputs[0], o.inputs[0]); b.inputs[1].default_value = bg * 2
 
 
+def quick(res):
+    """Workbench: flat colors with shadow in the corners, seconds instead of minutes."""
+    s = bpy.context.scene
+    s.render.engine = 'BLENDER_WORKBENCH'
+    s.render.resolution_x, s.render.resolution_y = res
+    d = s.display
+    d.shading.light = 'STUDIO'; d.shading.color_type = 'MATERIAL'; d.shading.show_cavity = True; d.shading.cavity_type = 'BOTH'; d.shading.show_shadows = False
+    d.render_aa = '8'
+    s.view_settings.view_transform = 'Standard'
+    s.world = s.world or bpy.data.worlds.new('w'); s.world.color = (.05, .055, .06)
+
+
 def lights(c, R):
     for d, e, col, sz in (((.9, 1.2, 1.5), 60, (1, .93, .84), .9), ((-1.6, .6, .7), 26, (.8, .9, 1), 1.2), ((.4, -1.7, 1.0), 40, (.88, .94, 1), .8), ((0, .3, 2.2), 22, (1, 1, 1), 1.4), ((.6, 1.5, -.6), 8, (1, .9, .8), 1.5)):
         l = bpy.data.lights.new('a', 'AREA'); l.energy = e * R * R * 2.2; l.size = sz * R * 1.5; l.color = col
@@ -58,6 +70,7 @@ def shot(path, view, c, R, lens=70, ortho=False, fit=1.0):
     up = 'Y'
     o.rotation_euler = (Vector(c) - o.location).to_track_quat('-Z', up).to_euler()
     s.camera = o
+    bpy.context.view_layer.update()
     s.render.filepath = path
     bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(o)

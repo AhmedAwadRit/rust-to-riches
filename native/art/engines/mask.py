@@ -8,6 +8,7 @@ blender -b --python mask.py -- [part ...]      (after lean.py)
 """
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
+import importlib
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 
@@ -15,6 +16,11 @@ OURS = {'cast_iron_painted', 'cast_iron', 'alloy_cast', 'alloy_machined', 'iron_
 BATH = ('camshaft', 'cam_cap', 'tappet', 'valve_', 'crankshaft', 'main_cap', 'rod_cap', 'piston', 'oil_pump', 'synchro_set')      # live in oil: no dust
 DUST, OIL = np.array([.60, .53, .43]), np.array([.20, .155, .115])
 RAYS, FAR = 28, 55.0
+try:                                                # another engine leaks in other places
+    OWN = importlib.import_module('mask_' + store.ENGINE)
+    BATH = OWN.BATH
+except ModuleNotFoundError:
+    OWN = None
 
 
 def wave(p, f, seed):
@@ -52,6 +58,8 @@ def shade_at(v, n, tree):
 
 
 def oil_at(p):
+    if OWN:
+        return OWN.oil_at(p, wave)
     x, y, z = p.T
     streak = np.clip(wave(np.stack([x, y * .5, z * .06], 1), .10, 3) * 2.2 - .75, 0, 1)
     blot = wave(p, .03, 5)
@@ -75,6 +83,8 @@ def oil_at(p):
 
 def soot(n, p):
     """Combustion surfaces."""
+    if OWN:
+        return OWN.soot(n, p, wave)
     x, y, z = p.T
     if n.startswith('piston'):
         top = p[:, 2].max()
@@ -114,13 +124,13 @@ def paint(n, p, tree):
     else:
         dust = np.clip(1.15 * np.clip(occ - .22, 0, 1) + .34 * up * np.clip(1.15 - occ, 0, 1) + (w - .5) * .55, 0, 1)
         oil = oil_at(c) * (.75 + .5 * np.clip(occ, 0, .5))
-        if n in ('air_filter', 'timing_belt', 'cam_pulley', 'crank_sprocket', 'belt_tensioner', 'fan_belt', 'clutch', 'thermostat', 'head_gasket'):
+        if n in ('air_filter', 'timing_belt', 'cam_pulley', 'crank_sprocket', 'belt_tensioner', 'fan_belt', 'clutch', 'thermostat', 'head_gasket') or OWN and n in OWN.LITTLE:
             oil *= .25
         if n in ('fan_belt', 'timing_belt'):
             dust *= .25                     # it runs, so nothing settles on it
-        elif n in ('vacuum_hose', 'ignition_leads', 'clutch_cable', 'oil_filter'):
+        elif n in ('vacuum_hose', 'fuel_line', 'ignition_leads', 'ignition_leads_l', 'clutch_cable', 'oil_filter'):
             dust *= .55
-        if n in ('exhaust_manifold', 'heat_shield'):
+        if n in ('exhaust_manifold', 'exhaust_manifold_l', 'heat_shield'):
             oil *= .2; dust *= .7
     k = soot(n, c)
     dust, oil = np.clip(np.maximum(dust, k * .95), 0, 1), np.clip(np.maximum(oil, k * .30), 0, 1)
@@ -137,7 +147,7 @@ def paint(n, p, tree):
 if __name__ == '__main__':
     al = [f[:-4] for f in sorted(os.listdir(store.LEAN)) if f.endswith('.npz')]
     ps = {n: store.load(n, True) for n in al}
-    whole = join(*[Piece(p.v, p.t, p.m, p.n, p.uv) for p in ps.values()])
+    whole = join(*[Piece(p.v, p.t, p.m, p.n, p.uv) for p in list(ps.values()) + [piece(n, True) for n in TWIN]])      # shade falls on it from its twins too
     tree = BVHTree.FromPolygons(whole.v.tolist(), whole.t.tolist())
     for n in store.args() or al:
         p = ps[n]

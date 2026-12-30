@@ -42,7 +42,8 @@ def crankshaft():
     store.save('crankshaft', join(*out), (0, 0, 0))
 
 
-def piston_parts():
+def piston_top():
+    """Piston, pin and rings of the 72 mm bore, pin in the origin. Other bores scale it."""
     prof = [(0, -22), (33.4, -22), (35.8, -20.6), (35.93, 0), (35.9, 9.6), (32.2, 9.6), (32.2, 13.4), (35.8, 13.4), (35.8, 16.8), (32.4, 16.8), (32.4, 18.7), (35.75, 18.7), (35.7, 22.4),
             (32.4, 22.4), (32.4, 24.1), (35.6, 24.1), (35.4, 31.2), (34.6, 32), (24.5, 32), (22.8, 30.8), (0, 30.8)]
     top = shade(lathe(prof[4:], segs=24, mat='alloy_machined'))
@@ -63,6 +64,10 @@ def piston_parts():
     for z0, z1, a0, mt in ((22.55, 23.95, 80, 'spring_steel'), (16.95, 18.55, 200, 'spring_steel'), (9.8, 13.2, 320, 'steel_bare')):
         o = np.concatenate([arc(35.98, 3, 357, 17), arc(33.2, 357, 3, 13)])
         rings.append(extrude(o, 'z', z0, z1, 0, mat=mt).rot(Z, a0))
+    return join(b, pin, *rings)
+
+
+def piston_parts():
     # rod: eye, I-beam, upper half of the big end, bolts
     r = Sdf()
     r.add(cyl((-10.5, 0, 0), (10.5, 0, 0), 13.6, r=1.5), k=0)
@@ -82,7 +87,7 @@ def piston_parts():
         st.append(fasteners.shank(8, 34, pitch=1.0, segs=9).move((0, y, -118 - 8)))
         st.append(lathe([(3.9, -.5), (3.9, 9)], (0, y, -127), Z, 9, 'steel_zinc'))
         st.append(extrude(circle((0, 0), 6.6, 8, 22.5), 'z', 0, 4, .6, mat='steel_black').move((0, y, -103.4)))
-    return join(b, pin, *rings, rod, sh, *st)
+    return join(piston_top(), rod, sh, *st)
 
 
 def ext_box(sx, mat):
@@ -174,7 +179,8 @@ def flywheel():
     store.save('flywheel', join(b, *pins, ring), (-202, 0, 0))
 
 
-def clutch():
+def clutch_piece(bolts=None):
+    """Cover, plate, fingers and disc against a flywheel face at x = -214. bolts: (y, z) of its bolt holes."""
     # pressed cover: flange, wall, inner ring; three windows show the pressure plate
     th = 2.4
     out = [(101, 0), (101, th), (86.6, th), (84.6, 5), (83.4, 19), (79.6, 24), (62, 26.5), (58, 26.5)]
@@ -185,7 +191,7 @@ def clutch():
         w = extrude(rect(-15, 0, 15, 14, 3, 2), 'z', 66, 95, 0, mat='steel_painted')
         u = V(0, np.cos(a), np.sin(a))
         win.append(w.turn(np.cross(-X, u), -X, u, (-214 - 6.5, 0, 0)))
-    holes = [drill((-216.4, f.seat[1], f.seat[2]), -X, 4.5, 30, 0, 10, 'steel_painted', tip=False, segs=8) for f in L.F if f.part == 'clutch']
+    holes = [drill((-216.4, *q), -X, 4.5, 30, 0, 10, 'steel_painted', tip=False, segs=8) for q in bolts]
     c = shade(boolean(boolean(c, win), holes))
     plate = lathe([(58, 8.4), (79.6, 8.4), (78.6, 17), (66, 19.5), (59, 17)], (-214, 0, 0), -X, 30, RAW, closed=True, mats=['steel_bare'] + [RAW] * 4)
     fing = []
@@ -216,7 +222,11 @@ def clutch():
     web = extrude(circle((0, 0), 62, 30), 'x', -219, -217.4, 0, holes=[circle((0, 0), 13, 14)] + [ccw(rect(-9, 25, 9, 37, 2)) @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) for a in np.radians(np.arange(4) * 90 + 45)], mat='steel_zinc')
     spr = [coil(4.3, 1.4, 17, 4, 6, 4, 'spring_steel').turn(V(1, 0, 0), V(0, np.cos(a), np.sin(a)), V(0, -np.sin(a), np.cos(a)), V(-221.2, 31 * np.cos(a), 31 * np.sin(a)) - 8.5 * V(0, -np.sin(a), np.cos(a))) for a in np.radians(np.arange(4) * 90 + 45)]
     hub = extrude(circle((0, 0), 15.5, 18), 'x', -230, -215.4, .6, holes=[gear(10, 10.4, 11.8, .5, .4)], mat='steel_bare')
-    store.save('clutch', join(c, plate, dia, *wire, *riv, d1, d2, *rv, web, *spr, hub), (-214, 0, 0))
+    return join(c, plate, dia, *wire, *riv, d1, d2, *rv, web, *spr, hub)
+
+
+def clutch():
+    store.save('clutch', clutch_piece([f.seat[1:] for f in L.F if f.part == 'clutch']), (-214, 0, 0))
 
 
 def coil(R, r, h, turns, segs=12, sides=6, mat='spring_steel', ground=True):

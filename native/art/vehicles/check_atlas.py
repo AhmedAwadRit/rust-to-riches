@@ -1,4 +1,4 @@
-"""Overlaps, gaps and use of the UV2 atlas, from the triangles pico_atlas wrote. Run with any Python that has numpy and scipy."""
+"""Overlaps, gaps and use of the UV2 atlas, from the triangles atlas.py wrote. Run with any Python that has numpy and scipy."""
 import sys, numpy as np
 from scipy import ndimage
 def raster(uv, val, S, dtype=np.int32, fill=-1):

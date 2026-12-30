@@ -1,9 +1,9 @@
 """What belongs to the car in the engine bay. The engine itself comes from its own file and sits on mount_engine."""
-from pico_shape import *
-from pico_inner import WALL, coil_, jamb_at, note_uv
+from common_inner import *
+from common_wheels import solid
+from car import *
 from kit import *
 Z_ = 'steel_zinc'
-
 def battery():
     """12 V, 207 x 175 x 175 mm, in the back right corner; tray, clamp and leads are separate."""
     b = MB(); C = V(.343, .906, 0); z0 = .612; rbox(b, C + V(0, 0, z0 + .070), (.206, .172, .140), .006, 2, None, 'plastic_battery'); rbox(b, C + V(0, 0, z0 + .152), (.208, .174, .026), .005, 2, None, 'plastic_black'); rbox(b, C + V(0, 0, z0 + .006), (.212, .180, .014), .003, 1, None, 'plastic_battery')
@@ -27,20 +27,21 @@ def uvfit(m, w, h):
     for q in m.p:
         if q['mat'].startswith(('label', 'plate', 'face')): q['UV'] = q['UV'] / V(w, h) + .5
 RX0, RX1, RY, RZ0, RZ1 = -.315, .195, 1.612, .290, .625
-def radiator():
+def radiator(low=1):
+    """low: side of the lower outlet, 1 is right."""
     m = MB(); w = .034; x0, x1 = RX0 + .042, RX1 - .042
     for x, s in ((RX0 + .021, -1), (RX1 - .021, 1)): rbox(m, (x, RY, (RZ0 + RZ1) / 2), (.042, .046, RZ1 - RZ0), .012, 3, None, 'plastic_black'); rbox(m, (x - s * .020, RY, (RZ0 + RZ1) / 2), (.006, .052, RZ1 - RZ0 - .004), .002, 1, None, 'alloy_dull')
     G = np.array([[[x0, RY + s * w * .40, RZ0 + .012], [x1, RY + s * w * .40, RZ0 + .012]] for s in (-1, 1)])
     for s in (-1, 1): sheet(m, np.array([[[x, RY + s * w * .36, z] for z in (RZ0 + .008, RZ1 - .008)] for x in (x0, x1)]), V(0, s, 0), 0, 'rad_core')
     for z in np.linspace(RZ0 + .012, RZ1 - .012, 27): sheet(m, rows([(x0, RY - w * .42, z - .0014), (x1, RY - w * .42, z - .0014)], [(x0, RY - w * .46, z), (x1, RY - w * .46, z)], [(x0, RY - w * .42, z + .0014), (x1, RY - w * .42, z + .0014)]), V(0, -1, 0), 0, 'alloy_dull', 60); sheet(m, rows([(x0, RY + w * .42, z - .0014), (x1, RY + w * .42, z - .0014)], [(x0, RY + w * .46, z), (x1, RY + w * .46, z)], [(x0, RY + w * .42, z + .0014), (x1, RY + w * .42, z + .0014)]), V(0, 1, 0), 0, 'alloy_dull', 60)
     for z in (RZ0 + .004, RZ1 - .004): rbox(m, ((x0 + x1) / 2, RY, z), (x1 - x0, .040, .008), .002, 1, None, 'alloy_dull')
-    for p, d in (((RX0 + .020, RY - .020, RZ1 - .055), (0, -1, 0)), ((RX1 - .003, RY, RZ0 + .045), (1, 0, 0))): lathe(m, [(.0150, 0), (.0150, .022), (.0165, .026), (.0150, .030), (.0125, .030), (.0120, .004)], 16, xf(p, d), 'plastic_black')
+    for p, d in (((RX0 + .020, RY - .020, RZ1 - .055), (0, -1, 0)), ((RX1 - .003 if low > 0 else RX0 + .003, RY, RZ0 + .045), (low, 0, 0))): lathe(m, [(.0150, 0), (.0150, .022), (.0165, .026), (.0150, .030), (.0125, .030), (.0120, .004)], 16, xf(p, d), 'plastic_black')
     for x in (RX0 + .09, RX1 - .09): rbox(m, (x, RY + .006, RZ1 + .016), (.030, .010, .034), .003, 1, None, 'plastic_black'); lathe(m, [(.012, -.004), (.012, .010), (.007, .012), (0, .012)], 12, xf((x, RY, RZ0 - .006), (0, 0, -1)), 'rubber')
     lathe(m, [(.0075, 0), (.0075, .012), (.004, .013), (0, .013)], 10, xf((RX0 + .020, RY - .021, RZ0 + .03), (0, -1, 0)), 'plastic_black'); return m
 FAN = V((RX0 + RX1) / 2 + .02, RY - .030, .455)
 def fan():
     """Shroud with motor; the blades are separate so they can turn."""
-    m = MB(); M = xf(FAN, (0, -1, 0), (1, 0, 0)); solid_(m, [(.146, 0), (.149, 0), (.149, .030), (.153, .032), (.153, .035), (.144, .035), (.144, .003)], 40, M, 'plastic_black')
+    m = MB(); M = xf(FAN, (0, -1, 0), (1, 0, 0)); solid(m, [(.146, 0), (.149, 0), (.149, .030), (.153, .032), (.153, .035), (.144, .035), (.144, .003)], 40, M, 'plastic_black')
     for a in np.radians((20, 140, 260)): sweep(m, app(M, [(.148 * math.cos(a), .148 * math.sin(a), .030), (.09 * math.cos(a), .09 * math.sin(a), .036), (.034 * math.cos(a), .034 * math.sin(a), .036)]), [(-.007, -.002), (.007, -.002), (.007, .002), (-.007, .002)], M[:3, 2], mat='plastic_black')
     lathe(m, [(.036, .028), (.037, .032), (.037, .060), (.034, .066), (.012, .067), (.012, .071), (0, .071)], 22, M, 'steel_black')
     for a in np.radians((0, 90, 180, 270)): x, y = .165 * math.cos(a + .78) * 1.08, .165 * math.sin(a + .78) * .92; rbox(m, (x * .97, y * .97, .012), (.034, .034, .005), .002, 1, M, 'plastic_black')
@@ -50,14 +51,11 @@ def fan():
         for t in np.linspace(-.5, .5, 5): ch = np.interp(R, [.03, .138], [.7, .50]); a = a0 + t * ch + .25 * (R - .03) / .108; h = .013 + t * np.interp(R, [.03, .138], [.022, .012]) + .003 * (1 - 4 * t * t); G.append(np.stack([R * np.cos(a), R * np.sin(a), h], 1))
         G = np.stack(G); sheet(b, app(M, G.reshape(-1, 3)).reshape(G.shape), M[:3, 2], .0018, 'plastic_black', 60)
     return m, b
-def solid_(m, prof, n, M, mat):
-    from pico_chassis import solid
-    return solid(m, prof, n, M, mat)
 def hose(pts, r, clamps=True, mat='rubber', n=26):
     m = MB(); P = smooth_path(A(pts), n=n); tube(m, P, r, 12, mat, caps=False); T, _, _ = frames(P)
     for i, k in ((0, .014), (-1, -.014)):
         q = MB(); lathe(q, [(r, 0), (r * .8, 0), (r * .8, .012)], 12, xf(P[i], T[i] if i == 0 else -T[i]), mat); q.flip(); m.join(q)
-        if clamps: c = xf(P[i] + T[i] * k, T[i]); solid_(m, [(r, -.0045), (r + .0014, -.0045), (r + .0014, .0045), (r, .0045)], 16, c, Z_); rbox(m, (r + .0045, 0, 0), (.008, .014, .008), .001, 1, c, Z_)
+        if clamps: c = xf(P[i] + T[i] * k, T[i]); solid(m, [(r, -.0045), (r + .0014, -.0045), (r + .0014, .0045), (r, .0045)], 16, c, Z_); rbox(m, (r + .0045, 0, 0), (.008, .014, .008), .001, 1, c, Z_)
     return m
 def tank_bottle(c, size, cap_r, cap_at, mat, capmat, seam=True, r=.016):
     m = MB(); rbox(m, c, size, r, 3, None, mat, 70)
@@ -81,25 +79,27 @@ def fusebox():
     for s in (-1, 1): rbox(m, (0, s * .080, .026), (.024, .006, .024), .002, 1, M, 'plastic_black')
     for i in range(3): rbox(m, (.020 + 0, .108 + i * .034, .018), (.028, .028, .036), .003, 1, M, ('steel_zinc', 'plastic_black', 'plastic_black')[i])
     return m
-def harness():
-    """Taped loom along the walls with clips, plugs and branches, plus cables that belong to the body."""
-    m = MB(); T = 'tape_black'; zt = lambda y: zs(y) - .030; P = lambda *p, n=30: smooth_path(A(p), n=n)
+def harness(ends=None):
+    """Taped loom along the walls with clips, plugs and branches, plus cables that belong to the body. ends: the four that run to the engine, {plug, vacuum, speedo, strap}, as points in this car."""
+    E_ = ends or dict(plug=UN.p(A([(-.10, .826, .800), (-.09, .87, .770), (-.07, .95, .700), (-.045, 1.04, .640)])), vacuum=UN.p(A([(-.26, .822, .72), (-.18, .86, .74), (-.06, .95, .72), (.02, 1.02, .68)])), speedo=UN.p(A([(-.12, .804, .60), (-.12, .86, .60), (-.16, .98, .53), (-.20, 1.08, .46)])), strap=UN.p(A([(.20, .818, .53), (.21, .87, .51), (.22, .98, .44)]))); Q = lambda k, n: smooth_path(A(E_[k]), n=n)
+    m = MB(); T = 'tape_black'; zt = lambda y: zs(y) - .030; P = lambda *p, n=30: smooth_path(UN.p(A(p)), n=n)
     tube(m, P((-.60, .985, .735), (-.585, 1.06, .738), (-.625, 1.15, .738), (-.630, 1.25, .730), (-.60, 1.40, .722), (-.585, 1.56, .716), (-.560, 1.625, .690), (-.50, 1.640, .650), n=34), .0085, 8, T); tube(m, P((-.500, 1.625, .655), (-.36, 1.632, .662), (0, 1.640, .660), (.36, 1.632, .662), (.50, 1.625, .655), n=24), .0060, 7, T)
     tube(m, P((-.55, .845, .770), (-.40, .825, .800), (-.15, .820, .805), (.10, .822, .812), (.24, .822, .800), (.40, .815, .806), (.480, .84, .775), (.55, .92, .738), (.60, 1.02, .734), n=40), .0078, 8, T); tube(m, P((-.605, .845, .755), (-.585, .835, .765), (-.55, .845, .770), n=6), .0080, 8, T)
-    tube(m, P((-.10, .826, .800), (-.09, .87, .770), (-.07, .95, .700), (-.045, 1.04, .640), n=16), .0055, 7, T); rbox(m, (-.043, 1.050, .632), (.022, .030, .018), .003, 1, None, 'plastic_black')
-    for s in (-1, 1): tube(m, P((s * .50, 1.632, .652), (s * .492, 1.622, .640), (s * .487, 1.630, .626), n=7), .0035, 6, T); lathe(m, [(.024, 0), (.024, .012), (.020, .016), (0, .016)], 16, xf((s * .487, 1.640, .6235), (0, -1, 0)), 'rubber'); tube(m, P((s * .52, 1.632, .648), (s * .60, 1.615, .640), (s * .640, 1.610, .624), n=7), .0032, 6, T); rbox(m, (s * .640, 1.610, .622), (.022, .020, .022), .003, 1, None, 'plastic_black')
-    for y in (1.02, 1.32, 1.50): rbox(m, (-.60 if y > 1.3 else -.59, y, float(zt(y)) + .012), (.030, .012, .012), .003, 1, None, 'plastic_black')
-    for x in (-.30, 0, .30): rbox(m, (x, .812, .803), (.012, .022, .022), .003, 1, None, 'plastic_black')
+    tube(m, Q('plug', 16), .0055, 7, T); rbox(m, UN.v(-.043, 1.050, .632) if ends is None else ends['plug'][-1], (.022, .030, .018), .003, 1, None, 'plastic_black')
+    (ax, az), (bx, bz) = LAMPS; y_ = FR.y
+    for s in (-1, 1): tube(m, smooth_path(A([(s * (ax + .013), y_(1.632), az + .0285), (s * (ax + .005), y_(1.622), az + .0165), (s * ax, y_(1.630), az + .0025)]), n=7), .0035, 6, T); lathe(m, [(.024, 0), (.024, .012), (.020, .016), (0, .016)], 16, xf((s * ax, y_(1.640), az), (0, -1, 0)), 'rubber'); tube(m, smooth_path(A([(s * (bx - .12), y_(1.632), bz + .026), (s * (bx - .04), y_(1.615), bz + .018), (s * bx, y_(1.610), bz + .002)]), n=7), .0032, 6, T); rbox(m, (s * bx, y_(1.610), bz), (.022, .020, .022), .003, 1, None, 'plastic_black')
+    for y in (1.02, 1.32, 1.50): rbox(m, (UN.x(-.60 if y > 1.3 else -.59), UN.y(y), float(zt(UN.y(y))) + .012), (.030, .012, .012), .003, 1, None, 'plastic_black')
+    for x in (-.30, 0, .30): rbox(m, UN.v(x, .812, .803), (.012, .022, .022), .003, 1, None, 'plastic_black')
     # ground strap, vacuum hose to the servo, speedometer cable
-    tube(m, P((-.26, .822, .72), (-.18, .86, .74), (-.06, .95, .72), (.02, 1.02, .68), n=16), .0058, 8, 'rubber'); tube(m, P((-.12, .804, .60), (-.12, .86, .60), (-.16, .98, .53), (-.20, 1.08, .46), n=16), .0040, 6, 'rubber')
-    sweep(m, P((.20, .818, .53), (.21, .87, .51), (.22, .98, .44), n=10), [(-.006, -.0012), (.006, -.0012), (.006, .0012), (-.006, .0012)], V(1, 0, 0), mat='copper'); return m
+    tube(m, Q('vacuum', 16), .0058, 8, 'rubber'); tube(m, Q('speedo', 16), .0040, 6, 'rubber')
+    sweep(m, Q('strap', 10), [(-.006, -.0012), (.006, -.0012), (.006, .0012), (-.006, .0012)], V(1, 0, 0), mat='copper'); return m
 def horn():
     m = MB(); M = xf((.300, 1.690, .435), (0, 1, 0)); lathe(m, [(0, -.030), (.020, -.030), (.022, -.026), (.022, -.008), (.040, -.004), (.044, .0), (.044, .006), (.040, .009), (.012, .012), (0, .012)], 24, M, 'steel_black'); rbox(m, (0, .055, -.012), (.018, .050, .003), .001, 1, M, Z_); return m
 def stay():
     """Hood stay lying on the slam panel; turns round its left end."""
-    m = MB(); a = V(.640, 1.632, .706); tube(m, smooth_path([a + V(0, .012, 0), a, a + V(-.02, -.002, 0), V(.30, 1.652, .706), V(0, 1.660, .706), V(-.060, 1.659, .706), V(-.072, 1.659, .700), V(-.080, 1.659, .706)], n=22), .0032, 7, Z_); rbox(m, a + V(0, .004, -.008), (.020, .024, .008), .002, 1, None, 'plastic_black'); c = MB(); rbox(c, (-.030, 1.660, .702), (.014, .016, .016), .003, 1, None, 'plastic_black')
-    for x in (-.325, .325):                                                    # rubber stops the hood rests on, screwed into the slam panel
-        y = float(FRONT(x, .70)) - .022 - .060; h = float(HOOD(np.array([[x, y]]), -.0152)[0][0][2]) - .688 - .0015; lathe(c, [(.0055, 0), (.0055, h - .020), (.0125, h - .018), (.0140, h - .005), (.0105, h), (0, h)], 12, xf((x, y, .688)), 'plastic_black', ang=40)
+    m = MB(); a = FR.v(.640, 1.632, .706); tube(m, smooth_path([a + V(0, .012, 0), a, a + V(-.02, -.002, 0), FR.v(.30, 1.652, .706), FR.v(0, 1.660, .706), FR.v(-.060, 1.659, .706), FR.v(-.072, 1.659, .700), FR.v(-.080, 1.659, .706)], n=22), .0032, 7, Z_); rbox(m, a + V(0, .004, -.008), (.020, .024, .008), .002, 1, None, 'plastic_black'); c = MB(); rbox(c, FR.v(-.030, 1.660, .702), (.014, .016, .016), .003, 1, None, 'plastic_black')
+    for x in (FR.x(-.325), FR.x(.325)):                                                    # rubber stops the hood rests on, screwed into the slam panel
+        zs_ = FR.z(.688); y = float(FRONT(x, FR.z(.70))) - .022 - .060; h = float(HOOD(np.array([[x, y]]), -.0152)[0][0][2]) - zs_ - .0015; lathe(c, [(.0055, 0), (.0055, h - .020), (.0125, h - .018), (.0140, h - .005), (.0105, h), (0, h)], 12, xf((x, y, zs_)), 'plastic_black', ang=40)
     return m, c, a
 def heater_hoses():
     return {'part_hose_heater': MB().join(hose([(.12, .806, .640), (.12, .85, .640), (.125, .90, .618), (.14, .98, .60)], .0105, n=14)).join(hose([(.17, .806, .640), (.17, .85, .640), (.180, .90, .610), (.205, .98, .575)], .0105, n=14))}
@@ -113,9 +113,9 @@ def mounts():
     for u, v in ((-.034, .028), (.034, .028), (-.034, -.028), (.034, -.028)): hexhead(m, F_ @ xf((u, v, .004)), .013, .007, 'steel_zinc', False)
     return m
 def stickers():
-    m = MB(); M = xf((-.23, 1.702, .6895), (0, 0, 1), (1, 0, 0)); 
+    m = MB(); M = xf(FR.v(-.23, 1.702, .6895), (0, 0, 1), (1, 0, 0)); 
     plate(m, rpoly([(-.055, -.014, .002), (.055, -.014, .002), (.055, .014, .002), (-.055, .014, .002)], .2), .0005, (), M, .0001, 'label_vin', False); uvfit(m, .11, .028)
     # tire pressures on the driver's door post
-    J = jamb_at(-.60, .735, .0435); J = np.diag([-1, 1, 1, 1.]) @ J; J = xf(J[:3, 3], J[:3, 2], (1, 0, 0)); q = MB(); plate(q, rpoly([(-.0125, -.022, .002), (.0125, -.022, .002), (.0125, .022, .002), (-.0125, .022, .002)], .2), .0003, (), J, .0001, 'label_notes', False)
+    J = jamb_at(DR.y(-.60), DR.z(.735), .0435); J = np.diag([-1, 1, 1, 1.]) @ J; J = xf(J[:3, 3], J[:3, 2], (1, 0, 0)); q = MB(); plate(q, rpoly([(-.0125, -.022, .002), (.0125, -.022, .002), (.0125, .022, .002), (-.0125, .022, .002)], .2), .0003, (), J, .0001, 'label_notes', False)
     for k in q.p: k['UV'] = np.stack([k['UV'][..., 1], -k['UV'][..., 0]], -1)
     note_uv(q, .044, .025, 1); m.join(q); return m

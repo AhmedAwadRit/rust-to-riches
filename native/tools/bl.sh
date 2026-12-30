@@ -5,6 +5,8 @@
 bl="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.2/blender.exe}"; base="${TMPDIR:-/tmp}/rtr-blender"; slot=""
 while [ -z "$slot" ]; do
   for i in 1 2 3; do
+    # One always gets through. The second and third wait until there is memory for them: a build takes one to two gigabytes.
+    [ "$i" -gt 1 ] && [ "$(awk '/MemFree/ {print int($2 / 1024)}' /proc/meminfo)" -lt 1800 ] && continue
     age=$(( $(date +%s) - $(stat -c %Y "$base.$i" 2>/dev/null || date +%s) )); [ "$age" -gt 1800 ] && rmdir "$base.$i" 2>/dev/null
     mkdir "$base.$i" 2>/dev/null && { slot="$base.$i"; break; }
   done

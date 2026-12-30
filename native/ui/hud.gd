@@ -6,6 +6,9 @@ const EDGE := 48.0
 const STAY := 3.6
 
 var root := Control.new()
+var over := Control.new()     ## stays when a screen covers the rest
+var _quiet := false
+var _covered := false
 var _aim := Aim.new()
 var _prompt := PanelContainer.new()
 var _prompt_key: KeyGlyph
@@ -42,6 +45,10 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	over.theme = root.theme
+	over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(over)
 	root.resized.connect(_resized)
 	for c: Control in [_tag_layer, _aim, _gauge]:
 		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -58,7 +65,7 @@ func _ready() -> void:
 	_toasts.add_theme_constant_override("separation", 8)
 	_toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, int(EDGE))
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_toasts)
+	over.add_child(_toasts)
 	_plate(_sub, 0.84, 0.0, 24.0, 14.0)
 	_sub.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -417,7 +424,17 @@ func tags(list: Array) -> void:
 
 ## Hides everything, for photos and for conversations.
 func quiet(on: bool) -> void:
-	root.visible = not on
+	_quiet = on
+	_show()
+
+## A screen lies over the game. It says itself what it needs of money and time, so only the news stays.
+func covered(on: bool) -> void:
+	_covered = on
+	_show()
+
+func _show() -> void:
+	root.visible = not _quiet and not _covered
+	over.visible = not _quiet
 
 func _resized() -> void:
 	_prompt.position = root.size * 0.5 + Vector2(52, 30)

@@ -40,11 +40,11 @@ func begin() -> void:
 		var id := "spark_plug_%d" % (i + 1)
 		var p := place(id, 0, 56, 0.66)
 		if not (car.engine.part_nodes.has(id)):
-			p.at = car.to_global(car.spots.engine + Vector3(lerpf(0.16, -0.16, float(i) / maxi(n - 1, 1)), 0.25, 0.04 * m._front()))
+			p.at = car.to_global(car.spots.engine + car.engine_turn * Vector3(lerpf(0.16, -0.16, float(i) / maxi(n - 1, 1)), 0.25, -0.04))
 		p.id = str(i)
 		p.node = car.engine.part_nodes.get(id)
 		p.home = p.node.transform if p.node else Transform3D.IDENTITY
-		p.way = (car.engine.global_basis * _way(id)).normalized()
+		p.way = car.engine.way_out(id)
 		holes.append(p)
 		dry.append(-1.0)
 		wet.append(-1.0)
@@ -65,15 +65,16 @@ func begin() -> void:
 	m.sound("tool_pick")
 	ready = true
 
-func _way(id: String) -> Vector3:
-	var v: Array = car.asm.parts.get(id, {}).get("slide", [0, 1, 0])
-	return Vector3(v[0], v[1], v[2])
-
+## The middle of the plugs, from where you see all of them. An engine with two banks shows you the one you are at.
 func _mid() -> Dictionary:
+	var now := hole if hole >= 0 else maxi(_next_hole(), 0)
+	var bank := holes.filter(func(p: Dictionary) -> bool: return (p.way as Vector3).dot(holes[now].way) > 0.5)
 	var a := Vector3.ZERO
-	for p in holes:
-		a += p.at / n
-	return {"at": a, "yaw": 4.0, "pitch": 52.0, "dist": 0.66}
+	for p: Dictionary in bank:
+		a += p.at / bank.size()
+	if bank.size() == n and car.engine_turn.is_equal_approx(Basis.IDENTITY) and not m._low(car.to_local(a)):
+		return {"at": a, "yaw": 4.0, "pitch": 52.0, "dist": 0.66}
+	return {"at": a, "yaw": holes[now].yaw, "pitch": holes[now].pitch, "dist": 0.66}
 
 func _build() -> void:
 	_gauge = add(Node3D.new(), m.held) as Node3D

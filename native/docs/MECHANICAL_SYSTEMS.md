@@ -99,13 +99,20 @@ Every number is a constant at the top of `assembly.gd`. "Luck" is always `roll(k
 One second in here is one game minute, for oil and heat.
 
 **Room to work.** `view.room(fid, length, like)` casts rays round a bolt. The tool takes the shortest extension that lets the handle swing 70 degrees (2 mm to 320 mm), or
-becomes a ring spanner where no socket fits over the head, and the handle starts in the middle of the free arc. On the Pico 24 of 244 fasteners end up with the spanner.
+becomes a ring spanner where no socket fits over the head, and the handle starts in the middle of the free arc. On the Pico 26 of 244 fasteners end up with the spanner.
 A bolt you cannot see can still be found by feel, but only on the part you are working on (`view.feel`), and a visible one always comes first.
+
+**Sockets.** `tools.glb` has `socket_<mm>` for every size the engine and the car use; other sizes get a turned stand-in. The hexagon of the socket follows
+`view.corner_of(fid)`: every bolt head is modeled with a corner on +X. An extension is built to length between socket and handle. `drive` in `tools.json` (mm, 9.5 if
+left out) is the square of the handle: 12.7 gets a thicker end, or an adapter collar where the handle goes straight on the socket.
+
+**Carrying.** A part in your hand is drawn nearer and smaller by the same factor, so it looks the same and never cuts into the engine. While you inspect it, it has its real size.
+
 `test_pico.gd` prints every bolt that is hidden or tight, with what is in the way.
 Rays only meet what is drawn up close: a mesh with a `visibility_range_begin` (the far body of the car, closed all round) is left out of the hit shapes.
 
 On the Pico, with all doors open and the car on stands, these cannot be seen from any of 160 views around them, and are found by feel or not at all: the upper nuts of the two
-rear shocks (under the trunk), the four bolts of the front arms, and `gearbox_5`. No screwdriver goes on `fan_1` and `fan_4` with the exhaust manifold in place.
+rear shocks (under the trunk), the bolts of the front arms (`arm_fl_2` shows from a single angle), and `gearbox_5`. No screwdriver goes on `fan_1` and `fan_4` with the exhaust manifold in place.
 Tight: `valve_cover_4`, `shock_rl_2`, `shock_rr_2`. The strut's top nut is worked from the bay, with the hood open.
 
 ## Cleaning
@@ -127,19 +134,21 @@ meters.hud.connect(main.hud_call)                       # checklist, tags, toast
 if meters.refusal("compression", car) == "":            # a sentence when it cannot be done now
     if await meters.run("compression", car, player.cam): # true: measured. The verdict is for SimGame.check_*
         ...
-    await meters.done(player.cam)                       # glides back to the player's eyes
+    await meters.done(player.cam)                       # glides back to the player's eyes; done(cam, point) also turns the player to face that point
 ```
 
 `use` works the instrument, `interact` and `alt` do what the list at the side says, the mouse or right stick moves the hand, `cancel` or B puts it away.
 With `gameplay/assist` on (or `always_assist`), it does itself. Everything it changes on the car is put back.
+A `MeterJob` answers `view()` with where the eye belongs. A new answer is walked to in one second, never cut; `via()` can name a point to swing round by, for example past the
+front door to the rear wheel, or round the bumper and in between the ramps. With `reduced_motion` it jumps. Clocks take at most 0.1 s a frame, so down to 10 frames a second nothing slows down.
 
 | Kind | Sound car | Fault |
 |---|---|---|
 | multimeter | 12.5 to 12.75 V at rest, 10.2 to 10.9 V cranking, 14.0 to 14.35 V running | battery, starter, alternator, fuse, loom each spoil their own point |
 | compression | 155 to 180 psi, within 9 of each other | rings: low, and oil brings it back. Valve: one low, oil does nothing. Head gasket: two neighbors low |
 | stethoscope | needle low everywhere | loud at the part that makes the noise; the rear wheel is spun by hand |
-| scanner | at idle: mixture 14.5 to 14.9, vacuum 18.4 to 20.2 inHg, 86 to 92 degrees C | mixture, vacuum, spark and temperature faults, and the true mileage on the second page |
-| ramps | four places, ten points, all sound | leaks, holes, welds and play at the place where they are |
+| scanner | the traces run from the moment the hoses are on, also while it cranks. At idle: mixture 14.5 to 14.9, vacuum 18.4 to 20.2 inHg, 86 to 92 degrees C | mixture, vacuum, spark and temperature faults, and the true mileage on the second page |
+| ramps | rolled up while you crouch beside the front bumper, then you crawl under with a lamp: four places, ten points, all sound | leaks, holes, welds and play at the place where they are |
 
 `Readings.of(car)` gives the same numbers every time for one car. A test holds every fault of every check against a sound car.
 
@@ -159,17 +168,39 @@ Lifting.count_wheels(car)                  # before it drives; returns the corne
 - `LiftState` treats the car as a stiff plate on four springs, a jack and posts, and finds its rest position. One corner up lifts its neighbors a little, as it does in life.
 - Refused, with a reason: under it on a jack alone, a stand under a corner the jack does not hold, pulling a stand that carries, letting it down on a bare hub,
   jacking with the engine running, the hoist over a car on stands. Leaving halfway lets the jack down.
-- Wheels hang on their springs; arms, driveshafts, struts, springs, shocks and the rear beam follow them.
+- Wheels hang on their springs; arms, driveshafts, struts, springs, shocks and the rear beam follow them (`hang_wheels(car, {fl, fr, rl, rr})`, meters below their place).
+- What leads the rear wheels is read from the parts. `beam`: the twist beam of the Pico. `axle_rear`: the axle with both wheels sinks and leans, `arm_r*` are links and `panhard`
+  a rod between body and axle. Neither of them: `arm_r*` are trailing arms, each swings about the line through its two bolts, and `driveshaft_r*` pivots in the differential.
+  `axle_front` works like `axle_rear`. Springs and shocks have their origin at the foot: it goes with the arm or axle, the top stays. For a rod the origin is the end on the body.
 - The engine comes out when everything in `hoist.off` is off, plus the parts of the car that hold on to it (`Assembly.TIES`). With the engine on the stand, engine parts can all be
   reached, and parts of the car keep their own rules.
 - On the stand, hold `inspect` with empty hands and move: the engine turns.
-- The hoist rolls in from as far back as the wall or door behind it allows (`_free_behind`, collision layer 1). On its way to the stand it does not look for obstacles.
+- The hoist rolls in from as far back as the wall or door behind it allows (`_free_behind`, collision layer 1). On its way to the stand it goes around the corners of the car
+  when the car is in between (`_plan_way`, from the car's `size`). It does not look for anything else in its way.
+- The stand holds a longer gearbox further from its plate, worked out once for each car.
+
+## Where the engine is, and which way it lies
+
+`car.engine_turn` is how `mount_engine` is turned in the car: nothing for the Pico, a quarter turn for a lengthwise engine. The pulley side is +X in every engine file, the gearbox -X.
+
+- Engine parts are written in the engine's axes, parts with `"of": "car"` in the car's. `AssemblyView.way_out(part)` gives the way a part comes off in the world, `axes(part)` the
+  axes its numbers are in. Never turn a `slide` by the car alone.
+- `spots.engine.z > 0`: the engine is in the tail. The hoist, the trolley of the analyser, the crouch by the ramps and every view change ends. A place more than 1.2 m from the
+  engine, like the Nonna's battery, is looked at from its own end, and the eye walks round the car to get there. If the battery is at the other end, the black clip moves to the
+  cylinder head for the starter and the alternator.
+- The camera of work mode looks from another side when bodywork is in between.
+
+| In the car's file | Meaning |
+|---|---|
+| `engine_lid` | the hinge over the engine, `"hood"` if left out. The hood folds to 100 degrees for the hoist, any other lid to at least 88 |
+| `engine_out: "back"` | the body is above the engine: a jack goes under the oil pan, the engine rolls out 0.9 m backwards, and only then does the hoist lift it. Needs the floor jack too. Instruments look in from behind, not from above |
+| `engine_ties: [ids]` | parts of the body that must be off first, on top of `Assembly.TIES` |
 
 ## Adding an engine
 
 1. `mech/data/engines/<id>.json` in the contract's format, and `assets/engines/<id>.glb` with `part_<id>` and `bolt_<fastener id>`.
 2. Bolt origin at the seat under the head, local +Z (Blender) out of the hole. A part without a node of its own for its clip, clamp, plug or filter turns itself.
-3. Run `bash native/tools/gd.sh --headless -s res://tests/run.gd -- mech/test_engine_data`. It checks every file in the folder: ids, `blocked_by`, `holds`, cycles, tools and sockets
+3. Run `bash native/tools/gd.sh --headless -s res://tests/run.gd -- test_engine_data`. It checks every file in the folder: ids, `blocked_by`, `holds`, cycles, tools and sockets
    that exist, a full strip and rebuild, a node for everything, and which faults nothing cures.
 4. Look at it.
 
@@ -189,6 +220,46 @@ Fields beyond the contract, all optional:
 | top level `hoist.off` | parts that must be off before the engine can come out |
 | fastener `name` | what the hover text calls it |
 
+## Engine sizes, for whoever builds the bay
+
+By the engine shop. Meters, in the car's axes (Godot: +X right, +Y up, -Z forward), measured from `mount_engine`: the middle of the crankshaft, halfway along the block.
+In every engine file +X is the crank pulley side. An engine that lies lengthwise is turned by the car's `mount_engine`; the numbers below are already turned.
+Leave 40 mm of air round these boxes, 70 mm in front of a fan and 30 mm above the air cleaner.
+`v8` is measured from the finished parts. `i6` and `i2` are not modeled yet: their numbers are fixed, and the engines will be built to them.
+
+| | Left to right | Up, down | Pulley side, bell housing starts at | Gearbox ends at | The exhaust pipe starts at |
+|---|---|---|---|---|---|
+| `i4`, across | gearbox -0.52 (left), pulley +0.26 (right) | +0.42, -0.15 | front and rear: 0.25 each | in the first column | (0, 0.09, -0.12), pointing down |
+| `v8`, lengthwise, pulley to the front | 0.35 to each side, over the valve covers and plug leads | +0.49 (air cleaner), -0.21 (sump, z -0.25 to 0) | z -0.44 (fan), z +0.25 | z +0.86 | (-0.26, -0.01, -0.01) and (0.26, -0.01, 0.01), pointing down |
+| `i6`, lengthwise, pulley to the front | -0.25 to +0.31 | +0.47, -0.21 (sump, z -0.29 to 0) | z -0.47 (fan), z +0.29 | z +0.90 | (-0.16, 0.03, 0.10), pointing down, on the left |
+| `i2`, lengthwise, pulley to the REAR | -0.25 to +0.24 | +0.44, -0.16 | z +0.25, z -0.12 | z -0.71 | (0.13, 0.05, 0), pointing down, on the right |
+
+Axes, mounts and the way to the wheels. The crankshaft and the gearbox's main shaft lie on one line in all of them: x 0, y 0.
+
+| | Rubber mounts (middle of the rubber) | Gearbox mount | Gearbox outside | Gear lever, clutch | To the wheels |
+|---|---|---|---|---|---|
+| `v8` | (0.19, -0.01, 0) and (-0.19, -0.01, 0); they stand on a flat plate at y -0.028, stud M10 down to y -0.054 | (0, -0.12, 0.70), plate at y -0.124, stud M12 down to y -0.15 | bell 0.21 to each side, +0.18, -0.17, to z 0.38; case and tail 0.10 to each side, +0.10, -0.16 | lever on the tail at (0, 0.10, 0.68); cable sleeve ends at (-0.233, 0.156, 0.348), pointing back and up | propeller shaft flange at (0, 0, 0.86), 0.088 across |
+| `i6` | (0.20, -0.03, -0.03) and (-0.20, -0.03, -0.03), plate at y -0.05 | (0, -0.12, 0.74), plate at y -0.124 | as the V8's, 0.04 further back | lever at (0, 0.10, 0.72); cable sleeve ends at (-0.233, 0.156, 0.388), pointing back and up | propeller shaft flange at (0, 0, 0.90), 0.088 across |
+| `i2` | (0.17, -0.03, 0.02) and (-0.17, -0.03, 0.02) | nose at (0, -0.11, -0.62) | inside the box above | cable sleeve ends at (0.08, 0.13, -0.30), coming from the front | driveshaft flanges at (0.10, -0.03, -0.38) and (-0.10, -0.03, -0.38), looking outward, 0.09 across |
+
+What the car connects to. A size is the outside of the hose, or of the stub where it says so.
+
+| | `v8` | `i6` | `i2` |
+|---|---|---|---|
+| top radiator hose | (0, 0.34, -0.29), forward, 38 mm | (0, 0.35, -0.34), forward, 34 mm | (-0.13, 0.28, -0.10), left, stub 32 mm |
+| bottom radiator hose | (-0.11, 0.07, -0.33), left and a little down, 42 mm | (-0.12, 0.05, -0.35), left, 38 mm | (-0.15, 0.05, 0.14), left, stub 36 mm |
+| heater, hot | (0.10, 0.33, -0.18), back, stub 16 mm | (0.09, 0.30, 0.29), right, stub 16 mm | none |
+| heater, return | (0.14, 0.14, -0.31), right, stub 16 mm | (0.13, 0.12, -0.22), back, stub 16 mm | none |
+| vacuum, brake servo | (-0.022, 0.28, 0.092), back, stub 10 mm | (0.16, 0.38, 0.22), back, stub 10 mm | none |
+| fuel | (0.166, -0.014, -0.094), back, stub 8 mm | (0.12, 0.32, 0.28), back, stub 8 mm; return beside it at (0.10, 0.32, 0.28) | (-0.13, 0.10, -0.05), forward, stub 8 mm |
+| throttle cable | (-0.08, 0.332, -0.066), pulls back | (0.22, 0.36, -0.20), pulls back | (-0.15, 0.30, 0.05) |
+| starter cable | (0.19, -0.08, 0.135), stud faces forward | (0.19, -0.08, 0.175), stud faces forward | (-0.13, 0, -0.03), low on the left |
+
+**`v8`**: starter low on the right, oil filter low on the left. The fan is 0.41 across, its middle 0.16 above the crank.
+**`v8` in the Cuneo** (engine in front of the rear axle): the same engine without the fan (the belt side then ends at z -0.41), with its own covers and air cleaner, and a gearbox with the final drive in it. Driveshaft flanges at (0.13, -0.04, 0.47) and (-0.13, -0.04, 0.47), looking outward, 0.10 across. The rest is as above.
+**`i6`**: exhaust on the left, intake and fuel on the right. The air cleaner belongs to the engine and stands in front of the intake: x 0.13 to 0.31, y 0.28 to 0.46, z -0.44 to -0.26. Starter low on the right.
+**`i2`**: water-cooled, gearbox and final drive in front of the engine. The radiator, its two hoses and the electric fan belong to the car.
+
 ## Adding a system (brakes, suspension, ...)
 
 The same format in `mech/data/systems/<id>.json`. Load it alone, or `Assembly.merge` it with the engine when parts block each other. `sys` decides the rust. Use `where` for how you get there:
@@ -203,7 +274,7 @@ Which tool makes which sound: `sounds` in `tools.json`. The torch borrows `weld_
 
 ## Missing
 
-- Only the Pico and the four-cylinder have been through this. Other engines have no data yet.
+- Only the Pico and the four-cylinder have been through this. Lengthwise and rear engines were tried by moving the Pico's engine (`lay_engine` in `tests/mech/base.gd`), not with a real car.
 - No hands on the tools and no arms on the jack.
 - The two-post lift is a price and a word (`raise("lift")`), nothing moves.
 - Dirt goes down evenly over a part, not where the brush has been.

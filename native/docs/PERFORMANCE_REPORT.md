@@ -9,13 +9,16 @@ memory) do not depend on that and can be compared. Frame rates cannot, and there
 
 | View | Draw calls before | Draw calls now | What changed |
 |---|---|---|---|
-| One car in the bay | 2,255 | 871 | Small engine and chassis parts are only drawn, and only throw shadows, up close |
-| Hood open | 2,973 | 1,219 | 45 of 92 engine parts are not drawn until something in front of them is off |
-| Title, garage at night | | 2,839 | Not worked on yet: many lamps with shadows |
-| Garage, empty bay | | 251 to 282 | |
-| Garage with the town outside | | 1,141 | |
+| One car in the bay | 2,928 | 747 | Small engine and chassis parts are only drawn, and only throw shadows, up close. The town no longer goes into the shadows of the garage's lamps |
+| Hood open | 4,083 | 1,112 | 45 of 92 engine parts are not drawn until something in front of them is off |
+| Title, garage at night | 6,328 | 2,908 | The town has a layer of its own. Still many lamps with shadows |
+| Town at street level | | 103 to 221 | Streets are a few large meshes |
+| Town from above, everything in view | | 837 | |
 
-Video memory: about 1,200 MB in the garage with a car, 1,900 MB with the town. Memory in use by the game itself: under 300 MB.
+**Why "before" is so high:** a lamp in the garage reaches nine meters, a street is one mesh that starts within them, so every lamp drew the whole street
+into its shadow. `TOWN_LAYER` in `main/main.gd` keeps them apart.
+
+Video memory: about 1,240 MB with garage, town and a car. Every person on the street adds 8 MB, nine at most. Memory in use by the game itself: under 300 MB.
 
 ## Frame rates on the busy PC
 
@@ -25,7 +28,12 @@ Video memory: about 1,200 MB in the garage with a car, 1,900 MB with the town. M
 | Garage | 17 | |
 | One car | 17 | |
 | Working on the engine | 6 | the first look at an engine also compiles its shaders |
-| Driver's seat | 8 | |
+| Driver's seat | 7 to 8 | |
+
+The demo 0.1 as a finished game at 3072 x 1920 on the same busy PC: title 28, garage 38, one car 25, engine work 11, driver's seat 7. It was built before
+the shadow layers above.
+
+The same evening with less running beside it, 1280 x 720, development engine: one car 55, hood open 49, all places in town 60 (the limit of the monitor).
 
 Before that day the same garage, alone on the card at 1920 x 1080, took 15.3 ms a frame, about 65 a second (`shaders/fx/bench_cost`).
 

@@ -15,6 +15,7 @@ const SMALL := 2               ## render layer of what the bodywork shades anywa
 const LIDS := {
 	"hood": [Vector3.RIGHT, 58.0, "hood"], "hatch": [Vector3.RIGHT, -82.0, "hatch"], "trunk": [Vector3.RIGHT, -70.0, "trunk"], "door_l": [Vector3.UP, -66.0, "driver's door"],
 	"door_r": [Vector3.UP, 66.0, "passenger door"], "door_rl": [Vector3.UP, -66.0, "rear door"], "door_rr": [Vector3.UP, 66.0, "rear door"],
+	"engine": [Vector3.RIGHT, -70.0, "engine lid"], "tailgate": [Vector3.RIGHT, 88.0, "tailgate"],
 	"glovebox": [Vector3.RIGHT, 60.0, "glovebox"], "fuel": [Vector3.UP, 95.0, "fuel flap"],
 }
 
@@ -46,10 +47,11 @@ var _glow := {}
 var _needles := {}
 var _shiver := 0.0
 var _engine_home := Vector3.ZERO
+var engine_turn := Basis.IDENTITY  ## how the engine lies in the car: across as it was drawn, or a quarter turn for one that lies lengthwise
 var _clockwork := 0.0
 var _veiled := {}
 var _engine_ids := {}
-var _seen_now: Array = []
+var _seen_now := {}
 const FAR := "res://assets/vehicles/%s_far.glb"
 const FAR_FROM := 14.0         ## meters
 var _turning := {}             ## wheel id: [[node, its basis at rest]]
@@ -71,6 +73,7 @@ func _build() -> void:
 	model = (load(MODELS % id) as PackedScene).instantiate() if ResourceLoader.exists(MODELS % id) else BenchMesh.car()
 	add_child(model)
 	CarMaterials.dress(model)
+	_plates()
 	_shapes()
 	_find_wheels()
 	_find_spots()
@@ -166,14 +169,47 @@ func _find_wheels() -> void:
 				if n.get_parent() == carrier or n == wheel:
 					_turning[id].append([n, n.transform])
 
+const PLATE := "0123456789ABCDEFGHKLMNPRSTVXYZ"
+
+## Two letters, four figures, one letter. It belongs to the car, so the same car has it again in the paper, at the seller's and in your bay.
+static func plate_of(seed_: int) -> String:
+	var r := SimRng.make(seed_ + 4186)
+	var out := ""
+	for i in 7:
+		out += PLATE[r.whole(10, 29) if i in [0, 1, 6] else r.whole(0, 9)]
+	return out.insert(2, " ").insert(7, " ")
+
+func _plates() -> void:
+	var t := plate_of(int(car.get("seed", 1)))
+	var n := PackedInt32Array()
+	for ch in t.replace(" ", ""):
+		n.append(PLATE.find(ch))
+	n.insert(2, 30)
+	n = n.slice(0, 8)
+	var m: ShaderMaterial
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var was := mi.mesh.surface_get_material(i)
+			if was and was.resource_name == "plate":
+				if m == null:
+					m = ShaderMaterial.new()
+					m.shader = preload("res://vehicles/plate.gdshader")
+					m.set_shader_parameter("blank", preload("res://assets/vehicles/plate_blank.png"))
+					m.set_shader_parameter("glyphs", preload("res://assets/vehicles/plate_glyphs.png"))
+					m.set_shader_parameter("letters", n)
+					m.set_shader_parameter("dirt", clampf(float(car.get("body", {}).get("dirt", 0.3)), 0.1, 0.8))
+				mi.set_surface_override_material(i, m)
+
 func _find_spots() -> void:
 	for pair: Array in [["eye", "mount_driver_eye"], ["engine", "mount_engine"], ["exhaust", "mount_exhaust_tip"], ["battery", "part_battery"], ["radiator", "part_radiator"],
 			["dash", "part_steering_wheel"], ["plate", "mount_plate_f"]]:
 		var n := find(pair[1])
 		if n:
 			spots[pair[0]] = here(n)
+			if pair[0] == "engine":
+				engine_turn = _to_model(n).basis.orthonormalized()
 	spots.merge({"eye": Vector3(-0.36, 1.12, 0.1), "engine": Vector3(0, 0.45, -1.3), "exhaust": Vector3(0.4, 0.3, 1.75), "battery": Vector3(-0.5, 0.75, -1.35),
-		"radiator": Vector3(0, 0.5, -1.65), "dash": Vector3(-0.36, 0.85, -0.45), "under": Vector3(0, 0.22, 0), "belt": Vector3(0.45, 0.5, -1.25)})
+		"radiator": Vector3(0, 0.5, -1.65), "dash": Vector3(-0.36, 0.85, -0.45), "under": Vector3(0, 0.22, 0)})
 	for id: String in IDS:
 		if not spots.has("wheel_" + id):
 			spots["wheel_" + id] = spec.wheels[id]
@@ -200,10 +236,14 @@ func _lids() -> void:
 				m.visible = false
 				shapes.append(s)
 		var h := Hinge.make(n, id, d[2], d[0], deg_to_rad(d[1]), shapes)
-		h.sound_open = {"hood": "hood_open", "hatch": "hood_open", "glovebox": "latch", "fuel": "latch"}.get(id, "door_open")
-		h.sound_shut = {"hood": "hood_close", "hatch": "hood_close", "glovebox": "latch", "fuel": "latch"}.get(id, "door_close")
+		h.sound_open = {"hood": "hood_open", "hatch": "hood_open", "trunk": "hood_open", "engine": "hood_open", "tailgate": "hood_open", "glovebox": "latch", "fuel": "latch"}.get(id, "door_open")
+		h.sound_shut = {"hood": "hood_close", "hatch": "hood_close", "trunk": "hood_close", "engine": "hood_close", "tailgate": "hood_close", "glovebox": "latch", "fuel": "latch"}.get(id, "door_close")
 		h.moved.connect(func(x: Hinge) -> void: lid_moved.emit(x.id, x.open))
 		hinges[id] = h
+
+## The lid over the engine. In most cars that is the hood; two of them carry the engine at the back.
+func engine_lid() -> String:
+	return info.get("engine_lid", "hood")
 
 func is_open(id: String) -> bool:
 	return hinges.has(id) and hinges[id].open
@@ -311,7 +351,7 @@ func add_engine() -> void:
 	asm = Assembly.restore(d, extra.mech) if extra.get("mech") is Dictionary and not extra.mech.is_empty() else Assembly.create(d, car)
 	asm.set_faults(car.get("signs", {}).keys())
 	model.add_child(engine_model)
-	engine_model.position = spots.engine - here(model)
+	engine_model.transform = Transform3D(engine_turn, spots.engine - here(model))
 	_engine_home = engine_model.position
 	CarMaterials.dress(engine_model)
 	_only_near(engine_model, 9.0)
@@ -375,14 +415,18 @@ func _chassis() -> Dictionary:
 func _tidy() -> void:
 	var lists: Dictionary = info.get("hide_when", {})
 	var below: bool = from_below or (asm != null and (String(asm.state.get("raised", "")) != "" or asm.state.get("engine_out", false)))
-	var now := [_ajar("hood") or below, _ajar("hatch"), engine_model != null]
+	var now := {"engine_there": engine_model != null}
+	var over := engine_lid()
+	for l: String in ["hood", "hatch", "trunk", "engine"]:
+		now[l] = _ajar(l) or (below and l == over)
 	if now == _seen_now:
 		return
 	_seen_now = now
-	_veil(lists.get("hood_shut", []), not now[0])
-	_veil(lists.get("hatch_shut", []), not now[1])
+	for l: String in ["hood", "hatch", "trunk", "engine"]:
+		if lists.has(l + "_shut"):
+			_veil(lists[l + "_shut"], not now[l])
 	if engine:
-		engine.veil(not now[0], _engine_ids)
+		engine.veil(not now[over], _engine_ids)
 
 func _ajar(id: String) -> bool:
 	return not hinges.has(id) or hinges[id].open or hinges[id].at > 0.01
@@ -468,8 +512,8 @@ func _make_voice() -> void:
 			return
 		voice = (load(PATH) as GDScript).new()
 		voice.layout = SimModels.MODELS.get(car.get("model", STAND_IN), {}).get("engine", "i4")
-		voice.places = {"exhaust": spots.exhaust, "bay": spots.engine + Vector3(0, 0.3, 0), "top": spots.engine + Vector3(0, 0.4, 0), "bottom": spots.engine + Vector3(0, -0.15, 0), "belt": spots.belt,
-			"under": spots.under, "starter": spots.engine + Vector3(0.2, -0.05, 0.1), "wheel": spots.wheel_rl, "brake": spots.wheel_fl}
+		voice.places = {"exhaust": spots.exhaust, "bay": spots.engine + Vector3(0, 0.3, 0), "top": spots.engine + Vector3(0, 0.4, 0), "bottom": spots.engine + Vector3(0, -0.15, 0), "belt": spots.engine + engine_turn * Vector3(0.45, 0.05, 0.05),
+			"under": spots.under, "starter": spots.engine + engine_turn * Vector3(0.2, -0.05, 0.1), "wheel": spots.wheel_rl, "brake": spots.wheel_fl}
 		add_child(voice)
 	var all: Array[String] = []
 	all.assign(car.get("signs", {}).keys() + signs())
@@ -569,7 +613,7 @@ func drip(days := 1.0) -> void:
 	for kind: String in Leak.KINDS:
 		if not kind in signs():
 			continue
-		var at: Vector3 = spots.get("radiator", Vector3(0, 0.3, -size.z * 0.44)) if kind == "greenPuddle" else spots.engine + Vector3(0.05, 0, 0.18)
+		var at: Vector3 = spots.get("radiator", Vector3(0, 0.3, -size.z * 0.44)) if kind == "greenPuddle" else spots.engine + engine_turn * Vector3(0.05, 0, 0.18)
 		var l := Leak.make(kind, int(car.get("seed", 1)) + kind.length(), days, 0.2 if kind == "greenPuddle" else 0.17)
 		get_parent().add_child(l)
 		l.global_transform = Transform3D(global_basis.orthonormalized(), to_global(Vector3(at.x, 0.0, at.z)))
@@ -647,7 +691,7 @@ func zone_at(p: Vector3, eye := Vector3.INF) -> String:
 		return "under"
 	if is_open("door_l") and l.x < 0.45 and absf(l.x) < size.x * 0.44 and l.y > 0.2 and absf(l.z - spots.eye.z) < 0.85:
 		return "cabin"
-	if is_open("hood") and Vector2(l.x, l.z).distance_to(Vector2(spots.engine.x, spots.engine.z)) < 0.75:
+	if is_open(engine_lid()) and Vector2(l.x, l.z).distance_to(Vector2(spots.engine.x, spots.engine.z)) < 0.75:
 		return "engine"
 	return "body"
 

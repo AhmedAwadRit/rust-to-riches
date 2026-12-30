@@ -108,7 +108,7 @@ func next() -> Dictionary:
 	var at: Vector3 = hub.at if id == "hub" else spots[id].at
 	if heard.get(id, 0.0) >= LISTEN:
 		return {"id": id, "at": at, "hold": {"use": "tap"}, "prompt": {"action": "use", "verb": "chalk", "name": "a mark where it is loudest"}}
-	return {"id": id, "at": at, "hold": {}, "prompt": {"action": "use", "how": "Move the tip over the engine and listen"}}
+	return {"id": id, "at": at, "hold": {}, "prompt": {"action": "use", "how": "Hold the tip on the hub and listen" if id == "hub" else "Move the tip over the engine and listen"}}
 
 func _here() -> Vector3:
 	return m.camera.project_position(m.cursor, 0.7)
@@ -253,6 +253,9 @@ func tags() -> Array:
 
 func done() -> bool:
 	return _first() == ""
+
+func via() -> Vector3: # out beside the front door, not through the windshield
+	return car.to_global(Vector3(-car.size.x * 0.5 - 1.5, 1.5, -0.5) if m._front() < 0.0 else Vector3(-car.size.x * 0.5 - 0.9, 1.1, car.size.z * 0.5 + 0.3))
 
 func view() -> Transform3D:
 	if not at_hub:

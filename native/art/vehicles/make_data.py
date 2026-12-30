@@ -1,6 +1,10 @@
-"""Writes native/vehicles/data/pico.json. Axes in the file are Godot's: x right, y up, z back. Run with any Python."""
+"""Writes native/vehicles/data/<car>.json. Axes in the file are Godot's: x right, y up, z back. Run with any Python.
+
+The parts below are those of a small car with the engine across and front-wheel drive. parts_<LAYOUT>.py changes them for another chassis, <car>_data.py says what the car is and changes, drops or adds parts."""
 import json, os
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', '..', 'vehicles', 'data', 'pico.json')
+from which import NAME, own
+N, C = own('numbers'), own('data'); K = C.CAR
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('CAR_DATA') or os.path.join(HERE, '..', '..', 'vehicles', 'data', NAME + '.json')
 P = []
 def fst(id_, type_='bolt', size=13, thread=20, pitch=1.25, torque=25, head='hex', **k): return dict(id=id_, type=type_, head=head, size=size, thread=thread, pitch=pitch, torque=torque, **k)
 def part(id_, name, about, sys, kg, price, slide, travel, where, fasteners=(), blocked_by=(), holds=(), shows=(), cures=(), **k):
@@ -47,27 +51,30 @@ part('loom', 'Wiring harness', 'Every wire of the car in one arm of black tape. 
 part('heater_core', 'Heater core', 'A small radiator behind the dashboard. When it leaks, the windows fog and the carpet smells sweet.', 'cabin', 1.7, 190, [0, -.8, .6], .16, 'cabin', [fst('heater_core_1', 'clip', 0, 0, 0, 0, 'hand')], shows=['heaterCore'], cures=['heaterCore'], wet='coolant')
 part('seal_windshield', 'Windshield seal', 'Four meters of rubber between you and the rain.', 'cabin', 1.2, 38, [0, .77, -.64], .08, 'cabin', [fst('seal_windshield_1', 'clip', 0, 0, 0, 0, 'hand')], shows=['screenSeal'], cures=['screenSeal'], crush=True)
 for k, nm in (('l', "Driver's seat"), ('r', 'Passenger seat')): part('seat_' + k, nm, 'Four bolts in the floor. The foam remembers everybody.', 'cabin', 14.5, 75, [0, 1, 0], .20, 'cabin', [fst(f'seat_{k}_{i+1}', 'bolt', 13, 22, 1.25, 24) for i in range(4)], shows=['seats'], cures=['seats'])
-W = {k: [round(.668 * sx if k[0] == 'f' else .670 * sx, 3), .2735, -1.18 if k[0] == 'f' else 1.18] for k, (_, sx) in SIDE.items()}
+LAYOUT = getattr(N, 'LAYOUT', 'fwd'); FOUR, LID = getattr(N, 'DOORS', 2) == 4, getattr(N, 'LID', 'hatch')
+if LAYOUT != 'fwd': __import__('parts_' + LAYOUT).change(P, part, fst, SIDE, N)          # another chassis: other parts
+W = {k: [round(N.TRACK_F * sx if k[0] == 'f' else N.TRACK_R * sx, 3), N.WZ, -N.YF if k[0] == 'f' else -N.YR] for k, (_, sx) in SIDE.items()}
 D = {
-    'id': 'pico', 'name': 'Fazzari Pico 1.1 S', 'model': 'res://assets/vehicles/pico.glb', 'engine': 'i4', 'years': [1986, 1996], 'size': [1.55, 1.41, 3.64], 'wheelbase': 2.36,
-    'textures': {'masks': 'pico_masks.png', 'ao': 'pico_ao.png'}, 'masks_channels': {'r': 'where rust starts', 'g': 'where dirt gathers', 'b': '1 = paint you can reach with everything closed, 0 = inside'},
-    'paint': {'colors': ['#c8443a', '#e9e4d6', '#3f7fae', '#e0b13a', '#5b8f6a'], 'material': 'paint_body', 'underside': 'paint_under',
-              'nodes': ['body_side_l', 'body_side_r', 'body_roof', 'body_ends', 'fender_l', 'fender_r', 'hinge_hood', 'hinge_hatch', 'hinge_door_l', 'hinge_door_r', 'hinge_fuel', 'body_shuts', 'body_front', 'body_trunk', 'hood_inner', 'hatch_inner', 'door_inner_l', 'door_inner_r']},
-    'hinges': {'hood': {'node': 'hinge_hood', 'axis': [1, 0, 0], 'degrees': 60}, 'hatch': {'node': 'hinge_hatch', 'axis': [1, 0, 0], 'degrees': -80}, 'door_l': {'node': 'hinge_door_l', 'axis': [0, 1, 0], 'degrees': -66}, 'door_r': {'node': 'hinge_door_r', 'axis': [0, 1, 0], 'degrees': 66},
+    'id': NAME, 'name': K['name'], 'model': f'res://assets/vehicles/{NAME}.glb', 'engine': K['engine'], 'years': K['years'], 'size': K['size'], 'wheelbase': round(N.YF - N.YR, 3),
+    'textures': {'masks': NAME + '_masks.png', 'ao': NAME + '_ao.png'}, 'masks_channels': {'r': 'where rust starts', 'g': 'where dirt gathers', 'b': '1 = paint you can reach with everything closed, 0 = inside'},
+    'paint': {'colors': K['colors'], 'material': 'paint_body', 'underside': 'paint_under',
+              'nodes': ['body_side_l', 'body_side_r', 'body_roof', 'body_ends', *(['body_back'] if LID == 'trunk' else []), 'fender_l', 'fender_r', 'hinge_hood', 'hinge_' + LID, 'hinge_door_l', 'hinge_door_r', *(['hinge_door_rl', 'hinge_door_rr'] if FOUR else []), 'hinge_fuel', 'body_shuts', 'body_front', 'body_trunk', 'hood_inner', LID + '_inner', 'door_inner_l', 'door_inner_r', *(['door_inner_rl', 'door_inner_rr'] if FOUR else [])]},
+    'hinges': {'hood': {'node': 'hinge_hood', 'axis': [1, 0, 0], 'degrees': K['open'][0]}, LID: {'node': 'hinge_' + LID, 'axis': [1, 0, 0], 'degrees': -K['open'][1]}, 'door_l': {'node': 'hinge_door_l', 'axis': [0, 1, 0], 'degrees': -K['open'][2]}, 'door_r': {'node': 'hinge_door_r', 'axis': [0, 1, 0], 'degrees': K['open'][2]}, **({'door_rl': {'node': 'hinge_door_rl', 'axis': [0, 1, 0], 'degrees': -K['open'][-1]}, 'door_rr': {'node': 'hinge_door_rr', 'axis': [0, 1, 0], 'degrees': K['open'][-1]}} if FOUR else {}),
                'glovebox': {'node': 'hinge_glovebox', 'axis': [1, 0, 0], 'degrees': 55}, 'fuel': {'node': 'hinge_fuel', 'axis': [0, 1, 0], 'degrees': 95}},
-    'wheels': {k: {'at': v, 'radius': .2735, 'width': .155, 'carrier': ('knuckle_' if k[0] == 'f' else 'carrier_') + k, 'node': 'part_wheel_' + k} for k, v in W.items()},
-    'drive': {'mass': 780, 'com': [0, .44, -.24], 'radius': .2735, 'drive': 'fwd'},
-    'steering_axis': [0, 1, 0], 'lock_turns': 1.7,
-    'needles': {'speed': [0, -288], 'temp': [0, -136], 'fuel': [0, -136]},
+    'wheels': {k: {'at': v, 'radius': N.WR, 'width': N.TIRE_W, 'carrier': ('knuckle_' if k[0] == 'f' else 'carrier_') + k, 'node': 'part_wheel_' + k} for k, v in W.items()},
+    'drive': {'mass': K['mass'], 'com': K['com'], 'radius': N.WR, 'drive': K['drive']},
+    'steering_axis': [0, 1, 0], 'lock_turns': K['lock_turns'],
+    'needles': K['needles'],
     'lights': {'head': ['light_head_l', 'light_head_r'], 'tail': ['light_tail_l', 'light_tail_r'], 'brake': ['light_brake_l', 'light_brake_r'], 'reverse': ['light_reverse_l', 'light_reverse_r'], 'indicator_l': ['light_indicator_fl', 'light_indicator_rl'], 'indicator_r': ['light_indicator_fr', 'light_indicator_rr'], 'dome': ['light_dome'],
                'warning': {k: 'light_warn_' + k for k in ('oil', 'battery', 'temp', 'brake', 'high_beam', 'indicator')}},
     'mounts': {'eye': 'mount_driver_eye', 'engine': 'mount_engine', 'exhaust_engine': 'mount_exhaust_front', 'exhaust_tip': 'mount_exhaust_tip', 'plate_f': 'mount_plate_f', 'plate_r': 'mount_plate_r', 'jack': ['mount_jack_fl', 'mount_jack_fr', 'mount_jack_rl', 'mount_jack_rr'], 'stand': ['mount_stand_fl', 'mount_stand_fr', 'mount_stand_rl', 'mount_stand_rr'], 'lift': ['mount_lift_fl', 'mount_lift_fr', 'mount_lift_rl', 'mount_lift_rr']},
     'structure': {'frameRot': {'nodes': ['part_rail_l', 'part_rail_r'], 'where': 'under', 'job': 'weld'}, 'bentFrame': {'nodes': ['body_front', 'part_subframe'], 'where': 'under', 'job': 'jig'}},
     'hide_when': {'hood_shut': ['part_battery', 'part_battery_clamp', 'part_battery_lead_neg', 'part_battery_lead_pos', 'body_battery_tray', 'part_coolant_tank', 'part_fuse_box', 'part_brake_servo', 'part_brake_reservoir', 'part_washer_bottle', 'part_hose_top', 'part_hose_bottom', 'part_hose_heater', 'part_fan', 'part_loom', 'part_horn', 'body_engine_mounts', 'hood_inner', 'hood_stay', 'hood_stay_clip', 'label_vin',
                                 'bolt_battery_*', 'bolt_coolant_tank_*', 'bolt_brake_servo_*', 'bolt_hose_*', 'bolt_fan_*', 'bolt_radiator_*', 'bolt_fuse_box_*', 'bolt_loom_*', 'bolt_strut_*'],
-                  'hatch_shut': ['trunk_board', 'part_wheel_spare', 'bolt_shock_rl_1', 'bolt_shock_rr_1'], 'wheels_on': ['part_shoes_rl', 'part_shoes_rr', 'part_pads_fl', 'part_pads_fr'],
+                  LID + '_shut': ['trunk_board', 'part_wheel_spare', *(['trunk_inner', 'trunk_arms'] if LID == 'trunk' else []), 'bolt_shock_rl_1', 'bolt_shock_rr_1'], 'wheels_on': ['part_shoes_rl', 'part_shoes_rr', 'part_pads_fl', 'part_pads_fr'],
                   'far': ['bolt_*', 'needle_*', 'light_warn_*', 'pedal_*', 'body_strikers', 'door_latch_*', 'ignition_barrel', 'winder_*', 'door_pull_*', 'lock_knob_*', 'stalk_*', 'cabin_fittings', 'part_shoes_*', 'part_pads_*', 'part_hub_*', 'part_heater_core', 'body_lines', 'part_rack', 'part_tie_rod_*', 'handbrake', 'gear_lever', 'belts', 'cluster', 'radio', 'hinge_glovebox']},
     'cure_any': [], 'parts': P}
+P[:] = [{**p, **C.PARTS.get(p['id'], {})} for p in P if C.PARTS.get(p['id'], {}) is not None]; C.finish(D, part, fst)
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 def dump(d):
     top = [json.dumps(k) + ': ' + json.dumps(v, ensure_ascii=False) for k, v in d.items() if k != 'parts']; return '{\n  ' + ',\n  '.join(top) + ',\n  "parts": [\n    ' + ',\n    '.join(json.dumps(p, ensure_ascii=False) for p in d['parts']) + '\n  ]\n}\n'
