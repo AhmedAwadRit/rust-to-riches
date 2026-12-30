@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtfs6cjs1yf3t"
-path="res://.godot/imported/nonna_face_gauges.png-7d05e3747ceb15640ca94974430434f5.ctex"
+path.s3tc="res://.godot/imported/nonna_face_gauges.png-7d05e3747ceb15640ca94974430434f5.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_face_gauges.png"
-dest_files=["res://.godot/imported/nonna_face_gauges.png-7d05e3747ceb15640ca94974430434f5.ctex"]
+dest_files=["res://.godot/imported/nonna_face_gauges.png-7d05e3747ceb15640ca94974430434f5.s3tc.ctex"]
 
 [params]
 

@@ -1,3 +1,4 @@
+@tool
 class_name BodyLayout
 extends RefCounted
 ## Where every texel of a car's UV2 atlas sits on the car, and where on the atlas a ray lands.
@@ -102,6 +103,24 @@ func _read(root: Node3D) -> void:
 ## engine bay, door shuts, trunk, behind a bumper. Windows count as closed. Small things like bolts and needles hide nothing, so they are
 ## left out. All processor cores share the work, and the answer is kept on disk, because it is the slowest step of loading a car.
 func _find_open(root: Node3D) -> void:
+	var needed: int = pieces.reduce(func(sum: int, p: Dictionary) -> int: return sum + p.at.size() / 3, 0)
+	var free := []
+	var kept: PackedByteArray = root.get_meta("paint_reach", PackedByteArray()) # worked out while importing, see vehicles/model_import.gd
+	if kept.size() != needed or root.get_meta("paint_reach_rule", "") != OPEN_RULE:
+		kept = _look_at_all(root, needed)
+	var from := 0
+	for p in pieces:
+		free.append(kept.slice(from, from + p.at.size() / 3))
+		from += p.at.size() / 3
+	for i in pieces.size():
+		var each := PackedFloat32Array()
+		each.resize(pieces[i].at.size())
+		for t in free[i].size():
+			for k in 3:
+				each[t * 3 + k] = float(free[i][t])
+		pieces[i].open = each
+
+func _look_at_all(root: Node3D, needed: int) -> PackedByteArray:
 	var faces := PackedVector3Array()
 	var all: Array[Node] = [root]
 	all.append_array(root.find_children("*", "MeshInstance3D", true, false))
@@ -118,42 +137,33 @@ func _find_open(root: Node3D) -> void:
 		faces.append_array(t * mi.mesh.get_faces())
 	id.update(var_to_bytes([faces.size(), pieces.map(func(p: Dictionary) -> int: return p.at.size())]))
 	var file := "user://cache/reach_%s.bin" % id.finish().hex_encode()
-	var kept := FileAccess.get_file_as_bytes(file) if FileAccess.file_exists(file) else PackedByteArray()
-	var free := []
-	if kept.size() == pieces.reduce(func(sum: int, p: Dictionary) -> int: return sum + p.at.size() / 3, 0):
-		var from := 0
-		for p in pieces:
-			free.append(kept.slice(from, from + p.at.size() / 3))
-			from += p.at.size() / 3
+	var importing := Engine.is_editor_hint() # then it has to end up in the model, whatever this computer still knows from before
+	var kept := FileAccess.get_file_as_bytes(file) if FileAccess.file_exists(file) and not importing else PackedByteArray()
+	if kept.size() == needed:
+		return kept
+	var tree := TriangleMesh.new()
+	if not tree.create_from_faces(faces):
+		return PackedByteArray()
+	var jobs := []                                     # [piece, first triangle, last]
+	for i in pieces.size():
+		for t in range(0, pieces[i].at.size() / 3, 256):
+			jobs.append([i, t, mini(t + 256, pieces[i].at.size() / 3)])
+	var done := []
+	done.resize(jobs.size())
+	var group := WorkerThreadPool.add_group_task(func(j: int) -> void: done[j] = _look_out(tree, pieces[jobs[j][0]], jobs[j][1], jobs[j][2]), jobs.size(), -1, true, "paint in reach")
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	var out := PackedByteArray()
+	for j in jobs.size():
+		out.append_array(done[j])
+	if importing:
+		root.set_meta("paint_reach", out)
+		root.set_meta("paint_reach_rule", OPEN_RULE)
 	else:
-		var tree := TriangleMesh.new()
-		if not tree.create_from_faces(faces):
-			return
-		var jobs := []                                     # [piece, first triangle, last]
-		for i in pieces.size():
-			for t in range(0, pieces[i].at.size() / 3, 256):
-				jobs.append([i, t, mini(t + 256, pieces[i].at.size() / 3)])
-		var done := []
-		done.resize(jobs.size())
-		var group := WorkerThreadPool.add_group_task(func(j: int) -> void: done[j] = _look_out(tree, pieces[jobs[j][0]], jobs[j][1], jobs[j][2]), jobs.size(), -1, true, "paint in reach")
-		WorkerThreadPool.wait_for_group_task_completion(group)
-		var out := PackedByteArray()
-		for i in pieces.size():
-			free.append(PackedByteArray())
-		for j in jobs.size():
-			free[jobs[j][0]].append_array(done[j])
-			out.append_array(done[j])
 		DirAccess.make_dir_recursive_absolute("user://cache")
 		var f := FileAccess.open(file, FileAccess.WRITE)
 		if f:
 			f.store_buffer(out)
-	for i in pieces.size():
-		var each := PackedFloat32Array()
-		each.resize(pieces[i].at.size())
-		for t in free[i].size():
-			for k in 3:
-				each[t * 3 + k] = float(free[i][t])
-		pieces[i].open = each
+	return out
 
 ## Change this whenever _look_out changes, or old answers stay in use.
 const OPEN_RULE := "2"

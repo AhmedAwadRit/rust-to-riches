@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6hk7gw4sr5px"
-path="res://.godot/imported/nonna_pile_n.png-6754517dc09c95757c5960bdfbf0b877.ctex"
+path.s3tc="res://.godot/imported/nonna_pile_n.png-6754517dc09c95757c5960bdfbf0b877.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_pile_n.png"
-dest_files=["res://.godot/imported/nonna_pile_n.png-6754517dc09c95757c5960bdfbf0b877.ctex"]
+dest_files=["res://.godot/imported/nonna_pile_n.png-6754517dc09c95757c5960bdfbf0b877.s3tc.ctex"]
 
 [params]
 

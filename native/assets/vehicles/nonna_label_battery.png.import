@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc6nr1gfdfes6"
-path="res://.godot/imported/nonna_label_battery.png-a40828aa784b593c797d3346cc2b69ac.ctex"
+path.s3tc="res://.godot/imported/nonna_label_battery.png-a40828aa784b593c797d3346cc2b69ac.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_label_battery.png"
-dest_files=["res://.godot/imported/nonna_label_battery.png-a40828aa784b593c797d3346cc2b69ac.ctex"]
+dest_files=["res://.godot/imported/nonna_label_battery.png-a40828aa784b593c797d3346cc2b69ac.s3tc.ctex"]
 
 [params]
 

@@ -250,13 +250,13 @@ def distributor():
     out.append(lathe([(33, 288), (33, 290), (0, 290)], c, Z, 26, ZINC))                          # plate with the points under the cap
     out.append(lathe([(0, 290), (9, 290), (9, 312), (0, 312)], c, Z, 12, 'plastic_brown'))
     PB = 'plastic_brown'
-    out.append(lathe([(33, 296.2), (38.6, 296.2), (38.6, 304), (37.4, 306), (37, 316)], c, Z, 32, PB))
+    out.append(lathe([(33, 296.2), (38.6, 296.2), (38.6, 304), (37.4, 306), (37, 316)], c, Z, 32, PB, full=True))
     out.append(extrude(rect(-41, -31, 41, 31, 11, 4) + c[:2], 'z', 315, 346, 2.4, mat=PB))
     out.append(extrude(rect(-13, -20, 13, 16, 7, 3) + c[:2], 'z', 345, 373, 2, mat=PB))
     tw = [(9.6, 0), (8.6, 18), (6.6, 27.6), (3.4, 28), (0, 20)]
     for sy in (1, -1):
-        out += [lathe(tw, c + (x, sy * 30, ZS), sy * Y, 10, PB, mats=[None] * 3 + ['brass']) for x in SOCK]
-    out.append(lathe(tw, c + (0, -19, ZC), -Y, 10, PB, mats=[None] * 3 + ['brass']))
+        out += [lathe(tw, c + (x, sy * 30, ZS), sy * Y, 13, PB, mats=[None] * 3 + ['brass']) for x in SOCK]
+    out.append(lathe(tw, c + (0, -19, ZC), -Y, 13, PB, mats=[None] * 3 + ['brass']))
     for sx in (1, -1):
         q = c + (sx * 39.4, 0, 0)
         out.append(sweep([q + (-sx * 2, 0, 282), q + (sx * 1, 0, 292), q + (sx * .4, 0, 304), q + (sx * 3, 0, 314), q + (sx * 2.6, 0, 324), q + (-sx * .8, 0, 326)], 1, section=rect(-.5, -5, .5, 5), mat='spring_steel', up=X))
@@ -428,7 +428,7 @@ def thermostat():
     d = unit(pts[-1] - pts[-2])
     s.add(tube(pts, np.interp(np.arange(len(pts)), [0, 5, 10, len(pts) - 1], [28, 26, 21, 19])), k=5)
     s.add(tube([pts[-1] - d * 8, pts[-1] - d * 2], 20.6), k=2)
-    s.cut(tube([pts[0] - (0, 0, 20), pts[0]], 22), k=1)
+    s.cut(tube([pts[0] - (0, 0, 20), pts[0]], 24.4), k=1)
     s.cut(tube(np.concatenate([pts[3:], [pts[-1] + d * 30]]), 14.6), k=1)
     s.add(cyl(c + (-6, 0, 24), c + (-24, 0, 36), 11, 10, r=1), k=4)
     cut = [[slab((tx - 60, -60, tz - 10), (tx + 40, 60, tz + .7), ALM)], [lathe([(0, 0), (30, 0), (30, 25), (0, 25)], pts[-1] - d * .5, d, 18, ALM)], clears('thermostat_housing', 'g_alloy', .9)]

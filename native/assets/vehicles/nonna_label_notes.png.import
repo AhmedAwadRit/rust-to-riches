@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bayd4wt534ykj"
-path="res://.godot/imported/nonna_label_notes.png-7ce159d4253ab328dac5958cdc727019.ctex"
+path.s3tc="res://.godot/imported/nonna_label_notes.png-7ce159d4253ab328dac5958cdc727019.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_label_notes.png"
-dest_files=["res://.godot/imported/nonna_label_notes.png-7ce159d4253ab328dac5958cdc727019.ctex"]
+dest_files=["res://.godot/imported/nonna_label_notes.png-7ce159d4253ab328dac5958cdc727019.s3tc.ctex"]
 
 [params]
 

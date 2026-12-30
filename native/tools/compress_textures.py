@@ -1,6 +1,7 @@
 """Makes every picture used in the 3D world compressed on the graphics card, with mipmaps.
    python tools/compress_textures.py [--check]
 Godot leaves pictures from .glb files uncompressed until the editor sees them on a model, which never happens when we import without a window.
+Cars and engines also get vehicles/model_import.gd, which works out their collision shapes while importing.
 """
 import pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -26,5 +27,14 @@ for f in (root / 'assets').rglob('*.import'):
         print(('would change ' if check else 'changed ') + p)
         if not check:
             f.write_text(t, encoding='utf8', newline='\n')
-print(n, 'pictures')
+models = [f for d in ('vehicles', 'engines') for f in (root / 'assets' / d).glob('*.glb.import') if not f.name.endswith('_far.glb.import') and f.name != 'tools.glb.import']
+for f in models:
+    s = f.read_text(encoding='utf8')
+    t = s.replace('import_script/path=""', 'import_script/path="res://vehicles/model_import.gd"')
+    if t != s:
+        n += 1
+        print(('would change ' if check else 'changed ') + f.relative_to(root).as_posix())
+        if not check:
+            f.write_text(t, encoding='utf8', newline='\n')
+print(n, 'files')
 sys.exit(1 if check and n else 0)

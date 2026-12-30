@@ -358,20 +358,20 @@ def hose(pts, r, n=5, sides=8, wall=2.4, mat='rubber'):
     return shade(sweep(bends(spline(pts, n), .5), r, sides, mat, hollow=wall), 60)
 
 
-def dipstick(d, e, ln, w=2.2):
-    """Dipstick whose yellow grip sits on the tube's end e, blade ln below it along -d."""
+def dipstick(d, e, ln, w=2.2, up=Y):
+    """Dipstick whose yellow grip sits on the tube's end e, blade ln below it along -d. up: across the ring of the grip."""
     bl = extrude(rect(-w, -.7, w, .7), 'z', -ln, -ln + 54, .2, mat='steel_bare')
     rod = lathe([(0, -ln + 52), (1.5, -ln + 52), (1.5, 6)], segs=6, mat='steel_bare')
     marks = [slab((-w - .1, -.75, z), (w + .1, .75, z + 1.4), 'steel_black') for z in (-ln + 8, -ln + 28)]
     cap = lathe([(2, -12), (3.4, -12), (3.4, 0), (6.6, 0), (7, 1), (7, 7), (6, 9), (3.6, 12), (0, 13)], segs=14, mat='plastic_yellow')
     a = np.linspace(-np.pi / 2 + .25, 1.5 * np.pi - .25, 15)
     rg = sweep(np.stack([11 * np.cos(a), np.zeros(15), 24 + 12 * np.sin(a)], 1), 2.4, 7, 'plastic_yellow')
-    return join(bl, rod, *marks, cap, shade(rg, 60)).along(d, e, up=Y)
+    return join(bl, rod, *marks, cap, shade(rg, 60)).along(d, e, up=up)
 
 
 def boot(ln=54, r=9.0, bore=4.6, deep=12):
     """Rubber boot of a lead, open end at z = 0."""
-    return lathe([(bore, deep), (bore, 0), (r, 0), (r + .3, 5), (r - .4, 6.4), (r - .8, ln - 20), (6.2, ln - 16), (3.6, ln)], segs=9, mat='rubber')
+    return lathe([(bore, deep), (bore, 0), (r, 0), (r + .3, 5), (r - .4, 6.4), (r - .8, ln - 20), (6.2, ln - 16), (3.6, ln)], segs=12, mat='rubber')
 
 
 def alternator(c, R, front, rear, cuts_f=(), cuts_r=(), vents=10, pul=32.0):
@@ -395,7 +395,7 @@ def alternator(c, R, front, rear, cuts_f=(), cuts_r=(), vents=10, pul=32.0):
     a = machine('front shield', A, ALC, [[lathe([(0, -48), (13, -48), (13, 0), (0, 0)], c, X, 20, 'g_alloy')]] + list(cuts_f), h=1.5, tris=2000)
     b = machine('rear shield', B, ALC, list(cuts_r), h=1.5, tris=1400)
     r = lambda x: x * q
-    lam = lathe([(r(53), -100), (r(57), -99.6), (r(57), -95), (r(56.2), -92), (r(57), -89), (r(57), -74), (r(56.2), -71), (r(57), -68), (r(57), -64.4), (r(53), -64)], c, X, 36, BLACK)
+    lam = lathe([(r(53), -100), (r(57), -99.6), (r(57), -95), (r(56.2), -92), (r(57), -89), (r(57), -74), (r(56.2), -71), (r(57), -68), (r(57), -64.4), (r(53), -64)], c, X, 36, BLACK, full=True)
     cu = [lathe([(r(43), x0), (r(51.5), x0 + 2), (r(51.5), x1 - 2), (r(43), x1)], c, X, 22, 'copper', closed=True) for x0, x1 in ((-118, -99), (-64, -46))]
     bolts = []
     for k in np.radians((30, 120, 210, 300)):
@@ -413,7 +413,7 @@ def alternator(c, R, front, rear, cuts_f=(), cuts_r=(), vents=10, pul=32.0):
         P = np.array(P); th = P.copy(); th[:, 0] += 1.3; th[2, 1:] += (P[1, 1:] - P[0, 1:]) * .08; th[5, 1:] += (P[4, 1:] - P[3, 1:]) * .08
         F = [[0, 1, 4, 3], [1, 2, 5, 4], [9, 10, 7, 6], [10, 11, 8, 7], [0, 3, 9, 6], [2, 8, 11, 5], [3, 4, 10, 9], [4, 5, 11, 10], [0, 6, 7, 1], [1, 7, 8, 2]]
         bl.append(shade(polys(np.concatenate([P, th]), F, ZINC)))
-    pu = lathe([(9, -26)] + [(20, -26), (20, -14)] + groove(pul, 0) + [(20, 12.4), (18, 9), (9, 9)], c, X, 32, ZINC, closed=True)
+    pu = lathe([(9, -26)] + [(20, -26), (20, -14)] + groove(pul, 0) + [(20, 12.4), (18, 9), (9, 9)], c, X, 32, ZINC, closed=True, full=True)
     nut = join(hx(22, 8, 0, ZINC).along(X, c + (8.8, 0, 0)), lathe([(7, 8), (7, 14), (6.2, 15), (0, 15)], c, X, 14, 'steel_thread', mats=[None, None, 'steel_bare']))
     reg = extrude(rect(-24, -13, 24, 13, 3), 'x', -137, -127, 1.2, mat='plastic_black').rot(X, 55).move(c * (1, 1, 1) + (0, 22, 18))
     ter = [join(lathe([(0, 0), (6.4, 0), (6.4, 2.6), (3, 2.6), (3, 8.6), (0, 8.6)], segs=12, mat='plastic_red' if i == 0 else 'plastic_black', mats=[None] * 3 + ['brass'] * 2), Fa.nut(6, 10, 4.4, 1, 'brass').move((0, 0, 2.6))).along(-X, c + (-128, yy, zz)) for i, (yy, zz) in enumerate(((28, -22), (8, -36)))]

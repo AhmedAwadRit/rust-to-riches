@@ -20,6 +20,19 @@ def lid(c, u, n, w, h, holes, th=6.0, r=9, mat=ALC):
     return [pl] + [hx(13, 6, 8.6, ZINC).along(n, V(*c) + u * a + v * b + n * th) for a, b in holes]
 
 
+def release(CZ):
+    """Fork at the release bearing, its arm out through the window, the bracket for the cable."""
+    out = []
+    arm = np.concatenate([arc(47, 100, 20, 8), [(90, CZ - 2), (150, CZ + 9), (195, CZ + 11), (195, CZ + 4.7), (178, CZ + 4.7), (178, CZ - 4.7), (195, CZ - 4.7), (195, CZ - 11), (150, CZ - 9), (90, CZ - 24)], arc(47, -20, -100, 8), arc(37, -100, 100, 14)])
+    out.append(extrude(ccw(arm), 'x', -350, -343, .8, mat=BLACK))
+    out.append(extrude(ccw([(140, CZ - 12), (195, CZ - 11), (195, CZ - 4.7), (178, CZ - 4.7), (178, CZ + 4.7), (195, CZ + 4.7), (195, CZ + 11), (140, CZ + 12)]), 'x', -343.05, -333.2, .8, mat=BLACK))
+    out.append(lathe([(0, -372), (7, -372), (7, -354), (9, -352), (0, -350.2)], (0, 84, CZ - 14), X, 12, ZINC))
+    out.append(shade(sweep(np.array([(-338, 122, CZ - 9), (-338, 130, CZ - 8), (-338, 138, CZ - 5), (-338, 147, CZ - 1)]), 1, section=rect(-17, -17, 17, 17, 6, 3), mat='rubber', up=X), 40))
+    br = ccw([(150, CZ - 17), (200, CZ - 14), (200, CZ - 6.4), (178, CZ - 6.4), (175.6, CZ), (178, CZ + 6.4), (200, CZ + 6.4), (200, CZ + 14), (150, CZ + 17)])
+    out.append(extrude(br, 'x', -299.95, -292, .9, mat=ALC))
+    return out
+
+
 def gearbox():
     s = Sdf()
     s.add(rev([(164, -250), (164, -298), (150, -324), (114, -352), (88, -376), (60, -384)][::-1], (0, 0, 0), X, r=2), k=0)
@@ -65,15 +78,7 @@ def gearbox():
     add.append(lathe([(3, -3), (3, 7), (6.6, 8), (6.6, 14), (5.4, 16), (0, 16)], (-596, 0, 78), Z, 12, ZINC))
     add.append(lathe([(17.4, 336), (17.4, 378), (44, 378), (44, 371), (26, 367), (21.6, 364), (21.6, 336)], (0, 0, 0), -X, 28, ZINC, closed=True))         # guide of the release bearing
     add.append(lathe([(22, 336.6), (35, 336.6), (38, 340), (38, 351), (36, 353), (22, 353)], (0, 0, 0), -X, 32, 'spring_steel', closed=True))
-    # release arm: a fork at the bearing, a ball stud halfway, open at its end for the cable
-    arm = np.concatenate([arc(47, 100, 20, 8), [(90, CZ - 2), (150, CZ + 9), (195, CZ + 11), (195, CZ + 4.7), (178, CZ + 4.7), (178, CZ - 4.7), (195, CZ - 4.7), (195, CZ - 11), (150, CZ - 9), (90, CZ - 24)], arc(47, -20, -100, 8), arc(37, -100, 100, 14)])
-    add.append(extrude(ccw(arm), 'x', -350, -343, .8, mat=BLACK))
-    add.append(extrude(ccw([(140, CZ - 12), (195, CZ - 11), (195, CZ - 4.7), (178, CZ - 4.7), (178, CZ + 4.7), (195, CZ + 4.7), (195, CZ + 11), (140, CZ + 12)]), 'x', -343.05, -333.2, .8, mat=BLACK))
-    add.append(lathe([(0, -372), (7, -372), (7, -354), (9, -352), (0, -350.2)], (0, 84, CZ - 14), X, 12, ZINC))
-    bt = [(y, CZ - 9 + q) for y, q in ()]
-    add.append(shade(sweep(np.array([(-338, 122, CZ - 9), (-338, 130, CZ - 8), (-338, 138, CZ - 5), (-338, 147, CZ - 1)]), 1, section=rect(-17, -17, 17, 17, 6, 3), mat='rubber', up=X), 40))
-    br = ccw([(150, CZ - 17), (200, CZ - 14), (200, CZ - 6.4), (178, CZ - 6.4), (175.6, CZ), (178, CZ + 6.4), (200, CZ + 6.4), (200, CZ + 14), (150, CZ + 17)])
-    add.append(extrude(br, 'x', -299.95, -292, .9, mat=ALC))
+    add += release(CZ)
     p = machine('gearbox', s, ALC, cuts, h=2.5, tris=9400, add=add, rough=2.4)
     store.save('gearbox', p, (-252, 0, 0))
 
@@ -85,7 +90,7 @@ def tail():
     s.add(tube([(XE - 20, 0, -30), (-690, 0, -10), (-730, 0, 0)], [66, 54, 43]), k=14)
     s.add(cyl((-700, 0, 0), (-829, 0, 0), 41, 38, r=2), k=10)
     s.add(cyl((-812, 0, 0), (-832, 0, 0), 43, r=2), k=4)
-    s.add(ext(rect(-714, -38, -628, 38, 12), 'z', 20, 72, r=5), k=10)
+    s.add(ext(rect(-714, -38, -628, 38, 12), 'z', 20, 77, r=5), k=10)
     s.add(cyl((-680, 0, 60), (-680, 0, 86), 30, 27, r=1.5), k=6)
     s.add(ext(rect(-728, -56, -672, 56, 8), 'z', -84, -66, r=2), k=5)
     for y in (-44, 0, 44):
@@ -101,7 +106,7 @@ def tail():
     s.cut(tube([(XE - 10, 0, -26), (-690, 0, -4), (-740, 0, 0)], [54, 42, 31]), k=4)
     s.cut(cyl((-700, 0, 0), (-822, 0, 0), 30, r=1), k=2)
     s.cut(cyl((-810, 0, 0), (-840, 0, 0), 26, r=1), k=.5)
-    s.cut(ext(rect(-702, -30, -600, 30, 6), 'z', 24, 66, r=3), k=2)
+    s.cut(ext(rect(-702, -30, -600, 30, 6), 'z', 24, 71.6, r=3), k=2)
     cuts = [[slab((XE - .05, -200, -200), (-560, 200, 200), ALM)], [slab((-740, -70, -110), (-660, 70, -82), ALM)], [slab((-720, -40, 84), (-640, 40, 110), ALM)], clears('gearbox_cover', 'g_alloy', .9), taps('gearbox_cover', {'engine_mount_3': 10})]
     add = [extrude(outline(2), 'x', XE - .4, XE + .4, 0, holes=[outline(-6.3)], mat='gasket_paper')]
     # turret: plate, rubber boot and the stump the car's gear lever screws on to
@@ -163,7 +168,7 @@ def synchro_set():
 
 def clutch_cable():
     c = V(0, CY, CZ)
-    out = [Fa.shank(8, 36, pitch=1.25).along(-X, c + (-354, 0, 0)), lathe([(0, 0), (4, 0)], c + (-354.4, 0, 0), -X, 8, ZINC)]
+    out = [Fa.shank(8, 44, pitch=1.25).along(-X, c + (-362, 0, 0)), lathe([(0, 0), (4, 0)], c + (-362.4, 0, 0), -X, 8, ZINC)]
     out.append(sweep([c + (-319, 0, 0), c + (-306, 0, 0), c + (-296, 0, 0)], 1.4, 6, 'steel_bare'))
     out.append(Fa.shank(11.4, 24, pitch=1.25).along(-X, c + (-312, 0, 0)))
     out.append(lathe([(1.5, 0), (5.7, 0)], c + (-312.4, 0, 0), -X, 12, ZINC))

@@ -70,7 +70,7 @@ def rear_doors_trim(s, o, T):
 def screw(s, fid, af, d, L, p, n, parent=None, nut=False):
     """One fastener as its own object, sharing one mesh per size. p: seat under the head, n: out of the hole."""
     if not hasattr(s, 'fm'): s.fm = {}
-    k = f"{'nut' if nut else 'screw' if af == 0 else 'bolt'}_m{d}" + (f'_{af}' if af else '')
+    k = f"{'nut' if nut else 'screw' if af == 0 else 'bolt'}_m{d}" + (f'_{af}' if af else '') + (f'_{L}' if af and not nut and 0 < L < 20 else '')          # a long one would come out on the other side
     if k not in s.fm: s.fm[k] = tomesh(k, fastener(af * 1e-3, d * 1e-3, L * 1e-3, nut), s)
     s.inst('bolt_' + fid, s.fm[k], xf(p, n, (1, 0, 0) if abs(n[0]) < .9 else (0, 1, 0)), parent)
 def wheels(s, o, C):
@@ -128,7 +128,7 @@ def bay(s, opt):
     q = None if fwd else __import__('common_' + LAYOUT).bay_parts(s)
     if fwd: u.add('part_hose_top', o['top'], (-.27, 1.46, .565), way='warp'); u.add('part_hose_bottom', o['bottom'], (.25, 1.49, .36), way='warp')
     else: [s.add('part_' + k, *q[k]) for k in ('hose_top', 'hose_bottom')]
-    u.add('part_coolant_tank', o['bot'][0], (.085, .862, .728), way='move'); u.add('part_washer_bottle', o['bot'][1], (-.432, 1.555, .560), way='move'); m, r, c = o['brk']; u.add('part_brake_servo', m, c, way='move'); u.add('part_brake_reservoir', r, c + V(0, .148, .03), way='move', near=c); u.add('part_fuse_box', o['fuse'], (-.605, .905, .741), way='move'); s.add('part_loom', o['loom'], (0, .82, .80)); u.add('part_horn', o['horn'], (.30, 1.69, .435), way='move')
+    u.add('part_coolant_tank', o['bot'][0], (.085, .862, .728), way='move'); u.add('part_washer_bottle', o['bot'][1], (-.432, 1.555, .560), way='move'); m, r, c = o['brk']; u.add('part_brake_servo', m, c, way='move'); u.add('part_brake_reservoir', r, c + V(0, .148, .03), way='move', near=c); fy = float(sh.UN.y(.905)); own('numbers').PLACE.setdefault('part_fuse_box', (float(sh.UN.x(-.605)), fy, float(sh.zs(fy)) - .0285)); u.add('part_fuse_box', o['fuse'], (-.605, .905, .741), way='move'); s.add('part_loom', o['loom'], (0, .82, .80)); u.add('part_horn', o['horn'], (.30, 1.69, .435), way='move')
     s.add('hood_stay', o['stay'][0], o['stay'][2]); s.add('hood_stay_clip', o['stay'][1]); u.add('part_hose_heater', o['heat']['part_hose_heater'], (.145, .806, .64), way='warp') if fwd else s.add('part_hose_heater', *q['hose_heater']); u.add('body_engine_mounts', o['mounts'], way='warp') if fwd else s.add('body_engine_mounts', q['mounts']); s.add('label_vin', o['stick'])
 def cabin(s, opt):
     K = own('dash'); LOAD = getattr(own('numbers'), 'LOAD', False); r_ = s.rm; four = DOORS == 4; TK = __import__('common_trunk') if LID == 'trunk' else None; D = __import__('common_doors') if four else None

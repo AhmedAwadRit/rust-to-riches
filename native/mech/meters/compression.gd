@@ -37,7 +37,7 @@ func begin() -> void:
 	truth = r.compression()
 	for i in n:
 		var id := "spark_plug_%d" % (i + 1)
-		var p := place(id, 0, 56, 0.66)
+		var p := place(id, 0, 38.0 if car.asm.both("cylinder_head").size() == 2 else 56.0, 0.66) # in a V they sit under the edge of the valve cover
 		if not (car.engine.part_nodes.has(id)):
 			p.at = car.to_global(car.spots.engine + car.engine_turn * Vector3(lerpf(0.16, -0.16, float(i) / maxi(n - 1, 1)), 0.25, -0.04))
 		p.id = str(i)

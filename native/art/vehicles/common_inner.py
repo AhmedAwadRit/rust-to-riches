@@ -92,39 +92,45 @@ def hatch_inner():
     M = on(HATCH, (0, HT.z(.566)), -.021, V(1, 0, 0)); M = xf(M[:3, 3], -M[:3, 2], (1, 0, 0)); rbox(m, (0, -.004, .006), (.058, .040, .012), .003, 1, M, 'steel_zinc'); rbox(m, (0, -.014, .011), (.012, .022, .006), .001, 1, M, 'black_void')
     for s in (-1, 1): N = on(HATCH, (HT.x(s * .345), HT.z(1.335)), -.021, V(1, 0, 0)); rbox(m, (0, 0, -.003), (.050, .034, .006), .0015, 1, N, PB); [hexhead(m, N @ xf((u, 0, -.006), (0, 0, -1)), .010, .005, PB, False) for u in (-.014, .014)]
     return m
+def rail_dz(y):
+    """The frame rails are fitted with UN like all that carries the engine, the floor with RM: this brings them up to the floor again where they lie under it."""
+    return (UN.one(2, float(RM.z(.197)), True) - .197) * (1 - sstep((np.asarray(y, float) - .73) / .16))
 def bay_side():
     """Right wall of the engine bay: apron, strut tower, shelf up to the fender, wheel housing."""
-    m = MB(); ztop = lambda y: zs(y) - .030; yb, yf = UN.y(.800), UN.y(1.660); r = .080; ro = .016
-    y = lambda a: np.asarray(a); up = np.linspace(yf, TWR[1] + r, 12); dn = np.linspace(TWR[1] - r, yb, 9); W = Func(lambda ab: np.stack([0 * ab[:, 0] + WALL, ab[:, 0], ab[:, 1]], 1), 1); _, N = W(np.array([[TWR[1], .5]])); W.sign = -1 if N[0][0] > 0 else 1
-    z0, z1 = UN.z(.36), UN.z(.47); out = np.vstack([[(yb, z0)], [(q, z0) for q in np.linspace(yb, yf, 18)[1:-1]], [(yf, z0)], np.stack([up, ztop(up) - ro], 1), [(TWR[1] + r, UN.z(.60))], rpoly([(TWR[1] + r, UN.z(.56)), (TWR[1] + r, z1, .05), (TWR[1] - r, z1, .05), (TWR[1] - r, UN.z(.56))], .03, closed=False), [(TWR[1] - r, UN.z(.60))], np.stack([dn, ztop(dn) - ro], 1)])
+    m = MB(); ztop = lambda y: zs(y) - .030; yb, yf = UN.y(.800), UN.y(1.660); r = .080; ro = .016; off = TWR[0] - WALL; hw = math.sqrt(r * r - off * off); zh, dh = UN.z(.555), .085          # the tower comes through the wall hw on both sides of its axis
+    y = lambda a: np.asarray(a); up = np.linspace(yf, TWR[1] + hw, 12); dn = np.linspace(TWR[1] - hw, yb, 9); W = Func(lambda ab: np.stack([0 * ab[:, 0] + WALL, ab[:, 0], ab[:, 1]], 1), 1); _, N = W(np.array([[TWR[1], .5]])); W.sign = -1 if N[0][0] > 0 else 1
+    z0, z1 = UN.z(.36), UN.z(.47); out = np.vstack([[(yb, z0)], [(q, z0) for q in np.linspace(yb, yf, 18)[1:-1]], [(yf, z0)], np.stack([up, ztop(up) - ro], 1), [(TWR[1] + hw, UN.z(.60))], [(TWR[1] + hw * math.cos(t), zh - dh * math.sin(t)) for t in np.linspace(0, math.pi, 13)], [(TWR[1] - hw, UN.z(.60))], np.stack([dn, ztop(dn) - ro], 1)])
     bd = UN.y(np.array([.885, .985, 1.345, 1.445, 1.555])); b0, b1 = UN.z(.475), UN.z(.665); beads = lambda ab: .006 * sum((1 - sstep((np.abs(ab[:, 0] - c) - .010) / .010)) * sstep((ab[:, 1] - b0) / .03) * sstep((b1 - ab[:, 1]) / .03) for c in bd)
     W.fn = lambda ab: np.stack([WALL - beads(ab), ab[:, 0], ab[:, 1]], 1); us = np.sort(np.r_[[c + d for c in bd for d in (-.021, -.010, .010, .021)], UN.y(np.array([1.05, 1.28, 1.40, 1.50, 1.61]))]); vs = UN.z(np.r_[.385, .43, .475, .505, .55, .61, .636, .665, .685])
     panel(m, W, out, us=us, vs=vs, e=BUTT, mat=PB); q = MB(); flat = Func(lambda ab: np.stack([0 * ab[:, 0] + WALL, ab[:, 0], ab[:, 1]], 1), W.sign); panel(q, Rev(flat, .0015), out, us=us[::4], vs=vs[::2], e=BUTT, mat=PU); m.join(q)
     # tower
-    n = 32; a = np.arange(n) / n * 2 * np.pi; c, s = np.cos(a), np.sin(a); zt = UN.z(.7655); R = []
+    n = 32; a = np.arange(n) / n * 2 * np.pi; ac = math.pi - math.acos(off / r)
+    for q in (ac, 2 * math.pi - ac): a[np.abs(a - q).argmin()] = q          # a point exactly where it meets the wall
+    c, s = np.cos(a), np.sin(a); zt = UN.z(.7655); R = []
     def ring(rr, z): return np.stack([TWR[0] + rr * c, TWR[1] + rr * s, np.full(n, z) if np.ndim(z) == 0 else z], 1)
-    xin = TWR[0] + r * c < WALL; sh_ = np.where(xin, 0, 1); shelf = ztop(TWR[1]) + 0 * a
-    base = ring(r + .006, 0); base[:, 2] = np.where(xin, UN.z(.500), shelf); base[xin, 0] = WALL; base[xin, 1] = TWR[1] + np.clip((r + .012) * s[xin] * 1.05, -r - .004, r + .004); base[xin, 2] = UN.z(.555) - .085 * np.sqrt(np.clip(1 - (s[xin] / .86) ** 2, 0, 1))
+    xin = TWR[0] + r * c < WALL + 1e-6; t = s[xin] / math.sin(ac); shelf = ztop(TWR[1]) + 0 * a
+    base = ring(r + .006, 0); base[:, 2] = shelf; base[xin, 0] = WALL - .0015; base[xin, 1] = TWR[1] + t * (hw + .006); base[xin, 2] = zh - (dh + .006) * np.sqrt(np.clip(1 - t * t, 0, 1))
     mid = ring(r, 0); mid[:, 2] = np.where(xin, UN.z(.600), shelf + .006); k = [base, mid, ring(r - .002, lerp(mid[:, 2], zt - .012, .5)), ring(r - .004, zt - .012), ring(r - .008, zt - .004), ring(r - .016, zt), ring(.050, zt), ring(.044, zt - .004), ring(.036, zt - .004), ring(.034, zt - .010)]
     sheet(m, rows(*k), ('from', V(TWR[0], TWR[1], UN.z(.66))), .0016, PB, 40, cv=True)
     # shelf from the wall out to the fender flange, with the tower standing through it
     sx = lambda y: smooth_side(y, zs(y)) - .004; F = Func(lambda ab: np.stack([ab[:, 0], ab[:, 1], ztop(ab[:, 1]) + .014 * sstep((ab[:, 0] - (sx(ab[:, 1]) - .050)) / .010)], 1), 1); _, N = F(np.array([[UN.x(.6), UN.y(1.4)]])); F.sign = 1 if N[0][2] > 0 else -1; ye = np.linspace(yb, yf, 22)
     aa = np.linspace(math.acos((WALL - TWR[0]) / (r + .001)), -math.acos((WALL - TWR[0]) / (r + .001)), 22); notch = np.stack([TWR[0] + (r + .001) * np.cos(aa), TWR[1] + (r + .001) * np.sin(aa)], 1)
-    o = np.vstack([np.stack([sx(ye), ye], 1), [(WALL + ro, y_) for y_ in np.linspace(yf, UN.y(1.26), 9)], notch, [(WALL + ro, y_) for y_ in np.linspace(UN.y(1.07), yb, 6)]])
+    ab_ = math.acos((ro - off) / (r + .001)); cut = np.stack([TWR[0] + (r + .001) * np.cos(np.linspace(ab_, -ab_, 18)), TWR[1] + (r + .001) * np.sin(np.linspace(ab_, -ab_, 18))], 1)
+    o = np.vstack([np.stack([sx(ye), ye], 1), [(WALL + ro, y_) for y_ in np.linspace(yf, UN.y(1.26), 9)], cut, [(WALL + ro, y_) for y_ in np.linspace(UN.y(1.07), yb, 6)]])
     for yy in (up, dn): sheet(m, rows(*[np.stack([WALL + ro - ro * math.cos(t) + 0 * yy, yy, ztop(yy) - ro + ro * math.sin(t)], 1) for t in np.linspace(0, math.pi / 2, 5)]), V(-1, 0, 1), 0, PB, 60)
     panel(m, F, o, us=UN.x(np.array([.53, .56, .59, .615])), cell=.04, e=BUTT, mat=PB)
     sheet(m, rows(np.stack([sx(ye), ye, zs(ye) - .016], 1), np.stack([sx(ye), ye, zs(ye) - .050], 1)), V(-1, 0, 0), 0, PB)
     for y_ in UN.y(np.array([.86, 1.02, 1.32, 1.47, 1.61])): hexhead(m, xf((float(sx(y_)) - .020, y_, float(ztop(y_)) + .014), (0, 0, 1)), .010, .006, PB, True)
     # wheel housing: arch shell over the wheel, seen from below
     th = np.linspace(-.36, math.pi + .42, 34); xo = lambda y_, z_: side_x(y_, z_) - .012; G = []
-    for t_ in th: yy = YF + RA * math.cos(t_); zz = ARCH_Z + RA * math.sin(t_); G.append([[lerp(WALL, float(xo(yy, max(zz, .3))), k_), yy, zz] for k_ in np.linspace(0, 1, 7)])
+    for t_ in th: yy = YF + RA * math.cos(t_); zz = ARCH_Z + RA * math.sin(t_); G.append([[lerp(WALL, float(xo(yy, max(zz, .17))), k_), yy, zz] for k_ in np.linspace(0, 1, 7)])
     G = A(G); C = Func(lambda ab: np.stack([ab[:, 1], YF + RA * np.cos(ab[:, 0] / RA), ARCH_Z + RA * np.sin(ab[:, 0] / RA)], 1), 1); _, N = C(np.array([[RA * 1.5, .6]])); C.sign = -1 if N[0][2] > 0 else 1
     u = th * RA; ob = np.stack([u, G[:, -1, 0]], 1); tw = [(RA * (math.pi / 2 - (y_ - YF) / RA), x_) for x_, y_ in notch]; tw = A(tw); tw = tw if tw[0, 0] < tw[-1, 0] else tw[::-1]; lo = np.linspace(u[0], tw[0, 0], 9); hi = np.linspace(tw[-1, 0], u[-1], 9)
     loop = np.vstack([ob, np.stack([hi[::-1], hi * 0 + WALL], 1), tw[::-1][1:-1], np.stack([lo[::-1], lo * 0 + WALL], 1)]); panel(m, C, loop, us=u[1:-1], vs=UN.x(np.array([.535, .58, .625, .665, .70])), cell=.05, clear=.2, e=BUTT, mat=PU)
     return m
 def bay_front():
     """Slam panel (stepping back behind the lamps), lamp panels, lower crossmember, front rails, latch."""
-    m = MB(); X_ = np.unique(np.round(np.r_[np.linspace(-.700, .700, 29), -.691, -.679, -.667, -.374, -.358, .358, .374, .667, .679, .691], 4)); X = FR.x(X_); zt = FR.z(.688); back = lambda d: (0 if d < -.05 else .042 if d < -.027 else .066) * sstep((np.abs(X_) - .357) / .018); zf = FR.z(.70); yf = lambda x: FRONT(x, zf) - .022; ys = [(-.105, zt - .033), (-.105, zt - .004), (-.100, zt), (-.030, zt), (-.026, zt - .006), (-.018, zt - .006), (-.014, zt), (.0, zt), (.004, zt - .004), (.004, zt - .028)]
+    m = MB(); st = getattr(own('numbers'), 'SLAM', None); st = .357 if st is None else float(FR.one(0, np.array([st]), True)[0]); X_ = np.unique(np.round(np.r_[np.linspace(-.700, .700, 29), -.691, -.679, -.667, -st - .017, -st - .001, st + .001, st + .017, .667, .679, .691], 4)); X = FR.x(X_); zt = FR.z(.688); back = lambda d: (0 if d < -.05 else .042 if d < -.027 else .066) * sstep((np.abs(X_) - st) / .018); zf = FR.z(.70); yf = lambda x: FRONT(x, zf) - .022; ys = [(-.105, zt - .033), (-.105, zt - .004), (-.100, zt), (-.030, zt), (-.026, zt - .006), (-.018, zt - .006), (-.014, zt), (.0, zt), (.004, zt - .004), (.004, zt - .028)]
     over = zt - (zs(yf(X) - .05) - .030); sink = np.where((over > 0) & (over < .022), over + .0045, 0) * sstep((np.abs(X_) - .656) / .036)          # a little higher than the shelf: its ends go down into it
     R = [np.stack([X * (1 if i > 3 else .99), yf(X) - back(d) + d * np.interp(np.abs(X_), [.45, .60], [1, .62]), 0 * X + z - sink], 1) for i, (d, z) in enumerate(ys)]; sheet(m, rows(*R), ('from', FR.v(0, 1.72, .60)), .0015, PB, 34)
     # latch in the middle
@@ -136,7 +142,7 @@ def bay_front():
         panel(m, L, o, h, cell=.05, e=edge(gap=0, r=.003, fold=.012), mat=PB); panel(m, Rev(L, .0015), o, h, cell=.08, e=BUTT, mat=PB)
         rbox(m, FR.v(s * .356, 1.652, .47), (.044, .034, .43), .006, 1, None, PB); rbox(m, FR.v(s * .47, 1.652, .475), (.23, .030, .092), .006, 1, None, PB)
         # front rail with folded seams
-        pr = rpoly([(-.025, -.050, .006), (.025, -.050, .006), (.025, .050, .006), (-.025, .050, .006)], .2, arc=2); P = smooth_path(UN.p(A([(s * .470, 1.66, .410), (s * .470, 1.30, .410), (s * .470, .97, .410), (s * .462, .895, .365), (s * .445, .850, .285), (s * .425, .795, .212), (s * .404, .73, .172), (s * .400, .66, .170)])), n=26); k_ = np.stack([np.linspace(1, 1.1, 26), np.interp(np.linspace(0, 1, 26), [0, .55, .85, 1], [1, 1, .55, .42])], 1); i_ = int(np.argmin(np.abs(P[:, 1] - UN.y(.90))))
+        pr = rpoly([(-.025, -.050, .006), (.025, -.050, .006), (.025, .050, .006), (-.025, .050, .006)], .2, arc=2); P = smooth_path(UN.p(A([(s * x, y, z + rail_dz(y)) for x, y, z in ((.470, 1.66, .410), (.470, 1.30, .410), (.470, .97, .410), (.462, .895, .365), (.445, .850, .285), (.425, .795, .212), (.404, .73, .172), (.400, .66, .170))])), n=26); k_ = np.stack([np.linspace(1, 1.1, 26), np.interp(np.linspace(0, 1, 26), [0, .55, .85, 1], [1, 1, .55, .42])], 1); i_ = int(np.argmin(np.abs(P[:, 1] - UN.y(.90))))
         sweep(m, P[:i_ + 1], pr, V(0, 0, 1), mat=PB, scale=k_[:i_ + 1]); sweep(m, P[i_:], pr, V(0, 0, 1), mat=PU, scale=k_[i_:])
         for z in (.455, .365): sweep(m, UN.p(A([(s * .445, 1.64, z), (s * .445, .97, z)])), [(-.006, -.001), (.006, -.001), (.006, .001), (-.006, .001)], V(0, 0, 1), mat=PB)
     P = smooth_path(UN.p(A([(-.50, 1.650, .285), (-.35, 1.652, .262), (0, 1.655, .258), (.35, 1.652, .262), (.50, 1.650, .285)])), n=15); sweep(m, P, rpoly([(-.022, -.032, .006), (.022, -.032, .006), (.022, .032, .006), (-.022, .032, .006)], .1, arc=2), V(0, 0, 1), mat=PB); rbox(m, UN.v(0, 1.700, .245), (.05, .05, .012), .004, 1, None, PU)
@@ -144,13 +150,15 @@ def bay_front():
 def firewall():
     """Bulkhead with pressed beads, the heater plenum above it and the sound mat behind."""
     m = MB(); yw = .800; X = .497; zt = .842            # drawn as in the Pico and stretched as a whole; the plenum below follows the hood and the windshield
-    def dep(ab): x, z = ab[:, 0], ab[:, 1]; b = sum((1 - sstep((np.abs(z - c) - .010) / .009)) * sstep((np.abs(x) - .10) / .02) * sstep((.43 - np.abs(x)) / .02) for c in (.50, .56, .62)); t = sstep((.40 - z) / .10); return .006 * b - .055 * t * t
+    def dep(ab): x, z = ab[:, 0], ab[:, 1]; b = sum((1 - sstep((np.abs(z - c) - .010) / .009)) * sstep((np.abs(x) - .10) / .02) * sstep((.43 - np.abs(x)) / .02) for c in (.50, .56, .62)); t = sstep((.345 - z) / .045); return .006 * b - .038 * t * t          # the foot goes under the carpet's toe
     F = Func(lambda ab: np.stack([ab[:, 0], yw + dep(ab), ab[:, 1]], 1), 1); _, N = F(np.array([[0, .7]])); F.sign = 1 if N[0][1] > 0 else -1; T = [(-.115, .300), (-.105, .335, .05), (-.05, .372, .06), (.05, .372, .06), (.105, .335, .05), (.115, .300)] if TW == (.070, .130) else [(-TW[1] + .006, .300), (-TW[0] - .010, .197 + TUN(0, .80) + .004, .04), (TW[0] + .010, .197 + TUN(0, .80) + .004, .04), (TW[1] - .006, .300)]
     o = rpoly([(-X, .300), *T, (X, .300), (X, zt), (-X, zt)], .05); hs = [circle2((.12, .640), .017, 14), circle2((.17, .640), .017, 14), circle2((-.20, .690), .020, 14)]
-    us = np.r_[np.linspace(-.47, -.45, 1), -.43, np.linspace(-.38, .38, 17), .43, .47]; vs = np.r_[.325, .35, .38, .41, .45, .479, .481, .490, .510, .5195, .5405, .550, .570, .5795, .6005, .610, .630, .6395, .69, .74, .79]
+    us = np.r_[np.linspace(-.47, -.45, 1), -.43, np.linspace(-.38, .38, 17), .43, .47]; vs = np.r_[.308, .317, .326, .336, .35, .38, .41, .45, .479, .481, .490, .510, .5195, .5405, .550, .570, .5795, .6005, .610, .630, .6395, .69, .74, .79]
     panel(m, F, o, hs, us=us, vs=np.unique(np.round(vs, 4)), cell=.03, clear=.25, e=BUTT, mat=PB)
     for c in ((.12, .640), (.17, .640), (-.20, .690)): solid_ring(m, xf((c[0], yw + .002, c[1]), (0, 1, 0)), .0215 if c[0] > 0 else .0245, .011 if c[0] > 0 else .009, .006)
-    m = UN.warp(m); X = WALL; zt = UN.z(.842); yw = UN.y(.800); zg = UN.z(.905)
+    P0 = [q['P'] * 1 for q in m.p]; m = UN.warp(m); zt_ = .209 + float(TUN(0, .80))          # its foot stands on the floor, which moves with the cabin and not with the engine
+    for q, p in zip(m.p, P0): z = p[:, 2]; w = np.maximum(1 - sstep((z - .36) / .10), (1 - sstep((z - zt_) / .07)) * (1 - sstep((np.abs(p[:, 0]) - TW[1] - .01) / .06))); q['P'] = q['P'] + np.stack([0 * z, 0 * z, (RM.z(z) - UN.z(z)) * w], 1)
+    X = WALL; zt = UN.z(.842); yw = UN.y(.800); zg = UN.z(.905)
     # plenum: a trough under the cowl grille
     x = UN.x(np.linspace(-.690, .690, 25)); hb = HOOD_BACK(x); lip = np.stack([x, hb - .012, H(x, hb) - .020], 1); fr = np.stack([x, hb - .012, 0 * x + zt], 1); bo = np.stack([x, hb - .020, 0 * x + zt - .004], 1); br = np.stack([x, WS(x, zg) - .030, 0 * x + zt - .004], 1); bt = np.stack([x, WS(x, zg) - .018, 0 * x + zg - .003], 1)
     sheet(m, rows(lip + V(0, .010, 0), lip, fr, bo, br, bt), ('to', V(0, yw, 1.2)), .0015, PB, 34); s = MB(); sweep(s, lip + V(0, .005, .0015), rpoly([(-.007, -.001), (.007, -.001), (.007, .004, .002), (0, .013, .004), (-.007, .004, .002)], .1, arc=2), V(0, 0, 1), mat='rubber'); m.join(s)
@@ -183,7 +191,7 @@ def floor():
     ya = lambda y: y
     if not RM.same:          # narrow between the wheel housings of this car, not where the Pico has them
         ya = lambda y: np.where(RM.y(y) < YR, RM.y(y) - (YR - RA_R) - 1.55, RM.y(y) - (YR + RA_R) - .81); e_ = RM.one(1, np.array([YR - RA_R + .020, YR - RA_R + .024, YR + RA_R + .010, YR + RA_R - .020, YR + RA_R - .050]), True); Y = np.unique(np.r_[Y[np.abs(Y[:, None] - e_[None]).min(1) > .003], e_])
-    xx, yy = np.meshgrid(X, Y, indexing='ij'); yw_ = ya(yy); wide = np.where(yw_ < -.86, np.where(yw_ > -1.53 + (0 if RM.same else .002), .500 / .63, .62 / .63), 1); wide = np.where((yw_ <= -.80) & (yw_ >= -.86), lerp(1, .500 / .63, sstep((-.80 - yw_) / .06)), wide); wide = np.where(yy > .775, .497 / .63, np.where(yy > .72, lerp(1, .497 / .63, sstep((yy - .72) / .055)), wide)); xw = xx * wide
+    xx, yy = np.meshgrid(X, Y, indexing='ij'); yw_ = ya(yy); wide = np.where(yw_ < -.86, np.where(yw_ > -1.53 + (0 if RM.same else .002), .500 / .63, .62 / .63), 1); wide = np.where((yw_ <= -.80) & (yw_ >= -.86), lerp(1, .500 / .63, sstep((-.80 - yw_) / .06)), wide); wide = np.where(yy > .775, .497 / .63, np.where(yy > .72, lerp(1, .497 / .63, sstep((yy - .72) / .055)), wide)); wide = np.where(yy > .72, 1 - (1 - wide) * sstep((np.abs(xx) - TW[1] - .02) / .25), wide); xw = xx * wide          # the foot of the tunnel stays where it is
     G = np.stack([xw, yy, floor_z(xw, yy)], 2); g = MB(); sheet(g, G, V(0, 0, -1), 0, PU, 60)
     # painted inside of the trunk and the seat pan; the front is under carpet
     i = Y < -.50; T = G[:, i] + V(0, 0, .0016); h = MB(); sheet(h, T, V(0, 0, 1), 0, PB, 60)
@@ -195,9 +203,8 @@ def floor():
     return m, t
 def rails():
     """Hat sections under the floor. These rot."""
-    o = {}
-    m = MB(); P = np.array([[.400, y, .176] for y in np.linspace(.70, -.60, 16)]); P[0, 2] = .182; pr = rpoly([(-.046, .021), (-.046, .019), (-.031, .019, .003), (-.027, -.022, .006), (.027, -.022, .006), (.031, .019, .003), (.046, .019), (.046, .021)], .2, closed=False, arc=3); g = MB(); T, Sd, U = frames(P, V(0, 0, 1)); G = P[:, None] + Sd[:, None] * pr[None, :, :1] + U[:, None] * pr[None, :, 1:]; sheet(m, G, V(0, 0, -1), 0, PU, 40)
-    for y in (.45, .10, -.25, -.50): hexhead(m, xf((.400, y, .1535), (0, 0, -1)), .012, .003, PU, False)
+    m = MB(); P = np.array([[.400, y, .176] for y in np.linspace(.70, -.60, 16)]); P[0, 2] = .182; P[:, 2] += rail_dz(P[:, 1]); pr = rpoly([(-.046, .021), (-.046, .019), (-.031, .019, .003), (-.027, -.022, .006), (.027, -.022, .006), (.031, .019, .003), (.046, .019), (.046, .021)], .2, closed=False, arc=3); g = MB(); T, Sd, U = frames(P, V(0, 0, 1)); G = P[:, None] + Sd[:, None] * pr[None, :, :1] + U[:, None] * pr[None, :, 1:]; sheet(m, G, V(0, 0, -1), 0, PU, 40)
+    for y in (.45, .10, -.25, -.50): hexhead(m, xf((.400, y, .1535 + float(rail_dz(y))), (0, 0, -1)), .012, .003, PU, False)
     cap(m, G[0], V(0, 1, 0), PU); cap(m, G[-1], V(0, -1, 0), PU); return m
 def sills():
     """Inside of the sill box, the seat belt side, and the flange the jack grips. Right side."""

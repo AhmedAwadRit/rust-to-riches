@@ -46,10 +46,10 @@ def trunk_body():
     valance(m); x = RM.x(np.linspace(-.62, .62, 13)); sheet(m, rows(*[np.stack([x, 0 * x + y_, 0 * x + RM.z(.354)], 1) for y_ in (y0 + .02, float(RM.y(-1.655)))]), V(0, 0, 1), 0, PB); return m, s
 def lid_inner():
     """Pressed frame under the lid with two long cut-outs, lock at the rear edge, and the two arms it swings on."""
-    m = MB(); o = ccw(lid_loop()); c = Rev(LIDC, .014); O = offset2(o, .017); O = resample(np.vstack([O, O[:1]]), .045)[:-1]; yf = float(LID_FRONT(0)); yb = -2.033; rr = lambda *p: rpoly([(a, b, .035) for a, b in p], .05); hs = []
+    m = MB(); o = ccw(lid_loop()); c = Rev(LIDC, .014); O = offset2(o, .017); O = resample(np.vstack([O, O[:1]]), .045)[:-1]; yf = float(LID_FRONT(0)); yb = o[:, 1].min() + .1857; rr = lambda *p: rpoly([(a, b, .035) for a, b in p], .05); hs = []
     for sg in (-1, 1): hs += [rr((sg * .050, yf - .10), (sg * .50, yf - .09), (sg * .24, (yf + yb) / 2 - .01), (sg * .050, (yf + yb) / 2 + .06)), rr((sg * .050, yb + .05), (sg * .54, yb + .05), (sg * .57, yf - .16), (sg * .50, yf - .16), (sg * .26, (yf + yb) / 2 - .07), (sg * .050, (yf + yb) / 2 - .02))]
     panel(m, c, O, [(h, edge(gap=0, r=.005, fold=.008)) for h in hs], cell=.05, e=edge(gap=0, r=.005, fold=.006), mat=PB)
-    R, C_, _ = gutter(); k = int(np.argmin(C_[:, 1] + 9 * np.abs(C_[:, 0]))); y, z = C_[k, 1] + .012, C_[k, 2]; rbox(m, (0, y + .002, z + .0225), (.072, .046, .022), .003, 1, None, 'steel_zinc'); rbox(m, (0, y - .002, z + .0112), (.034, .020, .002), .0005, 1, None, 'black_void')
+    R, C_, _ = gutter(); k = int(np.argmin(C_[:, 1] + 9 * np.abs(C_[:, 0]))); y, z = C_[k, 1] + .012, C_[k, 2]; rbox(m, (0, y + .004, z + .0135), (.072, .042, .010), .002, 1, None, 'steel_zinc'); rbox(m, (0, y - .002, z + .0083), (.034, .020, .002), .0005, 1, None, 'black_void')          # flat: the lid is only 26 mm above the gutter here
     a = MB(); hy, hz = HINGE_HATCH[1:]
     for sg in (-1, 1):
         x = sg * .552; g = lambda y_: float(lid_z(np.array([[x, y_]]))[0]) - .024; p = [(x, hy, hz), (x, hy - .012, hz - .045), (x, hy - .050, hz - .078), (x, hy - .110, hz - .060), (x, yf - .085, g(yf - .085) - .022), (x, yf - .120, g(yf - .12)), (x, yf - .26, g(yf - .26))]; sweep(a, smooth_path(p, n=24), rpoly([(-.012, -.004, .002), (.012, -.004, .002), (.012, .004, .002), (-.012, .004, .002)], .1, arc=2), None, mat='steel_black')

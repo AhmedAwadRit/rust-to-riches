@@ -5,7 +5,9 @@ extends Node
 ##   Sfx.play("ui_select")                                 one shot, flat
 ##   var h := Sfx.loop("grinder_free", tool.global_position); Sfx.swap(h, "grinder_loop"); Sfx.stop(h)
 ##   Sfx.footstep("wood", 0.6)      Sfx.ambience("garage_night")      Sfx.space("garage")
+##   Sfx.building(garage, room)     Sfx.sit_in(car)                   walls, shutters and car doors then muffle by themselves, see ears.gd
 
+const Ears := preload("res://audio/ears.gd")
 const WORLD_VOICES := 28
 const FLAT_VOICES := 12
 const PER_ID := 5          ## one id never takes more than this many voices
@@ -21,6 +23,8 @@ var _handle := 0
 var _when := {}  ## id -> [seconds, frame] of the last time
 var _place := {"id": "", "player": null, "events": []}
 var _leaving: Array[Dictionary] = []
+var _room := {}     ## what the garage sounds like by itself, while the street is shut out
+var _look := 0.0
 var _music := 0
 var _warm := false
 var _space := "outside"
@@ -28,6 +32,7 @@ var _space := "outside"
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	AudioBuses.ensure()
+	Ears.ensure()
 	_world = Node.new()
 	_world.name = "World"
 	_world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -44,6 +49,9 @@ func _ready() -> void:
 
 ## Plays a variation of id. Returns how long it lasts, 0 if nothing plays.
 func play(id: String, at := Vector3.INF, volume_db := 0.0, pitch := 1.0) -> float:
+	return _play(id, at, volume_db, pitch)
+
+func _play(id: String, at: Vector3, volume_db: float, pitch := 1.0, side := "") -> float:
 	var e := SoundBank.entry(id)
 	var last: Array = _when.get(id, [-9.0, -1])
 	# The frame counts too: a slow one lasts longer than RETRIGGER.
@@ -54,7 +62,7 @@ func play(id: String, at := Vector3.INF, volume_db := 0.0, pitch := 1.0) -> floa
 		return 0.0
 	_when[id] = [Time.get_ticks_msec() / 1000.0, Engine.get_process_frames()] # after pick(), which may have waited for the disk
 	var p := _voice(id, e, at.is_finite())
-	_dress(p, e, at)
+	_dress(p, e, at, side)
 	var spread: float = e.get("pitch", 0.0)
 	p.stream = s
 	p.volume_db = e.db + volume_db
@@ -107,8 +115,9 @@ func _voice(id: String, e: Dictionary, world: bool) -> Node:
 	_pool[out] = {"id": id, "since": Time.get_ticks_usec(), "loop": e.get("loop", false)}
 	return out
 
-func _dress(p: Node, e: Dictionary, at: Vector3) -> void:
-	p.bus = e.get("bus", "Master")
+## side: "street" or "hall", or nothing: then the place says it. Sounds without a place are in your head and meet no wall.
+func _dress(p: Node, e: Dictionary, at: Vector3, side := "") -> void:
+	p.bus = Ears.bus(e.get("bus", "Master"), side if side else Ears.side_of(at) if at.is_finite() else "")
 	if p is AudioStreamPlayer3D:
 		p.unit_size = maxf(e.get("near", 2.0), 0.1)
 		p.max_distance = e.get("far", 30.0)
@@ -133,10 +142,10 @@ func loop(id: String, at := Vector3.INF, volume_db := 0.0) -> int:
 	_loops[_handle] = _loop_voice(id, e, s, at, volume_db, 0.0, 1.0 / maxf(wait, 0.05))
 	return _handle
 
-func _loop_voice(id: String, e: Dictionary, s: AudioStream, at: Vector3, volume_db: float, gain: float, speed: float, from := -1.0) -> Dictionary:
+func _loop_voice(id: String, e: Dictionary, s: AudioStream, at: Vector3, volume_db: float, gain: float, speed: float, from := -1.0, side := "") -> Dictionary:
 	var p := _voice(id, e, at.is_finite())
 	_pool[p].loop = true
-	_dress(p, e, at)
+	_dress(p, e, at, side)
 	p.stream = s
 	p.pitch_scale = 1.0
 	p.volume_db = -80.0 if gain <= 0.0 else e.db + volume_db
@@ -204,6 +213,7 @@ func ambience(id: String, fade := 2.5) -> void:
 		return
 	if _place.player:
 		_leaving.append({"id": _place.id, "player": _place.player, "db": 0.0, "gain": _place.gain, "goal": 0.0, "speed": 1.0 / maxf(fade, 0.05), "node": null, "at": Vector3.INF})
+	_drop_room(fade)
 	_place = {"id": id, "player": null, "events": []}
 	if id == "":
 		return
@@ -211,10 +221,32 @@ func ambience(id: String, fade := 2.5) -> void:
 	var s := SoundBank.pick(id) if not e.is_empty() else null
 	if s == null:
 		return
-	_place.merge(_loop_voice(id, e, s, Vector3.INF, 0.0, 0.0, 1.0 / maxf(fade, 0.05)), true)
+	_place.merge(_loop_voice(id, e, s, Vector3.INF, 0.0, 0.0, 1.0 / maxf(fade, 0.05), -1.0, e.get("side", "street")), true)
 	_place.events = []
 	for v: Dictionary in e.get("events", []):
 		_place.events.append({"id": v.id, "every": v.every, "db": v.db, "wait": randf_range(v.every[0] * 0.3, v.every[1])})
+
+## With the street shut out you hear the building itself. The day in the garage was made with the door up, so with the shutters down the "room" of
+## its entry comes in: [id, dB]. As much of it as there is less of the street, and only while you are inside.
+func _hear_room() -> void:
+	var of: Array = SoundBank.table().get(_place.id, {}).get("room", [])
+	var share := 1.0 - Ears.gap() if of and Ears.inside and _place.player else 0.0
+	if share <= 0.0:
+		_drop_room(0.4)
+		return
+	if _room.is_empty():
+		var s := SoundBank.pick(of[0])
+		if s == null:
+			return
+		_room = _loop_voice(of[0], SoundBank.entry(of[0]), s, Vector3.INF, of[1], 0.0, 2.0, -1.0, "hall")
+	_room.goal = asin(sqrt(share)) * 2.0 / PI # _fade() turns this back into power
+
+func _drop_room(fade: float) -> void:
+	if not _room.is_empty():
+		_room.goal = 0.0
+		_room.speed = 1.0 / maxf(fade, 0.05)
+		_leaving.append(_room)
+		_room = {}
 
 ## Background music, the title for example. The radio in the shop is a loop at a place: loop("radio_1", radio.global_position).
 func music(id: String, fade := 1.5) -> void:
@@ -230,7 +262,7 @@ func music(id: String, fade := 1.5) -> void:
 			_music = _handle
 			_loops[_music] = _loop_voice(id, e, s, Vector3.INF, 0.0, 0.0, 1.0 / maxf(fade, 0.05), 0.0)
 
-## How the walls answer: outside, garage, hall, office, car (muffles the world).
+## How the walls answer: outside, garage, hall, office, car. This is the echo only. What walls keep out is in ears.gd.
 func space(id: String, seconds := 0.6) -> void:
 	if id == _space or not AudioBuses.SPACES.has(id):
 		return
@@ -239,9 +271,37 @@ func space(id: String, seconds := 0.6) -> void:
 	_space = id
 	create_tween().tween_method(func(k: float) -> void: AudioBuses.blend(from, to, k), 0.0, 1.0, maxf(seconds, 0.01))
 
+# ---------- walls ----------
+
+## The garage: `node` has `shutters` (0 to 1 each), `room` is its inside in its own space.
+func building(node: Node3D, room: AABB) -> void:
+	Ears.building(node, room)
+
+## The car whose driver you are now, or null.
+func sit_in(car: Node3D) -> void:
+	Ears.sit_in(car)
+	_look = 0.0
+
+func _walls(dt: float) -> void:
+	_look -= dt
+	if _look <= 0.0:
+		_look = Ears.LOOK
+		Ears.look(get_viewport().get_camera_3d())
+		_hear_room()
+		for h: int in _loops: # a loop that was carried through the gate
+			var l: Dictionary = _loops[h]
+			if l.at.is_finite():
+				var b := Ears.bus(SoundBank.table()[l.id].get("bus", "Master"), Ears.side_of(l.at))
+				if l.player.bus != b:
+					l.player.bus = b
+	Ears.glide(dt)
+
 func _process(dt: float) -> void:
 	if not _warm:
 		_warm = SoundBank.warm(1500)
+	_walls(dt)
+	if not _room.is_empty():
+		_fade(_room, dt)
 	for h: int in _loops.keys():
 		_fade(_loops[h], dt)
 	if _place.player:
@@ -275,11 +335,11 @@ func _fade(l: Dictionary, dt: float) -> void:
 func _somewhere(id: String, volume_db: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
-		play(id, Vector3.INF, volume_db - 4.0)
+		_play(id, Vector3.INF, volume_db - 4.0, 1.0, "street")
 		return
 	var e := SoundBank.entry(id)
 	var a := randf() * TAU
-	play(id, cam.global_position + Vector3(cos(a), 0.0, sin(a)) * e.get("near", 10.0) * randf_range(0.9, 1.8) + Vector3.UP * (randf_range(5, 14) if id == "gull" else 0.5), volume_db)
+	_play(id, cam.global_position + Vector3(cos(a), 0.0, sin(a)) * e.get("near", 10.0) * randf_range(0.9, 1.8) + Vector3.UP * (randf_range(5, 14) if id == "gull" else 0.5), volume_db, 1.0, "street")
 
 # ---------- volumes ----------
 

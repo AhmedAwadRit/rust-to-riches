@@ -156,6 +156,55 @@ func white_balls(life: Node) -> void:
 	life.process_mode = Node.PROCESS_MODE_PAUSABLE
 	life.crowd.process_mode = Node.PROCESS_MODE_INHERIT
 
+## A buyer goes round the car: engine, wheel, exhaust, cabin. Every stop is a picture.
+func buyer_round(car: Car) -> void:
+	var people: Node = main.shop.people
+	people._car = car
+	var who := StandIn.somebody("Dana Okafor", {})
+	main.add_child(who)
+	who.global_position = people._ground(car.to_global(Vector3(-car.size.x * 0.5 - 1.2, 0, 1.0)))
+	main.player.place(Transform3D(Basis.IDENTITY, people._ground(car.to_global(Vector3(-3.0, 0, -3.5)))))
+	main.player.face(car.global_position)
+	await sec(0.4)
+	people.walk_round(who, [{"at": "engine", "text": "", "hit": false}, {"at": "wheel_fl", "text": "", "hit": true}, {"at": "exhaust", "text": "", "hit": false}, {"at": "cabin", "text": "", "hit": false}, {"at": "body", "text": "", "hit": true}])
+	var inside := 0
+	var last := ""
+	for i in 1200:
+		await sec(0.05)
+		var p: Vector3 = car.to_local(who.global_position)
+		if absf(p.x) < car.size.x * 0.5 + 0.1 and absf(p.z) < car.size.z * 0.5 + 0.1:
+			inside += 1
+		var now: String = who.get("body").pose_now
+		if now != last:
+			last = now
+			await sec(0.75)
+			print("  %5.1f s  %s at %.2f, %.2f" % [i * 0.05, now, p.x, p.z])
+			if now != "neutral":
+				await shot("buyer_%s_%02d_%s" % [car.car.model, i, now])
+		if main.player.cam.current:
+			break
+	ok(inside == 0, "the buyer never walks through the %s (%d samples inside)" % [car.car.model, inside])
+	ok(main.player.cam.current, "the round of the %s ends and the eyes are yours again" % car.car.model)
+	if is_instance_valid(who):
+		who.queue_free()
+
+## `buyers=cuneo,hauler`: only that, once for each of these models.
+func buyers(models: PackedStringArray) -> void:
+	main.set_hour(10.5)
+	for id in models:
+		var c: Dictionary = SimCar.create(SimRng.make(5), id, "pictures", 0.55)
+		SimGame.buy(game.g, {"car": c, "sellerName": "a test"}, 100)
+		SimPlay.take_slot(game.g, c)
+		main.shop.place_cars()
+		var car: Car = main.shop.cars[c.id]
+		await sec(0.6)
+		car.global_transform = main.shop.row_place(0)
+		car.reset_physics_interpolation()
+		await buyer_round(car)
+		game.g.cars.erase(c)
+		main.shop.place_cars()
+		await sec(0.3)
+
 func _go() -> void:
 	out = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(out)
@@ -170,6 +219,12 @@ func _go() -> void:
 	await until(free_hands, "walking in the garage", 60)
 	add_child(cam)
 	cam.near = 0.05
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("buyers="):
+			await buyers(x.trim_prefix("buyers=").split(","))
+			print("people: %d good, %d bad" % [good, bad.size()])
+			get_tree().quit(1 if bad else 0)
+			return
 	var life: Node = main.life
 	if "bake" in OS.get_cmdline_user_args():
 		bake(life)
@@ -230,34 +285,7 @@ func _go() -> void:
 				await shot("jump_%d" % i)
 	ok(least > 1.0, "the walker gets out of the car's way (%.2f m beside its middle line)" % least)
 	life.crowd.car = null
-	# A buyer goes round the car.
-	var people: Node = main.shop.people
-	people._car = car
-	var who := StandIn.somebody("Dana Okafor", {})
-	main.add_child(who)
-	who.global_position = people._ground(car.to_global(Vector3(-car.size.x * 0.5 - 1.2, 0, 1.0)))
-	main.player.place(Transform3D(Basis.IDENTITY, people._ground(car.to_global(Vector3(-3.0, 0, -3.5)))))
-	main.player.face(car.global_position)
-	await sec(0.4)
-	people.walk_round(who, [{"at": "engine", "text": "", "hit": false}, {"at": "wheel_fl", "text": "", "hit": true}, {"at": "exhaust", "text": "", "hit": false}, {"at": "cabin", "text": "", "hit": false}, {"at": "body", "text": "", "hit": true}])
-	var inside := 0
-	var last := ""
-	for i in 1200:
-		await sec(0.05)
-		var p: Vector3 = car.to_local(who.global_position)
-		if absf(p.x) < car.size.x * 0.5 + 0.1 and absf(p.z) < car.size.z * 0.5 + 0.1:
-			inside += 1
-		var now: String = who.get("body").pose_now
-		if now != last:
-			last = now
-			await sec(0.75)
-			print("  %5.1f s  %s at %.2f, %.2f" % [i * 0.05, now, p.x, p.z])
-			if now != "neutral":
-				await shot("buyer_%02d_%s" % [i, now])
-		if main.player.cam.current:
-			break
-	ok(inside == 0, "the buyer never walks through the car (%d samples inside)" % inside)
-	ok(main.player.cam.current, "the round ends and the eyes are yours again")
+	await buyer_round(car)
 	print("people: %d good, %d bad" % [good, bad.size()])
 	get_tree().quit(1 if bad else 0)
 

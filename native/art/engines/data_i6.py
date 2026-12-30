@@ -26,7 +26,7 @@ part('carburetor', 'Throttle and metering unit', 'Where a carburetor would sit o
      shows=['fuelling'], cures=['fuelling'], loose='vacuumLeak')
 part('intake_manifold', 'Intake manifold', 'Six long pipes, because somebody at the factory liked the sound.', 'fuel', 6.4, 210, unit(0, -.17, .985), 130, by=['air_box', 'vacuum_hose', 'ignition_leads', 'dipstick'], loose='vacuumLeak')
 # ---- ignition
-part('ignition_leads', 'Ignition leads', 'One, five, three, six, two, four. Say it out loud while you plug them in.', 'ignition', .6, 34, L.PLUG_D, 38, wear=True)
+part('ignition_leads', 'Ignition leads', 'One, five, three, six, two, four. Say it out loud while you plug them in.', 'ignition', .6, 34, L.PLUG_D, 34, wear=True)
 for c in range(1, 7):
     part(f'spark_plug_{c}', f'Spark plug {c}', 'You reach it past a runner, with two fingers and a prayer.', 'ignition', .05, 5, L.PLUG_D, 95, by=['ignition_leads'], on='cylinder_head', shows=['plugs'], cures=['plugs'], wear=True)
 part('distributor', 'Distributor', 'Leans out of the block like a neighbor out of a window, and knows everything about timing.', 'ignition', 1.7, 125, L.DIST_A, 75, by=['ignition_leads', 'vacuum_hose'], loose='plugs')

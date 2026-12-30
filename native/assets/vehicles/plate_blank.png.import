@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6wj0xmvi3wa7"
-path="res://.godot/imported/plate_blank.png-b2224cdd608512e09ba2a70935de4d82.ctex"
+path.s3tc="res://.godot/imported/plate_blank.png-b2224cdd608512e09ba2a70935de4d82.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/plate_blank.png"
-dest_files=["res://.godot/imported/plate_blank.png-b2224cdd608512e09ba2a70935de4d82.ctex"]
+dest_files=["res://.godot/imported/plate_blank.png-b2224cdd608512e09ba2a70935de4d82.s3tc.ctex"]
 
 [params]
 

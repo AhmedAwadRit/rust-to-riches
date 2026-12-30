@@ -60,11 +60,11 @@ def gearbox():
     s.cut(ext(hull(((0, 0), 42.6), (B, 44.4), (L.RODY, 10), n=34), 'x', -670, -462, r=4), k=1)
     s.cut(cyl((-70, *L.STARTER), (-132, *L.STARTER), 27, r=1), k=2)
     s.cut(box((-113.2, -69.5, -160), (-70, 69.5, -50.5), 1), k=1.5)                                # open below, the oil pan reaches in here
-    s.cut(ext([(74.2, 200), (74.2, 134), (80, 126), (85.8, 134), (85.8, 200)], 'x', -260, -220, r=.6), k=1)
+    s.cut(ext([(74, 200), (74, 130), (75.8, 125.7), (80, 123.9), (84.2, 125.7), (86, 130), (86, 200)], 'x', -260, -220, r=.6), k=1)
     st = own('starter')
-    cuts = [[slab((X0, -300, -200), (0, 300, 200), ALM)], [slab((-760, -300, -200), (XE, 300, 200), ALM)], [slab((-654, -26, -160), (-580, 26, -102), ALM)],
+    cuts = [[slab((X0, -300, -200), (0, 300, 200), ALM)], [slab((-760, -300, -200), (XE, 300, 200), ALM)], [slab((-654, -37, -160), (-580, 37, -102), ALM)],
             [extrude(hull(*((c, r) for c, r in zip([st[0].seat[1:], L.STARTER, st[1].seat[1:]], (14.5, 36.5, 14.5)))), 'x', X0 - 3.2, -70, 0, mat=ALM)], [lathe([(0, 0), (18, 0), (18, 90), (0, 90)], (-200, 0, 0), X, 28, 'g_alloy')],
-            [slab((L.COIL[0] - 30, 76, 86), (L.COIL[0] + 30, 90, 112), ALM)],
+            [slab((L.COIL[0] - 30, L.COIL[1] - 31, 86), (L.COIL[0] + 30, L.COIL[1] - 17, 112), ALM)],
             clears('gearbox', 'g_alloy', .9), taps('gearbox', {'starter': 14, 'gearbox_cover': 10, 'engine_mount_3': 8, 'ignition_coil': 2.4})]
     add = []
     for sg in (1, -1):                                  # drive flanges with their oil seals and the covers behind them
@@ -109,8 +109,10 @@ def nose():
     for f in own('gearbox_cover'):
         s.add(cyl(V(-640, *f.seat[1:]), V(XE - 11, *f.seat[1:]), 10, 9.4, r=1.2), k=4)
     s.cut(cyl((-630, 0, 0), (XE - 16, 0, 0), 13, r=1), k=1)
-    cuts = [[slab((XE + .05, -200, -200), (-560, 200, 200), ALM)], clears('gearbox_cover', 'g_alloy', .9)]
-    ga = extrude(outline(8.3), 'x', XE - .4, XE + .4, 0, holes=[outline(-5)] + [circle(f.seat[1:], 4.6, 10) for f in own('gearbox_cover')], mat='gasket_paper')
+    low = lambda: slab((XE - 60, -37, -160), (-600, 37, -102), ALM)                                 # level with the case, the saddle is below
+    cuts = [[slab((XE + .05, -200, -200), (-560, 200, 200), ALM)], [low()], clears('gearbox_cover', 'g_alloy', .9)]
+    ga = extrude(outline(8.3), 'x', XE - .4, XE + .4, 0, holes=[outline(-5)], mat='gasket_paper')              # its holes lie on its very edge, nobody sees them
+    ga = boolean(ga, [low()])
     q = V(XE - 32, 26, -30)
     add = [ga, ring([(6.2, -2), (10, -2), (10, 2.4), (9, 3), (6.2, 3)], q, -X, 20, 'rubber'), lathe([(6, -30), (6, 14), (5, 15), (0, 15)], q, -X, 16, GROUND), text('4', 15, .8, ALC).turn(-Y, Z, -X, (XE - 22.8, -30, -26))]
     store.save('gearbox_cover', machine('gearbox_cover', s, ALC, cuts, h=1.4, tris=5200, add=add), (XE, 0, 0))
@@ -148,8 +150,9 @@ def clutch_cable():
 
 def nose_mount():
     x0, x1 = -654, -580
-    s = [extrude(rect(x0, -34, x1, 34, 8), 'z', -110, -102.05, 1.2, holes=[circle(f.seat[:2], 5.6, 14) for f in own('engine_mount_3')], mat=PAINT)]
-    s += [extrude(ccw([(-34, -109), (-24, -109), (-24, -103), (-27, -94), (-34, -94)]) * [sg, 1], 'x', x0 + 8, x1 - 8, .8, mat=PAINT) if sg > 0 else extrude(ccw([(34, -109), (24, -109), (24, -103), (27, -94), (34, -94)]), 'x', x0 + 8, x1 - 8, .8, mat=PAINT) for sg in (1, -1)]
+    s = [extrude(rect(x0, -37, x1, 37, 8), 'z', -110, -102.05, 1.2, holes=[circle(f.seat[:2], 5.6, 14) for f in own('engine_mount_3')], mat=PAINT)]
+    cheek = np.array([(-37, -109), (-24, -109), (-24, -103), (-30, -99.8), (-33.5, -97.2), (-37, -97.2)], float)
+    s += [extrude(ccw(cheek * [sg, 1]), 'x', -629, x1 - 8, .8, mat=PAINT) for sg in (1, -1)]
     store.save('engine_mount_3', join(*[shade(p) for p in s]), (-617, 0, -106))
 
 

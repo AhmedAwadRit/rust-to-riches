@@ -31,7 +31,7 @@ await MeshoptSimplifier.ready;
 const doc = await new NodeIO().read(src);
 const sets = { paint: { p: [], n: [], a: [], b: [], i: [] }, trim: { p: [], n: [], a: [], b: [], i: [] } };
 
-function add(to, node, prim, mm, color) {
+function add(to, node, prim, mm, color, lift = 0) {
   const pos = prim.getAttribute('POSITION').getArray(), nrm = prim.getAttribute('NORMAL').getArray();
   const uv2 = prim.getAttribute('TEXCOORD_1')?.getArray();
   const m = node.getWorldMatrix(), n = pos.length / 3;
@@ -39,6 +39,7 @@ function add(to, node, prim, mm, color) {
   for (let i = 0; i < n; i++) for (let r = 0; r < 3; r++) {
     P[i * 3 + r] = m[r] * pos[i * 3] + m[4 + r] * pos[i * 3 + 1] + m[8 + r] * pos[i * 3 + 2] + m[12 + r];
     N[i * 3 + r] = m[r] * nrm[i * 3] + m[4 + r] * nrm[i * 3 + 1] + m[8 + r] * nrm[i * 3 + 2];
+    P[i * 3 + r] += lift * N[i * 3 + r];
   }
   // only what faces away from the car: no hems, no insides
   const ix = prim.getIndices().getArray(), keep = [];
@@ -130,7 +131,7 @@ function core(to) {
   for (const i of used) { const [x, y, z] = cell(i); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const j of grid.get([x + a, y + b, z + c].join()) ?? []) if (j < i && Math.hypot(hull.p[i * 3] - hull.p[j * 3], hull.p[i * 3 + 1] - hull.p[j * 3 + 1], hull.p[i * 3 + 2] - hull.p[j * 3 + 2]) < C) up[root(i)] = root(j); }
   const id = new Map(), q = [], ix = [], seen = new Set(); const at = (i) => { const r = root(i); if (!id.has(r)) { id.set(r, id.size); q.push(hull.p[r * 3], hull.p[r * 3 + 1], hull.p[r * 3 + 2]); } return id.get(r); };
   for (let t = 0; t < hull.i.length; t += 3) { const f = [at(hull.i[t]), at(hull.i[t + 1]), at(hull.i[t + 2])], k = [...f].sort().join(); if (new Set(f).size === 3 && !seen.has(k)) { seen.add(k); ix.push(...f); } }
-  const pts = new Float32Array(q), [out] = MeshoptSimplifier.simplify(new Uint32Array(ix), pts, 3, 0, 0.02, ['ErrorAbsolute']); put(to, out, pts, 'dark');
+  const pts = new Float32Array(q), [out] = MeshoptSimplifier.simplify(new Uint32Array(ix), pts, 3, 0, 0.012, ['ErrorAbsolute']); put(to, out, pts, 'dark');          // it lies 25 mm under the paint; at 20 mm it came through creased hoods
 }
 
 const box = {};          // where the wheels are and how big
@@ -162,7 +163,8 @@ for (const node of doc.getRoot().listNodes()) {
     if (PAINT.test(name) && mat === 'paint_body') { add(sets.paint, node, prim, 5, null); continue; }
     const rule = TRIM.find(([re]) => re.test(name));
     const color = rule && (rule[1][mat] ?? rule[1]['*']);
-    if (color) { const keep = prim.getAttribute('TEXCOORD_1'); if (keep) prim.setAttribute('TEXCOORD_1', null); add(sets.trim, node, prim, color === 'metal' ? Math.min(rule[2], 2.5) : rule[2], color); if (keep) prim.setAttribute('TEXCOORD_1', keep); }
+    if (color) { const keep = prim.getAttribute('TEXCOORD_1'); if (keep) prim.setAttribute('TEXCOORD_1', null); const strip = /^bumper_/.test(name) && color === 'plastic' && mesh.listPrimitives().some((p) => p.getMaterial()?.getName() === 'chrome'); add(sets.trim, node, prim, color === 'metal' || strip ? Math.min(rule[2], 2.5) : rule[2], color, strip ? 0.014 : 0); if (keep)          // the rubber strip of a chrome bumper must not sink into the thinned chrome
+      prim.setAttribute('TEXCOORD_1', keep); }
   }
 }
 

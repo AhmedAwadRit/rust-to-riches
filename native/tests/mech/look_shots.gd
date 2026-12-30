@@ -116,14 +116,17 @@ func _measure(kind: String, faults: Array, seed_value := 7, most := 12, model :=
 		if m.job == null or not m.job.ready:
 			continue
 		var now := str(m.job.items().filter(func(i: Dictionary) -> bool: return i.get("now", false)).map(func(i: Dictionary) -> String: return i.text)) + str(m.job.next().get("prompt", {}).get("verb", ""))
-		frames = frames + 1 if now == last else 0
+		frames = frames if now == last and m.walking() else frames + 1 if now == last else 0 # not on the way to the next place
 		last = now
 		if frames == 24 and shots < most:
 			shots += 1
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out.path_join("%s_%02d.png" % [as_name if as_name else kind, shots]))
 	print("%s: %s after %.1f s, %d pictures" % [kind, state.ok, (Time.get_ticks_msec() - t0) / 1000.0, shots])
-	hud.queue_free()
+	for n: Node in [m, hud, c]:
+		if is_instance_valid(n) and not n.is_queued_for_deletion():
+			n.queue_free()
+	await get_tree().process_frame
 
 ## Lets the lifting gear work by itself. `job` starts it; a picture at every new line of the list, and every `gap` seconds in between.
 func _heave(name: String, l: Lifting, job: Callable, gap := 2.5, most := 14) -> void:
@@ -588,9 +591,23 @@ func shot_v8() -> void:
 	for k: Array in [["compression", ["rings"]], ["stethoscope", ["exhaust"]], ["multimeter", ["alternator"]], ["scanner", ["vacuumLeak"]]]:
 		await _measure(k[0], k[1], 7, 12, "hauler", "v8_" + k[0])
 
+## The straight six on the hook, where it is tightest: in the pickup.
+func shot_i6() -> void:
+	var c := _car([], 7, "hauler")
+	preload("res://tests/mech/base.gd").give_engine(c, "i6")
+	var x := _lifting(c)
+	x[0].refusal("out", c)
+	for p: String in c.asm.data.hoist.off:
+		for q in c.asm.path_to(p):
+			c.asm.ps(q).on = false
+	c.engine.refresh()
+	await _heave("i6_out", x[0], func() -> bool: return await x[0].engine_out(c, cam), 1.3, 12)
+	x[1].queue_free()
+	c.queue_free()
+
 ## From underneath: engine in the tail, engine in the middle, and a live axle in front.
 func shot_under() -> void:
-	for id: String in ["nonna", "cuneo", "quarry"]:
+	for id: String in ["pico", "goshawk", "kanzler", "nonna", "cuneo", "quarry"]:
 		await _measure("ramps", ["exhaust", "bushes", "rearMain"], 7, 12, id, "under_" + id)
 
 ## A mid-engined V8: the gauge and the engine out.
@@ -607,6 +624,6 @@ func shot_mid() -> void:
 	cam.make_current()
 	for l: Array in [["level", 0.0], ["hangs", 0.09]]:
 		Lifting.hang_wheels(c, {"fl": 0.0, "fr": 0.0, "rl": l[1], "rr": l[1]})
-		cam.look_at_from_position(Vector3(at.x - 0.35, 0.18, at.z + 0.95), Vector3(at.x * 0.5, 0.66, at.z))
+		cam.look_at_from_position(Vector3(0.12, 0.14, at.z - 0.85), Vector3(at.x * 0.62, 0.66, at.z + 0.05))
 		await snap("mid_rear_%s" % l[0])
 	c.queue_free()

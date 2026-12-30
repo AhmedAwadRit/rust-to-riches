@@ -86,11 +86,12 @@ func _go() -> void:
 	await pic("car_rust", w.call(1.7, 0.75, -1.9), w.call(0.75, 0.5, -1.1), 38)
 	await pic("car_wheel", w.call(1.65, 0.5, 1.55), w.call(0.7, 0.3, 1.15), 36)
 	await pic("car_inside", w.call(-1.35, 1.25, 0.1), w.call(0.2, 0.7, 0.3), 60)
-	car.set_open("door_l", true, true)
+	car.set_open("door_r", true, true) # the one on the wall's side, where this camera stands
 	await pic("car_door", w.call(-1.7, 1.3, -0.5), w.call(0.1, 0.6, 0.35), 55)
-	car.set_open("door_l", false, true)
+	car.set_open("door_r", false, true)
 	car.set_open("hood", true, true)
-	car.set_open("hatch", true, true)
+	for id: String in ["hatch", "trunk", "engine"]:
+		car.set_open(id, true, true)
 	car.add_engine()
 	await sec(0.5)
 	await pic("open_all", w.call(2.0, 1.7, 3.0), w.call(0.0, 0.7, 0.2), 58)
@@ -98,7 +99,8 @@ func _go() -> void:
 	await numbers("hood open")
 	await pic("bay", w.call(0.15, 1.42, 2.15), w.call(0.0, 0.62, 1.2), 46)
 	await pic("bay_close", w.call(-0.35, 1.15, 1.75), w.call(0.0, 0.72, 1.2), 42)
-	car.set_open("hatch", false, true)
+	for id: String in ["hatch", "trunk", "engine"]:
+		car.set_open(id, false, true)
 	if want("work"):
 		main.player.place(Transform3D(Basis.IDENTITY, w.call(0.3, 0.05, 2.7)))
 		main.player.face(w.call(0.0, 0.7, 1.2))

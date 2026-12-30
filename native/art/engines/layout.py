@@ -36,7 +36,7 @@ THERMO = (15.0, 225.0)
 FILTER = (-115.0, 15.0)
 OUTPUT = (-55.0, -40.0)                             # gearbox second shaft (y, z)
 DIFF = (-150.0, -76.0)                              # far enough out that its drive flange clears the case
-DIP0, DIP1 = np.array([143.0, -66.0, 40.0]), np.array([146.0, -90.0, 250.0])
+DIP0, DIP1 = np.array([143.0, -66.0, 40.0]), np.array([150.0, -90.0, 250.0])
 
 X, Y, Z = np.eye(3)
 F = []                                              # all fasteners
@@ -131,7 +131,7 @@ bolts('gearbox', [(-192, y, z) for y, z in GBX], 10, 17, 40, -X, 45, 'block')
 CASE_C = [((0, 0), 60), (OUTPUT, 62)]               # case outline circles (y, z), outer radius
 GBC = [(28, 60.5), (-28, 60.5), (66, 8), (47, -46), (-5, -92), (-68, -107), (-118, -66), (-106, 0)]
 bolts('gearbox_cover', [(-466, y, z) for y, z in GBC], 8, 13, 28, -X, 22, 'gearbox')
-Fst('clutch_cable', 1, 'nut', 8, 13, 8, (-228, 78, 132), X, 6, None)
+Fst('clutch_cable', 1, 'nut', 8, 13, 8, (-225.9, 78, 132), X, 6, None)
 Fst('clutch_cable', 2, 'nut', 12, 19, 7, (-323, 78, 132), X, 15, None)
 bolts('engine_mount_1', [(x, -101, z) for x, z in ((110, 6), (158, 6), (134, -30))], 10, 17, 32, -Y, 50, 'block')
 bolts('engine_mount_2', [(x, -20, 74) for x in (-335, -405)], 10, 17, 22, Z, 50, 'gearbox')
@@ -143,3 +143,10 @@ Fst('oil_filter', 0, 'filter', 18, 0, 14, (FILTER[0], 90, FILTER[1]), Y, 14, 'bl
 Fst('drain_plug', 0, 'plug', 14, 19, 14, (-90, -84.5, -118), (0, -.94, -.342), 35, 'oil_pan', typ='plug', own=True)
 Fst('oil_cap', 0, 'cap', 40, 0, 10, (100, 0, 358), Z, 2, 'valve_cover', typ='plug', head='hand', own=True)
 
+
+# Outlines that keep points at equal distances through the thinning, so they stay round: {part: ((which points, mm between two), ...)}
+_AT = np.array([f.seat[:2] for f in F if f.part == 'cylinder_head'])
+HOLD = {'gearbox': ((lambda v: (np.abs(v[:, 0] + 178) < .06) & (np.hypot(v[:, 1], v[:, 2]) > 110), 15),),
+        'alternator': tuple((lambda v, x=x: (np.abs(v[:, 0] - x) < 1.2) & (np.abs(np.hypot(v[:, 1] - ALT[0], v[:, 2] - ALT[1]) - 57.5) < .25), 10) for x in (97.5, 128.5, 169.5, 201.5)),
+        'head_gasket': ((lambda v: np.linalg.norm(v[:, None, :2] - _AT, axis=2).min(1) < 6, 1),),
+        'valve_cover_gasket': ((lambda v: np.hypot(v[:, 1], v[:, 2] - 300) < 21, 3),)}

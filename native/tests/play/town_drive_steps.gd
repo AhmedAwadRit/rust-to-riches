@@ -195,6 +195,8 @@ func _go() -> void:
 	var seen_before := {} # slow: every step looks through the whole town
 	while i < end and Time.get_ticks_msec() - from < 420000:
 		await get_tree().process_frame
+		if absf(float(main.garage.get("time_of_day")) - hour) > 0.01: # the free workshop puts the clock back to eight
+			main.set_hour(hour)
 		if "why" in a:
 			var seen_now := _special()
 			for x: String in seen_now:

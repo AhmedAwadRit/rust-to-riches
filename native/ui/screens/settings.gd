@@ -196,7 +196,6 @@ func _gameplay() -> void:
 	_onoff("gameplay", "gloves", "Work gloves", "Puts gloves on them. They change nothing about the work.")
 	_slide("gameplay", "head_bob", "Head movement", 0, 1, 0.1, "How much the view moves as you walk. Zero keeps it level.")
 	_onoff("gameplay", "reduced_motion", "Less motion", "Menus change without sliding, and the view does not shake.")
-	_onoff("gameplay", "autosave", "Save by itself", "At the end of each day and after every deal.")
 
 # ---------- controls ----------
 

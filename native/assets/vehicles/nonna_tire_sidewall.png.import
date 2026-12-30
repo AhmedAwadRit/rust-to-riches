@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg4mev7mbq7xy"
-path="res://.godot/imported/nonna_tire_sidewall.png-6b19776497a540c1ffecb8d3d3fb89d2.ctex"
+path.s3tc="res://.godot/imported/nonna_tire_sidewall.png-6b19776497a540c1ffecb8d3d3fb89d2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_tire_sidewall.png"
-dest_files=["res://.godot/imported/nonna_tire_sidewall.png-6b19776497a540c1ffecb8d3d3fb89d2.ctex"]
+dest_files=["res://.godot/imported/nonna_tire_sidewall.png-6b19776497a540c1ffecb8d3d3fb89d2.s3tc.ctex"]
 
 [params]
 

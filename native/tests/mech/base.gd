@@ -14,6 +14,22 @@ func eq(got: Variant, want: Variant, message := "") -> bool:
 static func tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
+## The engines that have a model.
+static func engines() -> Array[String]:
+	var out: Array[String] = []
+	for f in DirAccess.get_files_at("res://mech/data/engines"):
+		if f.get_extension() == "json" and ResourceLoader.exists("res://assets/engines/%s.glb" % f.get_basename()):
+			out.append(f.get_basename())
+	return out
+
+## Gives a car another engine, before it has its own: the car then says that it is a model which has this one.
+static func give_engine(car: Node3D, engine: String) -> void:
+	for id: String in SimModels.MODELS:
+		if SimModels.MODELS[id].get("engine", "i4") == engine:
+			(car.get("car") as Dictionary).model = id
+			return
+	push_error("no car has the engine " + engine)
+
 ## A box from one place to another as a part of the car, with its origin at `origin`. All in the car's space.
 static func _rod(car: Node3D, id: String, origin: Vector3, from: Vector3, to: Vector3, thick: Vector2, color: Color) -> void:
 	var box := BoxMesh.new()

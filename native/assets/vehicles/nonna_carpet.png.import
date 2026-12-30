@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b84kpkfqniwst"
-path="res://.godot/imported/nonna_carpet.png-1d71b9d2e3fbfe499a1cf55fbbd1ba25.ctex"
+path.s3tc="res://.godot/imported/nonna_carpet.png-1d71b9d2e3fbfe499a1cf55fbbd1ba25.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_carpet.png"
-dest_files=["res://.godot/imported/nonna_carpet.png-1d71b9d2e3fbfe499a1cf55fbbd1ba25.ctex"]
+dest_files=["res://.godot/imported/nonna_carpet.png-1d71b9d2e3fbfe499a1cf55fbbd1ba25.s3tc.ctex"]
 
 [params]
 

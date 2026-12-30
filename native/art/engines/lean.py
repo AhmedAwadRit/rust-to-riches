@@ -11,7 +11,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 
 TOTAL = getattr(L, 'TOTAL', 159800)          # everything, bolts included; tools/gltf/check.mjs stops at 160000
-WANT = L.WANT if hasattr(L, 'WANT') else dict(gearbox=11200, synchro_set=6000, block=9400, cylinder_head=11600, carburetor=5000, alternator=3300, clutch=3700, oil_pan=3200, crankshaft=4000,
+WANT = L.WANT if hasattr(L, 'WANT') else dict(gearbox=11200, synchro_set=6000, block=9400, cylinder_head=11600, carburetor=5000, alternator=3700, clutch=3700, oil_pan=3900, crankshaft=4000,
             ignition_leads=2700, oil_pump=2700, exhaust_manifold=3700, water_pump=2100, intake_manifold=3500, flywheel=3000, fuel_pump=1900, distributor=1600,
             starter=2700, valve_cover=3200, air_box=2900, timing_cover=2500, camshaft=2300, heat_shield=1700, gearbox_cover=2000, cam_pulley=1700, crank_pulley=1600,
             head_gasket=1300, engine_mount_3=1300, air_box_lid=1400, timing_belt=1700, air_filter=1300, rear_main_seal=1100, thermostat_housing=1350, vacuum_hose=800,
@@ -58,7 +58,20 @@ def fixed(p, name):
     return fix
 
 
-def thin(p, goal, fix, rimmed=False):
+def held(p, name):
+    """Points that stay so that an outline keeps its shape: HOLD in the layout gives for a part (which points, mm between two of them)."""
+    out = []
+    for test, step in getattr(L, 'HOLD', {}).get(name, ()):
+        i = np.flatnonzero(test(p.v))
+        near = np.full(len(i), np.inf)
+        k = 0
+        while len(i) and near.max() > step:                 # always the one farthest from those already picked
+            k = int(near.argmax()) if np.isfinite(near).all() else 0
+            out.append(int(i[k])); near = np.minimum(near, np.linalg.norm(p.v[i] - p.v[i[k]], axis=1))
+    return sorted(set(out))
+
+
+def thin(p, goal, fix, rimmed=False, name=''):
     """Collapse what is not fixed to `goal` triangles, normals and UVs taken over or made new."""
     keep, rest = part(p, fix), part(p, ~fix)
     if len(rest) <= goal:
@@ -66,7 +79,7 @@ def thin(p, goal, fix, rimmed=False):
     ob = G.to_obj(rest)
     bm = bmesh.new(); bm.from_mesh(ob.data)
     border = [v.index for v in bm.verts if len({f.material_index for f in v.link_faces}) > 1 or v.is_boundary]
-    hold = rims(bm, rest, keep) if rimmed else []
+    hold = sorted(set(rims(bm, rest, keep) if rimmed else []) | set(held(rest, name)))
     bm.free()
     if len(hold) * 2 > goal:
         print(f'   {len(hold)} rim points want {len(hold) * 2} triangles, there are {goal}')
@@ -168,15 +181,15 @@ if __name__ == '__main__':
     P = {n: store.load(n) for n in al}
     F = {n: np.ones(len(p), bool) if n in EVEN else fixed(p, n) for n, p in P.items()}
     nf = {n: int(f.sum()) for n, f in F.items()}
-    low = {n: 2 * count_rims(part(P[n], ~F[n]), part(P[n], F[n])) if n in RIMS else 0 for n in al}
+    low = {n: (2 * count_rims(part(P[n], ~F[n]), part(P[n], F[n])) if n in RIMS else 0) + 2 * len(held(part(P[n], ~F[n]), n)) for n in al}
 
     def goal(n, k):
         free = len(P[n]) - nf[n]
         if n in RIMS:                                       # the rims come first, WANT is what the rest of the surface gets
             return int(min(free, low[n] + max(60, want(n) or free) * k))
         if RIMS:
-            return int(min(free, max(60, (want(n) or len(P[n])) - (0 if kept(n) else nf[n]))))
-        return int(min(free, max(60, (want(n) or len(P[n])) * k - (0 if kept(n) else nf[n]))))
+            return int(min(free, low[n] + max(60, (want(n) or len(P[n])) - (0 if kept(n) else nf[n]))))
+        return int(min(free, low[n] + max(60, (want(n) or len(P[n])) * k - (0 if kept(n) else nf[n]))))
     a, b = .3, 1.3                                      # one share for all, so that the sum comes out right
     for _ in range(30):
         k = (a + b) / 2
@@ -184,7 +197,7 @@ if __name__ == '__main__':
     print(f'bolts {nb}, left alone {sum(nf.values())}, the rest scaled by {a:.3f}')
     tot = 0
     for n in pick:
-        q = P[n] if n in EVEN else thin(P[n], goal(n, a), F[n], n in RIMS)
+        q = P[n] if n in EVEN else thin(P[n], goal(n, a), F[n], n in RIMS, n)
         store.save_lean(n, q, P[n].o)
         tot += len(q) * times[n]
     print('LEAN', tot, '+', nb, '=', tot + nb)

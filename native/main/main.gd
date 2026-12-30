@@ -22,6 +22,7 @@ var life: StreetLife            ## people passing by outside
 var _outdoors := -1.0          ## 0 inside the garage, 1 out in town
 var _air_hour := -1.0
 var _fade: ColorRect
+var _wait: LoadingBolt         ## what is seen while the game loads
 var _title_cam: Camera3D
 var _title_time := 0.0
 var _title_cars: Array[Node] = []
@@ -51,6 +52,8 @@ func _ready() -> void:
 		c.main = self
 		c.out = args[1]
 		add_child(c)
+	_wait = LoadingBolt.new()
+	_fade.add_child(_wait)
 	await _load_world()
 	await title(true)
 
@@ -98,19 +101,29 @@ func _load_world() -> void:
 		paths.append(TOWN)
 	# Never with sub threads: every file becomes a task of its own, all sixteen threads end up waiting for each other, and the finished
 	# game hangs on a black window in two starts out of three. The development engine is too slow to show it.
+	for c: Dictionary in _title_list()[0]: # last, because the garage must not wait for them
+		paths.append_array(Car.files(c.get("model", "")).filter(func(p: String) -> bool: return not p in paths))
 	for p in paths:
 		ResourceLoader.load_threaded_request(p)
-	for p in paths:
-		while ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	var part: Array = []
+	for i in paths.size():
+		while ResourceLoader.load_threaded_get_status(paths[i], part) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_wait.step("Opening the garage", 0.6 * (i + float(part[0])) / paths.size())
 			await get_tree().process_frame
-	garage = (ResourceLoader.load_threaded_get(GARAGE) as PackedScene).instantiate() if GARAGE in paths else preload("res://play/bare_room.gd").build()
+	var held := paths.map(func(p: String) -> Resource: return ResourceLoader.load_threaded_get(p)) # until the cars of the title stand
+	set_meta("held", held)
+	_wait.step("Opening the garage", 0.65)
+	await get_tree().process_frame
+	garage = (load(GARAGE) as PackedScene).instantiate() if GARAGE in paths else preload("res://play/bare_room.gd").build()
 	garage.name = "Garage"
 	add_child(garage)
 	garage.process_mode = Node.PROCESS_MODE_PAUSABLE
 	for l: Light3D in garage.find_children("*", "Light3D", true, false):
 		l.shadow_caster_mask &= ~Car.SMALL
 	if TOWN in paths:
-		town = (ResourceLoader.load_threaded_get(TOWN) as PackedScene).instantiate()
+		_wait.step("Waking up the town", 0.75)
+		await get_tree().process_frame
+		town = (load(TOWN) as PackedScene).instantiate()
 		town.set("own_sky", false) # the garage brings sun, sky and haze for both
 		town.process_mode = Node.PROCESS_MODE_PAUSABLE
 		add_child(town)
@@ -170,7 +183,11 @@ func _reach(town_wide: bool) -> void:
 	if sun == null:
 		return
 	var fine: bool = int(Settings.get_value("graphics", "shadows", 2)) >= 2
-	if town_wide:
+	if town_wide and sun.light_energy < 0.15: # the moon: its shadows are faint, and down the street the lamps drown them
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_max_distance = 55.0
+		sun.directional_shadow_split_1 = 0.2
+	elif town_wide:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if fine else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = 130.0 if fine else 70.0
 		sun.directional_shadow_split_1 = 0.07 if fine else 0.2
@@ -200,9 +217,15 @@ func title(intro := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_clear()
 	hud_call("quiet", [true])
+	if _wait:
+		_wait.step("Rolling in a car", 0.85)
+		await get_tree().process_frame
 	_dress_title()
 	if intro and town and DisplayServer.get_name() != "headless":
+		_wait.step("Switching on the lights", 1.0)
 		await _first_look() # before the title is on: from then on its camera moves by itself
+	if _wait:
+		await _wait.done()
 	mode = Mode.TITLE
 	_title_light(true)
 	Sfx.ambience("garage_night")
@@ -211,7 +234,13 @@ func title(intro := false) -> void:
 	_title_cam.make_current()
 	Settings.apply_graphics()
 	stack.show_screen("title", _title_data(intro))
-	await fade(false, 1.4 if intro else 0.6)
+	if _wait: # the opening has the same black and the same bolt in the same place
+		_fade.color.a = 0.0
+		_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_wait.queue_free()
+		_wait = null
+		return
+	await fade(false, 0.6)
 
 ## The career that was open leaves the stage.
 func _clear() -> void:
@@ -241,10 +270,8 @@ func _title_light(on: bool) -> void:
 	if town:
 		town.set("time_of_day", garage.get("time_of_day"))
 
-func _dress_title() -> void:
-	for n in _title_cars:
-		n.queue_free()
-	_title_cars.clear()
+## The cars of the newest career that stand in its bays, and what the game knows about them besides the rules. A tired Pico if there is none.
+func _title_list() -> Array:
 	var cars: Array = []
 	var extra := {}
 	var d := Saves.read(Saves.newest()) if Saves.newest() else {}
@@ -254,6 +281,15 @@ func _dress_title() -> void:
 		extra = d.get("native", {}).get("cars", {})
 	if cars.is_empty():
 		cars = [SimCar.create(SimRng.make(11), "pico", "show", 0.75)]
+	return [cars, extra]
+
+func _dress_title() -> void:
+	for n in _title_cars:
+		n.queue_free()
+	_title_cars.clear()
+	var list := _title_list()
+	var cars: Array = list[0]
+	var extra: Dictionary = list[1]
 	for i in cars.size():
 		var c := Car.make(cars[i], extra.get(cars[i].id, {}))
 		add_child(c)
@@ -262,6 +298,8 @@ func _dress_title() -> void:
 			c.add_engine()
 			c.set_open(c.engine_lid(), true, true)
 		_title_cars.append(c)
+	if has_meta("held"):
+		remove_meta("held")
 
 ## The dust in the garage's light and the haze over the bay are two kinds of air. The dust used to lie over the whole town like a white
 ## veil; now it stays behind when the eye leaves the building, over three meters, and the town's own haze and warm shade take over.

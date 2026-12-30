@@ -14,6 +14,7 @@ const KID := {"wash": "washer", "grind": "grinder", "prime": "primer", "spray": 
 var cars := {}                 ## id: Car
 var repair := Repair.new()
 var hood_lamp := HoodLamp.new()
+var _unwritten := 0.0           ## seconds since the work on the cars was last saved by itself
 var bodywork := Bodywork.new()
 var lifting := Lifting.new()
 var photos := Photos.new()
@@ -78,6 +79,22 @@ func may_pause() -> bool:
 func remember() -> void:
 	for c: Car in cars.values():
 		c.remember()
+
+## What the hands do is written down every two minutes: bolts, parts, paint. Deals, repairs and nights are saved at once anyway.
+func _process(dt: float) -> void:
+	super(dt)
+	_unwritten += dt
+	if _unwritten < 120.0 or busy or main.trip or driver.active:
+		return
+	if cars.values().any(func(c: Car) -> bool: return c.surface and c.surface.in_use()):
+		return # the picture may stand still for a tenth of a second, and not with the spray gun in hand
+	write_down()
+
+func write_down() -> void:
+	_unwritten = 0.0
+	for c: Car in cars.values():
+		c.remember(true)
+	Game.save()
 
 func _light() -> void:
 	if main.garage and Game.active():

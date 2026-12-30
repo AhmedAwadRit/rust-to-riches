@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhj0h8sptjrlc"
-path="res://.godot/imported/nonna_fabric_seat.png-b8e918f24952a15ff97b6d4185ac0740.ctex"
+path.s3tc="res://.godot/imported/nonna_fabric_seat.png-b8e918f24952a15ff97b6d4185ac0740.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_fabric_seat.png"
-dest_files=["res://.godot/imported/nonna_fabric_seat.png-b8e918f24952a15ff97b6d4185ac0740.ctex"]
+dest_files=["res://.godot/imported/nonna_fabric_seat.png-b8e918f24952a15ff97b6d4185ac0740.s3tc.ctex"]
 
 [params]
 

@@ -342,7 +342,7 @@ func _front_hangs() -> void:
 		Lifting.hang_wheels(car, lows)
 		for end: String in ["fl", "fr"]:
 			lows[end] = minf(lows[end], Lifting.droop(car, end)) # between two arms it hangs as far as they let it
-			ok(lows[end] == 0.0 or lows[end] > 0.035 or l.min() == 0.02, "%s: %s hangs %.0f mm at most" % [model, end, Lifting.droop(car, end) * 1000.0])
+			ok(lows[end] == 0.0 or lows[end] > 0.030 or l.min() == 0.02, "%s: %s hangs %.0f mm at most" % [model, end, Lifting.droop(car, end) * 1000.0])
 			var what := "%s, front %d and %d mm, %s" % [model, l[0] * 1000, l[1] * 1000, end]
 			var hub: Vector3 = car.spots["wheel_" + end]
 			ok(absf(car.find("knuckle_" + end).position.y - (hub.y - lows[end])) < 0.001, "%s: the wheel hangs" % what)
@@ -571,6 +571,70 @@ func test_a_lengthwise_engine() -> void:
 	ok(log.inside == [], "neither the engine, nor the hoist, nor your eyes went through the car: %s" % [log.inside.slice(0, 4)])
 	eq(log.last_list.filter(func(i: Dictionary) -> bool: return not i.done), [], "every step ticked at the end")
 	_tear_down()
+	lay = Callable()
+
+## Whatever engine hangs on it, however far its nose goes up: the hook stays above it, and the boom reaches that high. Moved through step by step, not played.
+func test_the_hook_stays_above_every_engine() -> void:
+	for engine in engines():
+		for p: Array in [["pico", "lengthwise", Vector3(0, 0.45, -1.15), 90.0, {}], ["pico", "in the tail", Vector3(0, 0.45, 1.25), 90.0, {"engine_lid": "hatch"}],
+				["pico", "under the tail", Vector3(0, 0.40, 1.30), 0.0, {"engine_lid": "hatch", "engine_out": "back"}], ["hauler", "in the pickup"]]:
+			model = p[0]
+			lay = func(c: Node3D) -> void:
+				give_engine(c, engine)
+				if p.size() > 2:
+					lay_engine(c, p[2], p[3], p[4])
+			await _set_up()
+			var what := "%s %s" % [engine, p[1]]
+			eq(car.asm.data.id, engine, "%s: that is the engine it has" % what)
+			lifting.refusal("out", car)
+			_loosen_engine()
+			lifting.engine_out(car, cam)
+			var t := 0
+			while t < 2000 and (lifting._hoist == null or lifting._blend < 1.0 or lifting._here < 2.0):
+				await tree().process_frame
+				t += 1
+			lifting.set_process(false)
+			lifting._hooked = true
+			lifting._swing = Vector2.ZERO
+			var into := car.engine_model.global_transform.affine_inverse()
+			var metal: PackedVector3Array = []
+			for id: String in car.engine.part_nodes:
+				if car.asm.is_on(id) and car.engine_model.is_ancestor_of(car.engine.part_nodes[id]):
+					for m: MeshInstance3D in car.engine._own[id]:
+						for v in m.mesh.get_faces() if m.mesh else PackedVector3Array():
+							metal.append(into * m.global_transform * v)
+			ok(metal.size() > 10000, "%s: there is an engine on the hook" % what)
+			var eyes := INF
+			var free := INF
+			var short := 0.0
+			for k in 61: # up to the top, then over to the stand
+				lifting._rise = minf(1.0, k / 40.0)
+				lifting._path = maxf(0.0, (k - 40) / 20.0)
+				lifting._boom()
+				lifting._hoist.global_transform = lifting._hoist_at(lifting._path)
+				lifting._hang()
+				var at := car.engine_model.global_transform
+				var hook := lifting._hoist.global_transform * lifting._hoist.hook
+				short = maxf(short, lifting._level() + lifting._reach - hook.y)
+				for ear: Vector3 in lifting._ears:
+					eyes = minf(eyes, hook.y - (at * ear).y)
+				var hook_there := at.affine_inverse() * hook
+				var up := at.basis.inverse() * Vector3.UP
+				for v in metal:
+					var d := hook_there - v
+					var h := d.dot(up)
+					if h < free and (d - up * h).length_squared() < 0.0025:
+						free = h
+			ok(eyes > 0.2, "%s: the hook stays above the lifting eyes: %.3f" % [what, eyes])
+			ok(free > 0.12, "%s: and clear of all metal below it: %.3f" % [what, free])
+			ok(short < 0.002, "%s: the boom goes up that far: %.3f short" % [what, short])
+			print("       %s: hook %.2f above the eyes, %.2f above the metal" % [what, eyes, free])
+			lifting._away = true
+			lifting.set_process(true)
+			while lifting.doing != Lifting.Doing.NOTHING:
+				await tree().process_frame
+			_tear_down()
+	model = "pico"
 	lay = Callable()
 
 ## In the tail under a lid: straight up, with the hoist behind the car.

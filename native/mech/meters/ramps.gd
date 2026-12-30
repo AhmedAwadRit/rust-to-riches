@@ -28,6 +28,8 @@ var _rolled := 0.0
 var _presses := {}
 var _creak := 0.0
 var _below_was := false
+var _last_view := Transform3D.IDENTITY
+var _back := 0.0        ## you lie this much further away than POSES say
 var _watch := Transform3D.IDENTITY ## where you stand while it rolls up
 
 func begin() -> void:
@@ -117,7 +119,20 @@ static func height(back: float) -> float:
 func _place() -> String:
 	return places[here]
 
+## Finds the things to put the light on. POSES fit the Pico: where they do not all come into the picture, you lie further back, up to an arm's length or two.
 func _find(place: String) -> void:
+	for step: float in [0.0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 0.0]:
+		_back = step
+		points[place] = _look_for(place)
+		var p := _pose(place)
+		if _facing(Transform3D(Basis.looking_at(car.to_global(p[1]) - _eye(place), Vector3.UP), _eye(place)), points[place])[1]:
+			break
+	for p: Dictionary in points[place]:
+		if p.kind:
+			_mark(p)
+
+func _look_for(place: String) -> Array:
+	var out := []
 	for p in r.under(place):
 		p.node = _there(p.nodes)
 		var n: Node3D = car.find(p.node) if p.node else null
@@ -134,9 +149,8 @@ func _find(place: String) -> void:
 		elif car.engine and car.engine.part_nodes.has(p.node) and car.asm.is_on(p.node):
 			at = _skin(p.node, _eye(place))
 		p.at = at
-		points[place].append(p)
-		if p.kind:
-			_mark(p)
+		out.append(p)
+	return out
 
 ## The first of these things that this car or its engine has. "": none of them.
 func _there(names: Array) -> String:
@@ -147,6 +161,10 @@ func _there(names: Array) -> String:
 
 ## POSES were measured on the Pico. Another car has its axles somewhere else, and maybe its engine at the back.
 func _pose(place: String) -> Array:
+	var p := _usual_pose(place)
+	return [p[0] - Vector3(0, 0, signf(p[1].z - p[0].z) * _back), p[1]]
+
+func _usual_pose(place: String) -> Array:
 	var p: Array = POSES[place]
 	if place == "engine" and m._front() > 0.0:
 		var z: float = car.spots.engine.z
@@ -156,7 +174,7 @@ func _pose(place: String) -> Array:
 		var pipe := car.find("part_exhaust_mid") as MeshInstance3D
 		var box: AABB = car.global_transform.affine_inverse() * pipe.global_transform * pipe.get_aabb() if pipe else AABB()
 		if pipe and box.get_center().z > p[0].z * far:
-			return [Vector3(p[0].x, p[0].y, maxf(box.end.z, Lifting.size_of(car).z * 0.5) + 0.45), Vector3(p[1].x, box.position.y, box.get_center().z)]
+			return [Vector3(p[0].x, p[0].y, maxf(box.end.z, Lifting.size_of(car).z * 0.5) + 0.45), Vector3(lerpf(p[1].x, box.get_center().x, 0.5), box.position.y, box.get_center().z)]
 	return [Vector3(p[0].x, p[0].y, p[0].z * far), Vector3(p[1].x, p[1].y, p[1].z * far)]
 
 func _eye(place: String) -> Vector3:
@@ -204,6 +222,9 @@ func next() -> Dictionary:
 		return {"id": "roll", "hold": {"use": true}, "prompt": {"action": "use", "verb": "roll", "name": "it up the ramps", "hold": 1.0}}
 	var o := _open()
 	if o:
+		var v := view()
+		var near := o.filter(func(p: Dictionary) -> bool: return _in_picture(v, p))
+		o = near if near else o
 		return {"id": o[0].id, "at": o[0].at, "hold": {}, "prompt": {"action": "use", "how": "Put the light on it"}}
 	return {}
 
@@ -248,6 +269,8 @@ func tick(dt: float) -> void:
 		_pause -= dt
 		if _pause < 0.0:
 			here += 1
+			_last_view = Transform3D.IDENTITY
+			_back = 0.0
 			on = ""
 			_t = 0.0
 			_find(_place())
@@ -332,7 +355,7 @@ func _free(eye: Vector3, points: Array) -> float:
 	return 0.2 + 0.8 * n / points.size()
 
 func via() -> Vector3: # round the bumper and in between the ramps
-	if here > 0 and up >= 1.0:
+	if up >= 1.0 and (here > 0 or not seen.is_empty()): # you are under it already
 		return Vector3.INF
 	return _home * Vector3(0.15 * signf((_home.affine_inverse() * _watch.origin).x), 0.26, -Lifting.size_of(car).z * 0.5 - 0.75)
 
@@ -341,7 +364,53 @@ func view() -> Transform3D:
 		return _watch
 	var p := _pose(_place())
 	var e := _eye(_place())
-	return Transform3D(Basis.looking_at(car.to_global(p[1]) - e, Vector3.UP), e)
+	var usual := Transform3D(Basis.looking_at(car.to_global(p[1]) - e, Vector3.UP), e)
+	var list: Array = points.get(_place(), [])
+	if list.is_empty():
+		return usual
+	var all := _facing(usual, list)
+	if all[1]:
+		return all[0]
+	# They lie too far apart for one look: stay while something you have not seen is in the picture, then turn to the rest.
+	if _last_view == Transform3D.IDENTITY:
+		_last_view = usual
+	var open := _open()
+	if open and not open.any(func(q: Dictionary) -> bool: return _in_picture(_last_view, q)):
+		var rest := _facing(usual, open)
+		_last_view = rest[0] if rest[1] else _facing(usual, [open[0]])[0]
+	return _last_view
+
+## From `from`, turned to where the head has to be so that all these are in the picture. The second value says whether they are.
+func _facing(from: Transform3D, these: Array) -> Array:
+	var most := _edge()
+	for i in 8:
+		var lo := Vector2.INF
+		var hi := -Vector2.INF
+		for p: Dictionary in these:
+			var a := _aside(from, p.at)
+			lo = lo.min(a)
+			hi = hi.max(a)
+		if maxf(-lo.x, hi.x) < most.x and maxf(-lo.y, hi.y) < most.y:
+			return [from, true]
+		var mid := (lo + hi) * 0.5
+		from.basis = Basis.looking_at(from.basis * Basis(Vector3.UP, -mid.x) * Basis(Vector3.RIGHT, mid.y) * Vector3.FORWARD, Vector3.UP)
+	return [from, false]
+
+## How far right and up of the middle of the picture a place is, as angles.
+static func _aside(from: Transform3D, at: Vector3) -> Vector2:
+	var q := from.affine_inverse() * at
+	return Vector2(atan2(q.x, -q.z), atan2(q.y, Vector2(q.x, q.z).length()))
+
+## The angles at which the hand still gets there: the picture without its margins.
+func _edge() -> Vector2:
+	var s := m._screen()
+	var tall := tan(deg_to_rad(m.fov) * 0.5) * 0.88
+	return Vector2(atan(tall * s.x / s.y), atan(tall))
+
+func _in_picture(from: Transform3D, p: Dictionary) -> bool:
+	var a := _aside(from, p.at).abs()
+	var most := _edge() * 1.02
+	return a.x < most.x and a.y < most.y
 
 func turns() -> bool:
 	return false

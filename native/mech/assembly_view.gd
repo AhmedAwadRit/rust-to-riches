@@ -244,7 +244,7 @@ func _solid(n: Node3D, meshes: Array[MeshInstance3D], simple: Node, id: String) 
 		simple.visible = false
 	for i in from:
 		var c := CollisionShape3D.new()
-		c.shape = i.mesh.create_convex_shape() if simple is MeshInstance3D else i.mesh.create_trimesh_shape()
+		c.shape = Shapes.full_hull(i.mesh) if simple is MeshInstance3D else Shapes.exact(i.mesh)
 		b.add_child(c)
 		c.global_transform = i.global_transform
 
@@ -676,7 +676,7 @@ func show_face(part: String) -> void:
 			n.add_child(g)
 			g.transform = inv * i.global_transform
 			var c := CollisionShape3D.new()
-			c.shape = i.mesh.create_trimesh_shape()
+			c.shape = Shapes.exact(i.mesh)
 			b.add_child(c)
 			c.transform = g.transform
 		(_up[part] as Node3D).add_child(n)

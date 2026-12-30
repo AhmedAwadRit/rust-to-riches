@@ -56,5 +56,5 @@ if __name__ == '__main__':
     front = lambda f: lambda: moved(FRONT, f, flip=True, BELTX=(200.0, 219.0), TENS=TENS4)
     back = lambda f: lambda: moved(BACK, f)
     store.run({'crankshaft': crankshaft, 'pistons': R4.pistons, 'rod_caps': R4.rod_caps, 'camshaft': camshaft, 'cam_caps': P4.cam_caps, 'valve_gear': P4.valve_gear, 'timing_belt': front(P4.timing_belt),
-               'cam_pulley': front(P4.cam_pulley), 'crank_sprocket': front(P4.crank_sprocket), 'belt_tensioner': front(P4.belt_tensioner), 'timing_cover': front(P4.timing_cover), 'crank_pulley': lambda: moved(FRONT, P4.crank_pulley),
+               'cam_pulley': front(P4.cam_pulley), 'crank_sprocket': front(P4.crank_sprocket), 'belt_tensioner': front(P4.belt_tensioner), 'timing_cover': front(lambda: P4.timing_cover(13)), 'crank_pulley': lambda: moved(FRONT, P4.crank_pulley),
                'rear_main_seal': back(R4.rear_seal), 'flywheel': back(R4.flywheel), 'clutch': back(R4.clutch)})

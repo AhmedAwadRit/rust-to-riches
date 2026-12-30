@@ -33,7 +33,7 @@ static func make(n: Node3D, id_: String, label: String, axis_: Vector3, limit_: 
 	if shapes.is_empty():
 		for m in meshes_of(n):
 			var c := CollisionShape3D.new()
-			c.shape = m.mesh.create_convex_shape(true, true)
+			c.shape = Shapes.hull(m.mesh)
 			h.add_child(c)
 			c.transform = _seen_from(m, n)
 	for s: CollisionShape3D in shapes:

@@ -75,8 +75,10 @@ func _ready() -> void:
 		if v.name.begins_with("drawer") or v.name.contains("_drawer"): v.layers = 2
 	var fl := get_node_or_null("building/floor")
 	if fl: for m: Node in fl.find_children("*", "MeshInstance3D", true, false): (m as MeshInstance3D).layers = 2
-	_only_from_near()
+	_no_own_shadow(); _only_from_near()
 	_sign()
+	var ears := get_node_or_null("/root/Sfx")
+	if ears: ears.call("building", self, AABB(Vector3(-9.0, -1.0, -12.0), Vector3(18.0, 8.0, 12.0))) # the shutters muffle the street
 	set_outside(show_outside); set_junk_2(junk_bay_2); set_junk_3(junk_bay_3)
 	set_shutters(shutters); set_own_sky(own_sky); set_time(time_of_day); set_lights(light_state)
 
@@ -92,7 +94,14 @@ func _only_from_near() -> void:
 	for l: Node in find_children("*", "Light3D", true, false):
 		if l is DirectionalLight3D: continue
 		var lamp := l as Light3D
-		lamp.distance_fade_enabled = true; lamp.distance_fade_shadow = 26.0; lamp.distance_fade_begin = 90.0; lamp.distance_fade_length = 20.0
+		lamp.distance_fade_enabled = true; lamp.distance_fade_shadow = 15.0; lamp.distance_fade_begin = 90.0; lamp.distance_fade_length = 10.0 # shadows end at 25 m: from the road at night they were 2,300 draw calls
+
+## A lamp's own housing need not be drawn into its shadow: the cone of the light already ends where the shade would.
+func _no_own_shadow() -> void:
+	for path: String in ["lamps/door_lamp", "workshop/bench_lamp_prop", "outside/wall_lamp_1", "outside/wall_lamp_2", "outside/wall_lamp_door"]:
+		var n := get_node_or_null(path)
+		if n == null: continue
+		for m: Node in n.find_children("*", "GeometryInstance3D", true, false): (m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## The name on the board over the shutters.
 func _sign() -> void:
@@ -155,9 +164,10 @@ func use(node: Node) -> bool:
 
 ## The title picture: blue hour, the shop lit, bay 1 open and a hand lamp on the engine. Call with false to give the garage back.
 var _before := []
+## The title is half an hour after sunset. What is left of the sun then (0.08) changed nothing one could see, but its shadow was more than half of all draw calls.
 func title_look(on := true) -> void:
 	if on and _before.is_empty(): _before = [time_of_day, light_state, shutters[0]]; set_time(18.1); set_lights(1); set_shutter(0, 1.0)
-	elif not on and not _before.is_empty(): set_time(_before[0]); set_lights(_before[1]); set_shutter(0, _before[2]); _before = []
+	elif not on and not _before.is_empty(): var b := _before; _before = []; set_time(b[0]); set_lights(b[1]); set_shutter(0, b[2])
 	var l := get_node_or_null("lights/title_lamp") as Light3D
 	if l: l.visible = on
 
@@ -295,7 +305,7 @@ func _apply_time() -> void:
 	_day = lerpf(a[5], b[5], f); var sun_e := lerpf(a[4], b[4], f); var sky_c: Color = (a[3] as Color).lerp(b[3], f); var sun_c: Color = (a[2] as Color).lerp(b[2], f)
 	var sun := get_node_or_null("lights/sun") as DirectionalLight3D
 	if sun:
-		sun.visible = own_sky and sun_e > 0.01; sun.light_energy = sun_e; sun.light_color = sun_c; sun.basis = Basis.looking_at(-dir, Vector3.UP)
+		sun.visible = own_sky and sun_e > 0.01 and _before.is_empty(); sun.light_energy = sun_e; sun.light_color = sun_c; sun.basis = Basis.looking_at(-dir, Vector3.UP)
 	if _thin.is_empty(): for n: String in ["steel_sheet", "steel_shutter"]: _thin.append(load("res://assets/materials/%s.tres" % n) as ShaderMaterial)
 	for m: ShaderMaterial in _thin: m.set_shader_parameter("sun_dir", dir)
 	_sky_color = sky_c

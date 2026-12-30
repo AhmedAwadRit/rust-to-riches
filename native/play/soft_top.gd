@@ -31,7 +31,7 @@ static func build(up: Array[Node3D], down: Array[Node3D]) -> SoftTop:
 		var n: Node3D = [up[0], down[0]][i]
 		for m in meshes_of(n):
 			var c := CollisionShape3D.new()
-			c.shape = m.mesh.create_convex_shape(true, true)
+			c.shape = Shapes.hull(m.mesh)
 			t.add_child(c)
 			c.transform = n.transform * _seen_from(m, n)
 			t._cloth[i].append(c)

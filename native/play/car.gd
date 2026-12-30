@@ -60,6 +60,20 @@ const FAR := "res://assets/vehicles/%s_far.glb"
 const FAR_FROM := 14.0         ## meters
 var _turning := {}             ## wheel id: [[node, its basis at rest]]
 
+## The big files a car of this model needs, body and engine. Whoever loads them ahead of time saves the picture a standstill of two seconds.
+static func files(model_: String) -> Array[String]:
+	var out: Array[String] = []
+	var body := MODELS % (model_ if ResourceLoader.exists(MODELS % model_) else STAND_IN)
+	var works: String = engine_data(model_).get("model", "")
+	for p: String in [body, works]:
+		if p != "" and ResourceLoader.exists(p):
+			out.append(p)
+	return out
+
+static func engine_data(model_: String) -> Dictionary:
+	var d := Assembly.load_data(ENGINES % SimModels.MODELS.get(model_, {}).get("engine", "i4"))
+	return d if not d.is_empty() and ResourceLoader.exists(d.get("model", "")) else Assembly.load_data(ENGINES % "i4") # not built yet: the four-cylinder fits everywhere
+
 static func make(car_: Dictionary, extra_ := {}) -> Car:
 	var c := Car.new()
 	c.car = car_
@@ -145,7 +159,7 @@ func _shapes() -> void:
 		if LIDS.has(rides):
 			continue
 		var c := CollisionShape3D.new()
-		c.shape = m.mesh.create_convex_shape(true, true)
+		c.shape = Shapes.hull(m.mesh)
 		c.transform = _to_model(m)
 		add_child(c)
 		m.visible = false
@@ -237,7 +251,7 @@ func _lids() -> void:
 			var m := find(c) as MeshInstance3D
 			if m:
 				var s := CollisionShape3D.new()
-				s.shape = m.mesh.create_convex_shape(true, true)
+				s.shape = Shapes.hull(m.mesh)
 				m.add_sibling(s)
 				s.transform = m.transform
 				m.visible = false
@@ -403,10 +417,7 @@ func _needle(k: String, share: float) -> void:
 func add_engine() -> void:
 	if engine:
 		return
-	var id: String = SimModels.MODELS.get(car.get("model", STAND_IN), {}).get("engine", "i4")
-	var d := Assembly.load_data(ENGINES % id)
-	if d.is_empty() or not ResourceLoader.exists(d.get("model", "")): # not built yet: the four-cylinder fits everywhere
-		d = Assembly.load_data(ENGINES % "i4")
+	var d := engine_data(car.get("model", STAND_IN))
 	if d.is_empty():
 		return
 	engine_model = AssemblyView.load_model(d)
@@ -585,10 +596,11 @@ func _light_body(id: String) -> void:
 		m.visibility_range_begin_margin = 1.0
 		m.set_surface_override_material(0, surface.material)
 
-func remember() -> Dictionary:
+## `only_new`: leaves the paint out if nobody touched it. Reading it back from the graphics card takes a moment.
+func remember(only_new := false) -> Dictionary:
 	if asm:
 		extra.mech = asm.to_dict()
-	if surface:
+	if surface and (surface.unsaved or not only_new):
 		extra.paint = surface.save()
 	return extra
 
@@ -624,6 +636,7 @@ func _make_voice() -> void:
 		voice.layout = SimModels.MODELS.get(car.get("model", STAND_IN), {}).get("engine", "i4")
 		voice.places = {"exhaust": spots.exhaust, "bay": spots.engine + Vector3(0, 0.3, 0), "top": spots.engine + Vector3(0, 0.4, 0), "bottom": spots.engine + Vector3(0, -0.15, 0), "belt": spots.engine + engine_turn * Vector3(0.45, 0.05, 0.05),
 			"under": spots.under, "starter": spots.engine + engine_turn * Vector3(0.2, -0.05, 0.1), "wheel": spots.wheel_rl, "brake": spots.wheel_fl}
+		voice.lid = func() -> float: return hinges[engine_lid()].at if hinges.has(engine_lid()) and not from_below else 1.0 # a shut hood muffles it
 		add_child(voice)
 	var all: Array[String] = []
 	all.assign(car.get("signs", {}).keys() + signs())

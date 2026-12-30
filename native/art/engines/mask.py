@@ -17,7 +17,7 @@ BATH = ('camshaft', 'cam_cap', 'tappet', 'valve_', 'crankshaft', 'main_cap', 'ro
 DUST, OIL = np.array([.60, .53, .43]), np.array([.20, .155, .115])
 RAYS, FAR = 28, 55.0
 try:                                                # another engine leaks in other places
-    OWN = importlib.import_module('mask_' + store.ENGINE)
+    OWN = importlib.import_module('mask_' + getattr(L, 'DATA', store.ENGINE))
     BATH = OWN.BATH
 except ModuleNotFoundError:
     OWN = None

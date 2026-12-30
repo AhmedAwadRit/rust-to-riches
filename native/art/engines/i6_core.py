@@ -293,7 +293,7 @@ def main_caps():
         store.save(f'main_cap_{n}', join(*q), (x, 0, 0))
     cap(1, 264.8, 284.8, mark='1')
     cap(2, A[1] - 13, A[1] + 13, mark='<')                 # the ones between are all alike: an arrow to the front
-    cap(7, -L.REAR + .2, -264.8, extra=[SLING(MILL)], mark='7')
+    cap(7, -L.REAR + .2, -264.8, extra=[SLING(MILL)] + taps('main_cap_7', {'rear_main_seal': 8.2}), mark='7')
 
 
 if __name__ == '__main__':

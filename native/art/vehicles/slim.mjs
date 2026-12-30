@@ -30,6 +30,7 @@ const RULES = [
   [/^part_wheel_/, { mm: 0.45, n: 1.8, open: 1 }],
   [/^(body_floor|body_trunk|body_lines|part_rail|part_propshaft|part_differential|part_axle|part_crossmember|part_panhard|gearbox_tail|part_tank|part_beam|part_subframe|part_exhaust|part_antiroll|part_arm|part_hub|part_strut|part_shock|part_spring|part_driveshaft|part_rack|part_tie|part_disc|part_drum|part_caliper)/, { mm: 0.8, n: 1.7, open: 1 }],
   [/^(seal_|part_seal|drip_|belts|part_loom|part_hose|carpet|mats|headliner|visors|trim_|parcel|trunk|cabin_fit|pedal)/, { mm: 0.7, n: 1.6, open: 1 }],
+  [/^(part_steering_wheel|cluster|speaker_)/, { mm: 0.3, n: 1.8, open: 1 }],          // right in front of the driver: holes in the spokes, rims of the dials
   [/^(part_seat|part_bench|door_card)/, { mm: 1.1, n: 2.2, open: 1 }],
   [/^(body_front|body_shuts|hood_inner|hatch_inner|trunk_inner|tailgate_inner|engine_inner|door_inner)/, { mm: 0.6, n: 1.7 }],
   [/^(cowl|bumper|grille|lamp_|light_|glass_head|wiper|mirror)/, { mm: 0.4, n: 2.0, open: 1 }],
@@ -37,6 +38,7 @@ const RULES = [
 ];
 
 const PAINTED = { mm: 0.25, n: 4, fixed: 1 };          // a bumper in the color of the car shines like a fender
+const BRIGHT = { mm: 0.3, n: 2.5, fixed: 1, open: 1 };        // a thin chrome strip along the roof or a window shows every kink from ten meters
 const CAST = { mm: 0.6, n: 2.2, fixed: 1, open: 1 };        // the face of a cast wheel is what one looks at from the side
 
 await MeshoptSimplifier.ready;
@@ -88,7 +90,7 @@ for (const [mesh, name] of names) {
   const named = RULES.find(([re]) => re.test(name))[1];
   let a = 0, b = 0;
   for (const p of mesh.listPrimitives()) {
-    const mat = p.getMaterial()?.getName(), rule = /^bumper/.test(name) && mat === 'paint_body' ? PAINTED : /^part_wheel_(?!spare)/.test(name) && mat === 'alloy_cast' ? CAST : named;
+    const mat = p.getMaterial()?.getName(), rule = /^bumper/.test(name) && mat === 'paint_body' ? PAINTED : /^part_wheel_(?!spare)/.test(name) && mat === 'alloy_cast' ? CAST : /^(drip|seal_)/.test(name) && mat === 'chrome' ? BRIGHT : named;
     const idx = new Uint32Array(p.getIndices().getArray());
     a += idx.length / 3;
     if (!rule || idx.length < 60) { b += idx.length / 3; continue; }

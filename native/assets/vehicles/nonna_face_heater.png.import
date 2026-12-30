@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmn05oou3wd5y"
-path="res://.godot/imported/nonna_face_heater.png-6707c35848bee5f51f94b72cb859746b.ctex"
+path.s3tc="res://.godot/imported/nonna_face_heater.png-6707c35848bee5f51f94b72cb859746b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_face_heater.png"
-dest_files=["res://.godot/imported/nonna_face_heater.png-6707c35848bee5f51f94b72cb859746b.ctex"]
+dest_files=["res://.godot/imported/nonna_face_heater.png-6707c35848bee5f51f94b72cb859746b.s3tc.ctex"]
 
 [params]
 

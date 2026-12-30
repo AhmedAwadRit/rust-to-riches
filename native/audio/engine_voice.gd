@@ -14,6 +14,8 @@ enum State {OFF, CRANKING, CATCHING, RUNNING, DYING}
 const TABLE := "res://audio/engines.json"
 const FILE_RATE := 44100
 const SILENT := -70.0
+const Ears := preload("res://audio/ears.gd")
+const UNDER_HOOD: Array[String] = ["bay", "top", "belt", "starter"] ## the sump, the pipes and the wheels are heard from below, hood or not
 
 ## Which fault you hear, and through which symptom. "sure" faults always make the noise. The others only when the car shows the symptom.
 const CAUSES := {
@@ -40,6 +42,7 @@ var rpm := 0.0
 var load := 0.0
 var wheel_speed := 0.0 ## m/s, for tires, bearings and brakes
 var brake := 0.0       ## 0..1
+var lid := Callable()  ## () -> float: how far the lid over the engine is open, 0..1. Without one it counts as open
 var state := State.OFF
 
 static var _info := {}
@@ -60,6 +63,8 @@ var _will := true
 var _blip := {}
 var _solo := ""
 var _rolling := false
+var _ways := {}        ## the buses that muffle this engine, see ears.gd
+var _look := 0.0
 var _noise := FastNoiseLite.new()
 
 static func info() -> Dictionary:
@@ -215,7 +220,8 @@ func _group(place: String, names: Array) -> Dictionary:
 
 func _player(place: String, near: float, far: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
-	p.bus = "Engines"
+	p.set_meta("place", place)
+	p.bus = _bus_of(place)
 	p.position = places.get(place, Vector3.ZERO)
 	p.unit_size = near
 	p.max_distance = far
@@ -224,6 +230,36 @@ func _player(place: String, near: float, far: float) -> AudioStreamPlayer3D:
 	p.attenuation_filter_db = -14.0
 	add_child(p)
 	return p
+
+func _bus_of(place: String) -> String:
+	return "Engines" if _ways.is_empty() else _ways.hood_bus if place in UNDER_HOOD else _ways.bus
+
+# ---------- what stands between it and you ----------
+
+func _take_ways() -> void:
+	var w: Dictionary = Ears.engine_ways(self)
+	if w.is_empty() or w.bus == _ways.get("bus", ""):
+		return
+	_ways = w
+	_hear()
+	_ways.all.jump() # it was silent until now
+	_ways.hood.jump()
+	_rewire()
+
+## Another engine needs the buses, and this one stands still.
+func lose_ways() -> void:
+	_ways = {}
+	_rewire()
+
+func _rewire() -> void:
+	for p: Node in get_children():
+		if p is AudioStreamPlayer3D:
+			p.bus = _bus_of(p.get_meta("place", ""))
+
+## Your own engine is carried into the cabin by the car itself, so your doors change nothing about it. A stethoscope hears through any hood.
+func _hear() -> void:
+	_ways.all.goal = Vector2.ZERO if Ears.seat() == get_parent() else Ears.loss(global_position)
+	_ways.hood.goal = Vector2.ZERO if _solo != "" else Ears.through(Ears.HOOD, clampf(lid.call(), 0.0, 1.0) if lid.is_valid() else 1.0)
 
 func _run_groups(on: bool) -> void:
 	for g: Dictionary in _groups.values():
@@ -275,6 +311,7 @@ func start(will_catch := true) -> float:
 	if state != State.OFF and state != State.DYING:
 		return 0.0
 	_run_groups(false)
+	_take_ways()
 	var slow := _on.has("slow")
 	_will = will_catch
 	state = State.CRANKING
@@ -354,6 +391,13 @@ func _process(dt: float) -> void:
 		_:
 			_run(dt)
 	_road()
+	if not _ways.is_empty():
+		_look -= dt
+		if _look <= 0.0:
+			_look = Ears.LOOK
+			_hear()
+		_ways.all.glide(dt)
+		_ways.hood.glide(dt)
 
 func _crank(dt: float) -> void:
 	_clock += dt

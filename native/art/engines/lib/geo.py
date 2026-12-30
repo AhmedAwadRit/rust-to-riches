@@ -320,12 +320,12 @@ def steps(n, least):
     return n if DETAIL >= 1 or n <= least else max(least, 2 * round(n * DETAIL / 2))
 
 
-def lathe(prof, p0=(0, 0, 0), d=(0, 0, 1), segs=24, mat='steel_bare', closed=False, mats=None, wave=None, up=None):
-    """Turn a profile [(r, h), ...] going up the outside; r = 0 closes at the axis. closed: the profile is a loop (a ring)."""
+def lathe(prof, p0=(0, 0, 0), d=(0, 0, 1), segs=24, mat='steel_bare', closed=False, mats=None, wave=None, up=None, full=False):
+    """Turn a profile [(r, h), ...] going up the outside; r = 0 closes at the axis. closed: the profile is a loop (a ring). full: all steps, whatever STEPS says, for outlines that everybody sees."""
     u, w, d = frame(d)
     if up is not None:
         u = unit(np.asarray(up, float) - d * np.dot(up, d)); w = np.cross(d, u)
-    if wave is None:
+    if wave is None and not full:
         segs = steps(segs, 14)
     p0 = np.asarray(p0, float)
     a = np.arange(segs) * 2 * np.pi / segs

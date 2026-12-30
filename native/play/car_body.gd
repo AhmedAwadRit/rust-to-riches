@@ -207,7 +207,12 @@ func _wheel(id: String, dt: float) -> bool:
 		if feel.misfire > 0.0 and sin(_clock * 23.0) > 0.7:
 			t *= 0.5
 		t -= (1.0 - throttle) * spec.torque_nm * 0.22 * clampf(rpm / spec.redline, 0.0, 1.0) * signf(speed)
-		push = t * ratio(gear) * 0.9 / spec.radius / (4.0 if spec.drive == "awd" else 2.0)
+		var pulling := 4.0 if spec.drive == "awd" else 2.0
+		push = t * ratio(gear) * 0.9 / spec.radius / pulling
+		# Engine, gears and wheels have to be spun up as well. In first gear that is as if the car weighed half as much again; at a steady speed it is nothing.
+		var air: float = 0.5 * AIR * spec.drag_area * speed * speed / pulling
+		if absf(push) > air:
+			push = signf(push) * (air + (absf(push) - air) / (1.04 + 0.0025 * ratio(gear) * ratio(gear)))
 	var stop: float = brake * spec.brake_g * spec.mass * 9.81 * (0.33 if front else 0.17)
 	if front and feel.pull > 0.0:
 		stop *= 1.0 + feel.pull * 0.45 * (1.0 if left == (feel.pull_side < 0.0) else -1.0)

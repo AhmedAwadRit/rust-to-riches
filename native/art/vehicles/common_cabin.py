@@ -6,11 +6,11 @@ DA, DB, FA, VI, CA = 'plastic_dash', 'plastic_dash_dark', 'fabric_seat', 'vinyl'
 DT, DG, DV = 'plastic_dash_top', 'plastic_gloss', 'plastic_vent'
 sgnp = lambda v, k: np.sign(v) * np.abs(v) ** k
 def carpet():
-    m = MB(); X = np.r_[-.60, -.56, np.linspace(-.50, -.16, 7), *(-A([.13, .115, .10, .085, .07]) if TW == (.070, .130) else -lerp(TW[1], TW[0], np.linspace(0, 1, 7))), -.045, 0]; X = np.r_[X, -X[:-1][::-1]]; Y = np.r_[np.linspace(-.655, -.50, 9), np.linspace(-.44, -.07, 6), -.045, -.03, -.015, 0, .02, .04, .055, .07, .085, np.linspace(.14, .56, 8), np.linspace(.60, .775, 9)]
-    xx, yy = np.meshgrid(X, Y, indexing='ij'); f = lambda x, y: np.maximum.reduce([.197 + .115 * sstep((y - .60) / .20), .197 + .160 * sstep((-.555 - y) / .085), .197 + TUN(np.abs(x), y)]) + .040 * (1 - sstep((np.abs(y - .02) - .035) / .018)) * sstep((np.abs(x) - .12) / .02)
+    m = MB(); own_ = TW != (.070, .130); X = np.r_[-.60, -.56, np.linspace(-.50, -(TW[1] + .028) if own_ else -.16, 7), *(-A([.13, .115, .10, .085, .07]) if TW == (.070, .130) else -lerp(TW[1], TW[0], np.linspace(0, 1, 7))), -.045, 0]; X = np.r_[X, -X[:-1][::-1]]; Y = np.r_[np.linspace(-.655, -.50, 9), np.linspace(-.44, -.07, 6), -.045, -.03, -.015, 0, .02, .04, .055, .07, .085, np.linspace(.14, .56, 8), np.linspace(.60, .775, 9)]
+    xx, yy = np.meshgrid(X, Y, indexing='ij'); f = lambda x, y: np.maximum.reduce([.197 + .115 * sstep((y - .60) / .20), .197 + .160 * sstep((-.555 - y) / .085), .197 + TUN(np.abs(x) - (.008 if own_ else 0), y)]) + .040 * (1 - sstep((np.abs(y - .02) - .035) / .018)) * sstep((np.abs(x) - .12) / .02)
     z = f(xx, yy) + .010 + .0015 * np.sin(xx * 23 + yy * 11) * np.sin(yy * 17); edge_ = sstep((np.abs(xx) - .575) / .03); z = z + edge_ * .020; sheet(m, np.stack([xx * 1.025, yy, z], 2), V(0, 0, 1), 0, CA, 70)
     # up the bulkhead, behind the pedals
-    G = rows(*[np.stack([X * .81, 0 * X + y, 0 * X + z_], 1) for y, z_ in ((.775, .322), (.786, .42), (.786, .56), (.784, .72), (.780, .835))]); G[0, :, 2] = np.interp(X * .81, X * 1.025, z[:, -1]) - .014; G[0, :, 1] -= .002; sheet(m, G, V(0, -1, 0), 0, CA, 60)
+    Xw = np.unique(np.clip(X * 1.025, -.486, .486)); G = rows(*[np.stack([Xw, 0 * Xw + y, 0 * Xw + z_], 1) for y, z_ in ((.775, .322), (.786, .42), (.786, .56), (.784, .72), (.780, .835))]); G[0, :, 2] = np.interp(Xw, X * 1.025, z[:, -1]) - .014; G[0, :, 1] -= .002; sheet(m, G, V(0, -1, 0), 0, CA, 60)
     for s in (-1, 1): sheet(m, rows(*[np.stack([s * (0 * Q_ + x), Q_, 0 * Q_ + z_], 1) for x, z_ in ((.622, .232), (.628, .40), (.640, .62)) for Q_ in [np.linspace(.66, .785, 5)]]), V(-s, 0, 0), 0, CA, 60); sheet(m, np.stack([np.stack([s * np.linspace(.47, .640, 5), 0 * np.zeros(5) + .782, 0 * np.zeros(5) + z_], 1) for z_ in (.25, .45, .70, .84)]), V(0, -1, 0), 0, CA)
     return m
 def mats():

@@ -1032,7 +1032,11 @@ func _nose_up() -> float:
 	if _draw <= 0.0:
 		return 0.0
 	var long := _long()
-	return deg_to_rad(lerpf(24.0, 32.0, long)) * smoothstep(lerpf(0.05, 0.0, long), lerpf(0.35, 0.40, long), _rise) * (1.0 - smoothstep(lerpf(0.75, 0.80, long), 1.0, _rise))
+	return _steepest() * smoothstep(lerpf(0.05, 0.0, long), lerpf(0.35, 0.40, long), _rise) * (1.0 - smoothstep(lerpf(0.75, 0.80, long), 1.0, _rise))
+
+## How far the nose goes up at most.
+func _steepest() -> float:
+	return deg_to_rad(lerpf(24.0, 32.0, _long())) if _draw > 0.0 else 0.0
 
 func _long() -> float:
 	return clampf((_draw - 0.20) / 0.24, 0.0, 1.0)
@@ -1064,6 +1068,21 @@ func _measure_sling(c: Car) -> void:
 		var h: AABB = box.call(heads[0]) if heads.size() == 1 else AABB(Vector3(-0.18, 0.18, -0.08), Vector3(0.36, 0.12, 0.16))
 		_ears = [Vector3(h.position.x + 0.038, h.end.y - 0.03, -0.05), Vector3(h.end.x - 0.028, h.end.y - 0.03, 0.05)]
 		_reach = maxf(0.6, top + 0.17)
+	# With its nose up a long engine comes closer to the hook. At every tilt the chains stand at 45 degrees or steeper, and nothing under the hook touches it.
+	var solid: Array[AABB] = []
+	for id: String in c.engine.part_nodes:
+		if c.asm.is_on(id) and c.engine_model.is_ancestor_of(c.engine.part_nodes[id]):
+			solid.append((box.call(id) as AABB).grow(0.04))
+	for i in 9:
+		var lean := Basis(Vector3.RIGHT, _steepest() * i / 8.0) * c.engine_turn
+		for ear: Vector3 in _ears:
+			var e := lean * ear
+			_reach = maxf(_reach, e.y + maxf(0.24, Vector2(e.x, e.z).length()))
+		var up := lean.inverse() * Vector3.UP
+		for b in solid:
+			var hit: Variant = b.intersects_segment(up * 2.0, Vector3.ZERO)
+			if hit != null:
+				_reach = maxf(_reach, (hit as Vector3).length() + 0.10)
 	_drop = clampf(MechHoist.PIN.y - 0.04 - (_from_car.origin.y - ground(c).origin.y + _reach), MechHoist.SHORTEST, 0.8)
 
 ## How high the crankshaft hangs now.

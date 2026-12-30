@@ -174,7 +174,7 @@ Lifting.count_wheels(car)                  # before it drives; returns the corne
   `axle_front` works like `axle_rear`. Springs and shocks have their origin at the foot: it goes with the arm or axle, the top stays. For a rod the origin is the end on the body.
   In front without `strut_f*`, spring and shock stand on the lower arm `arm_f*` the same way, and `propshaft_front` drops with `axle_front`.
   With `arm_f_upper_*` the knuckle hangs between two arms (`_two_arms`): each turns about its own bolts, the wheel leans in a few degrees, the ball joints are the lowest and the highest
-  nut of `hub_f*`. `antiroll` and `antiroll_rear` bend: the clamps stay on the body, each end goes with the arm or axle on its side.
+  nut of `hub_f*`. How far it can hang ends where the arms bind (`droop`): the short upper arms of Hauler and Brute stop after 5 and 3 cm, and the wheel hangs no lower. `antiroll` and `antiroll_rear` bend: the clamps stay on the body, each end goes with the arm or axle on its side.
   A spring with one bolt 0.3 m or more ahead of the axle and one as far behind it is a leaf spring: the eyes stay, the middle goes with the axle. The back end of `propshaft`
   drops with a live axle too. Those two are bent by a shape key that is made the first time they are needed (`_bend`).
 - The engine comes out when everything in `hoist.off` is off, plus the parts of the car that hold on to it (`Assembly.TIES`). With the engine on the stand, engine parts can all be
@@ -183,8 +183,9 @@ Lifting.count_wheels(car)                  # before it drives; returns the corne
 - `MechHoist` (`mech/hoist.gd`) takes the one mesh of `engine_hoist.glb` apart at its loose pieces: post, boom, ram, chain, hook. `raise(height, drop)` puts the hook at a height on so
   much chain, and the boom and the ram follow. If the pieces cannot be told apart any more, the hoist stays in one piece and the sling gets shorter instead.
 - The sling holds a head at two opposite corners, or both heads of a V engine; there it is long enough to pass the carburetor (`_measure_sling`).
+  A long engine comes out with its nose up, so the length is worked out for every tilt on the way: each chain at 45 degrees or steeper and 10 cm of air above the parts under the hook.
 - The hoist rolls in from as far back as the wall or door behind it allows (`_free_behind`, collision layer 1). On its way to the stand it goes around the corners of the car
-  when the car is in between (`_plan_way`, from the car's `size`). It does not look for anything else in its way.
+  when the car is in between (`_plan_way`, from `size` in the car's data: `Lifting.size_of(car)`, because `Car.size` is the Pico's for every car). It does not look for anything else in its way.
 - The stand holds a longer gearbox further from its plate, worked out once for each car.
 
 ## Where the engine is, and which way it lies
@@ -247,14 +248,14 @@ Fields beyond the contract, all optional:
 By the engine shop. Meters, in the car's axes (Godot: +X right, +Y up, -Z forward), measured from `mount_engine`: the middle of the crankshaft, halfway along the block.
 In every engine file +X is the crank pulley side. An engine that lies lengthwise is turned by the car's `mount_engine`; the numbers below are already turned.
 Leave 40 mm of air round these boxes, 70 mm in front of a fan and 30 mm above the air cleaner.
-`v8` is measured from the finished parts. `i6` and `i2` are not modeled yet: their numbers are fixed, and the engines will be built to them.
+All of them are measured from the finished parts.
 
 | | Left to right | Up, down | Pulley side, bell housing starts at | Gearbox ends at | The exhaust pipe starts at |
 |---|---|---|---|---|---|
 | `i4`, across | gearbox -0.52 (left), pulley +0.26 (right) | +0.42, -0.15 | front and rear: 0.25 each | in the first column | (0, 0.09, -0.12), pointing down |
 | `v8`, lengthwise, pulley to the front | 0.35 to each side, over the valve covers and plug leads | +0.49 (air cleaner), -0.21 (sump, z -0.25 to 0) | z -0.44 (fan), z +0.25 | z +0.86 | (-0.26, -0.01, -0.01) and (0.26, -0.01, 0.01), pointing down |
-| `i6`, lengthwise, pulley to the front | -0.25 to +0.31 | +0.47, -0.21 (sump, z -0.29 to 0) | z -0.47 (fan), z +0.29 | z +0.90 | (-0.16, 0.03, 0.10), pointing down, on the left |
-| `i2`, lengthwise, pulley to the REAR | -0.25 to +0.24 | +0.44, -0.16 | z +0.25, z -0.12 | z -0.71 | (0.13, 0.05, 0), pointing down, on the right |
+| `i6`, lengthwise, pulley to the front | -0.24 to +0.31 | +0.46 (air cleaner; oil cap 0.43), -0.21 (sump, z -0.29 to 0) | z -0.46 (fan), z +0.29 | z +0.90 | (-0.16, 0.03, 0.10), pointing down, on the left |
+| `i2`, lengthwise, pulley to the REAR | -0.24 (air cleaner) to +0.22 (alternator) | +0.43 (air cleaner), -0.14 (sump, z -0.09 to +0.12) | z +0.18, z -0.10 | z -0.69 | (0.13, 0.05, 0), pointing down, on the right |
 
 Axes, mounts and the way to the wheels. The crankshaft and the gearbox's main shaft lie on one line in all of them: x 0, y 0.
 
@@ -268,20 +269,20 @@ What the car connects to. A size is the outside of the hose, or of the stub wher
 
 | | `v8` | `i6` | `i2` |
 |---|---|---|---|
-| top radiator hose | (0, 0.34, -0.29), forward, 38 mm | (0, 0.35, -0.34), forward, 34 mm | (-0.13, 0.28, -0.10), left, stub 32 mm |
+| top radiator hose | (0, 0.34, -0.29), forward, 38 mm | (0.105, 0.34, -0.37), forward, 34 mm | (-0.13, 0.28, -0.10), left, stub 32 mm |
 | bottom radiator hose | (-0.11, 0.07, -0.33), left and a little down, 42 mm | (-0.12, 0.05, -0.35), left, 38 mm | (-0.15, 0.05, 0.14), left, stub 36 mm |
 | heater, hot | (0.10, 0.33, -0.18), back, stub 16 mm | (0.09, 0.30, 0.29), right, stub 16 mm | none |
 | heater, return | (0.14, 0.14, -0.31), right, stub 16 mm | (0.13, 0.12, -0.22), back, stub 16 mm | none |
 | vacuum, brake servo | (-0.022, 0.28, 0.092), back, stub 10 mm | (0.16, 0.38, 0.22), back, stub 10 mm | none |
-| fuel | (0.166, -0.014, -0.094), back, stub 8 mm | (0.12, 0.32, 0.28), back, stub 8 mm; return beside it at (0.10, 0.32, 0.28) | (-0.13, 0.10, -0.05), forward, stub 8 mm |
+| fuel | (0.166, -0.014, -0.094), back, stub 8 mm | (0.12, 0.32, 0.28), back, stub 8 mm; return beside it at (0.10, 0.32, 0.28) | (-0.13, 0.10, -0.114), forward, end of a hose that takes an 8 mm pipe |
 | throttle cable | (-0.08, 0.332, -0.066), pulls back | (0.22, 0.36, -0.20), pulls back | (-0.15, 0.30, 0.05) |
-| starter cable | (0.19, -0.08, 0.135), stud faces forward | (0.19, -0.08, 0.175), stud faces forward | (-0.13, 0, -0.03), low on the left |
-| coil, both terminals | (0.095, 0.32, 0.106) and (0.095, 0.32, 0.152), facing right | not fixed yet | not fixed yet |
+| starter cable | (0.19, -0.08, 0.135), stud faces forward | (0.19, -0.08, 0.175), stud faces forward | (-0.16, 0.08, 0.02), studs face back, on the left |
+| coil, both terminals | (0.095, 0.32, 0.106) and (0.095, 0.32, 0.152), facing right | (0.136, 0.16, 0.210) and (0.136, 0.16, 0.242), facing up | (0.124, 0.225, -0.124) and (0.124, 0.225, -0.156), facing up |
 
 **`v8`**: starter low on the right, oil filter low on the left. The fan is 0.41 across, its middle 0.16 above the crank.
 **`v8` in the Cuneo** (engine in front of the rear axle): the same engine without the fan (the belt side then ends at z -0.41), with its own covers and air cleaner, and a gearbox with the final drive in it. Driveshaft flanges at (0.13, -0.04, 0.47) and (-0.13, -0.04, 0.47), looking outward, 0.10 across. The rest is as above.
-**`i6`**: exhaust on the left, intake and fuel on the right. The air cleaner belongs to the engine and stands in front of the intake: x 0.13 to 0.31, y 0.28 to 0.46, z -0.44 to -0.26. Starter low on the right.
-**`i2`**: water-cooled, gearbox and final drive in front of the engine. The radiator, its two hoses and the electric fan belong to the car.
+**`i6`**: exhaust on the left, intake and fuel on the right. The fan is 0.38 across, its middle 0.155 above the crank; the top hose passes over it on the right. The air cleaner belongs to the engine and stands in front of the intake: x 0.13 to 0.31, y 0.28 to 0.46, z -0.44 to -0.26. Starter low on the right.
+**`i2`**: water-cooled, gearbox and final drive in front of the engine. The radiator, its two hoses and the electric fan belong to the car. Carburetor, starter and water pump on the left, exhaust, alternator, oil filter and coil on the right. The dipstick stands at (-0.09, 0.32, -0.08) and needs a free way straight up.
 
 ## Adding a system (brakes, suspension, ...)
 

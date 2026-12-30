@@ -13,6 +13,7 @@ class Logo extends Control:
 	var turn := 0.0        ## degrees the bolt still has to go
 	var shown := 1.0       ## how much of the words can be seen, from the left
 	var letter := 1.0
+	var bolt := 1.0
 	var _r: Texture2D = load(ART + "logo_r.svg")
 	var _w: Texture2D = load(ART + "logo_words.svg")
 	func _init(h: float) -> void:
@@ -30,8 +31,8 @@ class Logo extends Control:
 		var p := PackedVector2Array()
 		for i in 7:
 			p.append(c + Vector2.from_angle(deg_to_rad(60.0 * i + turn)) * h * 200.0 / 1498.0)
-		draw_colored_polygon(p.slice(0, 6), Color(Look.ORANGE, letter))
-		draw_polyline(p, Color(Look.ORANGE, letter), 1.0, true)
+		draw_colored_polygon(p.slice(0, 6), Color(Look.ORANGE, bolt))
+		draw_polyline(p, Color(Look.ORANGE, bolt), 1.0, true)
 
 func build() -> void:
 	if data.get("intro", false):

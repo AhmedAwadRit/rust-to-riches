@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnb2pe7rgsmw2"
-path="res://.godot/imported/nonna_masks.png-f0842c047f45ce867ec010c214db00ef.ctex"
+path.bptc="res://.godot/imported/nonna_masks.png-f0842c047f45ce867ec010c214db00ef.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_masks.png"
-dest_files=["res://.godot/imported/nonna_masks.png-f0842c047f45ce867ec010c214db00ef.ctex"]
+dest_files=["res://.godot/imported/nonna_masks.png-f0842c047f45ce867ec010c214db00ef.bptc.ctex"]
 
 [params]
 

@@ -219,12 +219,12 @@ def distributor():
     out.append(helical(11, 15.4, 13, 0, (0, 0), twist=-1.2, bore=6, mat='brass').turn(Z, X, Y, (0, 0, -26.5)))
     out.append(lathe([(33, 52), (33, 54), (0, 54)], (0, 0, 0), Z, 24, ZINC))
     PB = 'plastic_brown'
-    out.append(lathe([(33, 60.2), (38.6, 60.2), (38.6, 68), (37.4, 70), (36, TOP - 6), (33, TOP), (0, TOP)], (0, 0, 0), Z, 28, PB))
+    out.append(lathe([(33, 60.2), (38.6, 60.2), (38.6, 68), (37.4, 70), (36, TOP - 6), (33, TOP), (0, TOP)], (0, 0, 0), Z, 32, PB, full=True))
     tw = [(9.8, 0), (8.8, 3), (8.4, 16), (6.6, 22), (3.4, 22.4), (0, 14)]
     for c in [0] + ORDER:
         a = TOWA[c] if c else 0
         q = V(RT * np.cos(a), RT * np.sin(a), TOP - 1) if c else V(0, 0, TOP - 1)
-        out.append(lathe(tw, q + (0, 0, 0 if c else 5), Z, 9, PB, mats=[None] * 4 + ['brass']))
+        out.append(lathe(tw, q + (0, 0, 0 if c else 5), Z, 12, PB, mats=[None] * 4 + ['brass']))
         if not c:
             out.append(lathe([(10.4, 0), (9.8, 5.4)], q, Z, 9, PB))
     for a in np.radians((60, 240)):

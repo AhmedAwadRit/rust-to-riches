@@ -77,11 +77,11 @@ def cars(s, r, k, dist=(60, 160), cut=700):
 @snd("traffic", db=-26, about="The coast road, three streets away.", **{**A, "cen": (60, 1500)})
 def _(r, i): s = 30.0; return wide(lambda q: norm(bed(s, 40, 420, -1.2, .3, .12)(q), 1), r, .5) + .55 * cars(s, r, 6)
 
-@snd("garage_day", db=-24, about="The shop with the door up: air, the street, a tin roof warming.", **{**A, "cen": (60, 2500)})
+@snd("garage_day", db=-24, room=["garage_night", -4], about="The shop with the door up: air, the street, a tin roof warming.", **{**A, "cen": (60, 2500)})
 def _(r, i):
     s = 32.0; b = wide(lambda q: norm(bed(s, 35, 300, -1.3, .2, .15)(q), .8) + norm(bed(s, 250, 2400, -1.2, .25, .2)(q), .28), r, .4) + .22 * cars(s, r, 5); ev = [(far(SHUT(hits(.5, [0, r.uniform(.01, .05)], [1, .5], .0004)), r, 3500, .5), t, r.uniform(.12, .35), r.uniform(-.9, .9)) for t in r.uniform(0, s, 7)]
     ev += [(far(IRON.scale(1.3)(hits(.6, [0, .31, .60, .92][:int(r.integers(2, 5))], 1, .0003)), r, 1600, .9, 1.4), t, .16, -.7) for t in (7.3, 21.8)]; return b + 14 * at(s, *ev)
-@snd("garage_night", db=-27, about="Door down: a deeper room, the roof ticking, one tap that drips.", **{**A, "cen": (50, 2000)})
+@snd("garage_night", db=-27, side="hall", about="Door down: a deeper room, the roof ticking, one tap that drips.", **{**A, "cen": (50, 2000)})
 def _(r, i):
     s = 32.0; n = n_(s); b = wide(lambda q: norm(bed(s, 30, 170, -1.4, .25, .1)(q), .9) + norm(bed(s, 200, 900, -1.4, .35, .12)(q), .18), r, .5) + .05 * buzz(n, r)
     ev = [(far(SHUT(hits(.5, 0, 1, .0005)), r, 2500, .8, 1.6), t, r.uniform(.08, .25), r.uniform(-.9, .9)) for t in r.uniform(0, s, 6)]; ev += [(far(put(.4, (TRAY(hits(.2, 0, 1, .0004)), 0, .4), (bubble(3.1, r, .15), .014, .5)), r, 5000, .5, 1.5), t, .22, .65) for t in np.arange(1.5, s, 4.55)]; return b + 7 * at(s, *ev)

@@ -161,7 +161,7 @@ def rockers():
         right = extrude(np.concatenate([[(-2, 12), (-2, -12)], e[8:]]), 'x', -w, w, .8, mat=RAW)
         lo, hi = min(-9.5, dx - 8.5), max(9.5, dx + 8.5)
         hub = shade(lathe([(9.5, lo), (14, lo), (14, hi), (9.5, hi)], (0, 0, 0), X, 12, RAW, mats=[MILL, None, MILL]), 40)
-        scr = join(lathe([(0, -2.2), (2.8, -1.2), (4, 1.4), (4, 21.8), (0, 21.8)], (dx, -26, -.6), Z, 6, 'steel_zinc'), hx(13, 6, 0).move((dx, -26, 11.4)))
+        scr = join(lathe([(0, -2.2), (2.8, -1.2), (4, 1.4), (4, 19), (0, 19)], (dx, -26, -.6), Z, 6, 'steel_zinc'), hx(13, 6, 0).move((dx, -26, 11.4)))
         return shade(join(left, right, hub)), scr
     for k in range(4):
         for xv, xp, h in ((L.VE[k], L.PE[k], UP[k][0]), (L.VI[k], L.PI[k], UP[k][1])):

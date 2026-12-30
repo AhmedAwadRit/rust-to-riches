@@ -39,14 +39,14 @@ def block():
     s.add(fl, k=6)
     for y, z in L.GBX:
         s.add(cyl((-102, y, z), (-68, y, z), 13, 11, r=2), k=5)
-        s.add(tube([(-80, y, z), (-44, y * .55, z * .58 + (12 if z < 0 else 0))], [9, 7]), k=6)
+        s.add(tube([(-80, y, z), (-44, y * .55, z * .58 + (12 if z < 0 else 0) if y < 0 or z > 0 else z)], [9, 7]), k=6)       # below the oil filter it runs level
     # water pump housing at the belt end
     py, pz = L.PUMP
     s.add(cyl((56, py, pz), (102, py, pz), 41, 45, r=5), k=10)
     s.add(box((50, -92, pz - 26), (96, -30, pz + 26), 8), k=8)
     for f in own('water_pump'):
         s.add(cyl(V(72, *f.seat[1:]), V(102, *f.seat[1:]), 9.5, 11, r=1.5), k=6)
-    s.add(tube([(70, -70, 74), (70, -78, 40)], [9, 8]), k=6)
+
     # tensioner, cover, oil filter with its gallery, mounts, dipstick
     t1, t2 = (f.seat for f in own('belt_tensioner'))
     s.add(cyl(V(70, *t1[1:]), V(102, *t1[1:]), 15, 13.5), k=8)
@@ -54,13 +54,13 @@ def block():
     c3 = L.COVER_PTS[2]
     s.add(cyl(V(80, *c3[1:]), V(102, *c3[1:]), 7, 8), tube([(89, c3[1] - 3, c3[2]), (89, 56, c3[2] + 2)], 7), k=5)
     fx, fz = L.FILTER
-    s.add(cyl((fx, 58, fz), (fx, 93, fz), 33, 30, r=2), k=7)
+    s.add(cyl((fx, 58, fz), (fx, 93, fz), 31, 27.5, r=2), k=6)
     s.add(tube([(fx + 10, 74, fz + 28), (0, 71, 34), (74, 70, 30)], [8, 7.5, 7.5]), k=5)          # oil gallery to the belt end
     for i in (1, 2):
         for f in own(f'engine_mount_{i}'):
             if f.kind == 'bolt':
                 s.add(cyl(f.seat - f.d * 40, f.seat - f.d * 6, 16, 14, r=1.5), k=6)
-    s.add(cyl(L.DIP0 - (0, 0, 24), L.DIP0 + (0, 0, 4), 12, 9), k=8)
+    s.add(cyl(L.DIP0 - (0, 0, 24), L.DIP0 + (0, 0, 4), 10.5, 8.5), k=6)
     for x in (38, -38):                                 # rings around the core plugs
         for y in ((1, -1) if x < 0 else (1,)):
             s.add(cyl((x, y * 30, 100), (x, y * 60, 100), 23, 21.5, r=1.5), k=4)
@@ -86,14 +86,14 @@ def block():
                 wet.append(extrude(ccw(o * [sx, sy] + [x, 0]), 'z', L.DECK - 26, L.DECK + 20, 0, mat='g_iron'))
     cuts += [wet[:4], wet[4:]]
     cuts += [[drill((-88, 22, L.DECK), Z, 3, 40, 0, mat='g_iron', segs=8)] + [drill((*q, L.DECK), Z, 5.05, 9, 0, mat='g_iron', tip=False, segs=12) for q in DOWEL]]
-    cuts += [[lathe([(0, 0), (29, 0), (29, 40), (0, 40)], (fx, 88, fz), Y, 28, 'g_iron')] + [slab((min(q[0] for q in p_) - 22, s_ * 92 if s_ > 0 else -160, L.MZ - 24), (max(q[0] for q in p_) + 22, 160 if s_ > 0 else -92, L.MZ + 24), M)
+    cuts += [[lathe([(0, 0), (29.4, 0), (29.4, 40), (0, 40)], (fx, 88, fz), Y, 28, 'g_iron')] + [slab((min(q[0] for q in p_) - 22, s_ * 92 if s_ > 0 else -160, L.MZ - 24), (max(q[0] for q in p_) + 22, 160 if s_ > 0 else -92, L.MZ + 24), M)
              for s_, p_ in ((1, [f.seat for f in own('engine_mount_1')][:2]), (-1, [f.seat for f in own('engine_mount_2')][:2]))]]
     cuts += [[lathe([(14.5, 0), (20.5, 0), (20.5, 8), (14.5, 8)], (fx, 82, fz), Y, 20, 'g_iron', closed=True)]]
     cuts += [[lathe([(0, -9), (16.2, -9), (16.2, 40), (0, 40)], (x, y * 59, 100), (0, y, 0), 24, 'g_iron') for x, y in PLUGS]]
     cuts += [[lathe([(0, 0), (34.2, 0), (34.2, 40), (0, 40)], (90, py, pz), X, 36, 'g_iron')]]
     d = unit(L.DIP1 - L.DIP0)
     cuts += [[drill(L.DIP0 + d * 3, d, 4.4, 130, 0, mat='g_iron', segs=10)]]
-    off = {'cylinder_head': 266 - L.DECK, 'oil_pan': 3, 'main_cap': 42, 'oil_pump': 12, 'rear_main': 8, 'belt_tensioner': lambda f: f.seat[0] - E, 'timing': 8, 'water': 10, 'engine_mount': 10, 'gearbox': 14}
+    off = {'cylinder_head': 266 - L.DECK, 'oil_pan': 3, 'main_cap': 40, 'oil_pump': 12, 'rear_main': 8, 'belt_tensioner': lambda f: f.seat[0] - E, 'timing': 8, 'water': 10, 'engine_mount': 10, 'gearbox': 14}
     cuts += [taps('block', off)]
     add = [lathe([(0, -4), (12.2, -4), (14.4, -2.2), (15, 1.5), (16.3, 1.5), (16.3, -.6)][::-1], (x, y * 57, 100), (0, y, 0), 24, ZINC) for x, y in PLUGS]
     for x in L.MAIN:
@@ -167,7 +167,7 @@ def head():
         path = spline([(x, 0, 190), (x, 0, 204), (x, e * 9, 213), (x, e * 30, 215), (x, e * 80, 212)], 4)
         s.cut(tube(path, np.interp(np.arange(len(path)), [0, len(path) - 1], [r, r + .8])), k=1.2)
     s.cut(tube([(-110, ty, tz), (-72, ty, tz), (-62, ty - 10, tz - 14)], [21, 17, 12]), k=1.5)
-    s.cut(box((fx - 8, -80, 275), (fx + 8, -50, 295.5), 3), k=1)
+    s.cut(box((fx - 9.5, -80, 274), (fx + 9.5, -43, 297), 3), k=1)
     mill = ALM
     cuts = [[slab((-200, -200, 100), (200, 200, L.HB), mill)], [slab((-200, -200, L.CAMZ), (200, 200, 400), mill)], [slab((E, -200, 0), (200, 200, 400), mill)], [slab((-200, -200, 0), (-E, 200, 400), mill)],
             [slab((-120, 66, 186), (120, 110, 233), mill), slab((-120, -120, 186), (120, -66, 253.5), mill), slab((-80, -120, 256), (0, -67, 300), mill)]]
@@ -249,7 +249,7 @@ def valve_cover_gasket():
 # ---- below --------------------------------------------------------------------------------------------------------------------
 def oil_pan():
     s = Sdf()
-    s.add(ext(rect(-88, -78, 90, 78, 16), 'z', -140, -40, r=13, draft=-5, ref=-56), k=0)
+    s.add(ext(rect(-91, -78, 90, 78, 16), 'z', -140, -40, r=13, draft=-5, ref=-56), k=0)
     for y in (-42, -14, 14, 42):                        # pressed beads stiffen the bottom
         s.cut(tube([(-60, y, -143.4), (62, y, -143.4)], 6), k=2.5)
     for x in (-50, 52):
@@ -261,13 +261,13 @@ def oil_pan():
     p = pressed(s, [((-200, -200, -55.2), (200, 200, 0))], PAINT, th=1.6, h=1.6, tris=2200)
     p = shade(boolean(p, [drill(f.seat, f.d, 7.1, 22, 0, 6, GROUND, tip=False)]), 40)
     o = round_poly([(-110, -58), (-100, -66), (-94, -95), (113, -95), (124, -84), (124, -46), (117, -38), (117, 58), (108, 66), (94, 95), (-94, 95), (-100, 66), (-110, 58)], 6, 4)
-    inn = round_poly([(-86.8, -76.8), (114, -76.9), (114, -50), (88.8, -50), (88.8, 76.8), (-86.8, 76.8)], [12, 8, 8, 4, 12, 12], 4)
+    inn = round_poly([(-89.8, -76.8), (114, -76.9), (114, -50), (88.8, -50), (88.8, 76.8), (-89.8, 76.8)], [12, 8, 8, 4, 12, 12], 4)
     bh = [circle(q, 3.4, 10) for q in L.PAN_PTS]
     fl = extrude(o, 'z', -55, -53, (.4, 0), holes=[inn] + bh, mat=PAINT)
     lip = extrude(offset_poly(ccw(o), -2.0), 'z', -60.5, -53, .4, holes=[o], mat=PAINT)
     ga = extrude(offset_poly(ccw(o), -.6), 'z', -53, -52, 0, holes=[offset_poly(ccw(inn), 1.5)] + bh, mat='gasket_paper')
     nut = ring([(7.05, -9), (12, -9), (12, -2.2), (7.05, -2.2)], f.seat, f.d, 16, ZINC)
-    baf = extrude(rect(-74, -70, 74, 70, 8), 'z', -92, -90.6, .3, holes=[circle((40, -26), 33, 24), circle((-30, 30), 11, 14), circle((-30, -34), 11, 14), circle((30, 40), 9, 12)], mat=ZINC)
+    baf = extrude(rect(-74, -70, 74, 70, 8), 'z', -92, -90.6, .3, holes=[circle((28, -27), 35, 26), circle((-30, 30), 11, 14), circle((-30, -34), 11, 14), circle((30, 40), 9, 12)], mat=ZINC)
     a = np.radians(np.linspace(-124, -56, 13))         # dust plate in front of the flywheel, where the bell housing is open
     dp = extrude(np.concatenate([np.stack([122 * np.cos(a), 122 * np.sin(a)], 1), [(66, -57), (-66, -57)]]), 'x', -112.4, -111.2, .3, mat=PAINT)
     dr = [extrude(rect(-52, z - 3, 52, z + 3, 3), 'x', -111.2, -109.6, .8, mat=PAINT) for z in (-78, -98)]
@@ -278,7 +278,7 @@ def oil_pan():
 
 def main_caps():
     for c, (x, a, b) in enumerate(((83, 71.5, 97.9), (0, -8.5, 8.5), (-83, -97.9, -71.5))):
-        o = round_poly([(-45.3, 0), (-45.3, -37), (-40, -42), (-22, -42), (-15, -46), (15, -46), (22, -42), (40, -42), (45.3, -37), (45.3, 0)], [0, 3, 3, 4, 4, 4, 4, 3, 3, 0], 3)
+        o = round_poly([(-45.3, 0), (-45.3, -35), (-40, -40), (-22, -40), (-15, -46), (15, -46), (22, -40), (40, -40), (45.3, -35), (45.3, 0)], [0, 3, 3, 4, 4, 4, 4, 3, 3, 0], 3)
         p = extrude(np.concatenate([o, arc(26, 0, -180, 21)]), 'x', a, b, 1.0, mat=RAW)
         p = shade(boolean(p, clears(f'main_cap_{c + 1}', MILL, .8)))
         sh = extrude(np.concatenate([arc(24.05, 180, 360, 15), arc(26, 360, 180, 15)]), 'x', max(a, x - 9.6), min(b, x + 9.6), 0, mat='steel_chrome')

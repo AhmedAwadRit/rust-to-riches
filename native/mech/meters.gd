@@ -279,7 +279,7 @@ func _look(dt: float) -> void:
 		var e := car.to_global(eye(_pose.yaw, _pose.pitch, _pose.dist, _pose.focus))
 		goal = Transform3D(Basis.looking_at(car.to_global(_pose.focus) - e, Vector3.UP), e)
 	# A view somewhere else is walked to, not cut to.
-	var jump := own != _own or own and (goal.origin.distance_to(_goal.origin) > 0.12 or goal.basis.get_rotation_quaternion().angle_to(_goal.basis.get_rotation_quaternion()) > 0.25)
+	var jump := own != _own or own and (goal.origin.distance_to(_goal.origin) > 0.12 or goal.basis.get_rotation_quaternion().angle_to(_goal.basis.get_rotation_quaternion()) > 0.04)
 	_own = own
 	if jump and _blend >= 1.0 and not still:
 		_leg = {"from": camera.global_transform, "by": job.via(), "t": 0.0}
@@ -357,7 +357,7 @@ func _play(step: Dictionary, dt: float) -> void:
 			return
 		var to := camera.unproject_position(step.at)
 		var u := _screen().y / 1080.0
-		cursor = cursor.lerp(to, 1.0 - exp(-7.0 * dt)).move_toward(to, 240.0 * u * dt)
+		cursor = cursor.lerp(to, 1.0 - exp(-7.0 * dt)).move_toward(to, 240.0 * u * dt).clamp(Vector2(30, 30), _screen() - Vector2(30, 30)) # no further than your own hand
 		if cursor.distance_to(to) > 24.0 * u or _blend < 1.0 or walking():
 			return
 	_taps += dt

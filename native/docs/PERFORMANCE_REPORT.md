@@ -11,7 +11,7 @@ memory) do not depend on that and can be compared. Frame rates cannot, and there
 |---|---|---|---|
 | One car in the bay | 2,928 | 747 | Small engine and chassis parts are only drawn, and only throw shadows, up close. The town no longer goes into the shadows of the garage's lamps |
 | Hood open | 4,083 | 1,112 | 45 of 92 engine parts are not drawn until something in front of them is off |
-| Title, garage at night | 6,328 | 2,908 | The town has a layer of its own. Still many lamps with shadows |
+| Title, garage at night | 6,328 | 1,314 | The town has a layer of its own. The leftover sun, too weak to see, is off: its shadow alone was 1,777 (measured by switching it off, `tests/play/title_lamps.gd`) |
 | Town at street level | | 103 to 221 | Streets are a few large meshes |
 | Town from above, everything in view | | 837 | |
 
@@ -46,6 +46,8 @@ project running.
 |---|---|---|---|
 | Bremer 320 | 55 to 60 after the first stretch | 1,109 to 3,535 | 1,940 ms (before the fix below) |
 | Kasai Sprint | 24, 46, 48, 51, 59, 58 | 1,131 to 3,489 | 464 ms |
+| Cuneo | 52, 60, 59, 60, 60, 49 | 929 to 2,065 | 453 ms |
+| Fazzari Pico at 20:30, first 112 m | 49, 43 | 1,045 to 1,887 | 187 ms |
 
 **The two-second stop at the gate.** Everybody would have had it on the first drive: when the garage's light volume (VoxelGI) leaves the picture for the
 first time, Godot builds every draw program again without it, 165 at once. Now `Main._first_look` shows the town, a car and the passers-by once behind the
@@ -60,7 +62,20 @@ calls and was not visible in the frame rate above.
 | | Seconds | |
 |---|---|---|
 | Player, garage and town | 5 to 8 | the finished game, all scenes together |
-| First car of a model | 2 to 4 | its paint atlas is worked out once. Happens behind the loading screen |
+
+**From the start to the title** (`tests/play/start.gd`, development engine, PC busy): 39.8 s, now 24.1 s. The longest time the picture stood still was
+10.2 s, now 3.6 s. The finished game is faster, but has not been measured since.
+
+**What a car costs to bring in** (`tests/play/car_cost.gd`, milliseconds, Kasai Sprint GT with its engine):
+
+| | Before | Now | |
+|---|---|---|---|
+| Finding out which paint can be seen from outside | 1,430 | 40 | worked out while importing, kept in the model (`vehicles/model_import.gd`) |
+| Body, first car of a kind | 1,690 | 1,260 | |
+| Engine, first car of a kind | 1,640 | 1,600 | |
+| Body and engine, every further car of that kind | 3,250 | 1,310 | collision shapes are kept on the mesh (`core/shapes.gd`) |
+
+The cars of the title load together with the garage now. What is left is mostly setting up 100 parts and 190 bolts one by one.
 
 `ResourceLoader.load_threaded_request` must not be called with sub threads. It saves about two seconds and **hung the finished game in two starts out of
 three**: every file is a task, and all sixteen threads wait for each other. The development engine never showed it.
@@ -77,5 +92,4 @@ See [GRAPHICS_PIPELINE.md](GRAPHICS_PIPELINE.md): a stroke costs 0.2 to 0.3 ms o
 ## Still to do
 
 1. Measure everything again on a quiet PC, at 1920 x 1080, on all four presets.
-2. The title: fewer lamps with shadows.
-3. A long run (an hour) to see whether the graphics driver still resets. It did twice, both times with several programs drawing at once.
+2. A long run (an hour) with nothing else drawing, to see whether the graphics driver still resets. See the first point in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

@@ -195,7 +195,8 @@ def belt_tensioner():
     store.save('belt_tensioner', join(roll, inner, pl, post, shade(sweep(sp, .9, 5, 'spring_steel'), 80)), c + (209, 0, 0))
 
 
-def timing_cover():
+def timing_cover(hole=0.0):
+    """hole: radius of the opening over the tensioner's bolt."""
     ty, tz = L.TENS
     s = Sdf()
     s.add(ext(hull(((0, L.CAMZ), 65.5), ((0, 0), 35), n=40), 'x', 170, 226, r=5, draft=1.0, ref=180), k=0)
@@ -207,14 +208,18 @@ def timing_cover():
     s.add(torus((225.2, 0, L.CAMZ), X, 47, 2.8), k=2)
     s.cut(cyl((223.6, 0, L.CAMZ), (235, 0, L.CAMZ), 33, r=1.5), k=1.2)
     s.add(cyl((215, 0, 0), (227.4, 0, 0), 31, r=1.5), k=3)
+    if hole:
+        s.add(torus((224.3, ty, tz), X, hole + 2.6, 2.4), k=1.5)
     p = solid(s, 'plastic_black', 1.7, 5000, normals=False)
     p = boolean(p, [slab((100, -200, -100), (179.5, 200, 500), 'copper')])
-    p = tidy(p, 1300)
+    p = tidy(p, 2000 if hole else 1300)
     keep = p.t[p.m != G.MI['copper']]
     used = np.unique(keep); lut = np.zeros(len(p.v), int); lut[used] = np.arange(len(used))
     p = shell(Piece(p.v[used], lut[keep], 'plastic_black'), 2.2)
     p = boolean(p, [slab((170, -90, -80), (199, 90, 58), 'plastic_black')])
     p = boolean(p, [lathe([(0, 210), (25, 210), (25, 240), (0, 240)], (0, 0, 0), X, 28, 'plastic_black')])
+    if hole:
+        p = boolean(p, [lathe([(0, 210), (hole, 210), (hole, 240), (0, 240)], (0, ty, tz), X, 26, 'plastic_black')])
     p = shade(p, 40)
     tabs = []
     for i, f in enumerate(f for f in L.F if f.part == 'timing_cover'):
@@ -273,4 +278,4 @@ def fan_belt():
 
 if __name__ == '__main__':
     store.run({'camshaft': camshaft, 'cam_caps': cam_caps, 'valve_gear': valve_gear, 'timing_belt': timing_belt, 'cam_pulley': cam_pulley, 'crank_sprocket': crank_sprocket,
-               'belt_tensioner': belt_tensioner, 'timing_cover': timing_cover, 'crank_pulley': crank_pulley, 'fan_belt': fan_belt})
+               'belt_tensioner': belt_tensioner, 'timing_cover': lambda: timing_cover(13), 'crank_pulley': crank_pulley, 'fan_belt': fan_belt})

@@ -36,6 +36,8 @@ var dents: Array[Dictionary] = []  ## {ref: the entry in car.body.dents, at, nor
 var total := 0.0                   ## square meters that count
 var dried := 0.0
 
+var unsaved := false               ## something was done to it since save()
+
 var _odd_area := 0.0
 var _last := {}
 var _tool := ""
@@ -221,6 +223,11 @@ func stroke(tool: String, h: Dictionary, dt: float, o := {}) -> void:
 	_tool = tool
 	_last = h
 	_open = true
+	unsaved = true
+
+## Is a tool on the metal just now?
+func in_use() -> bool:
+	return _open
 
 ## The tool is off the metal. Reports what the last strokes did.
 func lift() -> void:
@@ -283,12 +290,14 @@ func _frame() -> void:
 
 ## The color in the spray gun. Paint already on the car keeps its own.
 func set_paint(c: Color) -> void:
+	unsaved = true
 	look.paint = c
 	maps.set_paint(c, look.gloss)
 
 ## Paid help: does what `tool` still has to do, or as much as `pct` percent of the body allows, from the nose backwards.
 ## Returns how much of the body that was. `everything` with "spray" means a full respray.
 func finish(tool: String, pct := 100.0, everything := false) -> float:
+	unsaved = true
 	tool = ALIAS.get(tool, tool)
 	var k: int = {"wash": 0, "grind": 1, "prime": 2, "spray": 3}.get(tool, -1)
 	if k < 0:
@@ -337,6 +346,7 @@ func finish_quality() -> Dictionary:
 
 ## One night: metal painted without primer starts to rust again, and paint over rust fails in clusters. `chance` is a SimRng or a number.
 func night(_day: int, chance: Variant) -> void:
+	unsaved = true
 	maps.night(int(chance.whole(1, 1000000000)) if chance is Object else int(chance))
 
 ## What is under one point: {rust, filler, primer, old, coat, gloss, dirt, scratch, wet, color, top}. For the magnet and the paint gauge.
@@ -361,6 +371,7 @@ static func describe_texel(a: PackedByteArray, b: PackedByteArray, c: PackedByte
 # ---------------------------------------------------------------- saving
 ## Fits into a JSON save as car.body.map. Only holds what differs from the car as it was found, so a car nobody touched costs almost nothing.
 func save() -> Dictionary:
+	unsaved = false
 	var raw: PackedByteArray = maps.pack(look)
 	var used := raw.count(0) < raw.size()
 	return {"v": 1, "gen": VERSION, "size": maps.size, "raw": raw.size() if used else 0, "paint0": (look.paint as Color).to_html(false), "odd": _odd_area,
@@ -504,6 +515,7 @@ func dent_at(h: Dictionary) -> int:
 
 ## Pulls a dent out by `amount` of its depth. True once it is gone.
 func pull_dent(i: int, amount: float) -> bool:
+	unsaved = true
 	if i < 0 or i >= dents.size():
 		return false
 	var r: Dictionary = dents[i].ref
@@ -513,6 +525,7 @@ func pull_dent(i: int, amount: float) -> bool:
 
 ## Something hit the car. Adds a dent of `size` meters and tells car.body.dents, so the price knows too. Returns its number, or -1 if the car has eight.
 func push_dent(h: Dictionary, size: float, deep := 0.09) -> int:
+	unsaved = true
 	if h.is_empty() or dents.size() >= DENTS:
 		return -1
 	var d := {"seed": 0, "size": size, "out": 0.0, "deep": deep, "at": [h.rest.x, h.rest.y, h.rest.z], "n": [h.rest_normal.x, h.rest_normal.y, h.rest_normal.z]}

@@ -14,6 +14,12 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2026-12-31, first hours**
+- The Cuneo has its own body: mid-engined, V8 behind the seats, pop-up lamps. The six-cylinder engine is built and waits for the Goshawk.
+- Work on bolts, parts and paint is saved every two minutes. It used to be saved only with the next deal, repair or evening.
+- Loading shows the logo's bolt turning in a ring that fills, and takes 24 s instead of 40 in the development engine.
+- The lamp over bay 1 reaches the bottom of an open trunk or engine bay.
+
 **2026-12-30, night**
 - Seven cars have bodies of their own: Pico, Loaf, Hauler, 320, Nonna, Sprint GT, Quarry. The V8 is in.
 - Every car drives by its own numbers (`vehicles/drive_numbers.gd`): power, gears, springs, tires, brakes. Checked by `tests/play/drive.gd` against the

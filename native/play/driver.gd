@@ -51,6 +51,7 @@ func enter(c: Car) -> void:
 	if get_parent():
 		get_parent().remove_child(self)
 	car.add_child(self)
+	_ears(car)
 	position = car.spots.eye
 	rotation = Vector3.ZERO
 	_yaw = 0.0
@@ -92,6 +93,7 @@ func leave() -> void:
 	mirrors.shut()
 	if _wheel:
 		_wheel.transform = _wheel_home
+	_ears(null)
 	left.emit(car)
 
 ## Next to the driver's door, facing the car.
@@ -259,6 +261,12 @@ func _process(dt: float) -> void:
 func _wheel_way() -> float:
 	var axis := (_wheel_home.basis * _wheel_axis).normalized()
 	return 1.0 if axis.dot(Vector3.BACK) >= 0.0 else -1.0
+
+## The doors of the car you sit in keep the world out.
+func _ears(c: Car) -> void:
+	var s := get_node_or_null("/root/Sfx")
+	if s:
+		s.call("sit_in", c)
 
 func _sound(id: String) -> void:
 	var s := get_node_or_null("/root/Sfx")

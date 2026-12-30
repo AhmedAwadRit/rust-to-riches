@@ -5,6 +5,7 @@ const FAST := 6.0
 const LIMIT := 120.0
 
 var model := "pico"
+var _engine := "" ## the one in the last car
 var lay := Callable() ## (car): puts the engine somewhere else first
 
 func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
@@ -38,6 +39,7 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 			e.pressed = true
 			m._input(e))
 	eq(m.refusal(kind, car), "", "%s can be used now" % kind)
+	_engine = car.asm.data.get("id", "")
 	var step := {"text": ""}
 	m.hud.connect(func(method: String, args: Array) -> void:
 		if method == "checklist":
@@ -122,6 +124,27 @@ func test_every_car() -> void:
 	model = "pico"
 	lay = Callable()
 
+## An engine that has a model before the car it belongs to has one: lengthwise in the Pico and in the pickup, all five instruments.
+func test_an_engine_that_waits_for_its_car() -> void:
+	for engine in engines():
+		if SimModels.MODELS.keys().any(func(id: String) -> bool: return SimModels.MODELS[id].get("engine", "i4") == engine and ResourceLoader.exists("res://assets/vehicles/%s.glb" % id)):
+			continue
+		var plugs: int = Assembly.load_data("res://mech/data/engines/%s.json" % engine).parts.filter(func(p: Dictionary) -> bool: return (p.id as String).begins_with("spark_plug_")).size()
+		for where: String in ["pico", "hauler"]:
+			model = where
+			lay = func(c: Node3D) -> void:
+				give_engine(c, engine)
+				if where == "pico":
+					lay_engine(c, Vector3(0, 0.45, -1.15), 90.0)
+			for k: Array in [["multimeter", ["alternator"], 5], ["compression", ["rings"], plugs + 1], ["stethoscope", ["waterPump"], 1], ["scanner", ["vacuumLeak"], 9], ["ramps", ["exhaust"], 10]]:
+				var r := await _use(k[0], k[1])
+				eq(_engine, engine, "%s in the %s: that is the engine it has" % [engine, where])
+				ok(r.done and r.took < 70.0, "%s in the %s, %s: measured in %.0f s" % [engine, where, k[0], r.took])
+				eq(r.notes.size(), k[2], "%s in the %s, %s: things read off" % [engine, where, k[0]])
+				print("       %s in the %s, %s: %.0f s, %d read off" % [engine, where, k[0], r.took, r.notes.size()])
+	model = "pico"
+	lay = Callable()
+
 ## What an engine has twice: with one of the two off you do not measure, and the leads of both banks come off and go on again.
 func test_two_banks() -> void:
 	for f in DirAccess.get_files_at("res://mech/data/engines"):
@@ -166,6 +189,51 @@ func test_every_place_underneath_is_there() -> void:
 			for p in r.under(place):
 				var there: Array = (p.nodes as Array).filter(func(id: String) -> bool: return c.find(id) is MeshInstance3D or c.engine.part_nodes.has(id))
 				ok(not there.is_empty(), "%s: %s/%s sits on something: %s" % [car_id, place, p.id, p.nodes])
+		c.free()
+
+## Lying under any car: whatever is left to put the light on is in the picture, not beyond its edge where the hand cannot go.
+func test_every_place_underneath_is_in_the_picture() -> void:
+	for f in DirAccess.get_files_at("res://vehicles/data"):
+		var car_id := f.get_basename()
+		if f.get_extension() != "json" or not ResourceLoader.exists("res://assets/vehicles/%s.glb" % car_id):
+			continue
+		var c := Car.make(SimCar.create(SimRng.make(7), car_id, "bench", 0.3))
+		tree().root.add_child(c)
+		c.add_engine()
+		var m := Meters.new()
+		tree().root.add_child(m)
+		m.car = c
+		var job: MeterJob = load("res://mech/meters/ramps.gd").new()
+		job.m = m
+		job.car = c
+		job.r = Readings.of(c.car)
+		job.up = 1.0
+		await tree().physics_frame
+		await tree().physics_frame
+		var turned := []
+		for place: String in job.places:
+			job.here = job.places.find(place)
+			job._last_view = Transform3D.IDENTITY
+			job._back = 0.0
+			job.points[place] = []
+			job._find(place)
+			var looks := []
+			while not job._open().is_empty():
+				var view: Transform3D = job.view()
+				var step: Dictionary = job.next()
+				var p: Dictionary = job._open().filter(func(o: Dictionary) -> bool: return o.id == step.id)[0]
+				var q := view.affine_inverse() * (p.at as Vector3)
+				var on := Vector2(q.x * 9.0 / 16.0, q.y) / maxf(-q.z, 0.001) / tan(deg_to_rad(m.fov) * 0.5)
+				ok(q.z < -0.1 and maxf(absf(on.x), absf(on.y)) < 0.9, "%s: %s/%s is in the picture: %s, %.2f m away" % [car_id, place, p.id, on, -q.z])
+				if not looks.any(func(l: Transform3D) -> bool: return l.is_equal_approx(view)):
+					looks.append(view)
+				job.seen[place + "/" + p.id] = true
+			ok(looks.size() <= 3, "%s: %s in %d looks" % [car_id, place, looks.size()])
+			if looks.size() > 1 or job._back > 0.0:
+				turned.append("%s %.2f m further back, %d looks" % [place, job._back, looks.size()])
+		if turned:
+			print("       %s: %s" % [car_id, ", ".join(turned)])
+		m.free()
 		c.free()
 
 ## With two banks the camera stands on the side where the plug is, and on no engine does it look at the lid of the air cleaner instead.

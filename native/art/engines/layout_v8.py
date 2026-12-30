@@ -179,6 +179,8 @@ for c in range(5):
 bolts('oil_pump', [(-224, 2, -64), (-224, -32, -64)], 8, 13, 26, -Z, 25, 'main_cap_5')
 A6 = np.radians(np.arange(6) * 60 + 30)
 bolts('rear_main_seal', [(-260, 62 * np.cos(a), 62 * np.sin(a)) for a in A6[[0, 1, 2]]] + [(-260, 56, -36), (-260, -56, -36)], 6, 10, 22, -X, 9, 'block')
+for f in F[-2:]:
+    f.into = 'main_cap_5'                           # the lower two hold in the cap
 bolts('flywheel', [(-278, 32 * np.cos(a), 32 * np.sin(a)) for a in A6], 12, 19, 26, -X, 90, 'crankshaft', pitch=1.25)
 bolts('clutch', [(-291.2, 127 * np.cos(a), 127 * np.sin(a)) for a in A6 - np.radians(30)], 8, 13, 18, -X, 24, 'flywheel')
 # ---- timing side
@@ -219,7 +221,7 @@ TAILX = -624.0
 GBC = [(45, 68), (-45, 68), (77, 10), (-77, 10), (74, -76), (-74, -76), (30, -148), (-30, -148)]
 bolts('gearbox_cover', [(TAILX - 12, y, z) for y, z in GBC], 8, 13, 30, -X, 24, 'gearbox')
 CABLE = (182.0, 26.0)
-Fst('clutch_cable', 1, 'nut', 8, 13, 8, (-340, *CABLE), -X, 6, None)
+Fst('clutch_cable', 1, 'nut', 8, 13, 8, (-350.1, *CABLE), -X, 6, None)
 Fst('clutch_cable', 2, 'nut', 12, 19, 7, (-300, *CABLE), -X, 15, None)
 bolts('engine_mount_1', [(x, -118, z) for x, z in ((34, 12), (-34, 12), (0, -30))], 10, 17, 32, -Y, 50, 'block')
 bolts('engine_mount_2', [(-x, 118, z) for x, z in ((34, 12), (-34, 12), (0, -30))], 10, 17, 32, Y, 50, 'block')
@@ -271,8 +273,8 @@ LIGHT = True                                        # simpler bolt heads: there 
 STEPS = dict(carburetor=.6, distributor=.52, alternator=.52, clutch=.56, air_cleaner=.66, crank_pulley=.7, water_pump=.65, starter=.7, fuel_side=.8, ignition_coil=.55, engine_mount=.8, thermostat=.6,
              synchro_set=.72, crankshaft=.62, camshaft=.66, flywheel=.7, gearbox=.76, gearbox_cover=.8, rear_main_seal=.62, rear_seal=.62, caps=.8, small_parts=.72, belt_and_fan=.7, valves=.9, tappets=1, chain_drive=.8, oil_pump=.7)
 # What the skin of a casting gets on top of its machined rims, times the share that fits; for a part without RIMS: what it gets altogether (see lean.py)
-WANT = dict(cylinder_head_l=2400, block=4200, carburetor=1600, exhaust_manifold_l=2600, gearbox=4600, valve_cover_l=1500, intake_manifold=4200, crankshaft=3600,
-            gearbox_cover=2400, water_pump=1500, oil_pan=2000, alternator=2200, camshaft=1100, clutch=1400, timing_cover=1700, flywheel=2000, distributor=1100, engine_mount_1=900, starter=900, oil_pump=600,
+WANT = dict(cylinder_head_l=2400, block=4200, carburetor=1600, exhaust_manifold_l=2600, gearbox=5200, valve_cover_l=1500, intake_manifold=4200, crankshaft=3600,
+            gearbox_cover=2400, water_pump=1500, oil_pan=2600, alternator=2600, camshaft=1100, clutch=1400, timing_cover=1700, flywheel=2000, distributor=1100, engine_mount_1=900, starter=900, oil_pump=600,
             cam_pulley=300, fuel_pump=450, heat_shield=1000, rear_main_seal=400, thermostat_housing=900, ignition_coil=600, crank_sprocket=250, thermostat=700, valve_cover_gasket_l=420, oil_cap=300,
             engine_mount_3=700, alternator_strap=380, drain_plug=120, main_cap_1=420, main_cap_2=380, main_cap_5=400)
 GROUP = {}
@@ -307,6 +309,9 @@ def _well(c):
 FIXED = dict(block=lambda c: _bores(c) | _well(c), intake_manifold=_well)
 RIMS = ('cylinder_head_l', 'block', 'gearbox', 'gearbox_cover', 'intake_manifold', 'exhaust_manifold_l', 'water_pump', 'starter', 'oil_pump', 'engine_mount_1', 'timing_cover', 'fuel_pump', 'thermostat_housing',
         'oil_pan', 'valve_cover_l', 'main_cap_1', 'main_cap_2', 'main_cap_5', 'alternator', 'distributor', 'carburetor')      # their machined holes keep their edges
+# Outlines that keep points at equal distances, so they stay round: {part: ((which points, mm between two), ...)}
+HOLD = {'gearbox': ((lambda v: (np.abs(v[:, 0] + 252) < .06) & (np.hypot(v[:, 1], v[:, 2]) > 128), 15),),
+        'alternator': tuple((lambda v, x=x: (np.abs(v[:, 0] - (VBX + x)) < 1.2) & (np.abs(np.hypot(v[:, 1] - ALT[0], v[:, 2] - ALT[1]) - 56) < .25), 10) for x in (-62, -37, -124, -102))}
 COLOR = {'cast_iron_painted': (.20, .030, .016), 'steel_painted': (.012, .012, .013)}      # brick red block, black tin
 TOTAL = 173800                                      # aimed at; collapsing stops a little short of it
 
@@ -317,6 +322,8 @@ FIT = {('crank_pulley', 'crankshaft'), ('crank_sprocket', 'crankshaft'), ('synch
     | {(f'{a}_{i}', f'{b}_{"l" if i < 5 else "r"}') for i in range(1, 9) for a, b in (('spark_plug', 'cylinder_head'), ('valve', 'cylinder_head'), ('valve', 'valve_seals'))} \
     | {('crankshaft', f'piston_{i}') for i in range(1, 9)} | {(a, b) for a in ('ignition_leads', 'ignition_leads_l') for b in ('distributor', 'ignition_coil')} \
     | {(f'{a}_{i}', 'block') for i in range(1, 9) for a in ('tappet', 'piston')} | {('ignition_leads_l' if i < 5 else 'ignition_leads', f'spark_plug_{i}') for i in range(1, 9)}
+# Collets and seals grip the stems, rockers lie on them, the clutch cover sits on the flywheel's pins.
+FIT |= {(f'valve_spring_{i}', f'valve_{i}') for i in range(1, 9)} | {(f'{a}_{"l" if i < 5 else "r"}', f'valve_{i}') for i in range(1, 9) for a in ('valve_seals', 'rocker_shaft')} | {('clutch', 'flywheel')}
 # Four of the eight rods lean at any place of a crank with its pins at right angles. A hand straightens them on the way out, the game pulls straight:
 # they pass through the wall of the bore, out of sight.
 LEANING = [c + 1 for c in range(8) if c not in STRAIGHT]

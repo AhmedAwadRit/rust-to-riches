@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0j04d6fxwrbt"
-path="res://.godot/imported/nonna_face_knob.png-ed4cb7eb06aaf1bb17022576147fac14.ctex"
+path.s3tc="res://.godot/imported/nonna_face_knob.png-ed4cb7eb06aaf1bb17022576147fac14.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_face_knob.png"
-dest_files=["res://.godot/imported/nonna_face_knob.png-ed4cb7eb06aaf1bb17022576147fac14.ctex"]
+dest_files=["res://.godot/imported/nonna_face_knob.png-ed4cb7eb06aaf1bb17022576147fac14.s3tc.ctex"]
 
 [params]
 

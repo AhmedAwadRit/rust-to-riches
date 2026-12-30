@@ -192,11 +192,11 @@ def head():
 def head_gasket():
     out = rect(-234, -66, 234, 73, 8)
     hs = [circle((x, 0), 51.6, 22) for x in L.BX] + [circle(f.seat[:2], 7, 6) for f in FL if f.part == 'cylinder_head_l']
-    hs += [circle((x + sx * 30, sy * 55.5), 3.2, 5) for x in L.BX for sx, sy in ((1, 1), (-1, -1))] + [circle((sx * 226, -20), 4.4, 10) for sx in (1, -1)]
+    hs += [circle((x + sx * 30, sy * 55.5), 3.2, 5) for x in L.BX for sx, sy in ((1, 1), (-1, -1))] + [circle((sx * 226, -20), 5.4, 10) for sx in (1, -1)]
     p = extrude(out, 'z', L.DECK + .15, L.HB - .15, 0, holes=hs, mat='gasket_metal')
     c = np.abs(p.v[p.t].mean(1) - [0, 3.5, 0])
     p = [keep_only(p, (np.abs(p.fn()[:, 2]) > .5) | (c[:, 0] > 232) | (c[:, 1] > 66))]          # nobody sees the walls of holes this thin
-    p += [lathe([(54.4, L.HB), (51.3, L.HB), (51.3, L.DECK), (54.4, L.DECK)][::-1], (x, 0, 0), Z, 22, GROUND) for x in L.BX]
+    p += [lathe([(54.4, L.HB - .08), (51.3, L.HB - .08), (51.3, L.DECK + .08), (54.4, L.DECK + .08)][::-1], (x, 0, 0), Z, 22, GROUND) for x in L.BX]
     store.save('head_gasket_l', tob(join(*p)), L.world((0, 0, L.DECK)))
 
 
@@ -252,7 +252,7 @@ def cyl_piece(a, b, r):
 
 def oil_pan():
     s = Sdf()
-    s.add(ext(rect(-249, -83, 236, 83, 12), 'z', -112, -40, r=11, draft=-4, ref=-62), k=0)
+    s.add(ext(rect(-252, -83, 236, 83, 12), 'z', -112, -40, r=11, draft=-4, ref=-62), k=0)
     s.add(ext(rect(6, -84, 236, 84, 16), 'z', -205, -40, r=14, draft=-3, ref=-62), k=16)
     for y in (-50, -17, 17, 50):
         s.cut(tube([(40, y, -208.4), (196, y, -208.4)], 6.4), k=2.5)
@@ -267,7 +267,7 @@ def oil_pan():
     p = shade(boolean(p, [drill(f.seat, f.d, 7.1, 26, 0, 6, GROUND, tip=False)]), 40)
     o = np.array([(-268, -58), (-256, -68), (-248, -104), (252, -104), (252, 104), (-248, 104), (-256, 68), (-268, 58)], float)
     o = round_poly(o, [6, 6, 8, 5, 5, 8, 6, 6], 3)
-    inn = rect(-248, -82, 235, 82, 12)
+    inn = rect(-251, -82, 235, 82, 12)
     bh = [circle(q, 4.4, 10) for q in L.PAN_PTS]
     fl = extrude(o, 'z', -65.6, -63.6, (.4, 0), holes=[inn] + bh, mat=PAINT)
     d = unit(L.DIP1 - L.DIP0)
@@ -287,12 +287,14 @@ def timing_cover():
     o = hull(*((q, 10) for q in L.COVER_PTS), ((60, -50), 8), ((-60, -50), 8), n=24)
     dome = hull(((0, L.CAMZ), 75), ((0, 0), 46), n=36)
     s = Sdf()
-    s.add(ext(dome, 'x', 240, 290.6, r=9, draft=4, ref=256), k=0)
+    s.add(ext(dome, 'x', 240, 293.4, r=9, draft=4, ref=256), k=0)
     s.add(cyl((284, 0, 0), (297, 0, 0), 43, 41, r=2), k=4)
-    s.cut(rev([(30, 288), (34, 294), (36, 300)][:2] + [(34, 310)], (0, 0, L.CAMZ), X), k=2)                       # dished middle
+    s.cut(rev([(30, 291.8), (34, 297), (34, 310)], (0, 0, L.CAMZ), X), k=2)                       # dished middle, deep enough inside for the bolts of the wheel
+    for sy in (1, -1):                                  # room for the pump's legs
+        s.cut(tube([(268, sy * 108, 140), (292, sy * 98, 142), (312, sy * 66, 150), (320, sy * 26, 156)], [23.6, 25.6, 25.6, 24.6]), k=4)
     for a in np.radians((60, 120, 180, 240, 300, 0)):
         u = V(0, np.cos(a), np.sin(a))
-        s.cut(tube([V(292, 0, L.CAMZ) + u * 44, V(292, 0, L.CAMZ) + u * 58], 4.4), k=2)
+        s.cut(tube([V(294.8, 0, L.CAMZ) + u * 44, V(294.8, 0, L.CAMZ) + u * 58], 4.4), k=2)
     p = pressed(s, [((200, -200, -200), (254.4, 200, 300))], PAINT, th=1.4, h=1.6, tris=1500, angle=44)
     p = shade(boolean(p, [lathe([(0, 200), (30.4, 200), (30.4, 320), (0, 320)], (0, 0, 0), X, 30, PAINT)]), 44)
     hs = [circle(q, 3.4, 10) for q in L.COVER_PTS]
@@ -317,7 +319,7 @@ def main_caps():
         store.save(f'main_cap_{n}', join(*q), (x, 0, 0))
     cap(A[0], 213, 239, foot=(238.9, 251.9), n='1')
     cap(A[1], A[1] - 13, A[1] + 13, n='2')
-    k = [SLING(MILL), drill((A[4], L.DIST[1], 0), Z, 6.4, 90, 0, 20, MILL, tip=False, segs=10), slab((A[4] - 14, -44, -60), (A[4] + 14, 14, -50), MILL)] + taps('main_cap_5', {'oil_pump': 14})
+    k = [SLING(MILL), drill((A[4], L.DIST[1], 0), Z, 6.4, 90, 0, 20, MILL, tip=False, segs=10), slab((A[4] - 14, -44, -60), (A[4] + 14, 14, -50), MILL)] + taps('main_cap_5', {'oil_pump': 14, 'rear_main_seal': 8.2})
     cap(A[4], -251.8, -213, extra=k, n='5')
 
 

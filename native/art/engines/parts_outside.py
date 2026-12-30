@@ -153,7 +153,7 @@ def alternator():
     step = extrude(np.concatenate([sect(L.STRAP_R + 18, 49, 84, 9), sect(L.STRAP_R - 8.8, 84, 49, 9)]), 'x', 190.3, 197.5, 0, mat=ALM)      # the strap lies in this step
     a = machine('front bracket', A, ALC, [[step], [slab((190.3, up[1] - 14, up[2] - 9), (198, up[1] + 14, up[2] + 14), ALM)], pin, taps('alternator', {'alternator_strap': 4.6}), [lathe([(0, 163.4), (17, 163.4), (17, 186), (0, 186)], (0, py, pz), X, 22, ALM)], [lathe([(0, 190), (13, 190), (13, 230), (0, 230)], c, X, 20, 'g_alloy')]], h=1.5, tris=2100)
     b = machine('rear bracket', B, ALC, [pin], h=1.5, tris=1500)
-    lam = lathe([(53, 130), (56.6, 130), (57, 131), (57, 135), (56.4, 135.5), (56.4, 140), (57, 140.5), (57, 157), (56.4, 157.5), (56.4, 162), (57, 162.5), (57, 167), (56.6, 168), (53, 168)], c, X, 36, 'steel_black')
+    lam = lathe([(53, 130), (56.6, 130), (57, 131), (57, 135), (56.4, 135.5), (56.4, 140), (57, 140.5), (57, 157), (56.4, 157.5), (56.4, 162), (57, 162.5), (57, 167), (56.6, 168), (53, 168)], c, X, 36, 'steel_black', full=True)
     cu = [lathe([(43, x0), (50.5, x0), (51.5, x0 + 5), (50.5, x1), (43, x1)], c, X, 30, 'copper', closed=True) for x0, x1 in ((112, 130), (168, 186))]
     bolts = [t for k in (30, 120, 210, 300) for t in (Fa.hexhead(8, 5, 0, 'steel_zinc').along(-X, c + (94.2, 50 * np.cos(np.radians(k)), 50 * np.sin(np.radians(k)))), lathe([(0, 90), (2.4, 90), (2.4, 172), (0, 172)], c + (0, 50 * np.cos(np.radians(k)), 50 * np.sin(np.radians(k))), X, 6, 'steel_zinc'))]
     # rotor hint, fan, pulley, nut
@@ -170,7 +170,7 @@ def alternator():
         Q = np.concatenate([P, th])
         F = [[0, 1, 4, 3], [1, 2, 5, 4], [9, 10, 7, 6], [10, 11, 8, 7], [0, 3, 9, 6], [2, 8, 11, 5], [3, 4, 10, 9], [4, 5, 11, 10], [0, 6, 7, 1], [1, 7, 8, 2]]
         bl.append(shade(polys(Q, F, 'steel_zinc')))
-    pul = lathe([(9, 211), (20, 211), (20, 224), (22, 229), (35.4, 231.5), (36.4, 232.5), (36.4, 233.4), (29.4, 236.8), (29.4, 239.4), (36.4, 242.8), (36.4, 244), (35.4, 245), (22, 245), (20, 243.6), (9, 243.6)], c, X, 32, 'steel_zinc', closed=True, mats=[None] * 6 + ['steel_bare'] * 3 + [None] * 6)
+    pul = lathe([(9, 211), (20, 211), (20, 224), (22, 229), (35.4, 231.5), (36.4, 232.5), (36.4, 233.4), (29.4, 236.8), (29.4, 239.4), (36.4, 242.8), (36.4, 244), (35.4, 245), (22, 245), (20, 243.6), (9, 243.6)], c, X, 32, 'steel_zinc', closed=True, full=True, mats=[None] * 6 + ['steel_bare'] * 3 + [None] * 6)
     nut = join(Fa.hexhead(22, 11, 0, 'steel_zinc', hole=7).along(X, c + (243.4, 0, 0)), lathe([(7, 243), (7, 257), (6.2, 258), (0, 258)], c, X, 14, 'steel_thread', mats=[None, None, 'steel_bare']))
     # back end: regulator, terminals, bearing cap
     reg = extrude(rect(-24, -13, 24, 13, 3), 'x', 80, 95, 1.2, mat='plastic_black').rot(X, 55).move(c + (0, 26, 22))
@@ -261,7 +261,7 @@ def distributor():
     out.append(extrude(rect(-177.6, -1.4, -173, 1.4, .4), 'z', 291, 309, .4, mat='steel_bare'))
     # breaker plate and points, seen when the cap is off; condenser and low tension lead
     out.append(lathe([(30.8, 226), (30.8, 228), (0, 228)], c, -X, 28, 'steel_zinc'))
-    cap = lathe([(31, 232), (37.6, 232), (37.6, 240), (36.4, 242), (35.4, 268), (32, 274), (20, 276), (0, 276)], c, -X, 32, 'plastic_brown')
+    cap = lathe([(31, 232), (37.6, 232), (37.6, 240), (36.4, 242), (35.4, 268), (32, 274), (20, 276), (0, 276)], c, -X, 32, 'plastic_brown', full=True)
     out.append(cap)
     for i in range(len(TOWER)):
         out.append(lathe([(9.4, 16), (8.8, 36), (7.6, 38), (7.2, 52), (6.4, 53), (3.4, 53), (3.2, 40), (0, 40)], tower(i, 0), D, 14, 'plastic_brown', mats=[None] * 6 + ['brass']))
@@ -271,8 +271,8 @@ def distributor():
     v = V(-216, -46, 300)
     out.append(lathe([(0, 0), (12, 0), (20, 4), (22.5, 9), (22.5, 12.5), (20.5, 13.5), (18.5, 22), (10, 26), (0, 26)], v, -Y, 26, 'steel_zinc'))
     out.append(nipple(v + (0, -24, 0), -Y, 3.7, 24))
-    out.append(shade(lathe([(7.6, 0), (7.6, 24), (6.5, 25.5), (0, 25.5)], V(-222, 21, 262), X, 14, 'steel_zinc')))
-    out.append(lathe([(7.6, 0), (0, 0)], V(-222, 21, 262), -X, 14, 'plastic_black'))
+    out.append(shade(lathe([(7.6, 0), (7.6, 24), (6.5, 25.5), (0, 25.5)], V(-222, 21, 265), X, 14, 'steel_zinc')))      # high enough for the thermostat housing to pass below
+    out.append(lathe([(7.6, 0), (0, 0)], V(-222, 21, 265), -X, 14, 'plastic_black'))
     out.append(sweep(spline([(-208, 14, 268), (-211, 9, 260), (-222, -2, 259), (-238, -12, 264), (-252, -16, 274)], 2), 1.8, 6, 'plastic_black'))
     out.append(lathe([(0, -3), (3.6, -3), (3.6, 12), (0, 12)], V(-252, -16, 274), unit((-14, -4, 10)), 8, 'plastic_red'))
     store.save('distributor', join(*out), c + (-178, 0, 0))
@@ -337,7 +337,7 @@ def ignition_leads():
 def filter_piece(c):
     """Oil filter screwed on along +Y, its rubber ring at c."""
     w = lambda i, r, a: r - ({10: .8, 11: 1.9, 12: 1.2}.get(i, 0) * np.maximum(0, np.cos(a * 12)))
-    can = lathe([(31, 3), (36, 3), (38, 4.4), (38.4, 6), (37.4, 8), (37.2, 33), (37.2, 38), (37.2, 40), (37.2, 57), (37.2, 58), (37.0, 66), (36.0, 76), (31, 82), (20, 84.5), (0, 85)], c, Y, 36 if LIGHT else 48, 'filter_paint', wave=w,
+    can = lathe([(31, 3), (36, 3), (38, 4.4), (38.4, 6), (37.4, 8), (37.2, 33), (37.2, 38), (37.2, 40), (37.2, 57), (37.2, 58), (37.0, 66), (36.0, 76), (31, 82), (20, 84.5), (0, 85)], c, Y, 48, 'filter_paint', wave=w,
                 mats=['steel_zinc'] * 4 + [None, 'steel_painted', None, 'steel_painted'] + [None] * 6)
     base = lathe([(0, 12), (8.8, 12), (8.8, 4), (12, 3.4), (26, 3.4), (26, 2.6), (31, 3)], c, Y, 28, 'steel_zinc', mats=['steel_black', 'steel_thread'] + [None] * 4)
     base = Piece(base.v, base.t, base.m)
@@ -372,8 +372,8 @@ def dipstick():
     store.save('dipstick', join(bl, rod, *marks, cap, shade(ring, 60)).along(d, e, up=Y), e)
 
 
-def fuel_pump(line=None):
-    """line: a steel pipe that the fuel comes through, from the pump's mouth (away from its middle); without it a hose nipple."""
+def fuel_pump(line=None, tail=None):
+    """line: a steel pipe that the fuel comes through, from the pump's mouth (away from its middle); without it a hose nipple. tail: the way of a hose from that pipe to the car's."""
     fx, fz = L.FUELP
     c = V(fx, 0, fz)
     o = hull(((fx + 26, fz), 10.5), ((fx, fz), 18), ((fx - 26, fz), 10.5), n=20)
@@ -399,6 +399,10 @@ def fuel_pump(line=None):
         ln = [c + w for w in np.array(line, float)]
         out.append(shade(sweep(spline(ln, 4), 4, 8, 'steel_zinc'), 60))
         out += [lathe([(4, -9), (4.9, -8), (4, -7)], ln[-1], unit(ln[-1] - ln[-2]), 8, 'steel_zinc'), Fa.hexhead(14, 9, 0, 'brass').along(unit(ln[1] - ln[0]), ln[0])]
+    if tail is not None:
+        tl = [c + w for w in np.array(tail, float)]
+        out.append(shade(sweep(spline(tl, 4), 6.2, 9, 'rubber', hollow=2.2), 60))
+        out += [lathe([(6.3, -3.5), (6.9, -3.5), (6.9, 3.5), (6.3, 3.5)], a + unit(b - a) * 7, unit(b - a), 14, 'steel_zinc', closed=True) for a, b in ((tl[0], tl[1]), (tl[-1], tl[-2]))]
     out.append(nipple(p2, unit((.45, 0, 1)), 3.8, 14))
     d2 = unit((.45, 0, 1)); q = FUEL_IN
     pts = spline([p2 + d2 * 4, p2 + d2 * 14, p2 + d2 * 24 + (4, -8, -2), (q + p2) / 2 + (-6, -38, 17), q + (-3, -34, 2), q + (0, -18, 0), q + (0, -3, 0)], 5)
@@ -611,7 +615,7 @@ def exhaust_manifold():
 
 
 def heat_shield():
-    prof = np.array([(88, 249), (108, 252), (128, 249), (143, 239), (149.4, 222), (150.6, 200), (150.6, 176), (148, 152), (140, 134)], float)
+    prof = np.array([(88, 249), (108, 252), (128, 249), (143, 239), (149.4, 222), (150.6, 200), (151.4, 176), (150.6, 152), (145, 134)], float)
     prof = spline(prof, 2)
     xs = np.linspace(-156, 156, 40)
     seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))]

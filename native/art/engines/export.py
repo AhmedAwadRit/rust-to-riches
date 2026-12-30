@@ -105,16 +105,20 @@ def engine():
     """Parts named in TWIN use the mesh of the part they are equal to, so the graphics card draws both in one go."""
     store.clean_scene()
     E, T = store.ENGINE, turn(getattr(L, 'TURN', 0))
-    al = [n for n in parts() if n not in TWIN]
+    only = getattr(L, 'DRESS', None)            # an engine in other clothes: just the parts that differ, no bolts
+    al = [n for n in parts() if n not in TWIN and (only is None or n in only)]
     ps = {n: turned(store.load(n, True), T) for n in al}
     used = {G.MATS[i] for p in ps.values() for i in set(p.m.tolist())} | {'steel_zinc', 'steel_black', 'steel_thread', 'spring_steel'}
     M = mats.build(store.TEX, sorted(used))
     recolor(M)
     me = {n: store.obj('part_' + n, p, M).data for n, p in ps.items()}
     for n, (src, m, t) in TWIN.items():
+        if only is not None and n not in only:
+            continue
         p = ps[src]
         store.obj('part_' + n, p, M, origin=(p.o @ T.T @ m + t) @ T, mesh=me[src], turn=T.T @ m @ T)
-    Fa.place(M, turn=T)
+    if only is None:
+        Fa.place(M, turn=T)
     jpegs()
     bpy.context.view_layer.update()
     blend(os.path.join(store.HERE, E + '.blend'))

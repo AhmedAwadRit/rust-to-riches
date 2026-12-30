@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0pvi1hefuelb"
-path="res://.godot/imported/plate_glyphs.png-ce1a1d362904047b64cad9efa4fe347d.ctex"
+path.s3tc="res://.godot/imported/plate_glyphs.png-ce1a1d362904047b64cad9efa4fe347d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/plate_glyphs.png"
-dest_files=["res://.godot/imported/plate_glyphs.png-ce1a1d362904047b64cad9efa4fe347d.ctex"]
+dest_files=["res://.godot/imported/plate_glyphs.png-ce1a1d362904047b64cad9efa4fe347d.s3tc.ctex"]
 
 [params]
 

@@ -11,7 +11,7 @@ const DEFAULTS := {
 		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0},
 	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.9, "mute_unfocused": true},
 	"controls": {"sensitivity": 1.0, "pad_sensitivity": 1.0, "invert_y": false, "crouch_toggle": true, "sprint_toggle": false, "bindings": {}},
-	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "hold_time": 1.0, "reduced_motion": false, "autosave": true, "skin": 2, "gloves": false},
+	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "hold_time": 1.0, "reduced_motion": false, "skin": 2, "gloves": false},
 }
 
 ## What each preset sets. Measured on the reference PC, see docs/PERFORMANCE_REPORT.md.

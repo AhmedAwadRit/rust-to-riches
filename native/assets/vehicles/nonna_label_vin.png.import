@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dagspkb7fy67r"
-path="res://.godot/imported/nonna_label_vin.png-7bfe41080df6f91a04ed1977e74361a8.ctex"
+path.s3tc="res://.godot/imported/nonna_label_vin.png-7bfe41080df6f91a04ed1977e74361a8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_label_vin.png"
-dest_files=["res://.godot/imported/nonna_label_vin.png-7bfe41080df6f91a04ed1977e74361a8.ctex"]
+dest_files=["res://.godot/imported/nonna_label_vin.png-7bfe41080df6f91a04ed1977e74361a8.s3tc.ctex"]
 
 [params]
 

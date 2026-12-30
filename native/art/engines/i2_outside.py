@@ -43,7 +43,8 @@ def intake_manifold():
     store.save('intake_manifold', machine('intake_manifold', s, ALC, cuts, h=1.35, tris=3800, add=add), (0, -110, 230))
 
 
-FUEL_WAY = [(-4, -112, -23), (-4, -113, -44), (0, -121, -90), (4, -129, -138), (5, -130, -164), (3, -130, -177), (-3, -130, -181.6), (-10, -130, -182)]      # from the middle of the pump to L.FUEL
+FUEL_WAY = [(-4, -112, -23), (-4, -113, -44), (0, -121, -90), (4, -129, -134), (5, -130, -160), (3, -130, -173), (-3, -130, -177.6), (-16, -130, -178)]      # from the middle of the pump down past the starter
+FUEL_TAIL = [(-7, -130, -177.9), (-26, -130, -177.7), (-50, -130, -178.6), (-74, -130, -183)]                                                                # and the hose from there to L.FUEL
 
 
 def air_cleaner():
@@ -71,7 +72,7 @@ def air_cleaner():
     lid = [(r(4), 393), (r(4.8), 394), (r(4.6), 399), (r(1.6), 404.4), (r(-9), 406.5), (r(-13), 409.4), (54, 410), (50, 412.4), (30, 413), (24, 412), (8, 412), (3.6, 412.4), (3.6, 413.9), (9, 413.8), (24.4, 413.6), (30, 414.6), (51, 414), (55, 411.6), (r(-12.4), 411), (r(-8), 408), (r(2.6), 405.6), (r(6), 399.4), (r(6.2), 393.6), (r(5.2), 392.2)]
     lb = extrude(rect(-19, -7, 19, 7, 1.5), 'z', 411.1, 411.5, .1, mat='steel_chrome').move(c + (0, 64, 0))
     store.save('air_box_lid', join(outward(shade(lathe(lid, c, Z, 56, P_, closed=True), 40)), lb, text('NO MATCHES', 4.2, .15, BLACK).move(c + (0, 63, 411.6))), c + (0, 0, 403))
-    n, r1 = 44, R - 8
+    n, r1 = 44, R - 14
     t = np.arange(2 * n) * np.pi / n
     rr = np.where(np.arange(2 * n) % 2 == 0, r1 - 3.5, r1 - 14)
     zz = extrude(np.stack([rr * np.cos(t), rr * np.sin(t)], 1) + c[:2], 'z', 361, 403, 0, holes=[circle(c[:2], 57, 44)], mat='filter_paper')
@@ -104,7 +105,7 @@ def ignition_leads():
     k = UP4(2, 40); top = k + D * 28
     q = L.COIL + (0, 0, 58)
     out += [cb.along(D, k), cb.along(Z, q)]
-    pts = [top, top + D * 10, top + D * 26 + (-3, 2, 0), V(-196, 96, 366), V(-184, 116, 336), V(-158, 112, 294), q + (0, 1, 50), q + (0, 0, 38), q + (0, 0, 28)]
+    pts = [top, top + D * 10, top + D * 26 + (-3, 2, 0), V(-196, 98, 366), V(-184, 121, 336), V(-157, 126, 296), q + (0, 1, 50), q + (0, 0, 38), q + (0, 0, 28)]
     out.append(shade(sweep(bends(spline(pts, 5), .2), 3.5, 8, 'plastic_black'), 60))
     out.append(extrude(round_poly([(77, 314), (99, 317), (101, 338), (80, 334)], 3, 3), 'x', -63, -57, .7, mat='plastic_black'))           # comb
     store.save('ignition_leads', join(*out), (-40, 90, 320))
@@ -128,10 +129,10 @@ def plugs_filter_dipstick():
     save_at('spark_plug_1', plug_piece(), L.FRAME['spark_plug_1'])
     c = V(L.FILTER[0], 88, L.FILTER[1])
     f = filter_piece(V(0, 0, 0))
-    f = Piece(f.v * .86, f.t, f.m, f.n)
+    f = Piece(f.v * [.78, .86, .78], f.t, f.m, f.n)
     store.save('oil_filter', f.move(c + (0, .4, 0)), c)
     d = unit(L.DIP1 - L.DIP0)
-    store.save('dipstick', dipstick(d, L.DIP1 + d * .5, 392), L.DIP1)
+    store.save('dipstick', dipstick(d, L.DIP1 + d * .5, 420, up=X), L.DIP1)
 
 
 # ---- belt side -------------------------------------------------------------------------------------------------------------------------
@@ -196,8 +197,8 @@ def exhaust_manifold():
 
 
 def heat_shield():
-    prof = spline(np.array([(93, 250), (112, 253.5), (132, 250.5), (147, 240.5), (154.4, 224), (156, 206), (156, 178), (154.6, 158), (149, 142)], float), 2)
-    xs = np.linspace(-76, 42, 40)
+    prof = spline(np.array([(93, 238.5), (112, 242), (132, 240), (147, 232), (154.4, 219), (156, 205), (156, 180), (157, 169), (160, 160)], float), 2)
+    xs = np.linspace(-76, 28, 38)
     seats = [f.seat for f in own('heat_shield')]
     seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))]
     tn = np.gradient(prof, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
@@ -206,8 +207,8 @@ def heat_shield():
     pts = []
     for i, (y, z) in enumerate(prof):
         for x in xs:
-            h = sum(2.6 * np.exp(-((x - q) / 6) ** 2) for q in (-34, 6)) * np.clip((seg[i] - 12) / 10, 0, 1) * np.clip((seg[-1] - 12 - seg[i]) / 10, 0, 1)
-            h -= 4.0 * np.clip((abs(x + 17) - 47) / 12, 0, 1) ** 1.6
+            h = sum(2.6 * np.exp(-((x - q) / 6) ** 2) for q in (-36, -4)) * np.clip((seg[i] - 12) / 10, 0, 1) * np.clip((seg[-1] - 12 - seg[i]) / 10, 0, 1)
+            h -= 4.0 * np.clip((abs(x + 24) - 40) / 12, 0, 1) ** 1.6
             for q in seats:
                 g = np.hypot(x - q[0], z - q[2])
                 h *= np.clip((g - 9) / 9, 0, 1) if g < 18 and y > 140 else 1
@@ -260,9 +261,9 @@ if __name__ == '__main__':
     c4 = dict(CARB=(0.0, -150.0), FUELP=(-80.0, 282.0))
 
     PW = [(198, 8, -10), (198, 20, -34), (204, 31, -54), (214, 39, -59), (220, 46, -58), (220, 55, -58)]
-    TW = [(-20, 4, 2), (-27, 24, 6), (-24, 46, 10), (-10, 66, 20), (0, 82, 38), (-1, 97, 52), (-2, 106, 55), (-2, 115, 55)]
+    TW = [(-20, 4, 2), (-27, 24, 6), (-27, 46, 10), (-20, 66, 20), (-11, 82, 38), (-7, 97, 52), (-3, 106, 55), (-2, 115, 55)]
     PK = [(172, 62, -68), (150, 56, -72), (126, 44, -86), (110, 30, -101), (104, 24, -108)]
-    store.run({'intake_manifold': intake_manifold, 'carburetor': mid(O4.carburetor, **c4), 'fuel_pump': mid(lambda: O4.fuel_pump(FUEL_WAY), **c4), 'air_cleaner': air_cleaner, 'vacuum_hose': vacuum_hose,
+    store.run({'intake_manifold': intake_manifold, 'carburetor': mid(O4.carburetor, **c4), 'fuel_pump': mid(lambda: O4.fuel_pump(FUEL_WAY, FUEL_TAIL), **c4), 'air_cleaner': air_cleaner, 'vacuum_hose': vacuum_hose,
                'distributor': lambda: moved(BACK, O4.distributor), 'ignition_leads': ignition_leads, 'ignition_coil': ignition_coil, 'small_parts': plugs_filter_dipstick, 'fan_belt': fan_belt,
                'water_pump': lambda: moved(FRONT, lambda: O4.water_pump(PW), flip=True, PUMP=(-L.PUMP[0], L.PUMP[1])), 'alternator': alternator_,
                'thermostat': lambda: moved(BACK, lambda: O4.thermostat(TW, 16), flip=True, THERMO=(-L.THERMO[0], L.THERMO[1]), FACE=178.0), 'exhaust_manifold': exhaust_manifold, 'heat_shield': heat_shield, 'starter': starter,

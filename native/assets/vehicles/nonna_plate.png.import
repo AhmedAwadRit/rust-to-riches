@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dexc3lj0qa2ge"
-path="res://.godot/imported/nonna_plate.png-1e941352c9f2140974673c8cdd878029.ctex"
+path.s3tc="res://.godot/imported/nonna_plate.png-1e941352c9f2140974673c8cdd878029.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/nonna_plate.png"
-dest_files=["res://.godot/imported/nonna_plate.png-1e941352c9f2140974673c8cdd878029.ctex"]
+dest_files=["res://.godot/imported/nonna_plate.png-1e941352c9f2140974673c8cdd878029.s3tc.ctex"]
 
 [params]
 

@@ -10,11 +10,12 @@ Everything is original and synthesized. No recordings were used and nothing was 
 |---|---|
 | `audio/sfx.gd` | the autoload `Sfx`: one shots, loops, footsteps, places, music, volumes |
 | `audio/engine_voice.gd` | `EngineVoice`, a node for a car |
+| `audio/ears.gd` | what stands between you and a sound: shutters, car doors, hoods |
 | `audio/sound_bank.gd`, `audio/audio_buses.gd` | shared: the table and its variations; the mixer |
 | `audio/sounds.json`, `audio/engines.json` | written by the builder, do not edit by hand |
 | `assets/audio/` | the sounds. WAV, and Ogg Vorbis for beds and music |
 | `art/audio/` | the sources: `synth.py` (models), `foley_tools.py`, `foley_shop.py`, `ambience.py`, `music.py`, `engine.py`, `build.py`, `check.py`, `listen.py` |
-| `tests/audio/` | `test_audio.gd`, and `record_engine.gd`, which records engines through Godot's mixer |
+| `tests/audio/` | `test_audio.gd`, `test_walls.gd`, and `record_engine.gd` and `record_walls.gd`, which record through Godot's mixer for `listen.py` and `walls.py` |
 
 `project.godot` needs `Sfx="*res://audio/sfx.gd"` under `[autoload]`, after `Settings`.
 
@@ -29,7 +30,8 @@ Sfx.tune(h, -3.0, 0.95)                            # level in dB, pitch
 Sfx.stop(h)                                        # plays grinder_stop by itself
 Sfx.footstep("wood", 0.6)                          # 0.3 crouch, 0.6 walk, 1 run, or the words
 Sfx.ambience("garage_night")                       # crossfades. Gulls, cars and horns come by themselves. "" is silence
-Sfx.space("garage")                                # echo: outside, garage, hall, office, car (muffles the world)
+Sfx.space("garage")                                # echo only: outside, garage, hall, office, car
+Sfx.building(garage, room); Sfx.sit_in(car)        # the garage and the driver's seat say this themselves. null when you get out
 Sfx.music("title_theme")                           # the shop radio is loop("radio_1", radio.global_position)
 Sfx.set_bus_volume("Tools", 0.8)
 ```
@@ -44,6 +46,7 @@ v.rpm = 3200; v.load = 0.8          # rpm 0 means idle
 v.wheel_speed = 15.0; v.brake = 0.5 # tires, bearing, brakes
 v.rev(); v.shift(); v.bump(0.8); v.stall(); v.turn_off()
 v.listen_to("bottom")               # stethoscope: exhaust, bay, top, bottom, belt, under. "" for normal
+v.lid = func(): return hood.at      # how far the hood is open, 0..1. Without it the engine sounds as if it were open
 v.exhaust_condition = 0.4; v.places["exhaust"] = Vector3(0.5, 0.3, 2.1)   # set places before it enters the tree
 ```
 **How it works.** Each loop is a whole number of four-stroke cycles at one speed, with every event at its crank angle. All loops play in Godot's `AudioStreamSynchronized` with
@@ -73,6 +76,19 @@ also has symptom ids, such a noise plays only when its symptom is listed. **Pass
 | bushes / shocks | double steel clonk / squeak and two more bounces | `bump()` |
 
 Not audible on purpose: head gasket, rings, valve seals, fueling and air filter. In the prototype you see those, you do not hear them.
+
+## Walls, doors and hoods
+Nothing is traced. `ears.gd` knows the garage, the car you sit in and where the camera is, and looks eight times a second how far things are open.
+Each barrier takes something from everything and more from what lies above 600 Hz: garage 8 and 18 dB, car 5 and 16 dB, hood 2.5 and 9.5 dB. Half open
+lets half the power through. Open takes nothing, and the sound is then the same as before there were walls. A change glides in about 0.4 s.
+
+- The mixer has two buses in front of Engines, Tools, Voices, Ambience and Music: `Tools street` and `Tools hall`, for sounds outside and inside the garage.
+  `play()` and `loop()` pick one by position. A sound without a position goes past them, and so does anything within 1.3 m of the driver's head.
+- Up to four running engines have a pair of buses each: `Hood n` for the bay, the top, the belts and the starter, `Engine n` for the rest. The sump, the exhaust and
+  the wheels are not under the hood. From underneath the car and with the stethoscope the hood does not count.
+- Your own engine is not muffled by your own doors. The body carries it into the cabin, and on a test drive you have to hear the faults.
+- `garage_day` was made with the door up. With the shutters down it is muffled like the street, and the room of `garage_night` comes in underneath (`room` in its recipe).
+- Garage: one shutter all the way up counts as open. Car: the doors, the hatch and the soft top count. Glovebox, trunk and hood do not.
 
 ## Building
 `python native/art/audio/build.py` makes everything, `--new` only what is missing, or name ids and groups. `--check` measures the files. It needs numpy and scipy, and Blender for its Ogg encoder.
@@ -108,6 +124,25 @@ Faults, recorded through Godot's mixer and compared with the healthy i4 at idle.
 The hardest to tell apart by these numbers: a burnt valve from a healthy engine, and a heat shield from a belt or a holed exhaust. `listen_to(place)` is there for that.
 No hole of more than 4 ms was found in any of the 29 recordings, or in nine more starts, while an engine cranked or ran.
 
+Walls, recorded in the real garage with a real car (`record_walls.gd`, `walls.py`). The change when it shuts, in dB:
+
+| What shuts | What you hear | below 300 Hz | 300 to 1000 | 1000 to 3000 | overall |
+|---|---|---|---|---|---|
+| shutter | compressor on the road, from the hall | -8.2 | -14.5 | -24.3 | -9.1 |
+| shutter, half | the same | -2.4 | -2.6 | -3.0 | -2.5 |
+| shutter | a car's engine on the road, from the hall | -8.1 | -12.9 | -25.4 | -9.2 |
+| shutter | the day's air, from the hall | -3.3 | -7.8 | -23.3 | -4.5 |
+| shutter | compressor in the hall, from the road | -8.1 | -14.5 | -23.1 | -9.1 |
+| car doors | compressor in the hall, from the seat | -5.1 | -10.7 | -19.6 | -6.0 |
+| car doors | the town, from the seat | -5.3 | -9.0 | -20.1 | -6.2 |
+| hood | idle, 1.6 m from the wing | -0.4 | -3.2 | -5.4 | -1.5 |
+| hood | idle, from the seat | +0.1 | -2.1 | -4.4 | -0.4 |
+
+With everything open, 16 recordings were compared with the version without walls: 0.2 dB apart at most, apart from single hits counted over windows of different length
+(0.5 dB; the hits themselves are equal) and bands so quiet that only rounding is left. Sounds on your own side of the wall, flat sounds, music, the horn and the gear stick do not change.
+The script takes 0.012 ms a frame on average, and 0.007 ms more for each look at an engine. What the 18 extra buses cost the mixer was less than the measurement scatters
+(the whole program used 3 to 8 % of one core, with and without them).
+
 Driving faults, starts and the other three layouts were recorded and looked at, but have no numeric limits. On a busy machine the recordings
 come out short (once a quarter of the real time), so judge timing only from a quiet one.
 
@@ -124,5 +159,6 @@ come out short (once a quarter of the real time), so judge timing only from a qu
 ## Still missing
 - Recordings. See "Real recordings" above. Candidates that a web search lists as CC0 on OpenGameArt: "68 Workshop Sounds" (bart), "Mechanical Sounds" (BMacZero), "100 CC0 metal and wood SFX" and
   "100 CC0 SFX #2" (rubberduck). The site refused automated reading, so **their license pages and sizes are not checked**. The owner of the project has to say yes before anything is downloaded.
-- Speech or mumbling for characters. A sound for wipers, windows, turn signal.
-- Walls do not block sound yet. `Sfx.space()` only changes the echo.
+- Speech or mumbling for characters. Wipers, windows and turn signals have no sound because nobody can operate them yet.
+- The office wall, the houses in the town and the closed doors of cars you do not sit in block nothing.
+- The shutter, the radio, the compressor, the tap, the fridge and the office door of the garage are silent: nothing listens to `thing_used`.
