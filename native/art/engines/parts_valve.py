@@ -202,8 +202,8 @@ def timing_cover():
     s.add(ext(hull(((ty, tz), 32), ((ty + 6, tz - 42), 29.5), ((-10, tz), 30), n=30), 'x', 170, 224.5, r=5, draft=1.0, ref=180), k=9)
     # pressed ribs and a raised field on the front
     for r in (0, 1):
-        s.add(tube([(225.4, -26 + 52 * r, 60), (225.4, -40 + 80 * r, 268)], 3.0), k=2)
-    s.add(tube([(225.4, 0, 96), (225.4, 0, 214)], 3.0), k=2)
+        s.add(tube([(225.4, -26 + 52 * r, 60), (225.4, -40 + 80 * r, L.CAMZ - 32)], 3.0), k=2)
+    s.add(tube([(225.4, 0, 96), (225.4, 0, L.CAMZ - 86)], 3.0), k=2)
     s.add(torus((225.2, 0, L.CAMZ), X, 47, 2.8), k=2)
     s.cut(cyl((223.6, 0, L.CAMZ), (235, 0, L.CAMZ), 33, r=1.5), k=1.2)
     s.add(cyl((215, 0, 0), (227.4, 0, 0), 31, r=1.5), k=3)
@@ -220,9 +220,9 @@ def timing_cover():
     for i, f in enumerate(f for f in L.F if f.part == 'timing_cover'):
         y, z = f.seat[1:]
         x1 = f.seat[0]; x0 = x1 - 6.4 if x1 > 200 else 179.5
-        a = np.array([y, z]); ctr = np.array([0, np.clip(z, 0, 300)]) if i != 2 else np.array([ty + 6, tz - 46.0])
+        a = np.array([y, z]); ctr = np.array([0, np.clip(z, 0, L.CAMZ)]) if i != 2 else np.array([ty + 6, tz - 46.0])
         d = unit(ctr - a)
-        w = np.array([-d[1], d[0]])
+        w = np.array([-d[1], d[0]]) * (getattr(L, 'TAB', 1) if i == 2 else 1)
         far = 10.5 if i < 2 else 14 if i == 2 else 20
         o = np.concatenate([[a + d * far + w * 9, a + d * far - w * 9], arc(7.4, np.degrees(np.arctan2(*(-w)[::-1])), np.degrees(np.arctan2(*(-w)[::-1])) - 180, 9, a)])
         tabs.append(extrude(dedupe_(o), 'x', x0, x1, .6, holes=[circle(a, 2.9, 10)], mat='plastic_black'))

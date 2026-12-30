@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jfemch4mibq4"
-path="res://.godot/imported/hauler_carpet.png-ea411713b856a19f78a98f155d750907.ctex"
+path.s3tc="res://.godot/imported/hauler_carpet.png-ea411713b856a19f78a98f155d750907.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/hauler_carpet.png"
-dest_files=["res://.godot/imported/hauler_carpet.png-ea411713b856a19f78a98f155d750907.ctex"]
+dest_files=["res://.godot/imported/hauler_carpet.png-ea411713b856a19f78a98f155d750907.s3tc.ctex"]
 
 [params]
 

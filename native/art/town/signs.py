@@ -4,7 +4,7 @@ Letters are drawn with typefaces installed on this machine (only the picture is 
 import math, os, random
 W, H = 4096, 2048
 CREAM, INK, RED, NAVY, GREEN, GOLD, PURPLE, RUST = '#EDE6D3', '#23262A', '#A5342B', '#24405C', '#2E5A48', '#D9A93A', '#4B2A66', '#7A4630'
-C, B, S, R_, K, BR, IM, ST, G, SL, GI, FR, CO = 'coop', 'barlow', 'script', 'rock', 'rockx', 'broad', 'impact', 'stencil', 'gill', 'slab', 'gillx', 'frank', 'comic'
+C, B, S, R_, K, BR, IM, ST, G, SL, GI, FR, CO, BM, PX = 'coop', 'barlow', 'script', 'rock', 'rockx', 'broad', 'impact', 'stencil', 'gill', 'slab', 'gillx', 'frank', 'comic', 'bmed', 'plex'
 # name: (width m, height m, pixels per m, ground, [(text, face, cap height as part of the height, x, y middle, color, anchor)], look, options)
 # look: enamel (plate with chips), board (painted wood), vinyl (clean), light (plastic light box), wall (paint on a wall, no ground), paper
 L = {
@@ -74,10 +74,30 @@ L = {
  'steps': (.8, .42, 260, '#2B4C45', [('THE STEPS', B, .36, .5, .32, CREAM, 'm'), ('72 OF THEM. YOU COUNT.', B, .18, .5, .74, GOLD, 'm')], 'enamel', dict(border=CREAM)),
  'gravel': (1.1, .4, 220, '#E3B32E', [('RUNAWAY CARS', B, .38, .5, .5, INK, 'm')], 'enamel', dict(border=INK)),
  'tax': (1.0, .4, 220, '#F0EBDC', [('DO NOT FEED THE GULLS', B, .30, .5, .36, INK, 'm'), ('They have eaten.', S, .22, .5, .76, INK, 'm')], 'board', {}),
+ # the five places a trader visits: written with the typefaces that ship with the game
+ 'auct_pole': (2.0, 2.0, 170, '#24405C', [('CAR', B, .24, .5, .19, '#F2EEE4', 'm'), ('AUCTION', B, .24, .5, .49, '#F0C24A', 'm'), ('SALLOW QUAY FISH HALL', BM, .075, .5, .72, '#F2EEE4', 'm'), ('NO FISH SINCE 1978', BM, .075, .5, .87, '#F2EEE4', 'm')], 'board', dict(border='#F2EEE4')),
+ 'rules': (1.15, 1.5, 230, '#262B2A', [('HOUSE RULES', B, .085, .5, .10, '#F0C24A', 'm'), ('1  A NOD IS A BID.', PX, .044, .08, .27, '#E9E4D6', 'l'), ('2  SO IS A SNEEZE.', PX, .044, .08, .39, '#E9E4D6', 'l'), ('3  YOU LOOKED FIRST.', PX, .044, .08, .51, '#E9E4D6', 'l'), ('4  THE HAMMER IS', PX, .044, .08, .63, '#E9E4D6', 'l'), ('   ALWAYS RIGHT.', PX, .044, .08, .71, '#E9E4D6', 'l'), ('5  PUSH IT HOME', PX, .044, .08, .83, '#E9E4D6', 'l'), ('   IF YOU MUST.', PX, .044, .08, .91, '#E9E4D6', 'l')], 'board', dict(border='#7A6A4E')),
+ 'register': (1.25, .42, 240, '#EDE6D3', [('BIDDERS REGISTER', B, .30, .5, .31, NAVY, 'm'), ('IN THE CABIN, WITH CASH', BM, .19, .5, .74, RED, 'm')], 'enamel', dict(border=NAVY)),
+ 'banner': (4.8, .56, 120, '#EDE6D3', [('NO REFUNDS.  NO REGRETS.  NO REVERSE GEAR.', B, .46, .5, .5, RED, 'm', .94)], 'paper', {}),
+ 'news': (.34, .34, 330, '#EFEBDF', [('TIDINGS', B, .20, .5, .18, INK, 'm'), ('GULL', B, .22, .5, .50, INK, 'm'), ('TAKES HAT', B, .20, .5, .78, INK, 'm')], 'paper', {}),
+ 'news2': (.34, .34, 330, '#F0D98A', [('WHEELS', B, .22, .5, .20, RED, 'm'), ('AND DEALS', B, .16, .5, .44, INK, 'm'), ('FREE', B, .28, .5, .76, INK, 'm')], 'paper', {}),
+ 'coffee': (.62, .80, 230, '#7A3B2A', [('COFFEE', B, .16, .5, .15, '#F4E3B4', 'm'), ('.59', B, .24, .5, .42, '#F0C24A', 'm'), ("YESTERDAY'S", B, .10, .5, .68, '#F4E3B4', 'm'), ('.29', B, .14, .5, .86, '#F0C24A', 'm')], 'paper', {}),
+ 'oilad': (.66, .90, 220, '#23292B', [('LOOK', B, .15, .5, .14, '#F0C24A', 'm'), ('UNDER THE', B, .10, .5, .33, CREAM, 'm'), ('HOOD', B, .15, .5, .50, '#F0C24A', 'm'), ('10W-40   4.99', PX, .06, .5, .72, CREAM, 'm'), ('CHEAPER THAN AN ENGINE', BM, .05, .5, .88, CREAM, 'm')], 'paper', {}),
+ 'propane': (.62, .26, 260, '#EDE6D3', [('PROPANE', B, .44, .5, .38, RED, 'm'), ('NO SMOKING. REALLY.', BM, .20, .5, .80, INK, 'm')], 'enamel', dict(border=RED)),
+ 'air': (.5, .36, 280, '#EDE6D3', [('AIR', B, .38, .5, .30, NAVY, 'm'), ('STILL FREE', B, .22, .5, .74, RED, 'm')], 'enamel', dict(border=NAVY)),
+ 'cash': (2.2, 1.1, 170, '#E0C04A', [('CASH FOR CARS', B, .30, .5, .26, INK, 'm'), ('ANY SHAPE.  ANY REASON.', B, .16, .5, .59, '#7A2A20', 'm'), ('BRING THE PAPERS OR A GOOD STORY', BM, .085, .5, .83, INK, 'm')], 'board', {}),
+ 'dog': (.5, .4, 280, '#EDE6D3', [('DOG BITES', B, .30, .5, .32, RED, 'm'), ('OWNER TOO', B, .22, .5, .72, INK, 'm')], 'enamel', dict(border=RED)),
+ 'prices': (1.15, 1.35, 220, '#262B2A', [('WE PAY', B, .11, .5, .11, '#F0C24A', 'm'), ('STEEL    .04 LB', PX, .058, .08, .30, '#E9E4D6', 'l'), ('ALLOY    .29 LB', PX, .058, .08, .43, '#E9E4D6', 'l'), ('COPPER   .89 LB', PX, .058, .08, .56, '#E9E4D6', 'l'), ('BATTERY 1.90 EA', PX, .058, .08, .69, '#E9E4D6', 'l'), ('ADVICE     FREE', PX, .058, .08, .86, '#F0C24A', 'l')], 'board', dict(border='#7A6A4E')),
+ 'batteries': (.78, .96, 210, '#F0C24A', [('BATTERIES', B, .13, .5, .14, RED, 'm'), ('39.90', B, .26, .5, .42, INK, 'm'), ('4.00 BACK FOR', BM, .08, .5, .69, INK, 'm'), ('YOUR DEAD ONE', BM, .08, .5, .84, INK, 'm')], 'paper', {}),
+ 'oldbatt': (.8, .32, 230, '#EDE6D3', [('OLD BATTERIES HERE', B, .30, .5, .32, INK, 'm'), ('NOT IN THE HARBOR', B, .26, .5, .72, RED, 'm')], 'enamel', dict(border=INK)),
+ 'exhausts': (1.75, .32, 210, '#B33A2C', [('EXHAUSTS', B, .52, .27, .5, CREAM, 'm', .46), ('BY EAR OR BY LENGTH', BM, .30, .74, .5, '#F0C24A', 'm', .44)], 'enamel', dict(border=CREAM)),
+ 'colors': (2.0, .5, 190, '#EDE6D3', [('1,042 COLORS', B, .38, .5, .33, NAVY, 'm'), ('BRING A CHIP. WE FIND THE OTHER ONE.', BM, .17, .5, .77, '#8E2F27', 'm')], 'board', {}),
+ 'wetpaint': (.36, .26, 300, '#F4F0E4', [('WET PAINT', B, .28, .5, .34, RED, 'm'), ('ALWAYS', B, .24, .5, .74, INK, 'm')], 'paper', {}),
 }
 L['steps'][4][1] = ('36 OF THEM', B, .20, .5, .74, GOLD, 'm')
 L['marquee'][4][2] = ('HEATED OVERNIGHT', B, .25, .5, .80, RED, 'm')
 for i in range(1, 13): L[f'no{i}'] = (.2, .16, 420, '#27466A' if i % 2 else '#EFEADC', [(str(i), R_, .60, .5, .5, CREAM if i % 2 else INK, 'm')], 'enamel', dict(border=CREAM if i % 2 else INK))
+for i in range(1, 5): L[f'lot{i}'] = (.46, .52, 260, '#EDE6D3', [('LOT', B, .20, .5, .18, NAVY, 'm'), (str(i), B, .56, .5, .63, RED, 'm')], 'enamel', dict(border=NAVY))
 for i in range(1, 9): L[f'unit{i}'] = (.45, .55, 200, None, [(str(i), ST, .8, .5, .5, '#E9E4D6', 'm')], 'wall', dict(solid=1))
 def layout():
     out, x, y, row = {}, 4, 4, 0
@@ -96,7 +116,7 @@ def paint(preview=None):
     here = os.path.dirname(os.path.abspath(__file__)); ui = os.path.normpath(os.path.join(here, '..', '..', 'assets', 'ui', 'fonts')); win = 'C:/Windows/Fonts/'; back = os.path.join(ui, 'BarlowCondensed-SemiBold.ttf')
     F = dict(coop='COOPBL.TTF', script='BRUSHSCI.TTF', rock='ROCKB.TTF', rockx='ROCKEB.TTF', broad='BRITANIC.TTF', impact='impact.ttf', stencil='STENCIL.TTF', gill='GILB____.TTF', gillx='GILSANUB.TTF', slab='ROCK.TTF', frank='framd.ttf', framd='framdit.ttf', comic='segoeprb.ttf', black='OLDENGL.TTF', roman='GOUDOSB.TTF'); cache = {}
     def font(k, px):
-        p = back if k == 'barlow' or not os.path.exists(win + F.get(k, '-')) else win + F[k]
+        own = dict(bmed='BarlowCondensed-Medium.ttf', plex='IBMPlexMono-SemiBold.ttf').get(k); p = os.path.join(ui, own) if own else back if k == 'barlow' or not os.path.exists(win + F.get(k, '-')) else win + F[k]
         if (p, px) not in cache: cache[p, px] = ImageFont.truetype(p, px)
         return cache[p, px]
     rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)); rng = np.random.default_rng(7)

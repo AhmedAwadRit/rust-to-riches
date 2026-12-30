@@ -2,6 +2,9 @@
 from common_skin import *
 from car import *
 from kit import *
+def close(P, ends=(0, 1), d=.0022):
+    """Puts a point right beside the ends of a line: where a gap meets a welded seam the corner stays shut."""
+    a = [P[:1], P[:1] + unit(P[1] - P[0]) * d] if 0 in ends else [P[:1]]; b = [P[-1:] - unit(P[-1] - P[-2]) * d, P[-1:]] if 1 in ends else [P[-1:]]; return np.vstack(a + [P[1:-1]] + b)
 def skins():
     """name -> MB for the right side and the middle."""
     out = {}; W = lambda lo, hi, n: np.linspace(lo, hi, n); d = door_loop(); dw = door_window(); qw = quarter_window()
@@ -30,9 +33,9 @@ def skins():
     m = MB(); panel(m, SIDE, o, holes[:2], us=us, vs=zlevels(.29, 1.31, True), layers=layers_for(o, 3, L[0][2]), e=e, warp=lean); grid(m, P[:, ::-1], mat='paint_body', N=N[:, ::-1], uv=puv(P, 3.0)); out['side_l'] = m
     m = MB(); panel(m, SIDE, flap_loop(), e=edge(gap=.0015, r=.0015, fold=.006, hem=.006), back=.002); out['flap'] = m
     # roof
-    m = MB(); inv = lambda P: ROOFC.inv(P, np.stack([P[:, 0], np.clip(P[:, 1], -1.45, .36)], 1)); C, _ = SIDE(r[r[:, 0] < PE + .001]); C = np.vstack([P[-1, :1], C[1:]]) ; hs, _ = SIDE(seam); top = hatch_top()
+    m = MB(); inv = lambda P: ROOFC.inv(P, np.stack([P[:, 0], np.clip(P[:, 1], -1.45, .36)], 1)); C, _ = SIDE(r[r[:, 0] < PE + .001]); C = np.vstack([P[-1, :1], C[1:]]) ; hs, _ = SIDE(seam); top = close(hatch_top())
     fr = P[-1]; xg = np.linspace(fr[-1, 0], -fr[-1, 0], 26); zg = fr[-1, 2] + .0135 * (1 - (xg / fr[-1, 0]) ** 2); yg = ws_pt(xg, zg); fl = V(-1, 1, 1)
-    half = [(inv(yg), under), (inv(fr[::-1] * fl), BUTT), (inv(C * fl), under), (inv(hs * fl), BUTT), (inv(top), e), (inv(hs[::-1]), BUTT), (inv(C[::-1]), under), (inv(fr), BUTT)]
+    half = [(inv(yg), under), (inv(fr[::-1] * fl), BUTT), (inv(C * fl), under), (inv(hs * fl), BUTT), (inv(top[::-1]), e), (inv(hs[::-1]), BUTT), (inv(C[::-1]), under), (inv(fr), BUTT)]
     panel(m, ROOFC, half, us=np.r_[-.6, -.57, -.54, -.51, W(-.47, .47, 17), .51, .54, .57, .6], vs=np.r_[-1.44, -1.41, W(-1.37, .17, 24), .20, .23, .26, .29], e=e); out['roof'] = m
     for q in m.p:                                                               # the outline is open between the two rear tips, and the triangulation bridges them
         w = np.ptp(q['P'][q['F']][:, :, 0], axis=1) > .30

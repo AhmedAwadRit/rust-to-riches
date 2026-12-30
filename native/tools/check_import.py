@@ -1,11 +1,23 @@
 """Is everything imported? python tools/check_import.py <project folder>
 A finished game crashes on what the development engine only reports, so this runs before the long export."""
-import os, re, sys
+import json, os, re, struct, sys
+
+def pictures(path):
+    """Names of the pictures inside a .glb as Godot writes them next to it. If one is missing there, the whole model has no scene."""
+    with open(path, 'rb') as f:
+        n = struct.unpack('<I', f.read(16)[12:16])[0]
+        g = json.loads(f.read(4 + n)[4:])
+    base = os.path.splitext(path)[0]
+    return ['%s_%s.%s' % (base, i['name'], 'jpg' if i['mimeType'] == 'image/jpeg' else 'png') for i in g.get('images', []) if 'bufferView' in i]
+
 root = sys.argv[1]; bad = []; n = 0
 for d, ds, fs in os.walk(root):
     ds[:] = [x for x in ds if x not in ('.godot', 'art', 'docs', 'node_modules', 'build', 'town_plan') and not os.path.exists(os.path.join(d, x, '.gdignore'))]
     for f in fs:
         p = os.path.join(d, f)
+        if f.endswith('.glb'):
+            for q in pictures(p):
+                if not os.path.exists(q): bad.append(os.path.relpath(p, root) + ': its picture ' + os.path.basename(q) + ' is not next to it (python tools/unpack_glb.py)')
         if f.endswith('.import'):
             n += 1; t = open(p, encoding='utf8', errors='replace').read(); rel = os.path.relpath(p, root)
             if not os.path.exists(p[:-7]): continue

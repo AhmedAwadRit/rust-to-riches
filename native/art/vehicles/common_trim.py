@@ -99,15 +99,29 @@ def mirror():
     if np.cross(x[1] - x[0], x[2] - x[0])[1] > 0: r.flip()
     m.join(r); gl = MB(); cap(gl, (R0 - R0.mean(0)) * .952 + R0.mean(0) + V(0, .006, 0), unit(V(.10 * .22, -1, 0)), 'mirror', .0016)
     A_ = [C + V(-.004, .002, -.004), C + V(.020, .006, .000), C + V(.045, .008, .010)]; sweep(m, smooth_path(A_, n=5), rpoly([(-.020, -.020, .010), (.020, -.020, .010), (.020, .020, .010), (-.020, .020, .010)], .1, arc=3), V(0, 0, 1), mat=PB); return m, gl, C
+class Soft(Chart):
+    """A chart with its hollow creases rounded off: every point is the mean of a small ring around it, but never under the surface."""
+    def __init__(s, base, r=.018): s.b, s.d = base, np.vstack([[[0, 0]], np.stack([np.cos(np.arange(8) * math.pi / 4), np.sin(np.arange(8) * math.pi / 4)], 1)]) * r
+    def raw(s, ab): ab = A(ab, float); return s.b.raw((ab[:, None] + s.d).reshape(-1, 2)).reshape(len(ab), 9, 3).mean(1)
+    def __call__(s, ab, off=0): ab = A(ab, float); h = 2e-3; P = s.raw(ab); a, b = s.raw(ab + [h, 0]) - P, s.raw(ab + [0, h]) - P; N = unit(np.cross(a, b)); return P + N * (off + np.maximum(-s.b.f(P), 0)[:, None] * 1.1), N
+def cowl_corner(tip):
+    """Molded piece over the foot of the right pillar. It laps over the pillar, the side and the air intake, and its inner edge lies under the rubber. tip = (y, z) where hood, side and this piece meet, in the side chart."""
+    t = V(*tip); up = lambda d: A0 + A_DIR * d; side = np.vstack([up(.062), up(.040), up(.016), up(.002) - [.002, .011], *[lerp(A0, t, k) - [0, .013] for k in (.15, .4, .6, .8)], t - [0, .010]]); side[:3] += V(-A_DIR[1], A_DIR[0]) * -.0095          # beside the rain gutter, then over the edge of the side
+    P, _ = SIDE(side); zt = P[0, 2] - .004; zb = DR.z(.9135) + .003; z = np.array([zb + .034, lerp(zb + .034, zt, .5), zt]); g = ws_pt(XS(z) - .006, z); xi = XS(zb) - A([.100, .062, .034]); lo = ws_pt(xi, 0 * xi + zb); hb = lambda x: np.stack([x, HOOD_BACK(x) - .0075], 1)
+    inv = lambda Q: HOOD.inv(Q, np.stack([Q[:, 0], Q[:, 1]], 1)); x = np.linspace(xi[0], inv(P[-1:])[0, 0] - .012, 6); o = rpoly([*map(tuple, inv(P))] + [*map(tuple, hb(x[::-1]))] + [*map(tuple, inv(lo))] + [*map(tuple, inv(g))], .012)
+    m = MB(); panel(m, Soft(HOOD).shifted(.0042), o, cell=.014, e=edge(gap=0, r=.002, fold=.011), mat=PB); return m
+class Sunk(Chart):
+    """The hood's chart, 4 mm deep, and 12 mm deep outside |x| = x0, where the corner pieces lie on it."""
+    def __init__(s, x0): s.x0 = x0
+    def __call__(s, ab, off=0): P, N = HOOD(ab, off); return P - N * (.004 + .008 * sstep((np.abs(P[:, :1]) - s.x0) / .025)), N
 def cowl():
     """Black air intake between hood and windshield, with slots."""
-    m = MB(); zw = DR.z(.9135); x = HD.x(np.linspace(-.700, .700, 29)); yb = HOOD_BACK(x) - .0045; yf = WS(x, zw) - .002; o = [(np.stack([x, yf], 1), edge(gap=0, r=.002, fold=.006)), (np.stack([x[::-1], yb[::-1]], 1), edge(gap=0, r=.003, fold=.022))]; H_ = []
+    m = MB(); zw = DR.z(.9135); w_ = .694 if getattr(own('numbers'), 'COWL_CORNERS', None) else .700; x = HD.x(np.linspace(-w_, w_, 29)); yb = HOOD_BACK(x) - .0045; yf = WS(x, zw) - .002; o = [(np.stack([x, yf], 1), edge(gap=0, r=.002, fold=.006)), (np.stack([x[::-1], yb[::-1]], 1), edge(gap=0, r=.003, fold=.022))]; H_ = []
     for c in HD.x(np.r_[np.arange(-.555, -.20, .044), np.arange(.20, .57, .044)]):
         a = (HOOD_BACK(c) - .0045 + WS(c, zw)) / 2; H_.append(rpoly([(c - .017, a - .010, .003), (c + .017, a - .010, .003), (c + .017, a + .012, .003), (c - .017, a + .012, .003)], .1, arc=2))
-    panel(m, HOOD.shifted(-.004), [(A([*map(tuple, o[0][0]), ]), o[0][1]), (o[1][0], o[1][1])], [(h, edge(gap=0, r=.001, fold=.006, seg=1)) for h in H_], us=x[1:-1], cell=.03, mat=PB)
+    panel(m, Sunk(float(XS(zw)) - .092) if w_ < .7 else HOOD.shifted(-.004), [(A([*map(tuple, o[0][0]), ]), o[0][1]), (o[1][0], o[1][1])], [(h, edge(gap=0, r=.001, fold=.006, seg=1)) for h in H_], us=x[1:-1], cell=.03, mat=PB)
     q = np.stack([[HOOD(np.array([[a, lerp(HOOD_BACK(a) - .006, WS(a, zw), k)]]), -.017)[0][0] for k in (0, 1)] for a in HD.x(np.linspace(-.60, .60, 15))]); grid(m, q, mat='black_void'); fixf(m.p[-1], V(0, 0, 1))
-    if getattr(own('numbers'), 'COWL_CORNERS', False):                                                                         # closes the corner between pillar, rubber and this piece
-        for sg in (-1, 1): P, N = SCREEN(A([(sg * (XS(z) - a), z) for a in (.085, .045, .015) for z in (RM.z(.905) - .025, RM.z(.905), RM.z(.905) + .027)]), -.008); q = MB(); grid(q, P.reshape(3, 3, 3), mat=PB); fixf(q.p[-1], N[4]); m.join(q)
+    if getattr(own('numbers'), 'COWL_CORNERS', None): q = cowl_corner(own('numbers').COWL_CORNERS); m.join(q); m.join(q.mirrored())
     for x_ in (HD.x(-.27), HD.x(.27)):                                                      # washer jets
         J = on(HOOD, (x_, (HOOD_BACK(x_) - .0045 + WS(x_, zw)) / 2 - .016), -.004, V(1, 0, 0)); rbox(m, (0, 0, .0030), (.020, .013, .0065), .0025, 2, J, PB); rbox(m, (0, .0060, .0040), (.006, .003, .0025), .0008, 1, J, 'black_void')
     return m

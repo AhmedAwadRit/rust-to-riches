@@ -25,6 +25,11 @@ def inner():
         x0, x1 = YE - .115, FOOT + .075; h = [(x0, .36, .03), (x0, .62, .03), (x1 - .03, .62, .03), (x1, .50, .04), (x1, .36, .03)]
         d = I.door_inner([[(DRY(p[0]), *p[1:]) for p in h]]); l, b_ = I.latch(.775, (.850,), None, .0045)
     return j, s, d, l, b_
+def pan_side():
+    """Side of the raised floor under the back seat. Through the open rear door one sees it above the sill. Right side."""
+    from common_inner import floor_z
+    m = MB(); y = np.linspace(YR + RA_R - .004, float(RM.y(-.550)), 14); x = RM.x(.630) + 0 * y; z = RM.z(floor_z(.63 + 0 * y, np.array([RM.one(1, np.array([v]), True)[0] for v in y]))); z0 = RM.z(.197) + .014
+    sheet(m, rows(*[np.stack([x + a, y, np.maximum(q, z0)], 1) for a, q in ((-.004, z + .0018), (.0004, z + .0012), (.0008, z - .004), (.0012, lerp(z, z0, .5)), (.0012, 0 * z), (.0080, 0 * z - 1))]), V(1, 0, .3), 0, PB, 40); return m
 def glass(g, s):
     import common_trim as T
     a, b = {}, {}
@@ -32,7 +37,7 @@ def glass(g, s):
     g['glass_door_rr'] = a['glass_door_r']; s['seal_door_glass_rr'] = b['seal_door_glass_r']; s['seal_waist_rr'] = b['seal_waist_r']
 def moldings(back=None):
     """Plastic covers round two doors: A pillar, header, post, header, and the rest back to `back(z)`, the line where the rear window or the hatch begins."""
-    m = MB(); pillar_a(m); header(m); Z = DR.z
+    m = MB(); pillar_a(m); kick(m); header(m); Z = DR.z
     z = np.linspace(.300, top_(YE) - .020, 14); x = smooth_side(YE, z) - .074; w = .0235; pr = ((-w - .001, .010), (-w, 0), (-w + .004, -.011), (0, -.014), (w - .004, -.011), (w, 0), (w + .001, .010)); G = [np.stack([x + d, YE + 0 * z + e, z], 1) for e, d in pr]; sheet(m, rows(*G), V(-1, 0, 0), 0, 'plastic_trim', 50)
     with rear():
         header(m, YE - .012, YR2 + .085); zt = top_(YR2 + .10) - .022

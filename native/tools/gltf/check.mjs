@@ -1,5 +1,5 @@
 // Checks a .glb against the glTF standard and against native/docs/NATIVE_REDEVELOPMENT.md.
-//   node native/tools/gltf/check.mjs <file.glb> [--kind car|engine|garage|hero|small] [--json]
+//   node native/tools/gltf/check.mjs <file.glb> [--kind car|engine|v8|garage|hero|small] [--json]
 // Without --kind the budget comes from the folder: assets/vehicles, assets/engines, assets/garage.
 // Exit code: 0 clean or only notes, 1 validator errors, over budget or not importable, 2 could not read the file.
 import { readFile } from 'node:fs/promises';
@@ -13,6 +13,7 @@ import validator from 'gltf-validator';
 const BUDGET = {
   car: { tris: 120_000, tex: 2048 },
   engine: { tris: 160_000, tex: 2048 },
+  v8: { tris: 175_000, tex: 2048 }, // eight of everything; drawn only while the hood is up
   garage: { tris: 900_000, tex: 2048 },
   hero: { tris: 12_000, tex: 1024 },
   small: { tris: 2_000, tex: 1024 },
@@ -39,6 +40,7 @@ const path = resolve(file);
 if (!kind) {
   const p = path.replaceAll('\\', '/');
   if (p.includes('/assets/vehicles/')) kind = 'car';
+  else if (p.endsWith('/assets/engines/v8.glb')) kind = 'v8';
   else if (p.includes('/assets/engines/')) kind = 'engine';
   else if (/\/assets\/garage\/garage[^/]*$/.test(p)) kind = 'garage';
 }

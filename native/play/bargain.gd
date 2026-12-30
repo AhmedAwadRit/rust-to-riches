@@ -41,13 +41,20 @@ func open(h_: Dictionary, car_: Car, person: Node3D) -> void:
 ## The face goes in the upper middle, because the lower third belongs to the numbers.
 func _frame() -> void:
 	var head: Vector3 = who.call("head_point")
+	var back := 1.45
+	var down := 0.27
+	var friend := who.get("friend") as Node3D # a couple: both heads in the picture, whoever is the taller one
+	if friend:
+		head = head.lerp(friend.call("head_point"), 0.45)
+		back = 2.05
+		down = 0.36
 	var from: Vector3 = main.player.cam.global_position
 	var d := from - head
 	d.y = 0.0
 	d = d.normalized() if d.length() > 0.2 else -who.global_basis.z
 	var side := d.cross(Vector3.UP).normalized()
-	var at := head + d * 1.45 + side * 0.28 + Vector3(0, -0.02, 0)
-	var to := Transform3D(Basis.looking_at(head + Vector3(0, -0.27, 0) - side * 0.06 - at), at)
+	var at := head + d * back + side * 0.28 + Vector3(0, -0.02, 0)
+	var to := Transform3D(Basis.looking_at(head + Vector3(0, -down, 0) - side * 0.06 - at), at)
 	var start: Transform3D = main.player.cam.global_transform
 	camera.global_transform = start
 	camera.make_current()

@@ -37,7 +37,7 @@ def trunk():
     lathe(m, [(.011, -.004), (.011, .030), (.0075, .032), (.0075, .070), (0, .071)], 12, xf((*WELL_C, WELL_Z + .006)), 'steel_zinc')                          # stud that holds the spare
     # strut towers, their plates and nuts
     for s in (-1, 1):
-        c = V(s * TOW[0], TOW[1], 0); lathe(m, [(TR + .030, TF), (TR + .024, TF + .018), (TR + .015, TF + .075), (TR + .009, TF + .17), (TR + .006, TZ - .055), (TR + .006, TZ - .050), (TR, TZ - .044), (TR, TZ - .012), (TR - .004, TZ - .003), (TR - .013, TZ), (.046, TZ), (.041, TZ - .003), (.018, TZ - .003), (0, TZ - .003)], 30, xf(c), PB); t = MB(); lathe(t, [(TR - .002, .50), (TR - .002, TZ - .014), (TR - .014, TZ - .003), (.030, TZ - .003)], 30, xf(c), PU); fixin(t, c); u.join(t)
+        c = V(s * TOW[0], TOW[1], 0); tw = MB(); lathe(tw, [(TR + .030, TF), (TR + .024, TF + .018), (TR + .015, TF + .075), (TR + .009, TF + .17), (TR + .0075, .586), (TR + .006, TZ - .055), (TR + .006, TZ - .050), (TR, TZ - .044), (TR, TZ - .012), (TR - .004, TZ - .003), (TR - .013, TZ), (.046, TZ), (.041, TZ - .003), (.018, TZ - .003), (0, TZ - .003)], 30, xf(c), PB); m.join(split(tw, lambda q: (np.abs(q[:, 0]) > WL) & (np.hypot(q[:, 1] - YF, q[:, 2] - ARCH_Z) < RA))[1]); t = MB(); lathe(t, [(TR - .002, .50), (TR - .002, TZ - .014), (TR - .014, TZ - .003), (.030, TZ - .003)], 30, xf(c), PU); fixin(t, c); u.join(t)
         for a in (.5, 2.6, 4.7): hexhead(m, xf(c + V(.031 * math.cos(a), .031 * math.sin(a), TZ - .003)), .013, .008, 'steel_zinc', True)
     r.join(bulb(HOOD, o))
     # latch in the middle of the front edge, two bump stops
@@ -70,9 +70,11 @@ def arch_shell(yc, R, th, hole=None, x0=WL):
 def side_wall(yc, R, z0, th, d=0):
     """Inner wall of a housing at x = WL, seen from the wheel: from z0 up to the shell."""
     m = MB(); t = th[(ARCH_Z + R * np.sin(th)) > z0 + .004]; yy, zz = yc + R * np.cos(t), ARCH_Z + R * np.sin(t); sheet(m, rows(np.column_stack([0 * t + WL + d, yy, 0 * t + z0]), np.column_stack([0 * t + WL + d, yy, lerp(z0, zz, .5)]), np.column_stack([0 * t + WL + d, yy, zz])), V(1, 0, 0), 0, PU); return m
+def face_all(m, d):
+    for q in m.p: face(q, d)
 def housings():
     """Both wheel housings of the right side, and the plates that close the nose and the tail from below."""
-    m = MB(); th = W(-.16, math.pi + .20, 34); m.join(arch_shell(YF, RA, th, (*TOW, TR))); m.join(side_wall(YF, RA, TF - .004, th)); th = W(-.20, math.pi + .16, 30); m.join(arch_shell(YR, RA_R, th)); m.join(side_wall(YR, RA_R, .400, th, .003))
+    m = MB(); th = W(-.16, math.pi + .20, 34); m.join(arch_shell(YF, RA, th, (*TOW, TR))); m.join(side_wall(YF, RA, TF - .004, th)); th = W(-.20, math.pi + .16, 30); m.join(arch_shell(YR, RA_R, th)); m.join(side_wall(YR, RA_R, .400, th, .003)); bk = side_wall(YR, RA_R, .240, th, -.0015); face_all(bk, V(-1, 0, 0)); m.join(bk); rbox(m, (.4175, -1.000, .515), (.034, .050, .046), .005, 1, None, PU); rbox(m, (.4055, -1.000, .515), (.006, .080, .074), .003, 1, None, PU)      # stand for the upper end of the damper
     return m
 def tuck(G, d=.012, c=(0, None, None)):
     """Pulls points that would come through the skin back toward the middle of the car until they are d inside."""
@@ -84,6 +86,15 @@ def tuckz(G, d=.012):
     P = A(G).reshape(-1, 3).copy(); lo, hi = P[:, 2] - .09, P[:, 2].copy(); bad = body(P) > -d
     for _ in range(18): k = (lo + hi) / 2; ok = body(np.column_stack([P[:, :2], k])) < -d; lo = np.where(ok, k, lo); hi = np.where(ok, hi, k)
     P[bad, 2] = lo[bad]; return P.reshape(np.shape(G))
+def split(m, sel):
+    """Two meshes out of one: faces whose middle sel picks, and the rest."""
+    a, b = MB(), MB()
+    for q in m.p:
+        k = sel(q['P'][q['F']].mean(1))
+        for t, w in ((a, k), (b, ~k)):
+            if w.any(): t.p.append(dict(q, F=q['F'][w], UV=q['UV'][w], N=None if q['N'] is None else q['N'][w]))
+    return a, b
+LOWER = lambda c: (c[:, 1] < -1.36) & (c[:, 2] < HZ0 + .034) & (np.abs(c[:, 0]) < LID_X - .020)      # what goes with the panel under the engine lid
 def under(m, d=.004, zmin=.40, ymax=9):
     """The same for a finished mesh."""
     for q in m.p:
@@ -98,17 +109,23 @@ def bellies():
     """Splash plate under the nose; the tail stays open for the engine except at its corners."""
     m = MB(); x = W(-.585, .585, 19); y0 = YF + RA * .985; yf = FRONT(x, .262) - .010; G = rows(*[np.column_stack([x, lerp(y0, yf, k), 0 * x + z]) for k, z in ((0, .318), (.10, .3165), (.55, .300), (.90, .272), (1, .258))]); sheet(m, tuck(G, .010), V(0, 0, -1), .0015, PU, 50)
     for s in (-1, 1): x = s * W(.395, .600, 6); y1 = YR - RA_R * .985; yr = REAR(x, .262) + .010; sheet(m, tuck(rows(*[np.column_stack([x, lerp(y1, yr, k), 0 * x + z]) for k, z in ((0, .330), (.5, .322), (.92, .286), (1, .268))]), .010), V(0, 0, -1), .0015, PU, 50)
+    c = V(.33, -1.20, 0); ph = W(0, -math.pi / 2, 40); d = np.stack([np.cos(ph), np.sin(ph), 0 * ph], 1); G = []      # inner face of the rear corner, from the lower edge up to that plate
+    for z, i in ((.2485, .006), (.262, .0085), (.290, .009), (.318, .009), (.334, .014)):
+        lo, hi = 0 * ph, 0 * ph + .5
+        for _ in range(26): q = (lo + hi) / 2; w = body(c + d * q[:, None] + V(0, 0, z)) < 0; lo, hi = np.where(w, q, lo), np.where(w, hi, q)
+        G.append(c + d * (lo - i)[:, None] + V(0, 0, z))
+    k = (G[0][:, 1] < YR - RA_R * .97) & (G[0][:, 0] > LID_X - .016); g = MB(); sheet(g, np.stack([q[k] for q in G]), ('to', V(.33, -1.20, .29)), 0, PU, 50); m.join(g); m.join(g.mirrored())
     return m
 def tun(ax, y): return sstep((.105 - ax) / .042) * lerp(.108, .150, sstep((-y - .10) / .30))
 def floor_z_(x, y):
     ax = np.abs(x); z = FL + 0 * x; z = z + .165 * sstep((y - .455) / .175) ** 1.0; rib = lambda t, w=.009, e=.008: 1 - sstep((np.abs(t) - w) / e)
-    z = z + .026 * (1 - sstep((np.abs(y - .02) - .035) / .018)) * sstep((ax - .11) / .02) * sstep((.535 - ax) / .03)
+    z = z + .026 * (1 - sstep((np.abs(y - .030) - .043) / .018)) * sstep((ax - .11) / .02) * sstep((.535 - ax) / .03)
     for c in (.185, .270, .355, .440, .515): z = z + .0060 * rib(ax - c) * (sstep((y - .110) / .03) * sstep((.43 - y) / .03) + sstep((y + .400) / .03) * sstep((-.085 - y) / .03))
     z = np.maximum(z, FL + tun(ax, y)); p = PAN - .010 * sstep((-.60 - y) / .3) + .032 * sstep((.165 - ax) / .055) * sstep((y + .93) / .02)
     for c in (.21, .29, .37): p = p - .0055 * rib(ax - c) * sstep((y + .915) / .03) * sstep((-.52 - y) / .03)
-    return lerp(z, np.maximum(z, p), sstep((-.432 - y) / .040))
+    return lerp(z, np.maximum(z, p), sstep((-.444 - y) / .040))
 def floor():
-    m, t = MB(), MB(); Y = np.unique(np.round(np.r_[FW, -.935, -.915, -.885, W(-.84, -.55, 8), -.52, -.49, W(-.475, -.428, 8), -.41, -.37, W(-.34, -.12, 6), -.085, -.055, -.033, -.015, .02, .055, .073, .095, .110, .140, W(.19, .38, 5), .40, .43, W(.455, .630, 10)], 4))
+    m, t = MB(), MB(); Y = np.unique(np.round(np.r_[FW, -.935, -.915, -.885, W(-.84, -.55, 8), -.52, -.495, W(-.487, -.440, 8), -.41, -.37, W(-.34, -.12, 6), -.085, -.055, -.031, -.013, .03, .073, .091, .110, .140, W(.19, .38, 5), .40, .43, W(.455, .630, 10)], 4))
     X = np.r_[0, .035, .062, .073, .084, .095, .107, .130, .150, *[c + d for c in (.185, .270, .355, .440, .515) for d in (-.017, -.009, .009, .017)], .548, .562]; X = np.unique(np.round(np.r_[-X, X], 4)); xx, yy = np.meshgrid(X, Y, indexing='ij'); k = np.where(yy < -.590, WL / .562, np.where(yy < -.545, lerp(1, WL / .562, sstep((-.545 - yy) / .045)), np.where(yy > .585, lerp(1, WL / .562, sstep((yy - .585) / .03)), 1))); xw = xx * k
     G = np.stack([xw, yy, floor_z_(xw, yy)], 2); sheet(m, G, V(0, 0, -1), 0, PU, 60); i = Y < -.415; sheet(t, G[:, i] + V(0, 0, .0016), V(0, 0, 1), 0, PB, 60); i = Y > .43; sheet(t, G[:, i] + V(0, 0, .0016), V(0, -.3, 1), 0, PB, 60)
     return m, t

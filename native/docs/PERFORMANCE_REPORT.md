@@ -37,6 +37,24 @@ The same evening with less running beside it, 1280 x 720, development engine: on
 
 Before that day the same garage, alone on the card at 1920 x 1080, took 15.3 ms a frame, about 65 a second (`shaders/fx/bench_cost`).
 
+## A lap of the test loop, from the driver's seat
+
+`tests/play/town_drive.gd` drives the 1,160 m by itself and writes down every stretch. 1280 x 720, preset high, mirrors on, 2 to 5 other programs of this
+project running.
+
+| Car | Frames per second by stretch | Draw calls | Longest frame |
+|---|---|---|---|
+| Bremer 320 | 55 to 60 after the first stretch | 1,109 to 3,535 | 1,940 ms (before the fix below) |
+| Kasai Sprint | 24, 46, 48, 51, 59, 58 | 1,131 to 3,489 | 464 ms |
+
+**The two-second stop at the gate.** Everybody would have had it on the first drive: when the garage's light volume (VoxelGI) leaves the picture for the
+first time, Godot builds every draw program again without it, 165 at once. Now `Main._first_look` shows the town, a car and the passers-by once behind the
+black picture at the start, and getting into a car does the same for the view from the seat (`Main.rehearse`). 2,051 ms became 298 ms at most on the same
+60 m. The rest of the long frames were passers-by who were loaded when they appeared; they are all made at the start now.
+
+**Shadows in town.** The sun's shadow reached 34 m, made for the garage. In town it now reaches 130 m in four steps. That costs about 1,000 to 1,500 draw
+calls and was not visible in the frame rate above.
+
 ## Loading
 
 | | Seconds | |
@@ -60,5 +78,4 @@ See [GRAPHICS_PIPELINE.md](GRAPHICS_PIPELINE.md): a stroke costs 0.2 to 0.3 ms o
 
 1. Measure everything again on a quiet PC, at 1920 x 1080, on all four presets.
 2. The title: fewer lamps with shadows.
-3. The town while driving.
-4. A long run (an hour) to see whether the graphics driver still resets. It did twice, both times with several programs drawing at once.
+3. A long run (an hour) to see whether the graphics driver still resets. It did twice, both times with several programs drawing at once.

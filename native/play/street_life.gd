@@ -84,6 +84,19 @@ static func share(hour: float) -> float:
 			return remap(hour, HOURS[i - 1][0], HOURS[i][0], HOURS[i - 1][1], HOURS[i][1])
 	return 0.0
 
+static func _bodies() -> int:
+	return [5, 8, MOST, MOST][clampi(int(Settings.get_value("graphics", "detail", 2)), 0, 3)]
+
+func _new_body(path: PackedVector3Array, at: float) -> void:
+	crowd.walk(path, {"id": _who[crowd.walkers.size() % _who.size()], "at": at, "back": _r.randf() < 0.5, "speed": _r.randf_range(1.05, 1.5), "side": 0.2})
+
+## Everybody at once, while the picture is still black: each body brings eight megabytes of pictures, and loading them on the street is a hitch.
+func fill() -> void:
+	while crowd.walkers.size() < _bodies() and not _who.is_empty() and not paths.is_empty():
+		_new_body(paths[0][0], 0.5)
+		crowd.away(crowd.walkers[-1])
+		await get_tree().process_frame
+
 func _process(dt: float) -> void:
 	_next -= dt
 	if _next > 0.0:
@@ -93,7 +106,7 @@ func _process(dt: float) -> void:
 	if cam == null or main == null or main.town == null:
 		return
 	var hour: float = main.town.get("time_of_day")
-	var want := roundi([5, 8, MOST, MOST][clampi(int(Settings.get_value("graphics", "detail", 2)), 0, 3)] * share(hour))
+	var want := roundi(_bodies() * share(hour))
 	var at_wheel: Driver = (main.trip as Viewing).driver if main.trip else (main.shop as Viewing).driver if main.shop else null
 	crowd.car = at_wheel.car if at_wheel and at_wheel.active else null
 	# A new day, a jump in time or a new place: nobody saw what happened in between.
@@ -107,12 +120,12 @@ func _process(dt: float) -> void:
 				_send(w, cam, first)
 			elif not w.off:
 				crowd.away(w)
-	# One new body at a time: the first look at somebody takes a few milliseconds to load.
+	# Only if somebody turned the detail up since the start: everybody else has been here since fill().
 	var n := crowd.walkers.size()
 	if n < want and not _who.is_empty():
 		var at := _place(cam, true)
 		if not at.is_empty():
-			crowd.walk(at[0], {"id": _who[n % _who.size()], "at": at[1], "back": _r.randf() < 0.5, "speed": _r.randf_range(1.05, 1.5), "side": 0.2})
+			_new_body(at[0], at[1])
 
 func _send(w: Crowd.Walker, cam: Camera3D, anywhere: bool) -> void:
 	var at := _place(cam, anywhere)

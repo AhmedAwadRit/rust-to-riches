@@ -3,6 +3,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import copy
 from kit import *
 from v8_core import tob, rows, org, inb, FL, PORTS, plug_line, IN_PAD, EX_PAD
+from v8_rear import engine_mount
 
 CC = V(*L.CARB, 0)
 fst = lambda i: next(f for f in L.F if f.id == i)
@@ -110,7 +111,7 @@ def carburetor():
     cuts = [[slab((-120, -120, 280), (160, 120, 306), ALM)], [slab((-120, -120, L.AIR), (160, 120, 440), ALM)], clears('carburetor', 'g_alloy', .8)]
     out = [machine('carburetor', s2, ALC, cuts, h=1.25, tris=6200)]
     hs = [circle((CC[0] + a * 27, b * 24), 21, 18) for a in (1, -1) for b in (1, -1)] + [circle(f.seat[:2], 4.7, 8) for f in own('carburetor')]
-    out.append(extrude(rect(-77, -72, 77, 72, 12) + CC[:2], 'z', 302.05, 306, .4, holes=hs, mat='plastic_brown'))
+    out.append(extrude(rect(-77, -72, 77, 72, 12) + CC[:2], 'z', 302.05, 306, 0, holes=hs, mat='plastic_brown'))
     st = ZINC
     ang = lambda d: (V(0, np.cos(np.radians(d)), np.sin(np.radians(d))), V(0, -np.sin(np.radians(d)), np.cos(np.radians(d))))
     for a in (1, -1):
@@ -118,12 +119,12 @@ def carburetor():
             c = CC + (a * 27, b * 24, 0)
             out.append(ring([(7, 352), (10, 353), (9.6, 366), (8, 367), (6.6, 360)], c, Z, 14, ALM))
             out.append(sweep([c + (0, b * 8, 362), c + (0, b * 24, 366)], 3.4, 7, ALM))
-            pl = extrude(circle((0, 0), 20.2, 20), 'z', -.6, .6, .2, mat='brass')
+            pl = extrude(circle((0, 0), 20.2, 16), 'z', -.6, .6, 0, mat='brass')
             t = np.radians(9 if a > 0 else 3)
             out.append(pl.turn(V(np.cos(t), 0, -np.sin(t)), Y, V(np.sin(t), 0, np.cos(t)), c + (0, 0, 311)))
     # choke over the front pair, held open; its shaft and the rod
     t = np.radians(68)
-    out.append(extrude(rect(-25, -50, 25, 50, 12), 'z', -.7, .7, .2, mat='brass').turn(V(np.cos(t), 0, np.sin(t)), Y, V(-np.sin(t), 0, np.cos(t)), CC + (27, 0, 388)))
+    out.append(extrude(rect(-25, -50, 25, 50, 12), 'z', -.7, .7, 0, mat='brass').turn(V(np.cos(t), 0, np.sin(t)), Y, V(-np.sin(t), 0, np.cos(t)), CC + (27, 0, 388)))
     out.append(lathe([(0, -68), (3, -68), (3, 74), (0, 74)], CC + (27, 0, 388), Y, 9, GROUND))
     out += [screw(CC + (27 - .9, y, 388.2), V(-np.sin(t), 0, np.cos(t)), 2.6, 1.4, st) for y in (-20, 20)]
     out.append(extrude(rect(-2.4, -57.4, 2.4, 57.4), 'z', 378, 392, .8, mat=ALM).move(CC))         # divider with the stud of the air cleaner
@@ -132,15 +133,15 @@ def carburetor():
     # throttle shafts with their levers on the left
     for x in (30, -30):
         out.append(lathe([(0, -62), (3.8, -62), (3.8, 74 if x > 0 else 68), (0, 74 if x > 0 else 68)], CC + (x, 0, 311), Y, 10, GROUND))
-    qd = extrude(round_poly([(-8, -6.4), (13, -6.8), (26, 4), (22, 24), (2, 32), (-11, 14)], 5, 3), 'z', 0, 2.4, .4, holes=[circle((14, 14), 4, 10)], mat=st)
+    qd = extrude(round_poly([(-8, -6.4), (13, -6.8), (26, 4), (22, 24), (2, 32), (-11, 14)], 5, 3), 'z', 0, 2.4, 0, holes=[circle((14, 14), 4, 8)], mat=st)
     out.append(qd.turn(X, Z, -Y, CC + (30, 72, 311)))
     out.append(join(lathe([(0, 0), (4.6, 0), (5, 3), (5, 5), (3, 8), (0, 9)], segs=12, mat='brass')).along(Y, CC + (46, 71.5, 332)))
     out.append(Fa.nut(6, 10, 5, 1, st).along(Y, CC + (30, 72.2, 311)))
-    lv = extrude(hull(((0, 0), 7), ((4, 20), 4.6)), 'z', 0, 2, .3, mat=st)
+    lv = extrude(hull(((0, 0), 7), ((4, 20), 4.6), n=16), 'z', 0, 2, 0, mat=st)
     out.append(lv.turn(X, Z, -Y, CC + (-30, 67, 311)))
     out.append(sweep([CC + (-26, 66, 331), CC + (-26, 70, 331), CC + (-10, 71, 330), CC + (20, 71, 328), CC + (32, 69, 326)], 1.6, 6, st))
-    out.append(coil(6, .9, 34, 9, 10, 4, 'spring_steel').along(unit((-.95, 0, -.3)), CC + (24, 77, 327)))
-    ch = extrude(hull(((0, 0), 7), ((-18, -4), 4.6)), 'z', 0, 2, .3, mat=st)
+    out.append(coil(6, .9, 34, 6, 7, 3, 'spring_steel').along(unit((-.95, 0, -.3)), CC + (24, 77, 327)))
+    ch = extrude(hull(((0, 0), 7), ((-18, -4), 4.6), n=16), 'z', 0, 2, 0, mat=st)
     out.append(ch.turn(X, Z, -Y, CC + (27, 73, 388)))
     out.append(sweep([CC + (9, 71, 384), CC + (9, 77, 383), CC + (12, 77, 350), CC + (22, 76, 336)], 1.4, 6, st))
     # bowl screws, sight plugs, transfer tube, diaphragm lid
@@ -151,7 +152,7 @@ def carburetor():
         out.append(hx(10, 5, 0, 'brass').along(X * sx, CC + (sx * 90.4, 0, 333)))
         out.append(join(hx(13, 5, 7.6, 'brass'), screw((0, 0, 4), Z, 3.4, 2, 'brass')).move(CC + (sx * 70, 30 * sx, 366.8)))
         out += [screw(CC + (sx * x, y, 371), Z, 3, 2.4, st) for x, y in ((54, 46), (54, -46), (8, 49), (8, -49))]
-    out.append(sweep(spline([CC + (92, -16, 326), CC + (99, -28, 322), CC + (90, -58, 322), CC + (40, -72, 322), CC + (-40, -72, 322), CC + (-90, -58, 322), CC + (-99, -28, 322), CC + (-92, -16, 326)], 3), 3.6, 8, 'brass'))
+    out.append(sweep(spline([CC + (92, -16, 326), CC + (100, -32, 322), CC + (95, -64, 324), CC + (62, -78, 325), CC + (-62, -78, 325), CC + (-95, -64, 324), CC + (-100, -32, 322), CC + (-92, -16, 326)], 3), 3.6, 8, 'brass'))
     out.append(lathe([(24.6, 63.4), (24.6, 66), (20, 69), (10, 71), (0, 71)], CC + (-24, 0, 342), -Y, 24, st))
     out += [screw(CC + (-24 + 20.5 * np.cos(a), -67.4, 342 + 20.5 * np.sin(a)), -Y, 2.7, 1.8, st) for a in np.radians((45, 135, 225, 315))]
     out.append(lathe([(14, 56), (14, 59), (8, 61), (0, 61)], CC + (34, 0, 330), -Y, 18, ALC))
@@ -181,8 +182,8 @@ def air_cleaner():
     rub = ring([(57, a - .4), (66.5, a - .4), (66.5, a + .5), (57, a + .5)], CC, Z, 32, 'rubber')
     store.save('air_box', join(base, sn, lip, rub), CC + (0, 0, a))
     b = a + 62
-    lid = disc_lid([(176.4, b - 2), (177.4, b - 1), (177, b + 3), (172, b + 9), (158, b + 11), (152, b + 14), (112, b + 14.6), (106, b + 11), (40, b + 11.4), (30, b + 9.6), (4, b + 9.6), (4, b + 11.4), (29.6, b + 11.4), (39, b + 13), (105.6, b + 12.6), (111, b + 16.2), (152.6, b + 15.6), (158.6, b + 12.6), (172.6, b + 10.6), (178.6, b + 3.4), (179, b - 1.4), (177.6, b - 2.6)], CC)
-    ribs = [sweep(np.c_[circle((0, 0), r, 34), np.full(34, z)] + CC, 1.8, 4, PAINT, closed=True) for r, z in ((62, b + 12.2), (82, b + 12.2))]
+    lid = disc_lid([(177.2, b - 1.6), (176.6, b + 3), (171, b + 8.8), (110, b + 10.8), (4, b + 9.6), (4, b + 11.4), (29.6, b + 11.4), (39, b + 13), (105.6, b + 12.6), (111, b + 16.2), (152.6, b + 15.6), (158.6, b + 12.6), (172.6, b + 10.6), (178.6, b + 3.4), (179, b - 1.4), (177.6, b - 2.6)], CC, segs=70)
+    ribs = [sweep(np.c_[circle((0, 0), r, 30), np.full(30, z)] + CC, 1.8, 3, PAINT, closed=True) for r, z in ((62, b + 12.2), (82, b + 12.2))]
     store.save('air_box_lid', join(lid, *ribs), CC + (0, 0, b + 8))
     store.save('air_filter', paper(118, 156, a + 6, a + 68), CC + (0, 0, a + 36))
 
@@ -219,10 +220,10 @@ def fuel_side():
     store.save('fuel_pump', join(*out), c + (0, -116, 0))
     a, b = L.FUEL_A, L.FUEL_B
     p = [a, a + (18, 0, 0), V(240, -165, 28), V(265, -158, 88), V(268, -150, 180), V(262, -112, 288), V(222, -58, 344), V(166, -35, 352), b + (18, 0, 0), b]
-    store.save('fuel_line', hose(p, 6.3, 4, 10, 2.3), (200, -100, 200))
+    store.save('fuel_line', hose(p, 6.3, 4, 8, 2.3), (200, -100, 200))
     a, b = L.VAC_A, L.VAC_B
     p = [a, a + (0, 18, 0), V(-50, 130, 322), V(-112, 140, 314), V(-176, 141, 300), V(-214, 135, 287), b + (0, 18, 0), b]
-    store.save('vacuum_hose', hose(p, 6.2, 4, 10, 2.5), (-130, 120, 300))
+    store.save('vacuum_hose', hose(p, 6.2, 4, 8, 2.5), (-130, 120, 300))
 
 
 # ---- ignition ------------------------------------------------------------------------------------------------------------------------
@@ -252,10 +253,10 @@ def distributor():
     out.append(lathe([(33, 296.2), (38.6, 296.2), (38.6, 304), (37.4, 306), (37, 316)], c, Z, 32, PB))
     out.append(extrude(rect(-41, -31, 41, 31, 11, 4) + c[:2], 'z', 315, 346, 2.4, mat=PB))
     out.append(extrude(rect(-13, -20, 13, 16, 7, 3) + c[:2], 'z', 345, 373, 2, mat=PB))
-    tw = [(9.6, 0), (8.6, 18), (6.6, 27.4), (3.4, 28), (3.2, 18), (0, 18)]
+    tw = [(9.6, 0), (8.6, 18), (6.6, 27.6), (3.4, 28), (0, 20)]
     for sy in (1, -1):
-        out += [lathe(tw, c + (x, sy * 30, ZS), sy * Y, 12, PB, mats=[None] * 4 + ['brass']) for x in SOCK]
-    out.append(lathe(tw, c + (0, -19, ZC), -Y, 12, PB, mats=[None] * 4 + ['brass']))
+        out += [lathe(tw, c + (x, sy * 30, ZS), sy * Y, 10, PB, mats=[None] * 3 + ['brass']) for x in SOCK]
+    out.append(lathe(tw, c + (0, -19, ZC), -Y, 10, PB, mats=[None] * 3 + ['brass']))
     for sx in (1, -1):
         q = c + (sx * 39.4, 0, 0)
         out.append(sweep([q + (-sx * 2, 0, 282), q + (sx * 1, 0, 292), q + (sx * .4, 0, 304), q + (sx * 3, 0, 314), q + (sx * 2.6, 0, 324), q + (-sx * .8, 0, 326)], 1, section=rect(-.5, -5, .5, 5), mat='spring_steel', up=X))
@@ -305,7 +306,7 @@ def ignition_leads():
             for x in np.arange(wx - 130, -190, -76):
                 pts.append(ln(x))
             pts += [ln(-206), L.world(((xr - j * .6 - 0 - L.OFF * sd) * sd, 74 - k, lane[k] - 8), sd), V(xr - j, sd * 232, 262 + k * 7), V(xr - j, sd * 168, 306 + k * 7), V((xr + sk[0]) / 2, o[1] + sd * 26, ZS), o + Y * sd * 9, o - Y * sd * 2]
-            out.append(shade(sweep(spline(pts, 2), 3.5, 6, 'plastic_black'), 60))
+            out.append(shade(sweep(bends(spline(pts, 3)), 3.5, 5, 'plastic_black'), 60))
         for x in ((-104, 24) if sd > 0 else (-120, 8)):
             o = round_poly([(80, 345), (92, 345), (92, 386), (80, 386)], 4, 2)
             out.append(tob(extrude(o, 'x', (x - L.OFF * sd) * sd - 3, (x - L.OFF * sd) * sd + 3, .7, mat='plastic_black'), sd))
@@ -313,7 +314,7 @@ def ignition_leads():
             a, b = V(DX, DY - 33, ZC), L.COIL - (0, 58, 0)
             out += [cb.along(-Y, a), cb.along(-Y, b)]
             p = [a - (0, 30, 0), a - (0, 42, 0), V(-216, -62, 362), V(-186, -100, 350), V(-152, -136, 322), V(-134, -143, 309), b - (0, 38, 0), b - (0, 30, 0)]
-            out.append(shade(sweep(spline(p, 4), 3.5, 7, 'plastic_black'), 60))
+            out.append(shade(sweep(bends(spline(p, 4)), 3.5, 6, 'plastic_black'), 60))
         store.save(name, join(*out), (0, sd * 250, 240))
 
 
@@ -342,7 +343,7 @@ def crank_pulley():
 def belt_and_fan():
     store.save('fan_belt', v_belt([(0, 0, L.R_CPUL), (*L.ALT, L.R_APUL), (*L.PUMP, L.R_PPUL)], L.VBX), (L.VBX, 60, 130))
     f = fan(L.PUMP, 416.0, 205, 6, 26, [q.seat[1:] for q in own('cooling_fan')])
-    sp = extrude(circle(L.PUMP, 35, 28), 'x', 396.05, 416, .8, holes=[circle(L.PUMP, 13, 14)] + [circle(q.seat[1:], 4.6, 8) for q in own('cooling_fan')], mat=ALM)
+    sp = extrude(circle(L.PUMP, 35, 28), 'x', 396.05, 416, 0, holes=[circle(L.PUMP, 13, 14)] + [circle(q.seat[1:], 4.6, 8) for q in own('cooling_fan')], mat=ALM)
     store.save('cooling_fan', join(f, sp), (410, *L.PUMP))
 
 
@@ -473,7 +474,7 @@ def exhaust_manifold():
     for o in EX_PAD:
         xs = [x for x in L.PORTE if o[:, 0].min() < x < o[:, 0].max()]
         fs = [f for f in PORTS('exhaust_manifold_l') if o[:, 0].min() < f.seat[0] < o[:, 0].max()]
-        add.append(extrude(offset_poly(ccw(o), .4), 'y', L.VEX + .03, L.VEX + .7, 0, holes=[circle((x, L.PWE), 17.4, 18) for x in xs] + [circle((f.seat[0], f.seat[2]), 4.7, 8) for f in fs], mat='gasket_metal'))
+        add.append(extrude(offset_poly(ccw(o), .4), 'y', L.VEX + .03, L.VEX + .7, 0, holes=[circle((x, L.PWE), 17.4, 14) for x in xs] + [circle((f.seat[0], f.seat[2]), 4.7, 6) for f in fs], mat='gasket_metal'))
     p = machine('exhaust_manifold', s, I, cuts, h=1.9, tris=6200, add=add)
     store.save('exhaust_manifold_l', tob(p), L.world((0, 90, 262)))
 
@@ -538,23 +539,6 @@ def oil_pump():
     for k in (-22, -11, 0, 11, 22):
         g = np.sqrt(35.2 ** 2 - k * k); gr.append(extrude(rect(-g, k - .6, g, k + .6), 'z', -17, -15.6, 0, mat=ZINC).move(q))
     store.save('oil_pump', join(p, lid, *hb, sh, pipe, shade(cup), gz, *gr), (x0, y0, -64))
-
-
-def engine_mount():
-    F = own('engine_mount_1')
-    t = V(0, -190, 0)
-    s = Sdf()
-    s.add(ext(hull(*(((q.seat[0], q.seat[2]), 14.5) for q in F)), 'y', -118.4, -106, r=1.8), k=0)
-    s.add(ext([(-40, -108), (40, -108), (32, -150), (34, -190), (22, -212), (-22, -212), (-34, -190), (-32, -150)], 'z', 8, 18, r=2.6), k=6)
-    for x in (27, -27):
-        s.add(ext([(-112, 16), (-112, -26), (-128, -22), (-176, 8), (-180, 16)], 'x', x - 4, x + 4, r=2), k=6)
-    s.cut(ext(hull(((0, -136), 9), ((0, -146), 9)), 'z', -10, 40, r=1), k=2)
-    p = machine('engine_mount', s, RAW, [[slab((-80, -108.05, -80), (80, -60, 80), MILL)], clears('engine_mount_1', 'g_iron', .9)], h=1.6, tris=1500)
-    rb = lathe([(12, 8.2), (27, 8), (28.4, 5), (26, -2), (26, -14), (30, -20), (30, -23), (10, -23.4)][::-1], t, Z, 28, 'rubber')
-    pl = extrude(round_poly([(-36, -222), (36, -222), (36, -158), (-36, -158)], 9, 3), 'z', -28, -23, .8, mat=ZINC)
-    st = [Fa.shank(10, 26, pitch=1.5).move((x, y, -28)) for x, y in ((0, -190),)]
-    tp = join(Fa.nut(10, 17, 8, 1.5).move(t + (0, 0, 18)), Fa.shank(10, 16, pitch=1.5).turn(X, -Y, -Z, t + (0, 0, 16)))
-    store.save('engine_mount_1', join(p, rb, pl, *st, tp), (0, -112, 0))
 
 
 if __name__ == '__main__':

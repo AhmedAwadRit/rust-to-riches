@@ -58,7 +58,9 @@ def lid_inner():
 def shelf():
     """Carpeted shelf between seat and rear window, with two speakers."""
     bw, _ = BACK(np.array([[0, back_window()[:, 1].min()]])); ye, ze = bw[0, 1] - .002, bw[0, 2] - .024; ys, z0 = float(RM.y(-1.150)), RM.z(.862); d = V(0, ye - ys, ze - z0); L = np.linalg.norm(d); M = xf((0, ys, z0), unit(np.cross(V(1, 0, 0), -d)), (1, 0, 0)); M = M if M[2, 2] > 0 else xf((0, ys, z0), -M[:3, 2], (1, 0, 0)); sg = 1 if (M[:3, 1] @ d) > 0 else -1
-    m = MB(); xw = lambda y_: float(smooth_side(y_, .87)) - .070; o = [(-xw(ys), 0, .02), (xw(ys), 0, .02), (xw(ye) - .05, sg * L, .05), (-xw(ye) + .05, sg * L, .05)]; plate(m, rpoly(o, .08), .010, (), M, .003, 'carpet'); x = np.linspace(-xw(ys) + .01, xw(ys) - .01, 9); sheet(m, rows(*[np.stack([x, 0 * x + ys + dy, 0 * x + z0 + dz], 1) for dy, dz in ((.001, .007), (-.004, .000), (-.028, -.075))]), V(0, 1, .2), 0, 'carpet')
+    m = MB(); xw = lambda y_: float(smooth_side(y_, .87)) - .070; xe = xw(ye) - .05; x = np.linspace(-xe, xe, 25)
+    yr = BACK(np.stack([x, 0 * x + back_window()[:, 1].min()], 1))[0][:, 1] + .016; q = np.clip((np.abs(x) - xe + .05) / .05, 0, 1); v = L * (yr - ys) / (ye - ys) - .05 * (1 - np.sqrt(1 - q ** 2))          # the rear edge stays inside the bent window
+    plate(m, np.vstack([[(-xw(ys), 0), (xw(ys), 0)], np.stack([x, v], 1)[::-1]]) * [1, sg], .010, (), M, .003, 'carpet'); x = np.linspace(-xw(ys) + .01, xw(ys) - .01, 9); sheet(m, rows(*[np.stack([x, 0 * x + ys + dy, 0 * x + z0 + dz], 1) for dy, dz in ((.001, .007), (-.004, .000), (-.028, -.075))]), V(0, 1, .2), 0, 'carpet')
     for s in (-1, 1): Q = M @ xf((s * .36, sg * L * .52, .010)); rbox(m, (0, 0, .003), (.20, .14, .007), .003, 1, Q, 'plastic_dash_dark'); [rbox(m, (0, -.054 + i * .018, .0072), (.180, .008, .003), .001, 1, Q, 'plastic_dash_dark') for i in range(7)]
     return m
 def window_frame():

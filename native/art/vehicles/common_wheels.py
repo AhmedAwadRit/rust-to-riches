@@ -54,7 +54,7 @@ def rim():
     h = Spline([(.028, .0405), (.036, .0405), (.060, .0405), (.0665, .0420), (.0760, .0505), (.0850, .0525), (.0950, .0500), (.1100, .0400), (.1240, .0315), (.1340, .0270), (.1385, .0215)]); Rm = .10; L = 2 * np.pi * Rm
     for s, off in ((1, 0), (-1, -.0032)):
         fn = lambda ab, off=off: np.stack([h(ab[:, 1]) + off, ab[:, 1] * np.cos(ab[:, 0] / Rm), ab[:, 1] * np.sin(ab[:, 0] / Rm)], 1); ch = Func(fn, 1); _, N = ch(np.array([[.1, .05]])); ch.sign = s if N[0][0] > 0 else -s
-        k = 40; u = np.linspace(0, L, k + 1); outer = [(np.stack([u, u * 0 + .0290], 1), BUTT), (np.stack([u * 0 + L, np.linspace(.0290, .1385, k + 1)], 1)[::12], BUTT), (np.stack([u[::-1], u * 0 + .1385], 1), BUTT), (np.stack([u * 0, np.linspace(.1385, .0290, k + 1)], 1)[::12], BUTT)]
+        k = 40; u = np.linspace(0, L, k + 1); rr = np.r_[.0290, [.036, .049, .060, .0665, .071, .076, .085, .095, .108, .1235, .131], .1385]; outer = [(np.stack([u, u * 0 + .0290], 1), BUTT), (np.stack([rr * 0 + L, rr], 1), BUTT), (np.stack([u[::-1], u * 0 + .1385], 1), BUTT), (np.stack([rr * 0, rr[::-1]], 1), BUTT)]
         holes = [([tuple(p) for p in np.stack([(i + .5) * L / 8 + .0150 * np.cos(t) * Rm / .108, .1085 + .0125 * np.sin(t)], 1)], edge(gap=0, r=.0016, fold=.0022 if s > 0 else 0, seg=2 if s > 0 else 0)) for i in range(8) for t in [np.arange(12) / 12 * 2 * np.pi]]
         g = MB(); panel(g, ch, outer, holes, us=u[1:-1] if s > 0 else u[2:-1:4], vs=[.036, .049, .060, .0665, .071, .076, .085, .095, .1235, .131] if s > 0 else [.045, .066, .076, .095, .131], cell=.012, mat=mat, clear=.2); m.join(g)
     # bolt seats

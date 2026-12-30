@@ -66,9 +66,10 @@ func refusal(k: String, c: Car) -> String:
 	if c.asm.state.get("engine_out", false):
 		return "The engine is not in the car."
 	var need: Dictionary = {"compression": ["cylinder_head", "starter"], "multimeter": ["starter", "alternator"], "stethoscope": ["ignition_leads", "starter"], "scanner": ["ignition_leads", "starter"]}
-	for id: String in need[k]:
-		if c.asm.parts.has(id) and not c.asm.is_on(id):
-			return "Not while the %s is off." % c.asm.name_of(id)
+	for what: String in need[k]:
+		for id in c.asm.both(what):
+			if not c.asm.is_on(id):
+				return "Not while the %s is off." % c.asm.name_of(id)
 	return ""
 
 func run(k: String, c: Car, from_cam: Camera3D) -> bool:
@@ -219,8 +220,8 @@ func sight(at: Vector3, part := "", want_yaw := 0.0, want_pitch := 52.0, d := 0.
 	var low := _low(here)
 	if low:
 		want_pitch = minf(want_pitch, 24.0)
-	var rim_z := absf((car.spots.radiator as Vector3).z) if car.spots.radiator.z * end > 0.0 else car.size.z * 0.44
-	var rim_x := car.size.x * 0.37
+	var rim_z := absf((car.spots.radiator as Vector3).z) if car.spots.radiator.z * end > 0.0 else Lifting.size_of(car).z * 0.44
+	var rim_x := Lifting.size_of(car).x * 0.37
 	for yi in range(-9, 10):
 		for pi: int in range(0, 5) if low else range(3, 9):
 			var y := yi * 10.0
@@ -232,7 +233,7 @@ func sight(at: Vector3, part := "", want_yaw := 0.0, want_pitch := 52.0, d := 0.
 			var way := e - here
 			if e.y < 0.95 and not low: # below the rim of the fenders
 				continue
-			if low and (e.y < 0.25 or e.z * end < car.size.z * 0.5):
+			if low and (e.y < 0.25 or e.z * end < Lifting.size_of(car).z * 0.5):
 				continue
 			var blocked := false
 			for wall: Array in [[2, rim_z * end], [0, rim_x * signf(way.x)]]:
@@ -268,7 +269,7 @@ func _look(dt: float) -> void:
 		_pose = {"focus": focus, "yaw": yaw, "pitch": pitch, "dist": dist}
 		var side := -1.0 if car.to_local(camera.global_position).x < 0.0 else 1.0
 		if _blend >= 1.0 and not still:
-			_leg = {"from": camera.global_transform, "by": car.to_global(Vector3(side * (car.size.x * 0.5 + 1.9), 1.5, 0.0)), "past": car.to_global(Vector3(0, 0.8, 0)), "t": 0.0}
+			_leg = {"from": camera.global_transform, "by": car.to_global(Vector3(side * (Lifting.size_of(car).x * 0.5 + 1.9), 1.5, 0.0)), "past": car.to_global(Vector3(0, 0.8, 0)), "t": 0.0}
 	_pose.focus = (_pose.focus as Vector3).lerp(focus, k)
 	for n: String in ["yaw", "pitch", "dist"]:
 		_pose[n] = lerpf(_pose[n], get(n), k)

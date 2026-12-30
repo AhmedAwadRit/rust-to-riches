@@ -4,6 +4,8 @@ extends RefCounted
 const T := preload("res://tests/t.gd")
 
 func ok(v: bool, message := "") -> bool:
+	if not v: # run.gd only names the first one
+		print("       not so: ", message.left(400))
 	return T.check(v, message)
 
 func eq(got: Variant, want: Variant, message := "") -> bool:

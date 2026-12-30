@@ -43,6 +43,36 @@ def save_at(name, p, frame):
     store.save(name, p, o)
 
 
+def moved(d, *builders, flip=False, **set_):
+    """Build parts of another engine's script that stand d away from their place here. flip: and on the other side of the engine.
+    set_: numbers of the table that engine has otherwise."""
+    d, m = np.asarray(d, float), np.array([1, -1, 1]) if flip else np.ones(3)
+    save, seats, old = store.save, [(f.seat, f.d) for f in L.F], {k: getattr(L, k, None) for k in set_}
+
+    def put(name, p, origin=None, **k):
+        own_ = None if p.uv is None else np.abs(p.uv - G.box_uv(p)).max((1, 2)) > 1e-3
+        if flip:
+            p = Piece(p.v * m, p.t[:, ::-1], p.m, None if p.n is None else p.n[:, ::-1] * m, None if p.uv is None else p.uv[:, ::-1])
+        q = p.move(d)
+        if p.uv is not None:                                # the texture stays with the place, except where a piece has a layout of its own
+            q.uv = np.where(own_[:, None, None], p.uv, G.box_uv(q))
+        return save(name, q, None if origin is None else np.asarray(origin, float) * m + d, **k)
+    store.save = put
+    try:
+        for f in L.F:
+            f.seat, f.d = (f.seat - d) * m, f.d * m
+        for k, v in set_.items():
+            setattr(L, k, v)
+        for b in builders:
+            b()
+    finally:
+        store.save = save
+        for f, q in zip(L.F, seats):
+            f.seat, f.d = q
+        for k, v in old.items():
+            setattr(L, k, v)
+
+
 def ring(prof, c, d, segs, mat, **k):
     return lathe(prof, c, d, segs, mat, closed=True, **k)
 
@@ -89,12 +119,12 @@ def piston(k, segs=20):
     F.append(list(range(3 * segs, 4 * segs))[::-1])
     sk = shade(polys(P, F, ALC), 40)
     n = sk.fn()[:, 2] < -.9
-    boss = [lathe([(0, 0), (13, 0), (13, 16), (0, 16)][1:3] + [(9, 16)], (sx * 13.4, 0, 0), X * sx, 12, ALC) for sx in (1, -1)]
-    pin = lathe([(5.4, -29), (9, -29), (9, 29), (5.4, 29)], (0, 0, 0), X, 12, 'steel_chrome')
+    boss = [lathe([(0, 0), (13, 0), (13, 16), (0, 16)][1:3] + [(9, 16)], (sx * 13.4, 0, 0), X * sx, 9, ALC) for sx in (1, -1)]
+    pin = lathe([(5.4, -29), (9, -29), (9, 29), (5.4, 29)], (0, 0, 0), X, 9, 'steel_chrome')
     return join(top, sk, *[shade(b) for b in boss], shade(pin)).scale(k)
 
 
-def rod_and_piston(k, ln, w, r_pin, by, M, eye=13.6, h=1.6, tris=300, lean=0):
+def rod_and_piston(k, ln, w, r_pin, by, M, eye=13.6, h=1.6, tris=230, lean=0):
     """Piston scaled by k from the 72 mm one, rod of length ln with half its big end, bolts at +-by. Pin in the origin, +Z up the bore. lean: degrees of the rod about X."""
     big, sh = r_pin + 2.0, r_pin + 9.5
     r = Sdf()
@@ -108,11 +138,11 @@ def rod_and_piston(k, ln, w, r_pin, by, M, eye=13.6, h=1.6, tris=300, lean=0):
     cuts = [[slab((-60, -90, -ln - 80), (60, 90, -ln), MILL)], [lathe([(0, -50), (big, -50), (big, 50), (0, 50)], (0, 0, -ln), X, 32, 'g_iron')], [lathe([(0, -50), (9.1 * k, -50), (9.1 * k, 50), (0, 50)], (0, 0, 0), X, 20, 'g_iron')]]
     cuts.append([slab((sx * w / 2, -90, -ln - 80), (sx * (w / 2 + 20), 90, -ln + 60), MILL) if sx > 0 else slab((-w / 2 - 20, -90, -ln - 80), (-w / 2, 90, -ln + 60), MILL) for sx in (1, -1)])
     p = machine('rod', r, RAW, cuts, h=h, tris=tris)
-    shl = extrude(np.concatenate([arc(big, 0, 180, 9), arc(r_pin + .05, 180, 0, 9)]) + [0, -ln], 'x', -w / 2 + .8, w / 2 - .8, 0, mat='steel_chrome')
+    shl = extrude(np.concatenate([arc(big, 0, 180, 7), arc(r_pin + .05, 180, 0, 7)]) + [0, -ln], 'x', -w / 2 + .8, w / 2 - .8, 0, mat='steel_chrome')
     st = []
     for y in (by, -by):
         st.append(Fa.shank(M, 44, pitch=1.0, segs=6).move((0, y, -ln + 2)))
-        st.append(extrude(circle((0, 0), M * .82, 8, 22.5), 'z', 0, 5, .7, mat=BLACK).move((0, y, -ln + 17.6)))
+        st.append(extrude(circle((0, 0), M * .82, 8, 22.5), 'z', 0, 5, 0, mat=BLACK).move((0, y, -ln + 17.6)))
     return join(piston(k), join(p, shl, *st).rot(X, lean))
 
 
@@ -132,14 +162,15 @@ def rod_cap(w, r_pin, by, M, h=1.3, tris=190, seat=33):
 def crank_web(throw, rp, w, R, x0, x1, ch=2.4, low=None):
     """One web: round the pin at +Z, across the main journal, with its counterweight as a foot of radius R (low: no foot, this radius instead)."""
     b = np.degrees(np.arcsin((w - rp) / throw))
-    top = arc(rp, b, 180 - b, 15, (0, throw))
+    n, m = (9, 13) if LIGHT else (15, 21)
+    top = arc(rp, b, 180 - b, n, (0, throw))
     if low:
-        o = np.concatenate([top, arc(low, 180, 360, 15)])
-        return extrude(o, 'x', x0, x1, (ch, ch), mat=RAW, steps=2)
+        o = np.concatenate([top, arc(low, 180, 360, n)])
+        return extrude(o, 'x', x0, x1, (ch, ch), mat=RAW, steps=1 if LIGHT else 2)
     side = [(w + .2, 8), (w + 4, 3), (w + 13, 0), (R - 2.5, -R * .1)]
-    o = np.concatenate([top, [(-x, z) for x, z in side], arc(R, 189, 351, 21), side[::-1]])
-    o = round_poly(o, [0] * 15 + [7, 6, 6, 4] + [0] * 21 + [4, 6, 6, 7], 2)
-    return extrude(o, 'x', x0, x1, (ch, ch), mat=RAW, steps=2)
+    o = np.concatenate([top, [(-x, z) for x, z in side], arc(R, 189, 351, m), side[::-1]])
+    o = round_poly(o, [0] * n + [7, 6, 6, 4] + [0] * m + [4, 6, 6, 7], 1 if LIGHT else 2)
+    return extrude(o, 'x', x0, x1, (ch, ch), mat=RAW, steps=1 if LIGHT else 2)
 
 
 def follower(psi, lift, half):
@@ -153,11 +184,11 @@ def follower(psi, lift, half):
 def lobe(nose, base, lift, half, x0, x1, c=(0, 0)):
     """A cam lobe whose nose points `nose` degrees from straight up toward +Y."""
     e = 360 / 26
-    psi = np.concatenate([np.linspace(-180, -half, 7)[:-1], np.linspace(-half, half, 19), np.linspace(half, 180, 7)[1:-1]])
+    psi = np.concatenate([np.linspace(-180, -half, 5)[:-1], np.linspace(-half, half, 13), np.linspace(half, 180, 5)[1:-1]])
     a = np.radians(nose + psi)
     h, dh = follower(psi, lift, half)
     h = h + base
-    return extrude(ccw(np.stack([c[0] + h * np.sin(a) + dh * np.cos(a), c[1] + h * np.cos(a) - dh * np.sin(a)], 1)), 'x', x0, x1, .6, mat=GROUND)
+    return extrude(ccw(np.stack([c[0] + h * np.sin(a) + dh * np.cos(a), c[1] + h * np.cos(a) - dh * np.sin(a)], 1)), 'x', x0, x1, 0, mat=GROUND)
 
 
 # ---- valve gear -----------------------------------------------------------------------------------------------------------
@@ -165,19 +196,18 @@ def valve(R, zb, tip, stem, hot, segs=14):
     """Poppet valve standing on its head: face at zb, end of the stem at tip."""
     h = 'iron_raw' if hot else GROUND
     return join(shade(lathe([(0, zb), (R, zb), (R, zb + 2.2), (R - 2.8, zb + 5), (R * .5, zb + 9), (stem, zb + 22)], (0, 0, 0), Z, segs, GROUND, mats=[h, h, GROUND, h, h]), 50),
-                shade(lathe([(stem, zb + 22), (stem, tip - 7.4), (stem - .8, tip - 7.2), (stem - .8, tip - 4.6), (stem, tip - 4.4), (stem, tip), (0, tip)], (0, 0, 0), Z, 8, 'steel_chrome'), 50))
+                shade(lathe([(stem, zb + 22), (stem, tip), (0, tip)], (0, 0, 0), Z, 8, 'steel_chrome'), 50))
 
 
 def spring_set(z0, z1, R, r, stem, turns=4.0):
     """Spring between a seat at z0 and the cap at z1, with the cap and its keepers."""
-    a = coil(R, r, z1 - 4 - z0, turns, 8, 3, 'spring_steel').move((0, 0, z0))
-    cap = lathe([(R - r, z1 - 4), (R + r + 1.2, z1 - 4), (R + r + .8, z1), (stem + 5, z1 + .6), (stem + 4.6, z1 + 3), (stem + .1, z1 + 3)], (0, 0, 0), Z, 12, 'spring_steel', mats=[None] * 4 + [GROUND])
+    a = coil(R, r, z1 - 4 - z0, turns, 7, 3, 'spring_steel').move((0, 0, z0))
+    cap = lathe([(R - r, z1 - 4), (R + r + 1.2, z1 - 4), (R + r + .8, z1), (stem + 5, z1 + .6), (stem + 4.6, z1 + 3), (stem + .1, z1 + 3)], (0, 0, 0), Z, 10, 'spring_steel', mats=[None] * 4 + [GROUND])
     return join(a, shade(cap), lathe([(stem + 3, z1 - 7), (stem + 3, z1 - 4)], (0, 0, 0), Z, 8, GROUND))
 
 
 def stem_seal(z, stem, mat='rubber'):
-    return join(shade(lathe([(stem + 4.4, z - 6), (stem + 4.4, z + 1.4), (stem + 2.6, z + 3.4), (stem + 2.4, z + 8), (stem + .05, z + 9)], (0, 0, 0), Z, 8, mat), 50),
-                shade(lathe([(stem + 2.4, z + 4.6), (stem + 3.6, z + 5.6), (stem + 2.4, z + 6.6)], (0, 0, 0), Z, 8, 'spring_steel'), 80))
+    return shade(lathe([(stem + 4.4, z - 6), (stem + 4.4, z + 1.4), (stem + 2.6, z + 3.4), (stem + 2.4, z + 4.8), (stem + 3.6, z + 5.6), (stem + 2.4, z + 6.4), (stem + .05, z + 9)], (0, 0, 0), Z, 8, mat, mats=[None] * 3 + ['spring_steel'] * 2 + [None]), 50)
 
 
 def cog(n, r, w, x, c, phase=0.0, twist=0.0, bore=9.0, mat=GROUND):
@@ -194,6 +224,17 @@ def cog(n, r, w, x, c, phase=0.0, twist=0.0, bore=9.0, mat=GROUND):
         idx = np.r_[off + np.arange(k), first + np.arange(q)[::-1]]
         F += [list(idx[t][::-1] if back else idx[t]) for t in G.fill([o, b[::-1]])]
     return shade(polys(P, F, mat), 30).move((0, *c))
+
+
+def bends(p, tol=.35):
+    """A path without the points a straight line replaces to within tol: hoses and cables pay for their bends only."""
+    p = np.asarray(p, float)
+    if len(p) < 3:
+        return p
+    a, b = p[0], p[-1]; d = b - a; l = np.linalg.norm(d)
+    q = np.linalg.norm(np.cross(p - a, d / l), axis=1) if l > 1e-6 else np.linalg.norm(p - a, axis=1)
+    i = int(q.argmax())
+    return np.concatenate([bends(p[:i + 1], tol)[:-1], bends(p[i:], tol)]) if q[i] > tol else np.array([a, b])
 
 
 # ---- belts, chains, pulleys -------------------------------------------------------------------------------------------------
@@ -227,11 +268,7 @@ def sprocket(n, pitch, c, x0, x1, bore, r_rol=3.1, holes=(), mat=RAW, phase=0.0)
             t = a + da * 2 * np.pi / n
             pts.append((c[0] + r * np.cos(t), c[1] + r * np.sin(t)))
     o = np.array(pts)
-    w = (x1 - x0)
-    rows = [(x0, x0 + w * .30), (x1 - w * .30, x1)]
-    out = [extrude(o, 'x', a, b, 0, holes=[circle(c, bore, 26)] + list(holes), mat=mat, side=GROUND) for a, b in rows]
-    out.append(extrude(circle(c, rp - r_rol - 1.4, 40), 'x', x0 + w * .29, x1 - w * .29, 0, holes=[circle(c, bore, 26)] + list(holes), mat=mat))
-    return join(*out), rp
+    return extrude(o, 'x', x0, x1, 0, holes=[circle(c, bore, 18)] + list(holes), mat=mat, side=GROUND), rp        # the chain hides that the teeth run through
 
 
 def chain(pa, ra, pb, rb, n, x, w, pitch=9.525):
@@ -252,10 +289,11 @@ def chain(pa, ra, pb, rb, n, x, w, pitch=9.525):
                 o.append(c + (np.cos(a) * d + np.sin(a) * m) * 3.9)
         o = np.array(o)
         for u in ((xs[0], xs[3]) if wide else (xs[0] + 1.5, xs[3] - 1.5)):
-            out.append(extrude(o, 'x', u - .65, u + .65, 0, mat='spring_steel' if wide else BLACK))
-        out.append(lathe([(1.7, xs[3] + .5), (1.7, xs[3] + 1.6), (0, xs[3] + 1.6)], (0, *p), X, 6, GROUND))
+            pl = extrude(o, 'x', u - .65, u + .65, 0, mat='spring_steel' if wide else BLACK)
+            out.append(keep_only(pl, pl.fn()[:, 0] * np.sign(u - x) > -.5))                # nobody sees the side toward the rollers
+        out.append(lathe([(1.9, xs[3] + .5), (0, xs[3] + 1.3)], (0, *p), X, 6, GROUND))
         for a, b in ((xs[0] + 2.3, x - 1.6), (x, xs[3] - 2.3)):
-            out.append(lathe([(3.0, a), (3.0, b)], (0, *p), X, 6, GROUND))
+            out.append(lathe([(3.0, a), (3.0, b)], (0, *p), X, 5, GROUND))
     return join(*out), P
 
 
@@ -273,8 +311,8 @@ def fan(c, x, R, n, hub, bolts, mat=PAINT):
         a = 2 * np.pi * i / n
         for da, r in ((-.21, hub * 1.95), (.21, hub * 1.95), (np.pi / n, hub * 1.02)):
             o.append((c[0] + r * np.cos(a + da), c[1] + r * np.sin(a + da)))
-    out.append(extrude(round_poly(o, 5, 3), 'x', x, x + 3.2, .5, holes=[circle(c, 13, 20)] + [circle(b, 4.6, 10) for b in bolts], mat=mat))
-    nr, nt = 7, 5
+    out.append(extrude(round_poly(o, 5, 3), 'x', x, x + 3.2, 0, holes=[circle(c, 13, 14)] + [circle(b, 4.6, 8) for b in bolts], mat=mat))
+    nr, nt = 6, 5
     for i in range(n):
         a = 2 * np.pi * i / n
         rs = np.linspace(hub * 1.25, R, nr)
@@ -294,7 +332,7 @@ def fan(c, x, R, n, hub, bolts, mat=PAINT):
             b.t = b.t[:, ::-1]
         out.append(shell(b, 1.5))
         for r in (hub * 1.45, hub * 1.78):
-            for s in (-7, 7):
+            for s in (0,):
                 u, w = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)])
                 q = np.array(c) + u * r + w * s
                 out.append(lathe([(3.5, 0), (2.6, 1.9), (0, 2.5)], (x + 5.6, *q), X, 7, ZINC))
@@ -316,8 +354,8 @@ def bent_strap(pts, w, x0, x1, slot=None, holes=(), mat=ZINC):
     return extrude(ccw(o), 'x', x0, x1, .7, holes=hs, mat=mat)
 
 
-def hose(pts, r, n=5, sides=10, wall=2.4, mat='rubber'):
-    return shade(sweep(spline(pts, n), r, sides, mat, hollow=wall), 60)
+def hose(pts, r, n=5, sides=8, wall=2.4, mat='rubber'):
+    return shade(sweep(bends(spline(pts, n), .5), r, sides, mat, hollow=wall), 60)
 
 
 def dipstick(d, e, ln, w=2.2):
@@ -333,7 +371,7 @@ def dipstick(d, e, ln, w=2.2):
 
 def boot(ln=54, r=9.0, bore=4.6, deep=12):
     """Rubber boot of a lead, open end at z = 0."""
-    return lathe([(bore, deep), (bore, 0), (r, 0), (r + .3, 5), (r - .4, 6.4), (r - .8, ln - 20), (6.2, ln - 16), (5.4, ln - 2), (3.4, ln)], segs=12, mat='rubber')
+    return lathe([(bore, deep), (bore, 0), (r, 0), (r + .3, 5), (r - .4, 6.4), (r - .8, ln - 20), (6.2, ln - 16), (3.6, ln)], segs=9, mat='rubber')
 
 
 def alternator(c, R, front, rear, cuts_f=(), cuts_r=(), vents=10, pul=32.0):
@@ -357,14 +395,14 @@ def alternator(c, R, front, rear, cuts_f=(), cuts_r=(), vents=10, pul=32.0):
     a = machine('front shield', A, ALC, [[lathe([(0, -48), (13, -48), (13, 0), (0, 0)], c, X, 20, 'g_alloy')]] + list(cuts_f), h=1.5, tris=2000)
     b = machine('rear shield', B, ALC, list(cuts_r), h=1.5, tris=1400)
     r = lambda x: x * q
-    lam = lathe([(r(53), -100), (r(56.6), -100), (r(57), -99), (r(57), -95), (r(56.4), -94.5), (r(56.4), -90), (r(57), -89.5), (r(57), -74), (r(56.4), -73.5), (r(56.4), -69), (r(57), -68.5), (r(57), -65), (r(56.6), -64), (r(53), -64)], c, X, 36, BLACK)
-    cu = [lathe([(r(43), x0), (r(50.5), x0), (r(51.5), x0 + 5), (r(50.5), x1), (r(43), x1)], c, X, 26, 'copper', closed=True) for x0, x1 in ((-118, -99), (-64, -46))]
+    lam = lathe([(r(53), -100), (r(57), -99.6), (r(57), -95), (r(56.2), -92), (r(57), -89), (r(57), -74), (r(56.2), -71), (r(57), -68), (r(57), -64.4), (r(53), -64)], c, X, 36, BLACK)
+    cu = [lathe([(r(43), x0), (r(51.5), x0 + 2), (r(51.5), x1 - 2), (r(43), x1)], c, X, 22, 'copper', closed=True) for x0, x1 in ((-118, -99), (-64, -46))]
     bolts = []
     for k in np.radians((30, 120, 210, 300)):
         p = c + (0, r(50) * np.cos(k), r(50) * np.sin(k))
-        bolts += [Fa.hexhead(8, 5, 0, ZINC).along(-X, p + (-127.8, 0, 0)), lathe([(0, -130), (2.4, -130), (2.4, -60), (0, -60)], p, X, 6, ZINC)]
+        bolts += [hx(8, 5, 0, ZINC).along(-X, p + (-127.8, 0, 0)), lathe([(0, -130), (2.4, -130), (2.4, -60), (0, -60)], p, X, 6, ZINC)]
     rot = lathe([(0, -104), (r(40), -104), (r(41), -102), (r(41), -62), (r(40), -60), (0, -60)], c, X, 22, 'spring_steel')
-    disc = extrude(circle(c[1:], r(32), 28), 'x', c[0] - 28.5, c[0] - 27, 0, mat=ZINC)
+    disc = extrude(circle(c[1:], r(32), 20), 'x', c[0] - 28.5, c[0] - 27, 0, mat=ZINC)
     bl = []
     for k in range(11):
         t = 2 * np.pi * k / 11
@@ -376,7 +414,7 @@ def alternator(c, R, front, rear, cuts_f=(), cuts_r=(), vents=10, pul=32.0):
         F = [[0, 1, 4, 3], [1, 2, 5, 4], [9, 10, 7, 6], [10, 11, 8, 7], [0, 3, 9, 6], [2, 8, 11, 5], [3, 4, 10, 9], [4, 5, 11, 10], [0, 6, 7, 1], [1, 7, 8, 2]]
         bl.append(shade(polys(np.concatenate([P, th]), F, ZINC)))
     pu = lathe([(9, -26)] + [(20, -26), (20, -14)] + groove(pul, 0) + [(20, 12.4), (18, 9), (9, 9)], c, X, 32, ZINC, closed=True)
-    nut = join(Fa.hexhead(22, 8, 0, ZINC, hole=7).along(X, c + (8.8, 0, 0)), lathe([(7, 8), (7, 14), (6.2, 15), (0, 15)], c, X, 14, 'steel_thread', mats=[None, None, 'steel_bare']))
+    nut = join(hx(22, 8, 0, ZINC).along(X, c + (8.8, 0, 0)), lathe([(7, 8), (7, 14), (6.2, 15), (0, 15)], c, X, 14, 'steel_thread', mats=[None, None, 'steel_bare']))
     reg = extrude(rect(-24, -13, 24, 13, 3), 'x', -137, -127, 1.2, mat='plastic_black').rot(X, 55).move(c * (1, 1, 1) + (0, 22, 18))
     ter = [join(lathe([(0, 0), (6.4, 0), (6.4, 2.6), (3, 2.6), (3, 8.6), (0, 8.6)], segs=12, mat='plastic_red' if i == 0 else 'plastic_black', mats=[None] * 3 + ['brass'] * 2), Fa.nut(6, 10, 4.4, 1, 'brass').move((0, 0, 2.6))).along(-X, c + (-128, yy, zz)) for i, (yy, zz) in enumerate(((28, -22), (8, -36)))]
     return join(a, b, lam, *cu, *bolts, rot, disc, *bl, pu, nut, reg, *ter)

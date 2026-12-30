@@ -20,8 +20,7 @@ var _swing := 0.0     ## the needle itself, with its little bounce
 var _swing_v := 0.0
 var _crank := 0.0
 var _stroke := 0.0
-var _lead_home := Transform3D.IDENTITY
-var _lead_node: Node3D
+var _leads: Array = [] ## [node, where it was], one set for each bank
 var _pops := 0
 var _gauge: Node3D
 var _needle: Node3D
@@ -53,12 +52,10 @@ func begin() -> void:
 	for p in holes:
 		if p.node:
 			p.at = (p.node as Node3D).global_position + p.way * 0.004
-	_lead_node = car.engine.part_nodes.get("ignition_leads")
-	if _lead_node:
-		_lead_home = _lead_node.transform
-		if not car.asm.is_on("ignition_leads"):
-			leads = 1.0
-	else:
+	for id: String in car.asm.both("ignition_leads"):
+		if car.engine.part_nodes.has(id) and car.asm.is_on(id):
+			_leads.append([car.engine.part_nodes[id], (car.engine.part_nodes[id] as Node3D).transform])
+	if _leads.is_empty():
 		leads = 1.0
 	_build()
 	look(_mid())
@@ -187,10 +184,12 @@ func _pull(dt: float) -> void:
 		if int(leads * n) > _pops:
 			_pops = int(leads * n)
 			m.sound("plug_pull", holes[_pops - 1].at)
-	if _lead_node:
-		var x := smoothstep(0.0, 1.0, leads)
-		var up := _lead_node.get_parent_node_3d().global_basis.inverse() * (Vector3.UP * 0.10 + car.global_basis.z * 0.12 * -m._front()) * x
-		_lead_node.transform = Transform3D(_lead_home.basis.rotated(Vector3.RIGHT, 0.5 * x), _lead_home.origin + up)
+	var x := smoothstep(0.0, 1.0, leads)
+	for l: Array in _leads:
+		var n: Node3D = l[0]
+		var home: Transform3D = l[1]
+		var up := n.get_parent_node_3d().global_basis.inverse() * (Vector3.UP * 0.10 + car.global_basis.z * 0.12 * -m._front()) * x
+		n.transform = Transform3D(home.basis.rotated(Vector3.RIGHT, 0.5 * x), home.origin + up)
 
 func _screw(dt: float) -> void:
 	over = m.reach(holes, str(hole) if hole >= 0 else "")
@@ -321,7 +320,8 @@ func end() -> void:
 	for i in n:
 		if holes[i].node:
 			(holes[i].node as Node3D).visible = true
-	if _lead_node:
-		_lead_node.transform = _lead_home
+	for l: Array in _leads:
+		(l[0] as Node3D).transform = l[1]
+	if not _leads.is_empty():
 		m.sound("plug_pull")
 	m.sound("tool_put")

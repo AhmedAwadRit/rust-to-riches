@@ -172,9 +172,17 @@ Lifting.count_wheels(car)                  # before it drives; returns the corne
 - What leads the rear wheels is read from the parts. `beam`: the twist beam of the Pico. `axle_rear`: the axle with both wheels sinks and leans, `arm_r*` are links and `panhard`
   a rod between body and axle. Neither of them: `arm_r*` are trailing arms, each swings about the line through its two bolts, and `driveshaft_r*` pivots in the differential.
   `axle_front` works like `axle_rear`. Springs and shocks have their origin at the foot: it goes with the arm or axle, the top stays. For a rod the origin is the end on the body.
+  In front without `strut_f*`, spring and shock stand on the lower arm `arm_f*` the same way, and `propshaft_front` drops with `axle_front`.
+  With `arm_f_upper_*` the knuckle hangs between two arms (`_two_arms`): each turns about its own bolts, the wheel leans in a few degrees, the ball joints are the lowest and the highest
+  nut of `hub_f*`. `antiroll` and `antiroll_rear` bend: the clamps stay on the body, each end goes with the arm or axle on its side.
+  A spring with one bolt 0.3 m or more ahead of the axle and one as far behind it is a leaf spring: the eyes stay, the middle goes with the axle. The back end of `propshaft`
+  drops with a live axle too. Those two are bent by a shape key that is made the first time they are needed (`_bend`).
 - The engine comes out when everything in `hoist.off` is off, plus the parts of the car that hold on to it (`Assembly.TIES`). With the engine on the stand, engine parts can all be
   reached, and parts of the car keep their own rules.
 - On the stand, hold `inspect` with empty hands and move: the engine turns.
+- `MechHoist` (`mech/hoist.gd`) takes the one mesh of `engine_hoist.glb` apart at its loose pieces: post, boom, ram, chain, hook. `raise(height, drop)` puts the hook at a height on so
+  much chain, and the boom and the ram follow. If the pieces cannot be told apart any more, the hoist stays in one piece and the sling gets shorter instead.
+- The sling holds a head at two opposite corners, or both heads of a V engine; there it is long enough to pass the carburetor (`_measure_sling`).
 - The hoist rolls in from as far back as the wall or door behind it allows (`_free_behind`, collision layer 1). On its way to the stand it goes around the corners of the car
   when the car is in between (`_plan_way`, from the car's `size`). It does not look for anything else in its way.
 - The stand holds a longer gearbox further from its plate, worked out once for each car.
@@ -195,6 +203,20 @@ Lifting.count_wheels(car)                  # before it drives; returns the corne
 | `engine_lid` | the hinge over the engine, `"hood"` if left out. The hood folds to 100 degrees for the hoist, any other lid to at least 88 |
 | `engine_out: "back"` | the body is above the engine: a jack goes under the oil pan, the engine rolls out 0.9 m backwards, and only then does the hoist lift it. Needs the floor jack too. Instruments look in from behind, not from above |
 | `engine_ties: [ids]` | parts of the body that must be off first, on top of `Assembly.TIES` |
+
+A lengthwise engine under the hood reaches in under the bulkhead with its gearbox. Then it hangs nose up, 24 to 32 degrees, and the hoist rolls forward while it lifts. How far
+(`Lifting._draw_of`) and how high (`_high_of`, the oil pan over the edge the hood lies on) is measured on the car. The path was checked by moving the real shapes of engine and gearbox
+through the real bodies of `hauler`, `quarry`, `sedan`, `sprint` and `magpie`: nothing touches but `body_engine_mounts`, a bracket on the bulkhead above the gearbox. In the game
+`test_pico.gd` checks the same for every car: no point of gearbox, oil pan or pulley may go through a panel (`_through_the_front`). A loose node `gearbox_tail` in the car's model is hung on `gearbox_cover` (or `gearbox`) by `AssemblyView.bind`, so it comes off with it.
+
+## Engines with two banks
+
+One bank: plain names (`valve_cover`). Two banks: the same names with `_l` and `_r`; a second set of something may also be the plain name plus `_l` (`ignition_leads`, `ignition_leads_l`).
+`asm.both("valve_cover")` gives all parts that answer to a name. Everything that looks for a part of the engine by name goes through it: `Meters.refusal` wants all of them on,
+`MeterJob.place` takes the first you can see, the compression tester pulls the leads of both. The number of cylinders comes from `Readings.cylinders()`.
+What sits more than 10 cm off the middle of such an engine is looked at from its own side of the car. If the middle of a part is covered, `MeterJob.place` tries other spots of it.
+
+`Readings.UNDER` names for each place underneath what it may sit on; the first of these the car has is taken (`part_arm_fl`, or `part_axle_front` with a live axle in front).
 
 ## Adding an engine
 
@@ -254,6 +276,7 @@ What the car connects to. A size is the outside of the hose, or of the stub wher
 | fuel | (0.166, -0.014, -0.094), back, stub 8 mm | (0.12, 0.32, 0.28), back, stub 8 mm; return beside it at (0.10, 0.32, 0.28) | (-0.13, 0.10, -0.05), forward, stub 8 mm |
 | throttle cable | (-0.08, 0.332, -0.066), pulls back | (0.22, 0.36, -0.20), pulls back | (-0.15, 0.30, 0.05) |
 | starter cable | (0.19, -0.08, 0.135), stud faces forward | (0.19, -0.08, 0.175), stud faces forward | (-0.13, 0, -0.03), low on the left |
+| coil, both terminals | (0.095, 0.32, 0.106) and (0.095, 0.32, 0.152), facing right | not fixed yet | not fixed yet |
 
 **`v8`**: starter low on the right, oil filter low on the left. The fan is 0.41 across, its middle 0.16 above the crank.
 **`v8` in the Cuneo** (engine in front of the rear axle): the same engine without the fan (the belt side then ends at z -0.41), with its own covers and air cleaner, and a gearbox with the final drive in it. Driveshaft flanges at (0.13, -0.04, 0.47) and (-0.13, -0.04, 0.47), looking outward, 0.10 across. The rest is as above.
@@ -274,7 +297,9 @@ Which tool makes which sound: `sounds` in `tools.json`. The torch borrows `weld_
 
 ## Missing
 
-- Only the Pico and the four-cylinder have been through this. Lengthwise and rear engines were tried by moving the Pico's engine (`lay_engine` in `tests/mech/base.gd`), not with a real car.
+- `test_every_car` in `test_pico.gd` and `test_meters.gd` takes every car in `vehicles/data/` through hoist and instruments; a car whose engine has no model yet borrows the four-cylinder.
+  A rear engine that goes straight up was only tried by moving the Pico's engine (`lay_engine` in `tests/mech/base.gd`); the Nonna's comes out backwards. Handbrake cables and brake
+  hoses are bodywork and do not follow a sinking wheel.
 - No hands on the tools and no arms on the jack.
 - The two-post lift is a price and a word (`raise("lift")`), nothing moves.
 - Dirt goes down evenly over a part, not where the brush has been.

@@ -49,6 +49,17 @@ static func load_data(path: String) -> Dictionary:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return d if d is Dictionary else {}
 
+## The same engine without some of its parts: the Cuneo's V8 has no belt fan, because it sits behind the seats. Nothing may wait for them either.
+static func leave_out(d: Dictionary, ids: Array) -> Dictionary:
+	if ids.is_empty():
+		return d
+	d.parts = d.parts.filter(func(p: Dictionary) -> bool: return p.id not in ids)
+	for p: Dictionary in d.parts:
+		for k: String in ["blocked_by", "holds"]:
+			if p.has(k):
+				p[k] = p[k].filter(func(x: String) -> bool: return x not in ids)
+	return d
+
 ## Puts several files together into one car: first the engine, then what stays behind when the engine comes out.
 static func merge(files: Array) -> Dictionary:
 	var out: Dictionary = files[0].duplicate(true)
@@ -190,6 +201,15 @@ func fs(fid: String) -> Dictionary:
 
 func is_on(part: String) -> bool:
 	return state.parts.has(part) and state.parts[part].on
+
+## What answers to this name on this engine: the part itself, and its twins on an engine with two banks. An inline engine has one valve_cover,
+## a V8 has valve_cover_l and valve_cover_r, and its ignition_leads have a second set, ignition_leads_l. Empty: there is no such thing.
+func both(part: String) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in [part, part + "_l", part + "_r"]:
+		if parts.has(id):
+			out.append(id)
+	return out
 
 func name_of(part: String) -> String:
 	return MechTools.lower(parts[part].get("name", part.replace("_", " ")))

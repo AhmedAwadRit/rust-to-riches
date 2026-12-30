@@ -103,7 +103,7 @@ FOOT = .904                          # height where the seam of the rear pillar 
 def c_seam(ds=.03):
     """Where side and rear window frame meet, in the side chart: from the front edge of the lid, where the surface leans half over, up the pillar to the end of the drip rail."""
     c = rpoly([(LID_FRONT(.772), FOOT), (-1.496, .921, .04), (-1.442, .950, .05), (-1.070, 1.283, .075), (Y_RAIL, float(RAIL_ROOF(Y_RAIL)))], ds, closed=False)
-    return np.vstack([c[:1], c[:1] + unit(c[1] - c[0]) * .0025, c[1:-1], c[-1:] - unit(c[-1] - c[-2]) * .0025, c[-1:]])          # close points at the ends, where a gap starts
+    return np.vstack([c[:1], *[c[:1] + unit(c[1] - c[0]) * d for d in (.0025, .009, .018)], c[1:-1], c[-1:] - unit(c[-1] - c[-2]) * .0025, c[-1:]])          # close points at the ends, where a gap starts
 def tail_loop(ds=.025, g=0):
     zl, zh = .612, .806; a, b = w_tail(.400 + g, zl)[0, 0], w_tail(.400 + g, zh)[0, 0]; w = -2.010; return rpoly([(w - g, zl + g, .014 - g), (w - g, zh - g, .014 - g), (b, zh - g, .014 - g), (a, zl + g, .014 - g)], ds)
 def flap_loop(ds=.03): return rpoly([(-1.610, .690, .018), (-1.610, .800, .018), (-1.750, .800, .018), (-1.750, .690, .018)], ds)

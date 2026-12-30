@@ -84,6 +84,10 @@ func bind(m: Node3D, a: Assembly, lids: Array = []) -> void:
 		if found.has("bolt_" + fid):
 			bolt_nodes[fid] = found["bolt_" + fid]
 	_engine = _find_engine()
+	for id: String in ["gearbox_cover", "gearbox"]: # the car brings its own tail for the gearbox, down to its propeller shaft. It comes off and goes out with it
+		if found.has("gearbox_tail") and part_nodes.has(id):
+			found.gearbox_tail.reparent(part_nodes[id])
+			break
 	# What rides on the head hangs under the head, whatever the file says. Bolts stay behind when their part slides away; clips do not.
 	for id: String in part_nodes:
 		var host: String = asm.parts[id].get("rides_on", "")

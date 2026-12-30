@@ -11,6 +11,7 @@ var step := 0            ## 0 hose, 1 pickup, 2 start, 3 idle, 4 revs, 5 warm, 6
 var spots := {}
 var warm := 0.0
 var rpm := 0.0
+var _foot := 0.42 ## how far down the pedal is for 3,000, for when it works by itself
 var gas := 0.0
 var idle_for := 0.0
 var high_for := 0.0
@@ -47,7 +48,7 @@ func _build() -> void:
 	_cart = add(Node3D.new()) as Node3D
 	var f := m._front()
 	# Beside the fender on the left of whoever leans over the engine, and turned to them. With the engine in the tail it is all half a turn round.
-	_cart.global_transform = car.global_transform * Transform3D(Basis(Vector3.UP, 0.0 if f < 0.0 else PI)) * Transform3D(Basis(Vector3.UP, PI - 0.42), Vector3(car.size.x * 0.5 + 0.16, 0, -car.size.z * 0.5 - 0.10))
+	_cart.global_transform = car.global_transform * Transform3D(Basis(Vector3.UP, 0.0 if f < 0.0 else PI)) * Transform3D(Basis(Vector3.UP, PI - 0.42), Vector3(Lifting.size_of(car).x * 0.5 + 0.16, 0, -Lifting.size_of(car).z * 0.5 - 0.10))
 	var steel := MechShapes.new()
 	steel.to(Vector3(0, 0.13, 0)).block(Vector3(0.56, 0.62, 0.40), 0.006, 0.012)
 	shape(_cart, steel, mat("9b3a2e", 0.2, 0.42))
@@ -94,7 +95,7 @@ func next() -> Dictionary:
 		1: return {"id": "pickup", "at": spots.pickup.at, "hold": {"use": "tap"}, "prompt": {"action": "use", "verb": "clip", "name": "the pickup round the ignition lead"}}
 		2: return {"id": "start", "hold": {"interact": "tap"}, "prompt": {"action": "interact", "verb": "start", "name": "the engine"}}
 		3: return {"id": "idle", "hold": {}, "prompt": {"action": "use", "how": "Hands off, let it idle"}}
-		4: return {"id": "revs", "hold": {"use": clampf(0.42 + (3000.0 - rpm) / 5000.0, 0.0, 1.0)}, "prompt": {"action": "use", "verb": "open", "name": "the throttle, 2,500 or more", "hold": 1.0}}
+		4: return {"id": "revs", "hold": {"use": clampf(_foot + (3000.0 - rpm) / 5000.0, 0.0, 1.0)}, "prompt": {"action": "use", "verb": "open", "name": "the throttle, 2,500 or more", "hold": 1.0}}
 		5: return {"id": "warm", "hold": {}, "prompt": {"action": "use", "how": "Watch the bottom trace settle"}}
 		6: return {"id": "page", "hold": {"interact": "tap"} if page == "live" else {}, "prompt": {"action": "interact", "verb": "turn", "name": "to the second page"} if page == "live" else {"action": "interact", "how": "Read it"}}
 	return {}
@@ -133,6 +134,8 @@ func _run(dt: float) -> void:
 		return
 	warm = minf(1.0, warm + dt / WARM)
 	car.temp = lerpf(0.15, 0.94 if r.has("thermostat") else 0.5, warm)
+	if step == 4: # one engine needs more throttle for it than another
+		_foot = clampf(_foot + (3000.0 - rpm) / 3000.0 * dt * 0.6, 0.1, 1.0)
 	idle_for = idle_for + dt if rpm < 1300.0 and gas < 0.05 else 0.0
 	high_for = high_for + dt if rpm > 2300.0 else 0.0
 	if step == 3 and idle_for > HOLD:

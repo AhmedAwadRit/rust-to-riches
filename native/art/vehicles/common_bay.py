@@ -51,10 +51,11 @@ def fan():
         for t in np.linspace(-.5, .5, 5): ch = np.interp(R, [.03, .138], [.7, .50]); a = a0 + t * ch + .25 * (R - .03) / .108; h = .013 + t * np.interp(R, [.03, .138], [.022, .012]) + .003 * (1 - 4 * t * t); G.append(np.stack([R * np.cos(a), R * np.sin(a), h], 1))
         G = np.stack(G); sheet(b, app(M, G.reshape(-1, 3)).reshape(G.shape), M[:3, 2], .0018, 'plastic_black', 60)
     return m, b
-def hose(pts, r, clamps=True, mat='rubber', n=26):
-    m = MB(); P = smooth_path(A(pts), n=n); tube(m, P, r, 12, mat, caps=False); T, _, _ = frames(P)
+def hose(pts, R, clamps=True, mat='rubber', n=26):
+    """R: radius, or one for each of the n points."""
+    m = MB(); P = smooth_path(A(pts), n=n); tube(m, P, R, 12, mat, caps=False); T, _, _ = frames(P)
     for i, k in ((0, .014), (-1, -.014)):
-        q = MB(); lathe(q, [(r, 0), (r * .8, 0), (r * .8, .012)], 12, xf(P[i], T[i] if i == 0 else -T[i]), mat); q.flip(); m.join(q)
+        r = float(np.ravel(R)[i]); q = MB(); lathe(q, [(r, 0), (r * .8, 0), (r * .8, .012)], 12, xf(P[i], T[i] if i == 0 else -T[i]), mat); q.flip(); m.join(q)
         if clamps: c = xf(P[i] + T[i] * k, T[i]); solid(m, [(r, -.0045), (r + .0014, -.0045), (r + .0014, .0045), (r, .0045)], 16, c, Z_); rbox(m, (r + .0045, 0, 0), (.008, .014, .008), .001, 1, c, Z_)
     return m
 def tank_bottle(c, size, cap_r, cap_at, mat, capmat, seam=True, r=.016):
@@ -97,7 +98,7 @@ def horn():
     m = MB(); M = xf((.300, 1.690, .435), (0, 1, 0)); lathe(m, [(0, -.030), (.020, -.030), (.022, -.026), (.022, -.008), (.040, -.004), (.044, .0), (.044, .006), (.040, .009), (.012, .012), (0, .012)], 24, M, 'steel_black'); rbox(m, (0, .055, -.012), (.018, .050, .003), .001, 1, M, Z_); return m
 def stay():
     """Hood stay lying on the slam panel; turns round its left end."""
-    m = MB(); a = FR.v(.640, 1.632, .706); tube(m, smooth_path([a + V(0, .012, 0), a, a + V(-.02, -.002, 0), FR.v(.30, 1.652, .706), FR.v(0, 1.660, .706), FR.v(-.060, 1.659, .706), FR.v(-.072, 1.659, .700), FR.v(-.080, 1.659, .706)], n=22), .0032, 7, Z_); rbox(m, a + V(0, .004, -.008), (.020, .024, .008), .002, 1, None, 'plastic_black'); c = MB(); rbox(c, FR.v(-.030, 1.660, .702), (.014, .016, .016), .003, 1, None, 'plastic_black')
+    m = MB(); a = FR.v(.640, 1.632, .706); a[2] = max(a[2], float(zs(a[1])) - .030 + .0125); tube(m, smooth_path([a + V(0, .012, 0), a, a + V(-.02, -.002, 0), FR.v(.30, 1.652, .706), FR.v(0, 1.660, .706), FR.v(-.060, 1.659, .706), FR.v(-.072, 1.659, .700), FR.v(-.080, 1.659, .706)], n=22), .0032, 7, Z_); rbox(m, a + V(0, .004, -.008), (.020, .024, .008), .002, 1, None, 'plastic_black'); c = MB(); rbox(c, FR.v(-.030, 1.660, .702), (.014, .016, .016), .003, 1, None, 'plastic_black')
     for x in (FR.x(-.325), FR.x(.325)):                                                    # rubber stops the hood rests on, screwed into the slam panel
         zs_ = FR.z(.688); y = float(FRONT(x, FR.z(.70))) - .022 - .060; h = float(HOOD(np.array([[x, y]]), -.0152)[0][0][2]) - zs_ - .0015; lathe(c, [(.0055, 0), (.0055, h - .020), (.0125, h - .018), (.0140, h - .005), (.0105, h), (0, h)], 12, xf((x, y, zs_)), 'plastic_black', ang=40)
     return m, c, a

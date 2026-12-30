@@ -144,17 +144,17 @@ def sensor(p, d):
                 extrude(rect(-3, -.5, 3, .5), 'z', 20, 29, .2, mat='brass')).along(d, p)
 
 
-def rail_inner(grow=0.0, rib=0.0):
+def rail_inner(grow=0.0, rib=0.0, at=(120, 40, -40, -120), end=170.5):
     """Inside edge of the cam box rail: straight, with a bump around each valve cover bolt."""
     pts = []
     for y in (1, -1):
-        xs = (120, 40, -40, -120) if y > 0 else (-120, -40, 40, 120)
+        xs = at if y > 0 else at[::-1]
         for x in xs:
             for a in np.radians(np.linspace(0, 180, 7)):
                 cx, r = np.cos(a) * (8.2 + grow), np.sin(a) * (8.2 + grow)
                 yy = y * min(59.5 - grow, 57 - r + 0)
                 pts.append((x + (cx if y > 0 else -cx), yy))
-    e = 170.5 - grow
+    e = end - grow
     hy = 59.5 - grow
     k = len(pts) // 2
     top, bot = pts[:k], pts[k:]

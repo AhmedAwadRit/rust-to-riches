@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bamg0w8jtef7s"
-path="res://.godot/imported/hauler_label_notes.png-9d1e585a82e296e18397aac76f864a46.ctex"
+path.s3tc="res://.godot/imported/hauler_label_notes.png-9d1e585a82e296e18397aac76f864a46.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/hauler_label_notes.png"
-dest_files=["res://.godot/imported/hauler_label_notes.png-9d1e585a82e296e18397aac76f864a46.ctex"]
+dest_files=["res://.godot/imported/hauler_label_notes.png-9d1e585a82e296e18397aac76f864a46.s3tc.ctex"]
 
 [params]
 

@@ -47,6 +47,7 @@ def heater():
     a = hose([E(.100, .330, -.178), E(.100, .331, -.12), E(.103, .336, 0), E(.120, .350, .13), (.215, 1.330, .985), (.290, 1.235, 1.008), (.300, FIRE + .035, 1.010), (.300, FIRE + .004, 1.010)], .0105, n=28); b = hose([(.352, FIRE + .004, .985), (.352, FIRE + .040, .985), (.392, 1.290, .972), (.418, 1.42, .958), (.422, 1.62, .940), (.412, 1.780, .885), (.372, 1.880, .790), E(.280, .150, -.316), E(.200, .141, -.309), E(.142, .140, -.308)], .0105, n=34)
     for y in (1.45, 1.63): rbox(b, (.421, y, .952), (.028, .012, .030), .004, 1, None, 'plastic_black')
     return a.join(b)
+COIL = .106, .152                                              # how far back the coil's two terminals are, at (.095, .320)
 CLUTCH = E(-.233, .156, .348)                                  # end of the sleeve on the engine's piece of the clutch cable
 def loom():
     m = MB(); T = 'tape_black'; w = -WALL + .014; f = FIRE + .014
@@ -54,8 +55,8 @@ def loom():
     tube(m, S_([(w + .015, 1.53, .985), (w, 1.62, 1.030), (w, 1.90, 1.022), (w, 2.10, 1.010), (w + .02, SUP - .020, 1.000), (-.52, SUP - .014, 1.012), (-.30, SUP - .012, 1.026), (0, SUP - .012, 1.028), (.35, SUP - .012, 1.026), (.52, SUP - .014, 1.012), (.60, SUP - .016, .990)], 46), .0078, 8, T)
     for s in (-1, 1): (ax, az), _ = LAMPS; tube(m, S_([(s * .56, SUP - .014, 1.005), (s * .545, SUP - .004, .960), (s * .565, SUP + .05, .930), (s * (ax - .01), 2.385, az + .010), (s * ax, 2.405, az)], 14), .0042, 6, T); lathe(m, [(.026, 0), (.026, .012), (.021, .016), (0, .016)], 16, xf((s * ax, 2.424, az), -Y_), 'rubber')
     # to the engine: plug on the bulkhead, coil, alternator, switch of the backup lamps
-    rbox(m, (.040, FIRE + .020, 1.020), (.052, .030, .038), .005, 2, None, 'plastic_black'); tube(m, S_([(.040, f, 1.062), (.040, f + .006, 1.035)], 3), .0060, 7, T); tube(m, S_([(.045, FIRE + .034, 1.018), (.060, 1.255, 1.012), (.078, 1.36, .955), E(.082, .325, .140), E(.082, .306, .129)], 14), .0048, 7, T)
-    for q in (.113, .145): tube(m, S_([E(.082, .322, .136), E(.088, .318, q), E(.082, .308, q)], 5), .0020, 5, 'cable_black')
+    rbox(m, (.040, FIRE + .020, 1.020), (.052, .030, .038), .005, 2, None, 'plastic_black'); tube(m, S_([(.040, f, 1.062), (.040, f + .006, 1.035)], 3), .0060, 7, T); tube(m, S_([(.045, FIRE + .034, 1.018), (.060, 1.255, 1.012), (.090, 1.330, .960), E(.142, .372, .150), E(.140, .345, .131), E(.128, .330, .129)], 16), .0048, 7, T)
+    for q in COIL: tube(m, S_([E(.130, .333, .129), E(.120, .325, lerp(.129, q, .6)), E(.110, .320, q), E(.098, .320, q)], 9), .0020, 5, 'cable_black'); tube(m, [E(.112, .320, q), E(.096, .320, q)], .0042, 8, 'rubber')      # both terminals face right
     tube(m, S_([(w, 1.92, 1.022), (-.560, 1.93, 1.000), (-.420, 1.90, .930), (-.300, 1.862, .862), E(-.215, .262, -.235), E(-.200, .250, -.252)], 18), .0045, 7, T); tube(m, S_([(-.150, f, 1.064), (-.160, f, .980), (-.158, FIRE + .012, .860), (-.150, 1.120, .700), (-.135, 1.060, .590), E(-.097, -.030, .588)], 16), .0036, 6, T)
     p = SERVO + V(-.050, .072, .058); tube(m, S_([p, p + V(.010, .030, .035), (-.330, 1.315, 1.045), E(-.185, .425, .235), E(-.125, .350, .170), E(-.075, .305, .140), E(-.032, .283, .118), E(-.022, .280, .094)], 24), .0080, 8, 'rubber')      # servo; round the distributor
     tube(m, S_([(-.265, FIRE + .004, 1.020), (-.262, FIRE + .035, 1.020), E(-.170, .400, .220), E(-.095, .350, .080), E(-.081, .334, .000), E(-.080, .332, -.030)], 18), .0036, 6, 'rubber'); tube(m, [E(-.080, .332, -.028), E(-.080, .332, -.060)], .0012, 5, 'steel_bare')                    # throttle
@@ -68,21 +69,14 @@ def loom():
 def stay():
     """Rod that holds the hood up, lying in its clip on the slam panel. Turns round its left end."""
     z = 1.046; m = MB(); a = V(-.700, 2.335, z + .010); tube(m, S_([a + V(0, -.012, 0), a, a + V(.02, .002, 0), V(-.30, 2.345, z + .010), V(.060, 2.345, z + .010), V(.072, 2.345, z + .004), V(.082, 2.345, z + .010)], 20), .0040, 7, ZN); rbox(m, a + V(0, -.002, -.004), (.022, .028, .012), .003, 1, None, 'plastic_black'); c = MB(); rbox(c, (.020, 2.345, z + .006), (.016, .018, .018), .003, 1, None, 'plastic_black'); return m, c, a
-def mounts():
-    """Brackets on the frame for the rubber mounts of the engine."""
-    m = MB(); x = FRAME['x']
-    for s in (-1, 1):
-        sweep(m, [(s * (x - .014), EY, .515), (s * .330, EY, .522), (s * .255, EY, EZ - .044), (s * .185, EY, EZ - .0392)], rpoly([(-.045, -.016, .005), (.045, -.016, .005), (.045, .016, .005), (-.045, .016, .005)], .1, arc=2), Z_, mat=BL, scale=np.stack([[1.5, 1.2, 1, .9], [2.6, 1.5, .9, .7]], 1)); F_ = xf((s * (x - .024), EY, .512), (-s, 0, 0), Y_); plate(m, rpoly([(-.082, -.055, .012), (.082, -.055, .012), (.082, .055, .012), (-.082, .055, .012)], .1), .005, (), F_, .001, BL)
-        for u in (-.068, .068): [hexhead(m, F_ @ xf((u, v, .005)), .015, .009, ZN, True) for v in (-.036, .036)]
-    return m
 def stickers():
     m = MB(); M = xf((.42, 2.355, 1.0465), Z_, (-1, 0, 0)); plate(m, rpoly([(-.055, -.014, .002), (.055, -.014, .002), (.055, .014, .002), (-.055, .014, .002)], .2), .0005, (), M, .0001, 'label_vin', False); uvfit(m, .11, .028); return m
 def make():
-    o = dict(rad=radiator(), shroud=shroud(), bat=battery(), bot=bottles(), brk=brakes(), fuse=fuse(), heat=heater(), loom=loom(), stay=stay(), mounts=mounts(), stick=stickers()); h = C.horn(); o['horn'] = h.moved(mv(HORN - V(.300, 1.690, .435)))
+    o = dict(rad=radiator(), shroud=shroud(), bat=battery(), bot=bottles(), brk=brakes(), fuse=fuse(), heat=heater(), loom=loom(), stay=stay(), mounts=__import__('common_frame').engine_mounts(), stick=stickers()); h = C.horn(); o['horn'] = h.moved(mv(HORN - V(.300, 1.690, .435)))
     t = E(0, .34, -.29); b = E(-.11, .07, -.33); r0, r1 = HOSE_TOP / 2 + .0032, HOSE_BOTTOM / 2 + .0032
     o['top'] = hose([t + V(0, .002, 0), t + V(0, .035, .002), t + V(.030, .085, .040), (.120, 2.035, 1.022), (.190, 2.075, 1.026), NECK_T - V(0, .040, 0), NECK_T - V(0, .004, 0)], r0, n=30); o['bottom'] = hose([b + V(-.002, 0, 0), b + V(-.035, .001, -.010), b + V(-.120, .010, -.034), (-.292, 1.990, .610), (-.268, 2.060, NECK_B[2] - .002), NECK_B - V(0, .040, 0), NECK_B - V(0, .004, 0)], r1, n=30); return o
 def build(s, B):
-    o = B.cached('bay', make, 'common_bay', 'common_inner', 'common_wheels', 'hauler_inner', 'hauler_bay'); scr = lambda *a, **k: B.screw(s, *a, **k)
+    o = B.cached('bay', make, 'common_bay', 'common_inner', 'common_wheels', 'hauler_inner', 'hauler_bay', 'common_frame'); scr = lambda *a, **k: B.screw(s, *a, **k)
     b, t, cl, leads, ends, c0, c1 = o['bat']; s.add('part_battery', b, BAT); s.add('body_battery_tray', t); s.add('part_battery_clamp', cl, BAT + V(0, 0, .182))
     for k in leads: sg = 1 if k == 'pos' else -1; s.add('part_battery_lead_' + k, leads[k], ends[k]); scr('battery_lead_%s_1' % k, 10, 6, 14, ends[k] + V(.011 * sg, .020, 0), V(sg, 0, 0), None, True)
     scr('battery_clamp_1', 10, 6, 0, c0, Z_, None, True); scr('battery_clamp_2', 10, 6, 0, c1, Z_, None, True); s.add('part_radiator', o['rad'], RC); s.add('part_fan_shroud', o['shroud'], V(0, RC[1] - .06, RC[2])); s.add('part_hose_top', o['top'], (NECK_T + E(0, .34, -.29)) / 2); s.add('part_hose_bottom', o['bottom'], (NECK_B + E(-.11, .07, -.33)) / 2)

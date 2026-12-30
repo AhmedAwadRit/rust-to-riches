@@ -13,7 +13,7 @@ func check(ok: bool, what: String) -> void:
 	fails += int(not ok)
 	print("ok   " if ok else "FAIL ", what)
 
-func make(signs: Array, seed_value := 2) -> RigidBody3D:
+func make(signs: Array, seed_value := 2, body := {}) -> RigidBody3D:
 	var c := Car.new()
 	var s := CollisionShape3D.new()
 	var b := BoxShape3D.new()
@@ -22,7 +22,7 @@ func make(signs: Array, seed_value := 2) -> RigidBody3D:
 	s.position.y = 0.85
 	c.add_child(s)
 	root.add_child(c)
-	c.setup({})
+	c.setup(body)
 	c.set_condition(signs, seed_value)
 	c.global_position = Vector3(0, 0.1, 0)
 	c.start_engine()
@@ -76,6 +76,28 @@ func _go() -> void:
 	await run(c, 2.0, 0.0, 1.0)
 	check(c.linear_velocity.length() < 0.05, "and stays put")
 	c.free()
+
+	for m: String in DriveNumbers.OF:
+		var want: Dictionary = DriveNumbers.OF[m]
+		var body := {}
+		if FileAccess.file_exists("res://vehicles/data/%s.json" % m):
+			var own: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://vehicles/data/%s.json" % m))
+			body = {"mass": own.drive.mass, "radius": own.drive.radius, "com": Vector3(own.drive.com[0], own.drive.com[1], own.drive.com[2]), "wheels": {}}
+			for id: String in own.wheels:
+				body.wheels[id] = Vector3(own.wheels[id].at[0], own.wheels[id].at[1], own.wheels[id].at[2])
+		if body.is_empty():
+			var y: float = want.radius
+			body = {"radius": y, "wheels": {"fl": Vector3(-0.7, y, -1.3), "fr": Vector3(0.7, y, -1.3), "rl": Vector3(-0.7, y, 1.3), "rr": Vector3(0.7, y, 1.3)}}
+			body.merge(DriveNumbers.of(m, true), true)
+		else:
+			body.merge(DriveNumbers.of(m), true)
+		c = await make([], 2, body)
+		t = await to_speed(c, 27.8)
+		check(absf(t - want.t100) < want.t100 * 0.22, "%s: 0 to 100 km/h in %.1f s, wanted %.1f" % [m, t, want.t100])
+		await run(c, 45.0, 1.0)
+		check(absf(c.speed * 3.6 - want.top) < want.top * 0.09, "%s: top speed %.0f km/h in gear %d, wanted %.0f" % [m, c.speed * 3.6, c.gear, want.top])
+		check(absf(heading(c)) < 1.5 and c.global_basis.y.y > 0.99, "%s: tracks straight" % m)
+		c.free()
 
 	c = await make([])
 	await to_speed(c, 11.0)

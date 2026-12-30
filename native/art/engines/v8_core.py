@@ -80,7 +80,7 @@ def block():
     cuts = [[tob(big((-300, -78, L.DECK), (300, 130, 330)), 1)], [tob(big((-300, -78, L.DECK), (300, 130, 330)), -1)], [big((-300, -260, -120), (300, 105.5, L.RAIL))],
             [big((L.FACE, -300, -200), (270, 300, 330))], [big((-270, -300, -200), (-L.FACE, 300, 330))], [big((-270, -75.5, -90), (270, 75.5, 0))]]
     for sd in (1, -1):
-        cuts.append([tob(lathe([(0, 40), (51.6, 40), (51.6, 74), (50.5, 77), (50.5, L.DECK - .9), (51.4, L.DECK), (51.4, 270), (0, 270)], (x, 0, 0), Z, 36, 'g_steel'), sd) for x in L.BX])
+        cuts.append([tob(lathe([(0, 40), (51.6, 40), (51.6, 74), (50.5, 77), (50.5, L.DECK - .9), (51.4, L.DECK), (51.4, 270), (0, 270)], (x, 0, 0), Z, 30, 'g_steel'), sd) for x in L.BX])
     cuts += [[lathe([(0, -400), (33, -400), (33, 400), (0, 400)], (0, 0, 0), X, 36, 'g_iron')], [SLING('g_iron')], [lathe([(0, -400), (25.4, -400), (25.4, 400), (0, 400)], (0, 0, L.CAMZ), X, 30, 'g_iron')]]
     for sd in (1, -1):
         cuts.append([tob(lathe([(0, 84), (11.7, 84), (11.7, 200), (0, 200)], (x, -86, 0), Z, 14, 'g_steel'), sd) for x in L.PE + L.PI])
@@ -88,7 +88,7 @@ def block():
     wet = []
     for sd in (1, -1):
         for x in L.BX:
-            wet += [tob(drill((x + sx * 30, sy * 55.5, L.DECK), Z, 4.6, 16, 0, mat='g_black', segs=8), sd) for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1))]
+            wet += [tob(drill((x + sx * 30, sy * 55.5, L.DECK), Z, 4.6, 16, 0, mat='g_black', segs=6), sd) for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1))]
         wet += [tob(drill((sx * 226, -20, L.DECK), Z, 4.05, 8, 0, mat='g_iron', tip=False, segs=10), sd) for sx in ((1, -1) if sd > 0 else (-1,))]
     cuts += [wet]
     cuts += [[lathe([(0, 0), (43, 0), (43, 40), (0, 40)], (fx, 122, fz), Y, 32, 'g_iron'), slab((px - 60, -160, pz - 40), (px + 60, -112, pz + 20), M), slab((-70, -170, -60), (70, -108, 28), M), slab((-70, 108, -60), (70, 170, 28), M)]]
@@ -105,8 +105,8 @@ def block():
         for x in ((226, -226) if sd > 0 else (-226,)):
             add.append(tob(lathe([(0, -7), (4, -7), (4, 5), (3.2, 6), (0, 6)], (x, -20, L.DECK), Z, 10, GROUND), sd))
     for x in L.MAIN:
-        o = np.concatenate([arc(33, 0, 180, 17), arc(31.05, 180, 0, 17)])
-        add.append(extrude(o, 'x', x - 11, x + 11, .25, mat='steel_chrome'))
+        o = np.concatenate([arc(33, 0, 180, 13), arc(31.05, 180, 0, 13)])
+        add.append(extrude(o, 'x', x - 11, x + 11, 0, mat='steel_chrome'))
     add.append(lathe([(8, -6), (8.8, -6), (8.8, 12.5), (8, 13), (6.4, 13), (6.4, -6)], (fx, 122, fz), Y, 18, 'steel_thread', closed=True))
     add.append(sweep([L.DIP0 - d * 6, L.DIP0 + (L.DIP1 - L.DIP0) * .5, L.DIP1], 4.4, 10, ZINC, hollow=.8))
     add.append(lathe([(4.4, 0), (6.8, 1), (6.8, 5), (4.4, 7)], L.DIP1 - d * 9, d, 10, ZINC))
@@ -167,22 +167,22 @@ def head():
     M, C = 'iron_machined', IRON
     cuts = [[slab((-260, -120, 180), (260, 120, L.HB), M)], [slab((-260, -120, L.HT), (260, 120, 400), M)],
             [slab((-260, L.VEX, 246), (260, 120, 312), M), slab((-260, -140, 236), (260, L.VIN, 311), M)], [slab((sx * 236, -8, 262), (sx * 260, 30, 296), M) for sx in (1, -1)]]
-    ch = [extrude(hull(((xe, L.VV), 21.5), ((xi, L.VV), 25.6), ((xp, 22), 12), ((xp + (xi - xe) * .05, -14), 10), n=20), 'z', 222, 245, (0, 3), mat='g_iron', steps=2) for xe, xi, xp in zip(L.VE, L.VI, L.PLUGX)]
+    ch = [extrude(hull(((xe, L.VV), 21.5), ((xi, L.VV), 25.6), ((xp, 22), 12), ((xp + (xi - xe) * .05, -14), 10), n=16), 'z', 222, 245, (0, 3), mat='g_iron', steps=1) for xe, xi, xp in zip(L.VE, L.VI, L.PLUGX)]
     cuts += [ch]
-    cuts += [[extrude(rect(x - 14, 257, x + 14, 301, 6), 'y', -120, -74, 0, mat='g_iron') for x in L.PORTI] + [lathe([(0, 0), (17, 0), (17, 30), (0, 30)], (x, 66, L.PWE), Y, 22, 'g_iron') for x in L.PORTE]]
-    seat = lambda x, r: lathe([(0, 200), (r, 200), (r, 249.5), (0, 249.5)], (x, L.VV, 0), Z, 26, 'g_iron')
+    cuts += [[extrude(rect(x - 14, 257, x + 14, 301, 6), 'y', -120, -74, 0, mat='g_iron') for x in L.PORTI] + [lathe([(0, 0), (17, 0), (17, 30), (0, 30)], (x, 66, L.PWE), Y, 16, 'g_iron') for x in L.PORTE]]
+    seat = lambda x, r: lathe([(0, 200), (r, 200), (r, 249.5), (0, 249.5)], (x, L.VV, 0), Z, 16, 'g_iron')
     cuts += [[seat(x, 20.6) for x in L.VE] + [seat(x, 25.0) for x in L.VI]]
-    cuts += [[lathe([(0, 262), (4.5, 262), (4.5, 325), (0, 325)], (x, L.VV, 0), Z, 8, 'g_steel') for x in L.VE + L.VI]]
-    cuts += [[lathe([(0, -44), (7.05, -44), (7.05, 0), (14, 0), (14, 18), (0, 18)], plug_line(x, L.PLUG_SEAT), L.PLUG_L, 18, 'g_iron') for x in L.PLUGX]]
-    cuts += [[drill(at_push(x, 320), PH, 6.6, 110, 0, 20, 'g_iron', tip=False, segs=12) for x in L.PE + L.PI]]
-    cuts += [[drill((x + sx * 30, sy * 55.5, L.HB), -Z, 4.6, 14, 0, mat='g_black', segs=8) for x in L.BX for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1))] + [drill((sx * 226, -20, L.HB), -Z, 4.2, 8, 0, tip=False, segs=10, mat='g_iron') for sx in (1, -1)]]
+    cuts += [[drill((x, L.VV, 325), Z, 4.5, 40, mat='g_black', segs=8) for x in L.VE + L.VI]]
+    cuts += [[lathe([(0, -44), (7.05, -44), (7.05, 0), (14, 0), (14, 18), (0, 18)], plug_line(x, L.PLUG_SEAT), L.PLUG_L, 14, 'g_iron') for x in L.PLUGX]]
+    cuts += [[drill(at_push(x, 320), PH, 6.6, 110, 0, 20, 'g_iron', tip=False, segs=8) for x in L.PE + L.PI]]
+    cuts += [[drill((x + sx * 30, sy * 55.5, L.HB), -Z, 4.6, 14, 0, mat='g_black', segs=6) for x in L.BX for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1))] + [drill((sx * 226, -20, L.HB), -Z, 4.2, 8, 0, tip=False, segs=10, mat='g_iron') for sx in (1, -1)]]
     cuts += [[drill((x, L.VIN, 254), -Y, 10, 14, 0, mat='g_iron', segs=14) for x in (205, -205)], [drill((sx * 236, 10.6, 279), sx * X, 5.04, 23, .8, mat='g_black', segs=12) for sx in (1, -1)]]
     cuts += [clears('cylinder_head_l', 'g_iron', 1.0, F=FL)]
     cuts += [taps('cylinder_head_l', {'valve_cover': 8, 'rocker': 389 - L.HT, 'exhaust': 13, 'intake': 25}, F=FL)]
     add = []
     for x, ro, ri in [(x, 20.6, 17.0) for x in L.VE] + [(x, 25.0, 21.2) for x in L.VI]:
-        add.append(lathe([(ri, 249.5), (ri, 245.6), (ro - 1.6, 243.0), (ro - .6, 242.0), (ro, 241.8)], (x, L.VV, 0), Z, 26, GROUND))
-        add.append(lathe([(4.35, 262), (4.35, 326), (6.2, 326), (7, 325), (7, 300)][::-1], (x, L.VV, 0), Z, 10, M, closed=True))
+        add.append(lathe([(ri, 249.5), (ri, 245.6), (ro, 241.8)], (x, L.VV, 0), Z, 16, GROUND))
+        add.append(lathe([(4.35, 316), (4.35, 322.8), (7, 322.8), (7, 300)][::-1], (x, L.VV, 0), Z, 8, M))
     for sx in (1, -1):
         add.append(lathe([(0, -3), (12, -3), (14.2, -1.4), (14.8, .7), (16, .7), (16, -2)][::-1], (sx * 234.5, -34, 272), sx * X, 20, ZINC))
     p = machine('cylinder_head', s, C, cuts, h=1.7, tris=12500, add=add)
@@ -202,7 +202,7 @@ def head_gasket():
 
 def rail_in(g=0.0):
     """Inside edge of the gasket under a valve cover, with room for its four bolts."""
-    return rect(-226 + g, -73.5 + g, 226 - g, 61.5 - g, 8)
+    return rect(-226 + g, -73.5 + g, 226 - g, 61.5 - g, 8, 2)
 
 
 def valve_cover():
@@ -218,8 +218,8 @@ def valve_cover():
     p = shade(p, 40)
     fl = extrude(rect(-236.6, -87, 236.6, 75, 9), 'z', 334, 335.7, .3, holes=[rect(-221, -73, 221, 61, 14)] + hs, mat=PAINT)
     lip = extrude(rect(-236.6, -87, 236.6, 75, 9), 'z', 331.3, 335.2, .3, holes=[rect(-235.3, -85.7, 235.3, 73.8, 8)], mat=PAINT)
-    pads = [extrude(rect(-24, -5.5, 24, 5.5, 4), 'z', 335.7, 339, .7, holes=[circle((0, 0), 3.4, 10)], mat=ZINC).move((f.seat[0], f.seat[1], 0)) for f in FL if f.part == 'valve_cover_l']
-    neck = lathe([(19, 398), (20.2, 398), (20.2, 412.6), (21.6, 413.6), (21, 414), (19, 414)], (L.CAPX, L.CAPV, 0), Z, 28, ZINC, closed=True)
+    pads = [extrude(rect(-24, -5.5, 24, 5.5, 4, 2), 'z', 335.7, 339, 0, holes=[circle((0, 0), 3.4, 8)], mat=ZINC).move((f.seat[0], f.seat[1], 0)) for f in FL if f.part == 'valve_cover_l']
+    neck = lathe([(19, 398), (20.2, 398), (20.2, 412.6), (21.6, 414), (19, 414)], (L.CAPX, L.CAPV, 0), Z, 22, ZINC, closed=True)
     q = join(p, fl, lip, *pads, neck)
     store.save('valve_cover_l', tob(q), L.world((0, 0, 336)))
 
@@ -227,9 +227,9 @@ def valve_cover():
 def caps():
     """Filler cap for the left cover, breather for the right one."""
     c = V(0, 0, 0)
-    w = lambda i, r, a: r - (1.8 * np.maximum(0, np.cos(a * 8)) if 3 <= i <= 6 else 0)
-    a = [lathe([(0, -8), (17, -8), (18.8, -7), (18.8, 0), (26, 0), (27, 1), (26.6, 12), (24, 15), (20, 16), (18.4, 14.2), (0, 13.8)], c, Z, 40, 'steel_chrome', wave=w),
-         sweep(np.c_[circle((0, 0), 21, 24), np.full(24, -.3)], 1.4, 6, 'rubber', closed=True), text('OIL', 9, .6, 'steel_black').move((0, -3.4, 13.8))]
+    w = lambda i, r, a: r - (1.8 * np.maximum(0, np.cos(a * 8)) if 4 <= i <= 6 else 0)
+    a = [lathe([(0, -8), (17, -8), (18.8, -7), (18.8, 0), (26, 0), (27, 1), (26.6, 12), (23, 15.6), (18.4, 14.2), (0, 13.8)], c, Z, 32, 'steel_chrome', wave=w),
+         sweep(np.c_[circle((0, 0), 21, 16), np.full(16, -.3)], 1.4, 4, 'rubber', closed=True), text('OIL', 9, .6, 'steel_black').move((0, -3.4, 13.8))]
     f = next(f for f in L.F if f.id == 'oil_cap')
     store.save('oil_cap', join(*a).turn(*rows(1), f.seat), f.seat)
     b = [lathe([(0, -8), (17, -8), (18.8, -7), (18.8, 0), (25, 0), (25.6, 1), (25.6, 4), (38, 7), (39, 8.4), (39, 30), (38, 32), (30, 34.4), (0, 35)], c, Z, 28, 'steel_chrome')]
@@ -240,8 +240,8 @@ def caps():
 
 
 def valve_cover_gasket():
-    hs = [ccw(rail_in())] + [circle(f.seat[:2], 3.3, 8) for f in FL if f.part == 'valve_cover_l']
-    store.save('valve_cover_gasket_l', tob(extrude(rect(-235, -85, 235, 73.4, 8), 'z', L.HT + .02, 334 - .02, .4, holes=hs, mat='plastic_brown')), L.world((0, 0, 332)))
+    hs = [ccw(rail_in())] + [circle(f.seat[:2], 3.3, 6) for f in FL if f.part == 'valve_cover_l']
+    store.save('valve_cover_gasket_l', tob(extrude(rect(-235, -85, 235, 73.4, 8, 2), 'z', L.HT + .02, 334 - .02, 0, holes=hs, mat='plastic_brown')), L.world((0, 0, 332)))
 
 
 # ---- below and in front ----------------------------------------------------------------------------------------------------

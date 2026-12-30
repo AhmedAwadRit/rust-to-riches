@@ -15,6 +15,7 @@ LAMP_AT, LAMP_R = (.450, .584), .0850                         # middle of the he
 LAMPS = LAMP_AT, (.500, .432)        # head lamp, indicator (x, z)
 TAIL_AT = (.545, .640), (.545, .545)  # tail lamps: upper amber, lower red (x, z)
 LID_X = .455                         # half width of the engine lid and of the panel under it
+FLAP_AT, WELL = ('fender_r', .690, .712), (0, 1.085)              # filler flap; middle of the spare wheel well (rust gathers there)
 # driver
 DX = -.300                           # middle of the driver's place, minus is left
 WHEEL_AT, WHEEL_AXIS = (DX, .305, .765), (0, -.860, .510)      # steering wheel, axis toward the driver

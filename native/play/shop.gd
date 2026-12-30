@@ -13,6 +13,7 @@ const KID := {"wash": "washer", "grind": "grinder", "prime": "primer", "spray": 
 
 var cars := {}                 ## id: Car
 var repair := Repair.new()
+var hood_lamp := HoodLamp.new()
 var bodywork := Bodywork.new()
 var lifting := Lifting.new()
 var photos := Photos.new()
@@ -22,6 +23,9 @@ var _letters := false
 var _spray := ""
 
 func open() -> void:
+	hood_lamp.garage = main.garage
+	hood_lamp.cars = func() -> Array: return cars.values()
+	add_child(hood_lamp)
 	add_child(repair)
 	add_child(bodywork)
 	add_child(lifting)
@@ -176,6 +180,7 @@ func place_cars() -> void:
 	for id: String in Game.extra.cars.keys():
 		if not have.has(id):
 			Game.extra.cars.erase(id)
+	hood_lamp.check()
 	people.arrive()
 	rico.refresh()
 
@@ -185,6 +190,7 @@ func _bring(c: Dictionary) -> Car:
 	main.add_child(n)
 	n.ask = _car_prompt
 	n.act = _car_use
+	n.lid_moved.connect(func(id: String, open: bool) -> void: hood_lamp.follow(n, id, open))
 	if c.body.get("map") == null:
 		c.body.metrics = n.surface.measure()
 		c.body.map = "native"

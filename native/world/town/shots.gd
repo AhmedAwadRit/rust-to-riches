@@ -3,6 +3,7 @@ extends SceneTree
 ##   gd.sh -s res://world/town/shots.gd -- <out dir> [WxH] [hour=10.5] [wet=0] [garage] name:x,y,z:x,y,z[:fov] ...
 ## A height starting with g is measured from the ground: 0,g1.68,9
 
+var _msaa := Viewport.MSAA_2X
 var _eye: SubViewport # the pictures are drawn here, not in the window
 
 func _init() -> void:
@@ -15,6 +16,7 @@ func _go() -> void:
 		elif s.begins_with("wet="): wet = float(s.substr(4))
 		elif s == "garage": garage = true
 		elif s == "perf": perf = true
+		elif s.begins_with("msaa="): _msaa = int(s.substr(5))
 		elif s.contains(":"): views.append(s)
 		elif s.contains("x"): size = Vector2i(int(s.get_slice("x", 0)), int(s.get_slice("x", 1)))
 	if hours.is_empty(): hours = [10.5]
@@ -22,7 +24,7 @@ func _go() -> void:
 	root.unfocusable = true; root.size = Vector2i(480, 270); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); var t0 := Time.get_ticks_msec()
 	root.disable_3d = true; _eye = SubViewport.new(); _eye.size = Vector2i(480, 270); _eye.render_target_update_mode = SubViewport.UPDATE_ALWAYS; root.add_child(_eye)
 	for k in ["msaa_3d", "screen_space_aa", "use_taa", "use_debanding", "scaling_3d_mode", "scaling_3d_scale", "mesh_lod_threshold", "positional_shadow_atlas_size", "use_occlusion_culling", "anisotropic_filtering_level"]: _eye.set(k, root.get(k))
-	_eye.msaa_3d = Viewport.MSAA_2X; _eye.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA # what the High preset sets
+	_eye.msaa_3d = _msaa as Viewport.MSAA; _eye.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA # what the High preset sets
 	var c := Camera3D.new(); c.near = 0.05; c.far = 5000.0; _eye.add_child(c); c.make_current(); c.position = Vector3(22, 8.2, -93); await _frames(6)
 	var town: Node3D = (load("res://world/town/town.tscn") as PackedScene).instantiate(); print("loaded in %d ms" % (Time.get_ticks_msec() - t0)); var parts: Array[Node3D] = []
 	for n in town.get_children(): if n is Node3D and n.name != "spots": n.visible = false; parts.append(n)

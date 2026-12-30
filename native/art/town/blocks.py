@@ -72,7 +72,7 @@ def join(part, items, cell=CELL):
     for nm, m, mat, props in items:
         p = dict(props)
         if not m.n: continue
-        if p.get('hidden') or p.get('alone') or 'vis_begin' in p or mat in ('town_sea', 'town_far', 'town_beacon'): p.pop('alone', 0); out.append((nm, m, mat, p)); continue
+        if p.get('hidden') or p.get('alone') or 'vis_begin' in p or mat in ('town_sea', 'town_far', 'town_land', 'town_beacon'): p.pop('alone', 0); out.append((nm, m, mat, p)); continue
         if 'bake' in p: out.append((nm, Done(mend(m.arrays())) if mat == 'town_solid' else m, mat, p)); continue  # the importer joins these, the file stays small
         body = {k: p.pop(k) for k in ('boxes', 'occ', 'lamps') if k in p}
         if body: extra.append((nm + '_body', dict(body, **({'surface': p['surface']} if 'surface' in p else {}), **({'grip': p['grip']} if 'grip' in p else {}))))

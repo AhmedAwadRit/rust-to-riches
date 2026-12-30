@@ -34,7 +34,7 @@ func begin() -> void:
 		var s := place(p[0], p[1], p[2], 0.78)
 		if id == "bottom" and not s.clear: # as low on the block as you can get
 			s = place("block", p[1], p[2], 0.78, -0.10)
-		if s.clear or car.engine.part_nodes.has(p[0]):
+		if s.clear or s.there:
 			spots[id] = s
 			spots[id].name = Readings.PLACES[id][0]
 	var h: Vector3 = car.spots.wheel_rl
@@ -255,7 +255,7 @@ func done() -> bool:
 	return _first() == ""
 
 func via() -> Vector3: # out beside the front door, not through the windshield
-	return car.to_global(Vector3(-car.size.x * 0.5 - 1.5, 1.5, -0.5) if m._front() < 0.0 else Vector3(-car.size.x * 0.5 - 0.9, 1.1, car.size.z * 0.5 + 0.3))
+	return car.to_global(Vector3(-Lifting.size_of(car).x * 0.5 - 1.5, 1.5, -0.5) if m._front() < 0.0 else Vector3(-Lifting.size_of(car).x * 0.5 - 0.9, 1.1, Lifting.size_of(car).z * 0.5 + 0.3))
 
 func view() -> Transform3D:
 	if not at_hub:

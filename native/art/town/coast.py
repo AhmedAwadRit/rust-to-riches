@@ -163,15 +163,20 @@ def harbor_light(x, z, y0):
     return M
 
 def far(out):
-    """Land outside the map: hills behind, headlands either side, the other shore. Only seen, never reached."""
-    M = Mesh(); r = np.random.default_rng(5); xs = np.concatenate([[-2600, -1900, -1400, -1050], np.arange(-800, 801, 25), [1050, 1400, 1900, 2600]]); zs = np.concatenate([[-2000, -1500, -1150], np.arange(-900, 151, 25)]); X, Z = np.meshgrid(xs, zs); q = np.stack([X.ravel(), Z.ravel()], 1); c = np.clip(q, [-224, -253], [224, 39]); d = np.linalg.norm(q - c, axis=1); base = lattice(c)
-    hill = 42 * smooth((d - 60) / 700) * (.5 + 1.1 * noise(q, 260, 2)) + 10 * smooth(d / 160) * (noise(q, 90, 3) - .35); y = (base + np.maximum(hill, -1)) - np.where(d <= 0, 1.6, .06); side = smooth((np.abs(q[:, 0]) - 240) / 160); coast = 44 + side * (90 * noise(np.stack([q[:, 0], q[:, 0] * 0], 1), 210, 6) - 62); k_ = smooth((coast - q[:, 1]) / (26 + 60 * side)); y = -7 + (y + 7) * k_
-    col = np.array([92, 98, 66]) / 255 * (.8 + .4 * noise(q, 60, 7))[:, None]; wood = noise(q, 140, 11) > .47; col = np.where(wood[:, None], np.array([54, 66, 46]) / 255 * (.85 + .3 * noise(q, 20, 9))[:, None], col); y = y + np.where(wood & (d > 40), 7, 0) * smooth((d - 40) / 60); rock = smooth((1.5 - y) / 3); col = col * (1 - rock[:, None]) + np.array([104, 98, 88]) / 255 * rock[:, None]; H = y.reshape(X.shape); N = unit(np.stack([-np.gradient(H, xs, axis=1), np.ones_like(H), -np.gradient(H, zs, axis=0)], 2)).reshape(-1, 3); w = len(xs); i = (np.arange(len(zs) - 1)[:, None] * w + np.arange(w - 1)[None]).ravel(); T = np.stack([i, i + w, i + w + 1, i, i + w + 1, i + 1], 1).reshape(-1, 3); inside = (np.abs(q[T].mean(1)[:, 0]) < 212) & (q[T].mean(1)[:, 1] > -240); T = T[~inside]; M.mat('plain'); k = len(M.V); M.add(np.stack([q[:, 0], y, q[:, 1]], 1), T, N, tint=None); M.C[-1][:, :3] = col; out.append(('land_beyond', M, 'town_far', dict(shadow=0)))
-    M = Mesh(); M.mat('plain')  # other shore of the bay, three ridges one behind the other
+    """Land outside the map: fields and woods behind (farland.py), the other shore. Only seen, never reached."""
+    import farland; farland.build(out)
+    M = Mesh(); M.mat('plain')  # other shore of the bay, five ridges one behind the other, with fields low down and woods above
     for dist, h0, sd, colr, a0, a1 in ((1500, 26, 1, (74, 84, 72), -74, -38), (2300, 60, 2, (84, 96, 92), -80, -6), (3300, 105, 3, (98, 112, 116), -58, 38), (2700, 44, 4, (86, 98, 94), 30, 80), (900, 14, 5, (70, 78, 62), 52, 82)):
-        a = np.radians(np.linspace(a0, a1, 90)); e = smooth((np.arange(90)) / 14) * smooth((89 - np.arange(90)) / 14); p = np.stack([np.arange(90) * .13, np.full(90, sd * 7.7)], 1); h = h0 * e * (.35 + .5 * noise(p, 1.6, sd) + .32 * noise(p, .5, sd + 3) + .12 * noise(p, .16, sd + 5)) + 1; x, z = np.sin(a) * dist, np.cos(a) * dist; G = np.array([np.stack([x, np.full(90, SEA - 1.), z], 1), np.stack([x * 1.02, SEA + h * .55, z * 1.02], 1), np.stack([x * 1.06, SEA + h, z * 1.06], 1)]); M.grid(G, np.zeros((3, 90, 2)), flip=True); M.C[-1][:, :3] = np.array(colr) / 255
-        n = M.N[-1]; s = -1 if (n[:, 2] * np.cos(np.tile(a, 3)) + n[:, 0] * np.sin(np.tile(a, 3))).mean() > 0 else 1
-        if s < 0: M.N[-1] = -n; M.T[-1] = M.T[-1][:, ::-1]
+        n = 320; u = np.linspace(0, 1, n); a = np.radians(a0 + (a1 - a0) * u); e = smooth(u / .16) * smooth((1 - u) / .16); p = np.stack([u * 89 * .13, np.full(n, sd * 7.7)], 1); h = h0 * e * (.35 + .5 * noise(p, 1.6, sd) + .32 * noise(p, .5, sd + 3) + .12 * noise(p, .16, sd + 5)) + 1; x, z = np.sin(a) * dist, np.cos(a) * dist
+        rows = [(-1., 1.0)] + [(None, k) for k in np.linspace(0, 1, 9)]; G, C = [], []; along = u * math.radians(a1 - a0) * dist
+        for f0, k in rows:
+            up = np.full(n, SEA - 1.) if f0 else SEA + h * (1 - (1 - k) ** 1.7) + .2; o = 1 + .06 * (0 if f0 else k); G.append(np.stack([x * o, up, z * o], 1)); q = np.stack([along, np.full(n, k * 420.)], 1)
+            cell = np.floor(np.stack([along / 95 + noise(q, 260, sd) * 2, np.full(n, k * 3.2) + noise(q, 190, sd + 1)], 1)); v = np.modf(np.abs(np.sin(cell @ (12.9898, 78.233) + sd) * 43758.5453))[0]; c = np.array(colr, float)[None] * np.where(v < .30, .80, np.where(v < .62, 1.0, 1.12))[:, None] + np.array([[14., 9, -8]]) * (v > .74)[:, None]
+            w = smooth((k + .55 * noise(q, 150, sd + 2) - .78) / .1)[:, None]; c = c * (1 - w) + np.array(colr) * .74 * w; C.append(np.array(colr) * .8 + np.zeros((n, 3)) if f0 else c)
+        up_ = np.array(G); tops = random.Random(sd); up_[-1][:, 1] += np.array([tops.uniform(0, 1) ** 2 * (2.5 + h0 * .045) for _ in range(n)]) * (h > 4)  # crowns against the sky
+        M.grid(up_, np.zeros((len(G), n, 2)), flip=True); M.C[-1][:, :3] = np.concatenate(C) / 255
+        nn = M.N[-1]; s = -1 if (nn[:, 2] * np.cos(np.tile(a, len(G))) + nn[:, 0] * np.sin(np.tile(a, len(G)))).mean() > 0 else 1
+        if s < 0: M.N[-1] = -nn; M.T[-1] = M.T[-1][:, ::-1]
     r = random.Random(3)
     for _ in range(70): a = math.radians(r.uniform(-36, 4)); D = 2290; x, z = math.sin(a) * D, math.cos(a) * D; s = r.uniform(7, 16); M.mat('plain', r.choice(['#C9C6BC', '#B7B1A4', '#A8887A', '#D5D3CC', '#8D9698'])); M.box(x - s, SEA - 1, z - 6, x + s, SEA + r.uniform(8, 17) + r.choice([0, 0, 0, 18]), z + 6, 0)
     out.append(('other_shore', M, 'town_far', dict(shadow=0)))

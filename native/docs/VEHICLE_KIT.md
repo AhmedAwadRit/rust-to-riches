@@ -25,8 +25,8 @@ Copy the Pico's, rename them to `<id>_*.py`, change the imports, then work from 
 
 ## Which chassis
 `LAYOUT` in the numbers file picks `common_<LAYOUT>.py` (the pieces) and `parts_<LAYOUT>.py` (their entries in the data file). Without it the car gets `fwd`: engine across, front-wheel drive.
-- **`rwd`**, engine lengthwise in front, rear-wheel drive: `RWD = dict(rear='arms', brake='drum')`. `rear` is `arms` (trailing arms, separate differential) or `axle` (live axle on links with a Panhard rod). `brake` is `drum` or `disc`. `engine=(x, y, z)` moves the engine. Bulkhead to radiator needs about 1.05 m.
-- **`TUNNEL = dict(h=((y, height), ...), w=(half width at the top, at the bottom))`** makes room for gearbox and shaft, in the places of the Pico. The test car used `h=((-.66, .150), (.10, .155), (.50, .215), (.80, .250)), w=(.115, .155)`.
+- **`rwd`**, engine lengthwise in front, rear-wheel drive: `RWD = dict(rear='arms', brake='drum')`. `rear` is `arms` (trailing arms, separate differential) or `axle` (live axle on links with a Panhard rod). `brake` is `drum` or `disc`. `engine=(x, y, z)` moves the engine, `kind` is the engine: `i4`, `v8` or `i6`. The last two stand on feet of the front crossmember, `cross=y` moves it. Bulkhead to radiator needs about 1.05 m.
+- **`TUNNEL = dict(h=((y, height), ...), w=(half width at the top, at the bottom))`** makes room for gearbox and shaft, in the places of the Pico. The test car used `h=((-.66, .150), (.10, .155), (.50, .215), (.80, .250)), w=(.115, .155)`. Gear lever, handbrake and floor mats of the shared cabin stand on it by themselves.
 - **`WELL = (x, y)`** is the middle of the spare wheel well, in your car. On `rwd` the tank sits ahead of it and the silencer to its left.
 - **A layout of your own** starts with `from common_fwd import *` and has to define `chassis(s, opt, build)`, `bolts(s, screw, un)`, `bay_parts(s)` (hoses and brackets), `cables()`, `shock_ends()`, `TIE`, `STEER`, `LOW` and `BRAKE_R`. `common_rwd.py` shows each of them.
 
@@ -36,15 +36,21 @@ Copy the Pico's, rename them to `<id>_*.py`, change the imports, then work from 
 
 **Head lamps that hide, optional:** two nodes `hinge_lamp_l` and `hinge_lamp_r` with the lid, its housing and `light_head_l`/`_r` under them, and in the data file `"lamps_up": {"nodes": ["hinge_lamp_l", "hinge_lamp_r"], "axis": [1, 0, 0], "degrees": 48}`. The game turns them when the head lamps go on: a plus sign lifts the front edge of a lid that is hinged at its rear edge, a minus sign the rear edge of one that is hinged in front. Close the well under the lid.
 
+**A roof of cloth, optional:** one parent for the raised roof and one for the folded one, and in the data file `"soft_top": {"up": ["top_up"], "down": ["top_down"]}`. The first name in each list is the roof; more names under "up" are only shown together with it, such as raised door glasses. The game starts with the roof up.
+
+**An engine without some of its parts, optional:** `"engine_without": ["cooling_fan"]` in the data file. The game takes these parts and their bolts out, and nothing waits for them.
+
 ## Rear doors and a trunk lid
 `sedan` has both. Copy from its files.
 - **Rear doors:** `DOORS = 4` and `YR2`, the rear edge of the rear door, in the numbers file. `YE` is then the gap in the middle of the B post. The shape file needs `door_loop_r()` and `door_window_r()`, the skin file one more piece `door_r`. Inner frame, card, bolster beside the rear seat, winder, belts and post come from `common_doors.py`, which runs the code of the front door with the numbers of the rear one.
 - **Trunk lid with a fixed rear window:** `LID = 'trunk'`. `HINGE_HATCH` is then the hinge line of the lid. The shape file needs `DECK(x, y)`, the charts `LIDC` (lid) and `BACK` (rear window with its frame), `lid_loop()`, `LID_FRONT(x)`, `back_ab(P)`, `back_window()` and `c_seam()`, the welded seam down the rear pillar. The skin file returns `trunk` and `back` in place of `hatch`. Shelf, trunk walls, gutter and the two swing arms come from `common_trunk.py`. In the data file the lid is `trunk` and its hide list `trunk_shut`.
 - **Lamps and dashboard, optional:** `common_lamps.py` has `front()` for lamps in a band across the nose and `rear()` for a lamp cluster cut into cells. `common_dash.py` has all dashboard pieces and `Board`, a dashboard made from an outline, with a strip and a center console turned to the driver.
-- **Switches in the numbers file:** `RIM = 'cast'` gives cast wheels, `CAP_BADGE = True` puts `badge()` on the caps of pressed ones, `COWL_CORNERS = True` closes the lower corners of the windshield with plastic pieces. `RIM_SLOTS` is the number of slots in a cast wheel, `BUMPER_MAT = 'chrome'` gives chrome bumpers.
+- **Switches in the numbers file:** `RIM = 'cast'` gives cast wheels, `CAP_BADGE = True` puts `badge()` on the caps of pressed ones, `COWL_CORNERS = (y, z)` lays molded pieces over the lower corners of the windshield; the pair is the front upper corner of the body side in `SIDE`. `RIM_SLOTS` is the number of slots in a cast wheel, `BUMPER_MAT = 'chrome'` gives chrome bumpers.
 - **Taller than the Pico:** `HEIGHTS = dict(belt, pillar_0, pillar_1, pillar_bend, hatch_corner, hatch_foot)` says at which heights the panels are cut, see `common_skin.py`. `Board(LIFT=.03).raised()` lifts the whole dashboard.
 - **Wagon:** `LOAD = True`, and `load_area()` and `back_in()` in the dash file: cover, floor and side lining behind the back seat. `more()` in the trim file may return a `roof_rack`. Copy from `wagon`.
-- **Corners of a gap:** where a gap edge meets a welded seam (`BUTT`), give both pieces an extra point about 2 mm beside the corner. Without it a notch opens there.
+- **Pictures of your own:** `saloon_textures.py` draws gauges, plate, label, notes, cloth and tire for sedan, wagon and kanzler into `textures/<id>/`. A picture in there wins over the shared one of the same name.
+- **Footwell:** `kick(m)` closes the side of the front footwell between carpet and door flange. `pillars()` and `moldings()` bring it along; call it yourself if you replace them.
+- **Corners of a gap:** where a gap edge meets a welded seam (`BUTT`), `panel()` slides the corner along the seam, so both pieces meet by themselves. Give both the same close points beside the corner, about 2.5, 9 and 18 mm away; far apart they leave a hairline. Rows along such a seam: `layers_for(o, k, ds, skip=(3, 0))` leaves out the first points, so that the rows do not lie over the gap.
 
 ## Commands, from `native/`
 One Blender at a time on this PC. Without `CAR` you build the Pico.
@@ -75,9 +81,9 @@ The same part has the same id on every chassis. If you need a new one, ask the V
 ## Budgets
 | | Limit | Pico | Sedan |
 |---|---|---|---|
-| Triangles with hood and hatch shut | 120,000 | 119,262 in 454 surfaces | 117,908 in 541 |
-| Triangles, everything visible | 200,000 | 137,896 in 541 surfaces | 135,906 in 633 |
-| Far version, from 14 m | 6,000, at most 3 surfaces | 5,648 in 2 | 5,939 in 2 |
+| Triangles with hood and hatch shut | 120,000 | 119,301 in 454 surfaces | 118,554 in 541 |
+| Triangles, everything visible | 200,000 | 137,936 in 541 surfaces | 136,665 in 633 |
+| Far version, from 14 m | 6,000, at most 3 surfaces | 5,620 in 2 | 5,674 in 2 |
 | Textures | masks and shade 2048, cabin 2048, trim 1024 | 14 pictures, `.glb` 12 MB | the same |
 
 ## Before you call it done

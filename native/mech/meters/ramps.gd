@@ -119,7 +119,8 @@ func _place() -> String:
 
 func _find(place: String) -> void:
 	for p in r.under(place):
-		var n: Node3D = car.find(p.node)
+		p.node = _there(p.nodes)
+		var n: Node3D = car.find(p.node) if p.node else null
 		var at := car.to_global(_pose(place)[1])
 		if n is MeshInstance3D:
 			var b := n.global_transform * (n as MeshInstance3D).get_aabb()
@@ -137,6 +138,13 @@ func _find(place: String) -> void:
 		if p.kind:
 			_mark(p)
 
+## The first of these things that this car or its engine has. "": none of them.
+func _there(names: Array) -> String:
+	for id: String in names:
+		if car.find(id) is MeshInstance3D or car.engine and car.engine.part_nodes.has(id) and car.asm.is_on(id):
+			return id
+	return ""
+
 ## POSES were measured on the Pico. Another car has its axles somewhere else, and maybe its engine at the back.
 func _pose(place: String) -> Array:
 	var p: Array = POSES[place]
@@ -144,6 +152,11 @@ func _pose(place: String) -> Array:
 		var z: float = car.spots.engine.z
 		return [Vector3(p[0].x, p[0].y, z - 0.80), Vector3(p[1].x, p[1].y, z)]
 	var far: float = car.spots.wheel_fl.z / -1.18 if place in ["front", "engine"] else car.spots.wheel_rl.z / 1.18
+	if place == "middle": # with the engine in the tail the exhaust hangs behind where you lie: then you look in under the rear bumper
+		var pipe := car.find("part_exhaust_mid") as MeshInstance3D
+		var box: AABB = car.global_transform.affine_inverse() * pipe.global_transform * pipe.get_aabb() if pipe else AABB()
+		if pipe and box.get_center().z > p[0].z * far:
+			return [Vector3(p[0].x, p[0].y, maxf(box.end.z, Lifting.size_of(car).z * 0.5) + 0.45), Vector3(p[1].x, box.position.y, box.get_center().z)]
 	return [Vector3(p[0].x, p[0].y, p[0].z * far), Vector3(p[1].x, p[1].y, p[1].z * far)]
 
 func _eye(place: String) -> Vector3:
@@ -274,7 +287,7 @@ func done() -> bool:
 
 ## Low beside the front bumper, so that both front wheels come up the ramps towards you. On the side you stand on, unless something is in the way there.
 func _from_the_side() -> Transform3D:
-	var nose := -car.size.z * 0.5
+	var nose := -Lifting.size_of(car).z * 0.5
 	var axle: float = car.spots.wheel_fl.z
 	var side := -1.0 if (_home.affine_inverse() * m._from.origin).x < 0.0 else 1.0
 	var best := Transform3D.IDENTITY
@@ -283,7 +296,7 @@ func _from_the_side() -> Transform3D:
 		for s: float in [side, -side]:
 			var eye := _home * Vector3(p.x * s, p.y, p.z)
 			var at := _home * Vector3(s * 0.12, 0.44, axle + 0.10)
-			var free := _free(eye, [_home * Vector3(s * car.size.x * 0.5, 0.6, axle), _home * Vector3(0, 0.45, nose - 0.05), _home * Vector3(s * car.size.x * 0.5, 0.9, 0.4)])
+			var free := _free(eye, [_home * Vector3(s * Lifting.size_of(car).x * 0.5, 0.6, axle), _home * Vector3(0, 0.45, nose - 0.05), _home * Vector3(s * Lifting.size_of(car).x * 0.5, 0.9, 0.4)])
 			if free > most + 0.01:
 				most = free
 				best = Transform3D(Basis.looking_at(at - eye, Vector3.UP), eye)
@@ -321,7 +334,7 @@ func _free(eye: Vector3, points: Array) -> float:
 func via() -> Vector3: # round the bumper and in between the ramps
 	if here > 0 and up >= 1.0:
 		return Vector3.INF
-	return _home * Vector3(0.15 * signf((_home.affine_inverse() * _watch.origin).x), 0.26, -car.size.z * 0.5 - 0.75)
+	return _home * Vector3(0.15 * signf((_home.affine_inverse() * _watch.origin).x), 0.26, -Lifting.size_of(car).z * 0.5 - 0.75)
 
 func view() -> Transform3D:
 	if up < 1.0:

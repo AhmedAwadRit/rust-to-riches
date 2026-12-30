@@ -14,6 +14,16 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2026-12-30, night**
+- Seven cars have bodies of their own: Pico, Loaf, Hauler, 320, Nonna, Sprint GT, Quarry. The V8 is in.
+- Every car drives by its own numbers (`vehicles/drive_numbers.gd`): power, gears, springs, tires, brakes. Checked by `tests/play/drive.gd` against the
+  time to 100 km/h and the top speed each should have. Before, all but one drove with the Pico's 36 kW.
+- Mirrors reflect while somebody drives. Dash lamps come on for a reason. Pop-up head lamps and folding roofs are ready for the cars that have them.
+- A hand lamp hangs under a raised hood.
+- An autopilot drives the test loop from the driver's seat and measures every stretch. It found the two-second stop at the gate
+  ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
+- All 25 sellers live somewhere, with their own things at the door.
+
 **2026-12-30, evening**
 - Demo 0.1 published: https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.1
 - Every car has its own license plate, made from its number.

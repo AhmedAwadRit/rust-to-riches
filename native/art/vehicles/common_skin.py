@@ -22,15 +22,15 @@ def pillar(ns=22, nt=8):
     P = O[:, None] + D * lo[..., None]; N = SIDE.nrm(P.reshape(-1, 3)).reshape(P.shape); return P, N
 def puv(P, off): s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2).mean(1))]); t = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2).mean(0))]); g = np.stack(np.meshgrid(s + off, t, indexing='ij'), 2); return g[:, ::-1]
 def orient_flip(P, N): n = np.cross(P[1, 0] - P[0, 0], P[0, 1] - P[0, 0]); return bool(n @ N[0, 0] < 0)
-def layers_for(o, k, ds):
-    """Finds piece k of an outline in the finished loop. The loop may be reversed by panel(), so work out the final order here."""
+def layers_for(o, k, ds, skip=(0, 0)):
+    """Finds piece k of an outline in the finished loop. skip: points to leave out at its beginning and end, where rows would cross the next edge. The loop may be reversed by panel(), so work out the final order here."""
     P = []; tag = []
     for i, (q, _) in enumerate(o):
         q = A(q); q = q[1:] if len(P) and np.linalg.norm(P[-1] - q[0]) < 1e-6 else q; P += list(q); tag += [i] * len(q)
     if np.linalg.norm(P[0] - P[-1]) < 1e-6: P.pop(); tag.pop()
     P = A(P); tag = A(tag)
-    if area2(P) < 0: tag = tag[::-1]
-    ix = np.nonzero(tag == k)[0]; return [(ix[0] + 1, ix[-1] - 1, ds)]
+    if area2(P) < 0: tag = tag[::-1]; skip = skip[::-1]
+    ix = np.nonzero(tag == k)[0]; return [(ix[0] + 1 + skip[0], ix[-1] - 1 - skip[1], ds)]
 def hatch3d():
     """Right side line of the hatch gap, from bottom to where the top corner starts, in space."""
     h = hatch_loop(); r = h[h[:, 0] > 0]; r = r[np.argsort(r[:, 1])]; r = r[(r[:, 1] > HZ0 + .04) & (r[:, 1] < HZC)]; r = np.vstack([[HX0, HZ0], r]); return HATCH(r)[0]

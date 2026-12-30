@@ -20,6 +20,7 @@ const KEYS = Object.keys(PALETTE);
 // what is seen from far away, its color by material, and how many millimeters it may move
 const TRIM = [
   [/^glass_(windshield|hatch|rear|door|quarter)/, { '*': 'glass' }, 6], [/^bumper_/, { chrome: 'metal', '*': 'plastic' }, 6], [/^roof_rack$/, { chrome: 'metal', '*': 'plastic' }, 6], [/^grille$/, { '*': 'plastic' }, 9], [/^cowl_grille$/, { plastic_black: 'plastic' }, 9],
+  [/^top_up$/, { '*': 'dark' }, 6], [/^glass_top$/, { '*': 'glass' }, 6], [/^frame_windshield$/, { chrome: 'metal', '*': 'dark' }, 6],          // a soft top, raised
   [/^(light_tail|light_brake)_/, { '*': 'red' }, 7], [/^light_indicator_/, { '*': 'amber' }, 7], [/^(glass_head|light_reverse)_/, { '*': 'lamp' }, 7], [/^mirror_[lr]$/, { chrome: 'metal', '*': 'plastic' }, 7], [/^mirror_glass_[lr]$/, { '*': 'mirror' }, 7],
   [/^trim_(side|door)_/, { plastic_black: 'plastic', chrome: 'metal' }, 5], [/^plate_[fr]$/, { plate: 'plate' }, 5], 
   [/^body_floor$/, { '*': 'under' }, 30], [/^part_seal_windshield$/, { '*': 'dark' }, 6], [/^seal_(hatch_glass|rear_glass|quarter|door_glass)/, { '*': 'dark' }, 6], [/^part_exhaust_rear$/, { exhaust_steel: 'metal' }, 12], [/^body_trunk$/, { paint_under: 'dark' }, 25], [/^body_front$/, { paint_under: 'dark' }, 25],
@@ -41,6 +42,7 @@ function add(to, node, prim, mm, color) {
   }
   // only what faces away from the car: no hems, no insides
   const ix = prim.getIndices().getArray(), keep = [];
+  const BACK = /^(body_ends|body_bed|glass_rear|seal_rear_glass)$/;          // the back of a cab stands in the middle of the car
   const wheel = /wheel|tire/.test(node.getName()), under = /^body_(floor|front|trunk)$/.test(node.getName());
   for (let t = 0; t < ix.length; t += 3) {
     let c = [0, 0, 0], d = [0, 0, 0];
@@ -48,7 +50,7 @@ function add(to, node, prim, mm, color) {
     const o = under ? [0, -1, 0] : wheel ? [Math.sign(c[0]) * 0.8, 0, 0] : [c[0], c[1] - 0.55, c[2] - Math.max(-1.3, Math.min(1.3, c[2]))];
     const l = Math.hypot(...o) || 1;
     const dot = (o[0] * d[0] + o[1] * d[1] + o[2] * d[2]) / l;
-    if (dot > (under ? 0.3 : wheel ? -0.1 : 0.22)) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+    if (dot > (under ? 0.3 : wheel ? -0.1 : 0.22) || (BACK.test(node.getName()) && d[2] > 0.6)) keep.push(ix[t], ix[t + 1], ix[t + 2]);
   }
   if (!keep.length) return;
   if (PAINT.test(node.getName()) || color === 'glass') { const O = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const o = [P[i * 3], P[i * 3 + 1] - 0.55, P[i * 3 + 2] - Math.max(-1.3, Math.min(1.3, P[i * 3 + 2]))], l = Math.hypot(...o) || 1; O.set(o.map((v) => v / l), i * 3); } under_skin(P, O, keep); }
@@ -95,7 +97,7 @@ function put(to, ix, q, color) {
 }
 
 /** A wheel from its measures: tire and rim are round, so nothing has to be thinned. */
-function wheel(to, c, R, r, w, side) {
+function wheel(to, c, R, r, w, side, house = true) {
   const S = 16, ring = (rows, color) => { // rows: [distance outward, radius]
     for (let j = 0; j + 1 < rows.length; j++) {
       const groups = {};
@@ -109,6 +111,7 @@ function wheel(to, c, R, r, w, side) {
   };
   ring([[-w * 0.40, 0.0001], [-w * 0.42, r * 0.98], [-w * 0.42, R * 0.98], [w * 0.40, R], [w * 0.5, (R + r) * 0.52], [w * 0.44, r]], (j) => (j ? 'rubber' : 'dark'));
   ring([[w * 0.44, r], [w * 0.30, r * 0.90], [w * 0.29, r * 0.78], [w * 0.29, r * 0.60], [w * 0.37, r * 0.30], [w * 0.38, 0.0001]], (j, s) => (j === 2 && s % 2 ? 'plastic' : j === 4 ? 'metal' : 'rim'));
+  if (!house) return;
   // the housing round it, dark, open toward the wheel
   const q = [], ix = [], n = 12, Q = R * 1.2, x0 = c[0] - side * w * 0.75, x1 = c[0] + side * w * 0.36;
   for (let k = 0; k <= n; k++) { const t = -0.15 + (k / n) * (Math.PI + 0.3), y = c[1] + Q * Math.sin(t), z = c[2] + Q * Math.cos(t); q.push(x0, y, z, x1, y, z); }
@@ -140,6 +143,17 @@ for (const b of Object.values(box)) {
   wheel(sets.trim, c, h(t), b.part_wheel && b.tire ? Math.min(h(b.part_wheel), h(t) * 0.80) : h(t) * 0.65, t.max[0] - t.min[0], Math.sign(c[0]));
 }
 
+{ // a spare wheel that hangs on the outside of the tail
+  const find = (n) => doc.getRoot().listNodes().find((x) => x.getName() === n && x.getMesh()), tire = find('tire_spare'), body = find('body_ends');
+  if (tire && body) {
+    const t = getBounds(tire), c = [0, 1, 2].map((r) => (t.min[r] + t.max[r]) / 2), R = (t.max[1] - t.min[1]) / 2;
+    if (t.max[2] > getBounds(body).max[2] + 0.03) {
+      const s = { p: [], n: [], a: [], b: [], i: [] }, base = sets.trim.p.length / 3; wheel(s, [0, 0, 0], R, R * 0.6, t.max[2] - t.min[2], 1, false);
+      for (let i = 0; i < s.p.length; i += 3) { sets.trim.p.push(c[0] - s.p[i + 2], c[1] + s.p[i + 1], c[2] + s.p[i]); sets.trim.n.push(-s.n[i + 2], s.n[i + 1], s.n[i]); }
+      sets.trim.a.push(...s.a); sets.trim.b.push(...s.b); for (const k of s.i) sets.trim.i.push(base + k);
+    }
+  }
+}
 for (const node of doc.getRoot().listNodes()) {
   const mesh = node.getMesh(), name = node.getName();
   if (!mesh) continue;

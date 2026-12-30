@@ -65,14 +65,45 @@ func open_up() -> void:
 	for i in 2:
 		await m.get_tree().physics_frame
 
-## The spot on a part of the engine where you can put something, and how to look at it.
+## The spot on a part of the engine where you can put something, and how to look at it. Of a part that is there twice, the first you can see.
 func place(part: String, yaw := 0.0, pitch := 52.0, d := 0.8, up := 0.0) -> Dictionary:
+	var first := {}
+	for id: String in car.asm.both(part) if car.asm else []:
+		var p := _place_on(id, yaw, pitch, d, up)
+		if p.clear and p.there:
+			return p
+		if first.is_empty() or p.there and not first.there:
+			first = p
+	return _place_on(part, yaw, pitch, d, up) if first.is_empty() else first
+
+func _place_on(part: String, yaw: float, pitch: float, d: float, up: float) -> Dictionary:
 	var at := car.to_global(car.spots.engine + Vector3(0, 0.3, 0))
 	var on := car.engine != null and car.engine.part_nodes.has(part) and car.asm.is_on(part)
 	if on:
 		at = car.engine.part_center(part) + Vector3.UP * up
-	var s := m.sight(at, part if on else "", _turned(yaw), pitch, d)
-	return {"at": s.at, "yaw": s.yaw, "pitch": s.pitch, "dist": d, "clear": s.clear}
+	var want := _side(at, yaw) if on else _turned(yaw)
+	var s := m.sight(at, part if on else "", want, pitch, d)
+	if on and not s.clear: # something lies on its middle: an air cleaner, a lead. Another spot of it will do
+		var box: AABB = car.engine._box[part]
+		var spots_: Array[Vector3] = []
+		for i in 8:
+			spots_.append(car.engine.part_nodes[part].global_transform * (box.get_center() + (box.get_endpoint(i) - box.get_center()) * 0.7))
+		for i in 6:
+			spots_.append(car.engine.part_nodes[part].global_transform * (box.get_center() + box.size * 0.45 * [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD][i]))
+		spots_.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y > b.y)
+		for q in spots_:
+			var t := m.sight(q, part, want, pitch, d)
+			if t.clear:
+				s = t
+				break
+	return {"at": s.at, "yaw": s.yaw, "pitch": s.pitch, "dist": d, "clear": s.clear, "part": part, "there": on}
+
+## An engine with two banks has a left and a right side. What sits well off its middle is seen from the side it is on.
+func _side(at: Vector3, yaw: float) -> float:
+	var off := car.to_local(at).x - (car.spots.engine as Vector3).x
+	if car.asm.both("cylinder_head").size() == 2 and absf(car.engine_turn.x.z) > 0.7 and absf(off) > 0.10:
+		return signf(off) * 75.0
+	return _turned(yaw)
 
 ## The yaws in here are for an engine that lies across the front. One that lies lengthwise shows the same side somewhere else.
 func _turned(yaw: float) -> float:

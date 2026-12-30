@@ -4,10 +4,11 @@ extends "res://tests/mech/base.gd"
 const FAST := 6.0
 const LIMIT := 120.0
 
+var model := "pico"
 var lay := Callable() ## (car): puts the engine somewhere else first
 
 func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
-	var d := SimCar.create(SimRng.make(7), "pico", "bench", 0.3)
+	var d := SimCar.create(SimRng.make(7), model, "bench", 0.3)
 	d.signs = {}
 	for f: String in faults:
 		d.signs[f] = SimFaults.FAULTS[f].signs.keys()
@@ -98,3 +99,101 @@ func test_wherever_the_engine_is() -> void:
 			eq(r.notes.size(), k[2], "%s, %s: things read off" % [l[0], k[0]])
 			print("       %s, %s: %.0f s" % [l[0], k[0], r.took])
 	lay = Callable()
+
+## All of them on every car there is. Engines without a model yet are left out: that car gets the four-cylinder.
+func test_every_car() -> void:
+	for f in DirAccess.get_files_at("res://vehicles/data"):
+		model = f.get_basename()
+		if f.get_extension() != "json" or model == "pico" or not ResourceLoader.exists("res://assets/vehicles/%s.glb" % model):
+			continue
+		lay = func(c: Node3D) -> void:
+			if not ResourceLoader.exists("res://assets/engines/%s.glb" % SimModels.MODELS.get(model, {}).get("engine", "i4")):
+				(c.get("car") as Dictionary).model = "pico"
+		for k: Array in [["multimeter", ["alternator"], 5], ["compression", ["rings"], 5], ["stethoscope", ["waterPump"], 1], ["scanner", ["vacuumLeak"], 9], ["ramps", ["exhaust"], 10]]:
+			var r := await _use(k[0], k[1])
+			ok(r.done and r.took < 70.0, "%s, %s: measured in %.0f s" % [model, k[0], r.took])
+			var want: int = k[2]
+			if k[0] == "compression": # one for each cylinder, and one with oil in it
+				var id: String = SimModels.MODELS.get(model, {}).get("engine", "i4")
+				var d := Assembly.load_data("res://mech/data/engines/%s.json" % (id if ResourceLoader.exists("res://assets/engines/%s.glb" % id) else "i4"))
+				want = d.parts.filter(func(p: Dictionary) -> bool: return (p.id as String).begins_with("spark_plug_")).size() + 1
+			eq(r.notes.size(), want, "%s, %s: things read off" % [model, k[0]])
+		print("       %s: all five" % model)
+	model = "pico"
+	lay = Callable()
+
+## What an engine has twice: with one of the two off you do not measure, and the leads of both banks come off and go on again.
+func test_two_banks() -> void:
+	for f in DirAccess.get_files_at("res://mech/data/engines"):
+		var id := f.get_basename()
+		var d := Assembly.load_data("res://mech/data/engines/" + f)
+		var a := Assembly.create(d, SimCar.create(SimRng.make(7), "pico", "bench", 0.3))
+		for what: String in ["cylinder_head", "valve_cover", "exhaust_manifold", "ignition_leads", "starter", "alternator", "oil_pan"]:
+			ok(a.both(what).size() in [1, 2], "%s: %s is there: %s" % [id, what, a.both(what)])
+	for f in DirAccess.get_files_at("res://vehicles/data"):
+		var car_id := f.get_basename()
+		var engine: String = SimModels.MODELS.get(car_id, {}).get("engine", "i4")
+		if not ResourceLoader.exists("res://assets/engines/%s.glb" % engine) or not ResourceLoader.exists("res://assets/vehicles/%s.glb" % car_id):
+			continue
+		var c := Car.make(SimCar.create(SimRng.make(7), car_id, "bench", 0.3))
+		tree().root.add_child(c)
+		c.add_engine()
+		var m := Meters.new()
+		tree().root.add_child(m)
+		eq(m.refusal("compression", c), "", "%s: ready to be measured" % car_id)
+		for what: String in c.asm.both("cylinder_head"):
+			c.asm.ps(what).on = false
+			ok(m.refusal("compression", c) != "", "%s: not with the %s off" % [car_id, c.asm.name_of(what)])
+			c.asm.ps(what).on = true
+		for what: String in c.asm.both("ignition_leads"):
+			c.asm.ps(what).on = false
+			ok(m.refusal("scanner", c) != "", "%s: not with the %s off" % [car_id, c.asm.name_of(what)])
+			c.asm.ps(what).on = true
+		m.free()
+		c.free()
+
+## From underneath: every place the light goes to is a thing that this car really has, and it is where the light finds it.
+func test_every_place_underneath_is_there() -> void:
+	for f in DirAccess.get_files_at("res://vehicles/data"):
+		var car_id := f.get_basename()
+		if not ResourceLoader.exists("res://assets/vehicles/%s.glb" % car_id):
+			continue
+		var c := Car.make(SimCar.create(SimRng.make(7), car_id, "bench", 0.3))
+		tree().root.add_child(c)
+		c.add_engine()
+		var r := Readings.of(c.car)
+		for place: String in Readings.UNDER:
+			for p in r.under(place):
+				var there: Array = (p.nodes as Array).filter(func(id: String) -> bool: return c.find(id) is MeshInstance3D or c.engine.part_nodes.has(id))
+				ok(not there.is_empty(), "%s: %s/%s sits on something: %s" % [car_id, place, p.id, p.nodes])
+		c.free()
+
+## With two banks the camera stands on the side where the plug is, and on no engine does it look at the lid of the air cleaner instead.
+func test_every_plug_is_in_sight() -> void:
+	for f in DirAccess.get_files_at("res://vehicles/data"):
+		var car_id := f.get_basename()
+		if not ResourceLoader.exists("res://assets/vehicles/%s.glb" % car_id):
+			continue
+		var c := Car.make(SimCar.create(SimRng.make(7), car_id, "bench", 0.3))
+		tree().root.add_child(c)
+		c.add_engine()
+		var s: Array = c.info.get("size", [])
+		ok(Lifting.size_of(c).is_equal_approx(Vector3(s[0], s[1], s[2])), "%s: measured by its own size" % car_id)
+		var m := Meters.new()
+		tree().root.add_child(m)
+		m.car = c
+		var job := MeterJob.new()
+		job.m = m
+		job.car = c
+		await job.open_up()
+		for id: String in c.engine.part_nodes:
+			if id.begins_with("spark_plug_"):
+				var p := job.place(id, 0, 56, 0.66)
+				var off: float = c.to_local(p.at).x - (c.spots.engine as Vector3).x
+				if c.asm.both("cylinder_head").size() == 2 and absf(c.engine_turn.x.z) > 0.7:
+					ok(signf(p.yaw) == signf(off), "%s: %s is looked at from its own side" % [car_id, id])
+				var from := c.to_global(m.eye(p.yaw, p.pitch, p.dist, c.to_local(p.at)))
+				var hit := c.engine._ray(from, p.at)
+				ok(hit.is_empty() or not str(hit.collider.get_meta("part", "")).begins_with("air_"), "%s: %s is not under the air cleaner from there" % [car_id, id])
+		m.free()
+		c.free()

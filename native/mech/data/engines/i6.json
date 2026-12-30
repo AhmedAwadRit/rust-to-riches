@@ -1,0 +1,461 @@
+{
+ "id": "i6",
+ "name": "Straight six, twelve valves",
+ "model": "res://assets/engines/i6.glb",
+ "about": "Six cylinders in one long row under an overhead camshaft. Iron block, alloy head, fuel injection from the time when that was science fiction. 3.2 liters, as smooth as a good excuse.",
+ "hoist": {"off": ["air_box", "cooling_fan", "clutch_cable", "engine_mount_1", "engine_mount_2", "engine_mount_3"]},
+ "cure_any": [],
+ "parts": [
+  {"id": "air_box_lid", "name": "Air cleaner lid", "about": "Three clips. One of them always lets go in your face.", "sys": "fuel", "kg": 0.6, "price": 28, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.06, "blocked_by": [], "holds": ["air_filter"], "shows": ["airFilter"], "cures": [], "where": "bay",
+   "fasteners": [
+    {"id": "air_box_lid_1", "type": "clip", "head": "hand", "size": 0, "thread": 8, "pitch": 1.0, "torque": 1},
+    {"id": "air_box_lid_2", "type": "clip", "head": "hand", "size": 0, "thread": 8, "pitch": 1.0, "torque": 1},
+    {"id": "air_box_lid_3", "type": "clip", "head": "hand", "size": 0, "thread": 8, "pitch": 1.0, "torque": 1}
+   ]},
+  {"id": "air_filter", "name": "Air filter", "about": "Six cylinders breathe through this. It should not be the color of a mouse.", "sys": "fuel", "kg": 0.35, "price": 22, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.19, "blocked_by": ["air_box_lid"], "holds": [], "shows": ["airFilter"], "cures": ["airFilter"], "where": "bay",
+   "fasteners": []},
+  {"id": "air_box", "name": "Air cleaner housing", "about": "A tin drum on a bracket. Everything on the right side starts with moving it.", "sys": "fuel", "kg": 1.6, "price": 52, "consumable": false, "slide": [0.3011, 0.9536, 0.0], "travel": 0.11, "blocked_by": ["air_filter"], "holds": [], "shows": [], "cures": [], "where": "bay",
+   "fasteners": [
+    {"id": "air_box_1", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 16},
+    {"id": "air_box_2", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 16},
+    {"id": "air_box_3", "type": "clamp", "head": "slotted", "size": 7, "thread": 8, "pitch": 1.0, "torque": 3, "name": "Intake hose clamp"}
+   ]},
+  {"id": "vacuum_hose", "name": "Vacuum hose", "about": "Whispers to the distributor how hard the engine is working. A split one lies.", "sys": "fuel", "kg": 0.1, "price": 12, "consumable": true, "slide": [0.0, 0.0, 1.0], "travel": 0.024, "blocked_by": [], "holds": [], "shows": ["vacuumLeak"], "cures": ["vacuumLeak"], "where": "bay",
+   "fasteners": [
+    {"id": "vacuum_hose_1", "type": "clamp", "head": "slotted", "size": 7, "thread": 8, "pitch": 1.0, "torque": 2},
+    {"id": "vacuum_hose_2", "type": "clamp", "head": "slotted", "size": 7, "thread": 8, "pitch": 1.0, "torque": 2}
+   ]},
+  {"id": "fuel_rail", "name": "Fuel rail", "about": "One pipe, six customers, and pressure in it even with the key in your pocket.", "sys": "fuel", "kg": 0.9, "price": 140, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.026, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "intake_manifold", "loose": "vacuumLeak",
+   "fasteners": [
+    {"id": "fuel_rail_1", "type": "bolt", "head": "hex", "size": 10, "thread": 16, "pitch": 1.0, "torque": 9},
+    {"id": "fuel_rail_2", "type": "bolt", "head": "hex", "size": 10, "thread": 16, "pitch": 1.0, "torque": 9}
+   ]},
+  {"id": "injector_1", "name": "Fuel injector 1", "about": "A tap that opens fifty times a second. The mechanic before you had never seen one and hit it.", "sys": "fuel", "kg": 0.1, "price": 46, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.048, "blocked_by": ["fuel_rail"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "intake_manifold",
+   "fasteners": []},
+  {"id": "injector_2", "name": "Fuel injector 2", "about": "A tap that opens fifty times a second. The mechanic before you had never seen one and hit it.", "sys": "fuel", "kg": 0.1, "price": 46, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.048, "blocked_by": ["fuel_rail"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "intake_manifold",
+   "fasteners": []},
+  {"id": "injector_3", "name": "Fuel injector 3", "about": "A tap that opens fifty times a second. The mechanic before you had never seen one and hit it.", "sys": "fuel", "kg": 0.1, "price": 46, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.048, "blocked_by": ["fuel_rail"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "intake_manifold",
+   "fasteners": []},
+  {"id": "injector_4", "name": "Fuel injector 4", "about": "A tap that opens fifty times a second. The mechanic before you had never seen one and hit it.", "sys": "fuel", "kg": 0.1, "price": 46, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.048, "blocked_by": ["fuel_rail"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "intake_manifold",
+   "fasteners": []},
+  {"id": "injector_5", "name": "Fuel injector 5", "about": "A tap that opens fifty times a second. The mechanic before you had never seen one and hit it.", "sys": "fuel", "kg": 0.1, "price": 46, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.048, "blocked_by": ["fuel_rail"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "intake_manifold",
+   "fasteners": []},
+  {"id": "injector_6", "name": "Fuel injector 6", "about": "A tap that opens fifty times a second. The mechanic before you had never seen one and hit it.", "sys": "fuel", "kg": 0.1, "price": 46, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.048, "blocked_by": ["fuel_rail"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "intake_manifold",
+   "fasteners": []},
+  {"id": "carburetor", "name": "Throttle and metering unit", "about": "Where a carburetor would sit on an honest car. This one does the math by itself, or used to.", "sys": "fuel", "kg": 2.2, "price": 420, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.06, "blocked_by": ["air_box"], "holds": [], "shows": ["fuelling"], "cures": ["fuelling"], "where": "bay", "rides_on": "intake_manifold", "loose": "vacuumLeak",
+   "fasteners": [
+    {"id": "carburetor_1", "type": "bolt", "head": "hex", "size": 13, "thread": 26, "pitch": 1.25, "torque": 18},
+    {"id": "carburetor_2", "type": "bolt", "head": "hex", "size": 13, "thread": 26, "pitch": 1.25, "torque": 18},
+    {"id": "carburetor_3", "type": "bolt", "head": "hex", "size": 13, "thread": 26, "pitch": 1.25, "torque": 18},
+    {"id": "carburetor_4", "type": "bolt", "head": "hex", "size": 13, "thread": 26, "pitch": 1.25, "torque": 18}
+   ]},
+  {"id": "intake_manifold", "name": "Intake manifold", "about": "Six long pipes, because somebody at the factory liked the sound.", "sys": "fuel", "kg": 6.4, "price": 210, "consumable": false, "slide": [0.0, 0.9854, 0.1701], "travel": 0.13, "blocked_by": ["air_box", "vacuum_hose", "ignition_leads", "dipstick"], "holds": [], "shows": [], "cures": [], "where": "bay", "loose": "vacuumLeak",
+   "fasteners": [
+    {"id": "intake_manifold_1", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 22},
+    {"id": "intake_manifold_2", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 22},
+    {"id": "intake_manifold_3", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 22},
+    {"id": "intake_manifold_4", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 22},
+    {"id": "intake_manifold_5", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 22},
+    {"id": "intake_manifold_6", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 22},
+    {"id": "intake_manifold_7", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 22}
+   ]},
+  {"id": "ignition_leads", "name": "Ignition leads", "about": "One, five, three, six, two, four. Say it out loud while you plug them in.", "sys": "ignition", "kg": 0.6, "price": 34, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.038, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "bay",
+   "fasteners": []},
+  {"id": "spark_plug_1", "name": "Spark plug 1", "about": "You reach it past a runner, with two fingers and a prayer.", "sys": "ignition", "kg": 0.05, "price": 5, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.095, "blocked_by": ["ignition_leads"], "holds": [], "shows": ["plugs"], "cures": ["plugs"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": [
+    {"id": "spark_plug_1", "type": "plug", "head": "hex", "size": 21, "thread": 19, "pitch": 1.25, "torque": 25}
+   ]},
+  {"id": "spark_plug_2", "name": "Spark plug 2", "about": "You reach it past a runner, with two fingers and a prayer.", "sys": "ignition", "kg": 0.05, "price": 5, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.095, "blocked_by": ["ignition_leads"], "holds": [], "shows": ["plugs"], "cures": ["plugs"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": [
+    {"id": "spark_plug_2", "type": "plug", "head": "hex", "size": 21, "thread": 19, "pitch": 1.25, "torque": 25}
+   ]},
+  {"id": "spark_plug_3", "name": "Spark plug 3", "about": "You reach it past a runner, with two fingers and a prayer.", "sys": "ignition", "kg": 0.05, "price": 5, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.095, "blocked_by": ["ignition_leads"], "holds": [], "shows": ["plugs"], "cures": ["plugs"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": [
+    {"id": "spark_plug_3", "type": "plug", "head": "hex", "size": 21, "thread": 19, "pitch": 1.25, "torque": 25}
+   ]},
+  {"id": "spark_plug_4", "name": "Spark plug 4", "about": "You reach it past a runner, with two fingers and a prayer.", "sys": "ignition", "kg": 0.05, "price": 5, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.095, "blocked_by": ["ignition_leads"], "holds": [], "shows": ["plugs"], "cures": ["plugs"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": [
+    {"id": "spark_plug_4", "type": "plug", "head": "hex", "size": 21, "thread": 19, "pitch": 1.25, "torque": 25}
+   ]},
+  {"id": "spark_plug_5", "name": "Spark plug 5", "about": "You reach it past a runner, with two fingers and a prayer.", "sys": "ignition", "kg": 0.05, "price": 5, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.095, "blocked_by": ["ignition_leads"], "holds": [], "shows": ["plugs"], "cures": ["plugs"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": [
+    {"id": "spark_plug_5", "type": "plug", "head": "hex", "size": 21, "thread": 19, "pitch": 1.25, "torque": 25}
+   ]},
+  {"id": "spark_plug_6", "name": "Spark plug 6", "about": "You reach it past a runner, with two fingers and a prayer.", "sys": "ignition", "kg": 0.05, "price": 5, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.095, "blocked_by": ["ignition_leads"], "holds": [], "shows": ["plugs"], "cures": ["plugs"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": [
+    {"id": "spark_plug_6", "type": "plug", "head": "hex", "size": 21, "thread": 19, "pitch": 1.25, "torque": 25}
+   ]},
+  {"id": "distributor", "name": "Distributor", "about": "Leans out of the block like a neighbor out of a window, and knows everything about timing.", "sys": "ignition", "kg": 1.7, "price": 125, "consumable": false, "slide": [0.0, 0.7071, 0.7071], "travel": 0.075, "blocked_by": ["ignition_leads", "vacuum_hose"], "holds": [], "shows": [], "cures": [], "where": "bay", "loose": "plugs",
+   "fasteners": [
+    {"id": "distributor_1", "type": "bolt", "head": "hex", "size": 13, "thread": 26, "pitch": 1.25, "torque": 18, "name": "Distributor clamp bolt"}
+   ]},
+  {"id": "ignition_coil", "name": "Ignition coil", "about": "Hums quietly. Bites once.", "sys": "ignition", "kg": 0.8, "price": 34, "consumable": false, "slide": [0.0, 0.0, 1.0], "travel": 0.06, "blocked_by": ["ignition_leads"], "holds": [], "shows": [], "cures": [], "where": "bay", "loose": "plugs",
+   "fasteners": [
+    {"id": "ignition_coil_1", "type": "bolt", "head": "hex", "size": 10, "thread": 18, "pitch": 1.0, "torque": 8},
+    {"id": "ignition_coil_2", "type": "bolt", "head": "hex", "size": 10, "thread": 18, "pitch": 1.0, "torque": 8}
+   ]},
+  {"id": "oil_cap", "name": "Oil filler cap", "about": "Turn it over. Brown mayonnaise under there costs a head gasket.", "sys": "engine", "kg": 0.06, "price": 6, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.04, "blocked_by": [], "holds": [], "shows": ["headGasket"], "cures": [], "where": "bay", "rides_on": "valve_cover",
+   "fasteners": [
+    {"id": "oil_cap", "type": "plug", "head": "hand", "size": 40, "thread": 10, "pitch": 1.0, "torque": 2, "name": "Oil filler cap"}
+   ]},
+  {"id": "valve_cover", "name": "Valve cover", "about": "Sixty centimeters of cast fins. Owners polish it. Owners do not look under it.", "sys": "engine", "kg": 2.9, "price": 86, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.09, "blocked_by": ["ignition_leads"], "holds": ["valve_cover_gasket"], "shows": ["tappets"], "cures": [], "where": "bay",
+   "fasteners": [
+    {"id": "valve_cover_1", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "valve_cover_2", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "valve_cover_3", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "valve_cover_4", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "valve_cover_5", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "valve_cover_6", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "valve_cover_7", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "valve_cover_8", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9}
+   ]},
+  {"id": "valve_cover_gasket", "name": "Valve cover gasket", "about": "One long loop of rubber that has given up in one corner.", "sys": "engine", "kg": 0.08, "price": 26, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.08, "blocked_by": ["valve_cover"], "holds": [], "shows": ["rockerGasket"], "cures": ["rockerGasket"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "cam_cap_1", "name": "Cam cap 1", "about": "Half a bearing for the camshaft. It belongs exactly here and nowhere else.", "sys": "engine", "kg": 0.12, "price": 18, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.04, "blocked_by": ["valve_cover_gasket"], "holds": ["camshaft"], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head", "oily": true, "loose": "tappets",
+   "fasteners": [
+    {"id": "cam_cap_1_1", "type": "bolt", "head": "hex", "size": 10, "thread": 38, "pitch": 1.0, "torque": 10},
+    {"id": "cam_cap_1_2", "type": "bolt", "head": "hex", "size": 10, "thread": 38, "pitch": 1.0, "torque": 10}
+   ]},
+  {"id": "cam_cap_2", "name": "Cam cap 2", "about": "Half a bearing for the camshaft. It belongs exactly here and nowhere else.", "sys": "engine", "kg": 0.12, "price": 18, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.04, "blocked_by": ["valve_cover_gasket"], "holds": ["camshaft"], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head", "oily": true, "loose": "tappets",
+   "fasteners": [
+    {"id": "cam_cap_2_1", "type": "bolt", "head": "hex", "size": 10, "thread": 38, "pitch": 1.0, "torque": 10},
+    {"id": "cam_cap_2_2", "type": "bolt", "head": "hex", "size": 10, "thread": 38, "pitch": 1.0, "torque": 10}
+   ]},
+  {"id": "cam_cap_3", "name": "Cam cap 3", "about": "Half a bearing for the camshaft. It belongs exactly here and nowhere else.", "sys": "engine", "kg": 0.12, "price": 18, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.04, "blocked_by": ["valve_cover_gasket"], "holds": ["camshaft"], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head", "oily": true, "loose": "tappets",
+   "fasteners": [
+    {"id": "cam_cap_3_1", "type": "bolt", "head": "hex", "size": 10, "thread": 38, "pitch": 1.0, "torque": 10},
+    {"id": "cam_cap_3_2", "type": "bolt", "head": "hex", "size": 10, "thread": 38, "pitch": 1.0, "torque": 10}
+   ]},
+  {"id": "cam_cap_4", "name": "Cam cap 4", "about": "Half a bearing for the camshaft. It belongs exactly here and nowhere else.", "sys": "engine", "kg": 0.12, "price": 18, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.04, "blocked_by": ["valve_cover_gasket"], "holds": ["camshaft"], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head", "oily": true, "loose": "tappets",
+   "fasteners": [
+    {"id": "cam_cap_4_1", "type": "bolt", "head": "hex", "size": 10, "thread": 38, "pitch": 1.0, "torque": 10},
+    {"id": "cam_cap_4_2", "type": "bolt", "head": "hex", "size": 10, "thread": 38, "pitch": 1.0, "torque": 10}
+   ]},
+  {"id": "camshaft", "name": "Camshaft", "about": "Twelve lobes on one long stick, right on top where you can admire them.", "sys": "engine", "kg": 3.4, "price": 190, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.07, "blocked_by": ["cam_pulley", "cam_cap_1", "cam_cap_2", "cam_cap_3", "cam_cap_4"], "holds": [], "shows": ["tappets"], "cures": [], "where": "bay", "rides_on": "cylinder_head", "oily": true,
+   "fasteners": []},
+  {"id": "tappet_1", "name": "Lifters, cylinder 1", "about": "Two steel cups. When they click, the car sounds like a typewriter.", "sys": "engine", "kg": 0.1, "price": 12, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.05, "blocked_by": ["camshaft"], "holds": [], "shows": ["tappets"], "cures": ["tappets"], "where": "bay", "rides_on": "cylinder_head", "oily": true,
+   "fasteners": []},
+  {"id": "tappet_2", "name": "Lifters, cylinder 2", "about": "Two steel cups. When they click, the car sounds like a typewriter.", "sys": "engine", "kg": 0.1, "price": 12, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.05, "blocked_by": ["camshaft"], "holds": [], "shows": ["tappets"], "cures": ["tappets"], "where": "bay", "rides_on": "cylinder_head", "oily": true,
+   "fasteners": []},
+  {"id": "tappet_3", "name": "Lifters, cylinder 3", "about": "Two steel cups. When they click, the car sounds like a typewriter.", "sys": "engine", "kg": 0.1, "price": 12, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.05, "blocked_by": ["camshaft"], "holds": [], "shows": ["tappets"], "cures": ["tappets"], "where": "bay", "rides_on": "cylinder_head", "oily": true,
+   "fasteners": []},
+  {"id": "tappet_4", "name": "Lifters, cylinder 4", "about": "Two steel cups. When they click, the car sounds like a typewriter.", "sys": "engine", "kg": 0.1, "price": 12, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.05, "blocked_by": ["camshaft"], "holds": [], "shows": ["tappets"], "cures": ["tappets"], "where": "bay", "rides_on": "cylinder_head", "oily": true,
+   "fasteners": []},
+  {"id": "tappet_5", "name": "Lifters, cylinder 5", "about": "Two steel cups. When they click, the car sounds like a typewriter.", "sys": "engine", "kg": 0.1, "price": 12, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.05, "blocked_by": ["camshaft"], "holds": [], "shows": ["tappets"], "cures": ["tappets"], "where": "bay", "rides_on": "cylinder_head", "oily": true,
+   "fasteners": []},
+  {"id": "tappet_6", "name": "Lifters, cylinder 6", "about": "Two steel cups. When they click, the car sounds like a typewriter.", "sys": "engine", "kg": 0.1, "price": 12, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.05, "blocked_by": ["camshaft"], "holds": [], "shows": ["tappets"], "cures": ["tappets"], "where": "bay", "rides_on": "cylinder_head", "oily": true,
+   "fasteners": []},
+  {"id": "valve_spring_1", "name": "Valve springs, cylinder 1", "about": "Two springs with their caps and keepers. The keepers are the size of a lost afternoon.", "sys": "engine", "kg": 0.14, "price": 12, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.06, "blocked_by": ["tappet_1"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_spring_2", "name": "Valve springs, cylinder 2", "about": "Two springs with their caps and keepers. The keepers are the size of a lost afternoon.", "sys": "engine", "kg": 0.14, "price": 12, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.06, "blocked_by": ["tappet_2"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_spring_3", "name": "Valve springs, cylinder 3", "about": "Two springs with their caps and keepers. The keepers are the size of a lost afternoon.", "sys": "engine", "kg": 0.14, "price": 12, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.06, "blocked_by": ["tappet_3"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_spring_4", "name": "Valve springs, cylinder 4", "about": "Two springs with their caps and keepers. The keepers are the size of a lost afternoon.", "sys": "engine", "kg": 0.14, "price": 12, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.06, "blocked_by": ["tappet_4"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_spring_5", "name": "Valve springs, cylinder 5", "about": "Two springs with their caps and keepers. The keepers are the size of a lost afternoon.", "sys": "engine", "kg": 0.14, "price": 12, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.06, "blocked_by": ["tappet_5"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_spring_6", "name": "Valve springs, cylinder 6", "about": "Two springs with their caps and keepers. The keepers are the size of a lost afternoon.", "sys": "engine", "kg": 0.14, "price": 12, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.06, "blocked_by": ["tappet_6"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_seals", "name": "Valve stem seals", "about": "Twelve rubber hats. Blue smoke in the morning means they are bald.", "sys": "engine", "kg": 0.05, "price": 32, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.06, "blocked_by": ["valve_spring_1", "valve_spring_2", "valve_spring_3", "valve_spring_4", "valve_spring_5", "valve_spring_6"], "holds": [], "shows": ["valveSeals"], "cures": ["valveSeals"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_1", "name": "Valves, cylinder 1", "about": "A cool one and a hot one. The hot one is always the one with the hole in it.", "sys": "engine", "kg": 0.16, "price": 52, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.13, "blocked_by": ["cylinder_head", "valve_spring_1"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_2", "name": "Valves, cylinder 2", "about": "A cool one and a hot one. The hot one is always the one with the hole in it.", "sys": "engine", "kg": 0.16, "price": 52, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.13, "blocked_by": ["cylinder_head", "valve_spring_2"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_3", "name": "Valves, cylinder 3", "about": "A cool one and a hot one. The hot one is always the one with the hole in it.", "sys": "engine", "kg": 0.16, "price": 52, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.13, "blocked_by": ["cylinder_head", "valve_spring_3"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_4", "name": "Valves, cylinder 4", "about": "A cool one and a hot one. The hot one is always the one with the hole in it.", "sys": "engine", "kg": 0.16, "price": 52, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.13, "blocked_by": ["cylinder_head", "valve_spring_4"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_5", "name": "Valves, cylinder 5", "about": "A cool one and a hot one. The hot one is always the one with the hole in it.", "sys": "engine", "kg": 0.16, "price": 52, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.13, "blocked_by": ["cylinder_head", "valve_spring_5"], "holds": [], "shows": ["burntValve"], "cures": ["burntValve"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "valve_6", "name": "Valves, cylinder 6", "about": "A cool one and a hot one. The hot one is always the one with the hole in it.", "sys": "engine", "kg": 0.16, "price": 52, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.13, "blocked_by": ["cylinder_head", "valve_spring_6"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "cylinder_head", "name": "Cylinder head", "about": "Alloy, long as a loaf rack, and warped the first time somebody ignored the needle. Fourteen bolts, from the middle outward.", "sys": "engine", "kg": 19.0, "price": 560, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.15, "blocked_by": ["valve_cover", "valve_cover_gasket", "timing_belt", "ignition_leads", "intake_manifold", "exhaust_manifold"], "holds": ["head_gasket"], "shows": ["headGasket", "burntValve"], "cures": [], "where": "bay", "wet": "coolant", "loose": "headGasket", "order": ["cylinder_head_1", "cylinder_head_2", "cylinder_head_3", "cylinder_head_4", "cylinder_head_5", "cylinder_head_6", "cylinder_head_7", "cylinder_head_8", "cylinder_head_9", "cylinder_head_10", "cylinder_head_11", "cylinder_head_12", "cylinder_head_13", "cylinder_head_14"],
+   "fasteners": [
+    {"id": "cylinder_head_1", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_2", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_3", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_4", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_5", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_6", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_7", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_8", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_9", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_10", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_11", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_12", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_13", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88},
+    {"id": "cylinder_head_14", "type": "bolt", "head": "hex", "size": 17, "thread": 116, "pitch": 1.5, "torque": 88}
+   ]},
+  {"id": "head_gasket", "name": "Head gasket", "about": "The thinnest part of this car and the reason most of them are for sale.", "sys": "engine", "kg": 0.3, "price": 58, "consumable": true, "slide": [0.0, 1.0, 0.0], "travel": 0.06, "blocked_by": ["cylinder_head"], "holds": [], "shows": ["headGasket"], "cures": ["headGasket"], "where": "bay",
+   "fasteners": []},
+  {"id": "cooling_fan", "name": "Cooling fan", "about": "Six blades at chin height.", "sys": "cooling", "kg": 1.2, "price": 38, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.06, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "bay", "loose": "waterPump",
+   "fasteners": [
+    {"id": "cooling_fan_1", "type": "bolt", "head": "hex", "size": 13, "thread": 36, "pitch": 1.25, "torque": 22},
+    {"id": "cooling_fan_2", "type": "bolt", "head": "hex", "size": 13, "thread": 36, "pitch": 1.25, "torque": 22},
+    {"id": "cooling_fan_3", "type": "bolt", "head": "hex", "size": 13, "thread": 36, "pitch": 1.25, "torque": 22},
+    {"id": "cooling_fan_4", "type": "bolt", "head": "hex", "size": 13, "thread": 36, "pitch": 1.25, "torque": 22}
+   ]},
+  {"id": "fan_belt", "name": "Fan belt", "about": "One belt for the pump, the fan and the lights. It sings before it goes.", "sys": "engine", "kg": 0.15, "price": 22, "consumable": true, "slide": [1.0, 0.0, 0.0], "travel": 0.045, "blocked_by": ["alternator_strap", "cooling_fan"], "holds": [], "shows": ["belt"], "cures": ["belt"], "where": "bay",
+   "fasteners": []},
+  {"id": "crank_pulley", "name": "Crank pulley and damper", "about": "A long crankshaft likes to twist. The rubber ring in here talks it out of it.", "sys": "engine", "kg": 4.6, "price": 110, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.09, "blocked_by": ["fan_belt"], "holds": [], "shows": [], "cures": [], "where": "bay",
+   "fasteners": [
+    {"id": "crank_pulley_1", "type": "bolt", "head": "hex", "size": 22, "thread": 48, "pitch": 1.5, "torque": 115, "name": "Crank bolt"}
+   ]},
+  {"id": "water_pump", "name": "Water pump", "about": "Straddles the timing cover on two legs. If it weeps, the road gets the coolant and you get the bill.", "sys": "cooling", "kg": 4.2, "price": 145, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.07, "blocked_by": ["fan_belt", "alternator_strap", "cooling_fan"], "holds": [], "shows": ["waterPump"], "cures": ["waterPump"], "where": "bay", "wet": "coolant", "loose": "waterPump",
+   "fasteners": [
+    {"id": "water_pump_1", "type": "bolt", "head": "hex", "size": 17, "thread": 62, "pitch": 1.5, "torque": 40},
+    {"id": "water_pump_2", "type": "bolt", "head": "hex", "size": 17, "thread": 62, "pitch": 1.5, "torque": 40},
+    {"id": "water_pump_3", "type": "bolt", "head": "hex", "size": 17, "thread": 62, "pitch": 1.5, "torque": 40},
+    {"id": "water_pump_4", "type": "bolt", "head": "hex", "size": 17, "thread": 62, "pitch": 1.5, "torque": 40}
+   ]},
+  {"id": "timing_cover", "name": "Timing cover", "about": "Black plastic over the one belt you do not want to meet broken.", "sys": "engine", "kg": 0.7, "price": 32, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.07, "blocked_by": ["crank_pulley", "water_pump"], "holds": [], "shows": [], "cures": [], "where": "bay",
+   "fasteners": [
+    {"id": "timing_cover_1", "type": "bolt", "head": "hex", "size": 8, "thread": 18, "pitch": 0.8, "torque": 5},
+    {"id": "timing_cover_2", "type": "bolt", "head": "hex", "size": 8, "thread": 18, "pitch": 0.8, "torque": 5},
+    {"id": "timing_cover_3", "type": "bolt", "head": "hex", "size": 8, "thread": 18, "pitch": 0.8, "torque": 5},
+    {"id": "timing_cover_4", "type": "bolt", "head": "hex", "size": 8, "thread": 18, "pitch": 0.8, "torque": 5},
+    {"id": "timing_cover_5", "type": "bolt", "head": "hex", "size": 8, "thread": 18, "pitch": 0.8, "torque": 5}
+   ]},
+  {"id": "belt_tensioner", "name": "Belt tensioner", "about": "A roller on an arm. Too loose and the belt jumps, too tight and it whines.", "sys": "engine", "kg": 0.4, "price": 34, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.06, "blocked_by": ["timing_cover"], "holds": [], "shows": [], "cures": [], "where": "bay", "loose": "burntValve",
+   "fasteners": [
+    {"id": "belt_tensioner_1", "type": "bolt", "head": "hex", "size": 17, "thread": 60, "pitch": 1.5, "torque": 45, "name": "Tensioner bolt"},
+    {"id": "belt_tensioner_2", "type": "bolt", "head": "hex", "size": 13, "thread": 25, "pitch": 1.25, "torque": 22, "name": "Tensioner guide bolt"}
+   ]},
+  {"id": "timing_belt", "name": "Timing belt", "about": "A hundred and twenty-two rubber teeth between twelve valves and six pistons.", "sys": "engine", "kg": 0.24, "price": 32, "consumable": true, "slide": [1.0, 0.0, 0.0], "travel": 0.06, "blocked_by": ["timing_cover", "belt_tensioner", "crank_pulley"], "holds": [], "shows": [], "cures": [], "where": "bay", "loose": "burntValve",
+   "fasteners": []},
+  {"id": "cam_pulley", "name": "Cam pulley", "about": "Line up its dot. Then line it up again.", "sys": "engine", "kg": 0.8, "price": 38, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.06, "blocked_by": ["timing_belt"], "holds": [], "shows": [], "cures": [], "where": "bay", "rides_on": "camshaft", "loose": "burntValve",
+   "fasteners": [
+    {"id": "cam_pulley_1", "type": "bolt", "head": "hex", "size": 17, "thread": 36, "pitch": 1.5, "torque": 70, "name": "Cam bolt"}
+   ]},
+  {"id": "crank_sprocket", "name": "Crank sprocket", "about": "Twenty-two teeth. Two turns of this make one of the other.", "sys": "engine", "kg": 0.35, "price": 22, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.06, "blocked_by": ["timing_belt"], "holds": [], "shows": [], "cures": [], "where": "bay",
+   "fasteners": []},
+  {"id": "thermostat_housing", "name": "Thermostat housing", "about": "Two bolts, a paper gasket, and a puddle.", "sys": "cooling", "kg": 0.5, "price": 30, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.04, "blocked_by": [], "holds": ["thermostat"], "shows": ["thermostat"], "cures": [], "where": "bay", "rides_on": "cylinder_head", "wet": "coolant", "loose": "radiator",
+   "fasteners": [
+    {"id": "thermostat_housing_1", "type": "bolt", "head": "hex", "size": 13, "thread": 28, "pitch": 1.25, "torque": 20},
+    {"id": "thermostat_housing_2", "type": "bolt", "head": "hex", "size": 13, "thread": 28, "pitch": 1.25, "torque": 20}
+   ]},
+  {"id": "thermostat", "name": "Thermostat", "about": "A door with a wax lock. It either opens at eighty-eight degrees or takes the head gasket with it.", "sys": "cooling", "kg": 0.08, "price": 24, "consumable": true, "slide": [1.0, 0.0, 0.0], "travel": 0.06, "blocked_by": ["thermostat_housing"], "holds": [], "shows": ["thermostat"], "cures": ["thermostat"], "where": "bay", "rides_on": "cylinder_head",
+   "fasteners": []},
+  {"id": "alternator_strap", "name": "Alternator strap", "about": "Bent flat steel with a slot in it. It sets the belt and nothing else.", "sys": "electric", "kg": 0.2, "price": 9, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.03, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "bay", "loose": "belt",
+   "fasteners": [
+    {"id": "alternator_strap_1", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 22, "name": "Belt adjuster bolt"},
+    {"id": "alternator_strap_2", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 22, "name": "Strap bolt"}
+   ]},
+  {"id": "alternator", "name": "Alternator", "about": "Keeps the clock right and the battery polite.", "sys": "electric", "kg": 4.9, "price": 175, "consumable": false, "slide": [0.0, 0.867, -0.4983], "travel": 0.11, "blocked_by": ["fan_belt", "alternator_strap"], "holds": [], "shows": ["alternator"], "cures": ["alternator"], "where": "bay", "loose": "belt",
+   "fasteners": [
+    {"id": "alternator_1", "type": "bolt", "head": "hex", "size": 17, "thread": 122, "pitch": 1.5, "torque": 45, "name": "Alternator pivot bolt"}
+   ]},
+  {"id": "starter", "name": "Starter motor", "about": "Hides between the block and the frame, where only the short-armed can see it and only the long-armed can reach it.", "sys": "electric", "kg": 5.9, "price": 155, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.07, "blocked_by": [], "holds": [], "shows": ["starter"], "cures": ["starter"], "where": "under", "loose": "starter",
+   "fasteners": [
+    {"id": "starter_1", "type": "bolt", "head": "hex", "size": 17, "thread": 26, "pitch": 1.5, "torque": 45},
+    {"id": "starter_2", "type": "bolt", "head": "hex", "size": 17, "thread": 26, "pitch": 1.5, "torque": 45}
+   ]},
+  {"id": "heat_shield", "name": "Heat shield", "about": "Keeps the manifold from baking the paint. Three bolts, two of them rusted.", "sys": "exhaust", "kg": 0.5, "price": 24, "consumable": false, "slide": [0.0, 0.0, -1.0], "travel": 0.07, "blocked_by": [], "holds": [], "shows": ["heatShield", "manifold"], "cures": ["heatShield"], "where": "bay", "optional": true, "loose": "heatShield",
+   "fasteners": [
+    {"id": "heat_shield_1", "type": "bolt", "head": "hex", "size": 10, "thread": 14, "pitch": 1.0, "torque": 8},
+    {"id": "heat_shield_2", "type": "bolt", "head": "hex", "size": 10, "thread": 14, "pitch": 1.0, "torque": 8},
+    {"id": "heat_shield_3", "type": "bolt", "head": "hex", "size": 10, "thread": 14, "pitch": 1.0, "torque": 8}
+   ]},
+  {"id": "exhaust_manifold", "name": "Exhaust manifold", "about": "Six ports into one pipe. A crack in it ticks like a cheap watch.", "sys": "exhaust", "kg": 9.6, "price": 165, "consumable": false, "slide": [-0.4191, 0.0, -0.908], "travel": 0.09, "blocked_by": ["heat_shield"], "holds": [], "shows": ["manifold"], "cures": ["manifold"], "where": "bay", "loose": "manifold",
+   "fasteners": [
+    {"id": "exhaust_manifold_1", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 26},
+    {"id": "exhaust_manifold_2", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 26},
+    {"id": "exhaust_manifold_3", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 26},
+    {"id": "exhaust_manifold_4", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 26},
+    {"id": "exhaust_manifold_5", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 26},
+    {"id": "exhaust_manifold_6", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 26},
+    {"id": "exhaust_manifold_7", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 26}
+   ]},
+  {"id": "dipstick", "name": "Dipstick", "about": "Wipe, dip, look, sigh.", "sys": "engine", "kg": 0.06, "price": 8, "consumable": false, "slide": [0.0, 0.9988, 0.0491], "travel": 0.48, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "bay",
+   "fasteners": []},
+  {"id": "oil_filter", "name": "Oil filter", "about": "Sideways, so it empties itself down your sleeve.", "sys": "engine", "kg": 0.5, "price": 9, "consumable": true, "slide": [0.0, 0.0, -1.0], "travel": 0.06, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "under", "wet": "oil",
+   "fasteners": [
+    {"id": "oil_filter", "type": "filter", "head": "hand", "size": 76, "thread": 14, "pitch": 1.5, "torque": 16}
+   ]},
+  {"id": "drain_plug", "name": "Sump plug", "about": "Six liters are waiting behind it.", "sys": "engine", "kg": 0.06, "price": 4, "consumable": false, "slide": [0.0, -0.342, -0.94], "travel": 0.05, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "under", "rides_on": "oil_pan", "wet": "oil",
+   "fasteners": [
+    {"id": "drain_plug", "type": "plug", "head": "hex", "size": 19, "thread": 14, "pitch": 1.5, "torque": 35, "name": "Sump plug"}
+   ]},
+  {"id": "oil_pan", "name": "Oil pan", "about": "Deep at the front, flat at the back, dented where every jack in town has been.", "sys": "engine", "kg": 3.6, "price": 84, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.17, "blocked_by": [], "holds": [], "shows": ["bigEnd"], "cures": [], "where": "under", "wet": "oil",
+   "fasteners": [
+    {"id": "oil_pan_1", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_2", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_3", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_4", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_5", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_6", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_7", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_8", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_9", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_10", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_11", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_12", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_13", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_14", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_15", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14},
+    {"id": "oil_pan_16", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 14}
+   ]},
+  {"id": "oil_pump", "name": "Oil pump", "about": "Sits on the nose of the crank with one long straw in the soup.", "sys": "engine", "kg": 2.0, "price": 92, "consumable": false, "slide": [1.0, 0.0, 0.0], "travel": 0.07, "blocked_by": ["crank_sprocket", "timing_cover", "oil_pan"], "holds": [], "shows": [], "cures": [], "where": "under", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "oil_pump_1", "type": "bolt", "head": "hex", "size": 10, "thread": 28, "pitch": 1.0, "torque": 9},
+    {"id": "oil_pump_2", "type": "bolt", "head": "hex", "size": 10, "thread": 28, "pitch": 1.0, "torque": 9},
+    {"id": "oil_pump_3", "type": "bolt", "head": "hex", "size": 10, "thread": 28, "pitch": 1.0, "torque": 9},
+    {"id": "oil_pump_4", "type": "bolt", "head": "hex", "size": 10, "thread": 28, "pitch": 1.0, "torque": 9},
+    {"id": "oil_pump_5", "type": "bolt", "head": "hex", "size": 10, "thread": 28, "pitch": 1.0, "torque": 9},
+    {"id": "oil_pump_6", "type": "bolt", "head": "hex", "size": 10, "thread": 28, "pitch": 1.0, "torque": 9}
+   ]},
+  {"id": "rod_cap_1", "name": "Rod cap 1 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -1.0, 0.0], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_1"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "rod_cap_1_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
+    {"id": "rod_cap_1_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
+   ]},
+  {"id": "rod_cap_2", "name": "Rod cap 2 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, 0.2643], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_2"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "rod_cap_2_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
+    {"id": "rod_cap_2_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
+   ]},
+  {"id": "rod_cap_3", "name": "Rod cap 3 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, -0.2643], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_3"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "rod_cap_3_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
+    {"id": "rod_cap_3_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
+   ]},
+  {"id": "rod_cap_4", "name": "Rod cap 4 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, -0.2643], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_4"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "rod_cap_4_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
+    {"id": "rod_cap_4_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
+   ]},
+  {"id": "rod_cap_5", "name": "Rod cap 5 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, 0.2643], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_5"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "rod_cap_5_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
+    {"id": "rod_cap_5_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
+   ]},
+  {"id": "rod_cap_6", "name": "Rod cap 6 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -1.0, 0.0], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_6"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "rod_cap_6_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
+    {"id": "rod_cap_6_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
+   ]},
+  {"id": "piston_1", "name": "Piston 1 and rod", "about": "Goes up and down three thousand times a minute and has never seen the view.", "sys": "engine", "kg": 1.0, "price": 98, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.3, "blocked_by": ["cylinder_head", "head_gasket", "rod_cap_1"], "holds": [], "shows": ["rings"], "cures": ["rings"], "where": "bay", "oily": true, "loose": "rings",
+   "fasteners": []},
+  {"id": "piston_2", "name": "Piston 2 and rod", "about": "Goes up and down three thousand times a minute and has never seen the view.", "sys": "engine", "kg": 1.0, "price": 98, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.3, "blocked_by": ["cylinder_head", "head_gasket", "rod_cap_2"], "holds": [], "shows": ["rings"], "cures": ["rings"], "where": "bay", "oily": true, "loose": "rings",
+   "fasteners": []},
+  {"id": "piston_3", "name": "Piston 3 and rod", "about": "Goes up and down three thousand times a minute and has never seen the view.", "sys": "engine", "kg": 1.0, "price": 98, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.3, "blocked_by": ["cylinder_head", "head_gasket", "rod_cap_3"], "holds": [], "shows": ["rings"], "cures": ["rings"], "where": "bay", "oily": true, "loose": "rings",
+   "fasteners": []},
+  {"id": "piston_4", "name": "Piston 4 and rod", "about": "Goes up and down three thousand times a minute and has never seen the view.", "sys": "engine", "kg": 1.0, "price": 98, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.3, "blocked_by": ["cylinder_head", "head_gasket", "rod_cap_4"], "holds": [], "shows": ["rings"], "cures": ["rings"], "where": "bay", "oily": true, "loose": "rings",
+   "fasteners": []},
+  {"id": "piston_5", "name": "Piston 5 and rod", "about": "Goes up and down three thousand times a minute and has never seen the view.", "sys": "engine", "kg": 1.0, "price": 98, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.3, "blocked_by": ["cylinder_head", "head_gasket", "rod_cap_5"], "holds": [], "shows": ["rings"], "cures": ["rings"], "where": "bay", "oily": true, "loose": "rings",
+   "fasteners": []},
+  {"id": "piston_6", "name": "Piston 6 and rod", "about": "Goes up and down three thousand times a minute and has never seen the view.", "sys": "engine", "kg": 1.0, "price": 98, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.3, "blocked_by": ["cylinder_head", "head_gasket", "rod_cap_6"], "holds": [], "shows": ["rings"], "cures": ["rings"], "where": "bay", "oily": true, "loose": "rings",
+   "fasteners": []},
+  {"id": "main_cap_1", "name": "Main cap 1", "about": "Seven of these hold the crank. That is why it runs so smoothly, and why it takes all day.", "sys": "engine", "kg": 0.7, "price": 32, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.03, "blocked_by": ["oil_pan", "rear_main_seal", "oil_pump"], "holds": ["crankshaft"], "shows": [], "cures": [], "where": "stand", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "main_cap_1_1", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92},
+    {"id": "main_cap_1_2", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92}
+   ]},
+  {"id": "main_cap_2", "name": "Main cap 2", "about": "Seven of these hold the crank. That is why it runs so smoothly, and why it takes all day.", "sys": "engine", "kg": 0.7, "price": 32, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.03, "blocked_by": ["oil_pan", "rear_main_seal"], "holds": ["crankshaft"], "shows": [], "cures": [], "where": "stand", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "main_cap_2_1", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92},
+    {"id": "main_cap_2_2", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92}
+   ]},
+  {"id": "main_cap_3", "name": "Main cap 3", "about": "Seven of these hold the crank. That is why it runs so smoothly, and why it takes all day.", "sys": "engine", "kg": 0.7, "price": 32, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.03, "blocked_by": ["oil_pan", "rear_main_seal"], "holds": ["crankshaft"], "shows": [], "cures": [], "where": "stand", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "main_cap_3_1", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92},
+    {"id": "main_cap_3_2", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92}
+   ]},
+  {"id": "main_cap_4", "name": "Main cap 4", "about": "Seven of these hold the crank. That is why it runs so smoothly, and why it takes all day.", "sys": "engine", "kg": 0.7, "price": 32, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.03, "blocked_by": ["oil_pan", "rear_main_seal"], "holds": ["crankshaft"], "shows": [], "cures": [], "where": "stand", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "main_cap_4_1", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92},
+    {"id": "main_cap_4_2", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92}
+   ]},
+  {"id": "main_cap_5", "name": "Main cap 5", "about": "Seven of these hold the crank. That is why it runs so smoothly, and why it takes all day.", "sys": "engine", "kg": 0.7, "price": 32, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.03, "blocked_by": ["oil_pan", "rear_main_seal"], "holds": ["crankshaft"], "shows": [], "cures": [], "where": "stand", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "main_cap_5_1", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92},
+    {"id": "main_cap_5_2", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92}
+   ]},
+  {"id": "main_cap_6", "name": "Main cap 6", "about": "Seven of these hold the crank. That is why it runs so smoothly, and why it takes all day.", "sys": "engine", "kg": 0.7, "price": 32, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.03, "blocked_by": ["oil_pan", "rear_main_seal"], "holds": ["crankshaft"], "shows": [], "cures": [], "where": "stand", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "main_cap_6_1", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92},
+    {"id": "main_cap_6_2", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92}
+   ]},
+  {"id": "main_cap_7", "name": "Main cap 7", "about": "Seven of these hold the crank. That is why it runs so smoothly, and why it takes all day.", "sys": "engine", "kg": 0.7, "price": 32, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.03, "blocked_by": ["oil_pan", "rear_main_seal"], "holds": ["crankshaft"], "shows": [], "cures": [], "where": "stand", "oily": true, "loose": "bigEnd",
+   "fasteners": [
+    {"id": "main_cap_7_1", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92},
+    {"id": "main_cap_7_2", "type": "bolt", "head": "hex", "size": 19, "thread": 80, "pitch": 1.75, "torque": 92}
+   ]},
+  {"id": "crankshaft", "name": "Crankshaft", "about": "As long as your arm and twice as heavy as it looks. Do not stand it on its end.", "sys": "engine", "kg": 24.0, "price": 560, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.17, "blocked_by": ["oil_pump", "rear_main_seal", "flywheel", "rod_cap_1", "rod_cap_2", "rod_cap_3", "rod_cap_4", "rod_cap_5", "rod_cap_6", "main_cap_1", "main_cap_2", "main_cap_3", "main_cap_4", "main_cap_5", "main_cap_6", "main_cap_7"], "holds": [], "shows": [], "cures": [], "where": "stand", "oily": true,
+   "fasteners": []},
+  {"id": "rear_main_seal", "name": "Rear main seal", "about": "A rubber lip that decides where you may park.", "sys": "engine", "kg": 0.5, "price": 38, "consumable": true, "slide": [-1.0, 0.0, 0.0], "travel": 0.06, "blocked_by": ["flywheel", "oil_pan"], "holds": [], "shows": ["rearMain"], "cures": ["rearMain"], "where": "under", "loose": "rearMain", "oily": true,
+   "fasteners": [
+    {"id": "rear_main_seal_1", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "rear_main_seal_2", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "rear_main_seal_3", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "rear_main_seal_4", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9},
+    {"id": "rear_main_seal_5", "type": "bolt", "head": "hex", "size": 10, "thread": 22, "pitch": 1.0, "torque": 9}
+   ]},
+  {"id": "flywheel", "name": "Flywheel", "about": "Twelve kilos of patience.", "sys": "drivetrain", "kg": 11.6, "price": 185, "consumable": false, "slide": [-1.0, 0.0, 0.0], "travel": 0.08, "blocked_by": ["clutch"], "holds": [], "shows": ["rearMain"], "cures": [], "where": "under", "oily": true, "loose": "clutch", "order": ["flywheel_1", "flywheel_4", "flywheel_2", "flywheel_5", "flywheel_3", "flywheel_6"],
+   "fasteners": [
+    {"id": "flywheel_1", "type": "bolt", "head": "hex", "size": 19, "thread": 26, "pitch": 1.25, "torque": 90},
+    {"id": "flywheel_2", "type": "bolt", "head": "hex", "size": 19, "thread": 26, "pitch": 1.25, "torque": 90},
+    {"id": "flywheel_3", "type": "bolt", "head": "hex", "size": 19, "thread": 26, "pitch": 1.25, "torque": 90},
+    {"id": "flywheel_4", "type": "bolt", "head": "hex", "size": 19, "thread": 26, "pitch": 1.25, "torque": 90},
+    {"id": "flywheel_5", "type": "bolt", "head": "hex", "size": 19, "thread": 26, "pitch": 1.25, "torque": 90},
+    {"id": "flywheel_6", "type": "bolt", "head": "hex", "size": 19, "thread": 26, "pitch": 1.25, "torque": 90}
+   ]},
+  {"id": "clutch", "name": "Clutch kit", "about": "Disc and pressure plate. Lasts a hundred thousand kilometers, or one driving lesson.", "sys": "drivetrain", "kg": 6.9, "price": 330, "consumable": true, "slide": [-1.0, 0.0, 0.0], "travel": 0.06, "blocked_by": ["gearbox"], "holds": [], "shows": ["clutch"], "cures": ["clutch"], "where": "under", "loose": "clutch", "order": ["clutch_1", "clutch_4", "clutch_2", "clutch_5", "clutch_3", "clutch_6"],
+   "fasteners": [
+    {"id": "clutch_1", "type": "bolt", "head": "hex", "size": 13, "thread": 18, "pitch": 1.25, "torque": 24},
+    {"id": "clutch_2", "type": "bolt", "head": "hex", "size": 13, "thread": 18, "pitch": 1.25, "torque": 24},
+    {"id": "clutch_3", "type": "bolt", "head": "hex", "size": 13, "thread": 18, "pitch": 1.25, "torque": 24},
+    {"id": "clutch_4", "type": "bolt", "head": "hex", "size": 13, "thread": 18, "pitch": 1.25, "torque": 24},
+    {"id": "clutch_5", "type": "bolt", "head": "hex", "size": 13, "thread": 18, "pitch": 1.25, "torque": 24},
+    {"id": "clutch_6", "type": "bolt", "head": "hex", "size": 13, "thread": 18, "pitch": 1.25, "torque": 24}
+   ]},
+  {"id": "clutch_cable", "name": "Clutch cable", "about": "A bicycle part doing a grown-up job.", "sys": "drivetrain", "kg": 0.3, "price": 28, "consumable": true, "slide": [0.0, 0.0, -1.0], "travel": 0.08, "blocked_by": [], "holds": [], "shows": ["clutchCable"], "cures": ["clutchCable"], "where": "under", "loose": "clutchCable",
+   "fasteners": [
+    {"id": "clutch_cable_1", "type": "nut", "head": "hex", "size": 13, "thread": 8, "pitch": 1.25, "torque": 6, "name": "Cable adjuster nut"},
+    {"id": "clutch_cable_2", "type": "nut", "head": "hex", "size": 19, "thread": 8, "pitch": 1.75, "torque": 15, "name": "Cable bracket nut"}
+   ]},
+  {"id": "gearbox", "name": "Gearbox", "about": "Four gears and one of them is reached by asking nicely.", "sys": "drivetrain", "kg": 38.0, "price": 590, "consumable": false, "slide": [-1.0, 0.0, 0.0], "travel": 0.15, "blocked_by": ["starter", "clutch_cable", "engine_mount_3"], "holds": [], "shows": [], "cures": [], "where": "under", "loose": "clutch",
+   "fasteners": [
+    {"id": "gearbox_1", "type": "bolt", "head": "hex", "size": 19, "thread": 40, "pitch": 1.75, "torque": 60},
+    {"id": "gearbox_2", "type": "bolt", "head": "hex", "size": 19, "thread": 40, "pitch": 1.75, "torque": 60},
+    {"id": "gearbox_3", "type": "bolt", "head": "hex", "size": 19, "thread": 40, "pitch": 1.75, "torque": 60},
+    {"id": "gearbox_4", "type": "bolt", "head": "hex", "size": 19, "thread": 40, "pitch": 1.75, "torque": 60},
+    {"id": "gearbox_5", "type": "bolt", "head": "hex", "size": 19, "thread": 40, "pitch": 1.75, "torque": 60},
+    {"id": "gearbox_6", "type": "bolt", "head": "hex", "size": 19, "thread": 40, "pitch": 1.75, "torque": 60}
+   ]},
+  {"id": "gearbox_cover", "name": "Gearbox tail housing", "about": "Eight bolts to the smell of old gear oil.", "sys": "drivetrain", "kg": 5.0, "price": 115, "consumable": false, "slide": [-1.0, 0.0, 0.0], "travel": 0.26, "blocked_by": ["engine_mount_3"], "holds": [], "shows": ["synchro"], "cures": [], "where": "under", "rides_on": "gearbox", "oily": true, "loose": "synchro",
+   "fasteners": [
+    {"id": "gearbox_cover_1", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24},
+    {"id": "gearbox_cover_2", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24},
+    {"id": "gearbox_cover_3", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24},
+    {"id": "gearbox_cover_4", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24},
+    {"id": "gearbox_cover_5", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24},
+    {"id": "gearbox_cover_6", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24},
+    {"id": "gearbox_cover_7", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24},
+    {"id": "gearbox_cover_8", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24}
+   ]},
+  {"id": "synchro_set", "name": "Gear cluster and synchros", "about": "Crunches into second on every one of these ever built. The brochure called it character.", "sys": "drivetrain", "kg": 12.8, "price": 640, "consumable": false, "slide": [-1.0, 0.0, 0.0], "travel": 0.33, "blocked_by": ["gearbox", "gearbox_cover"], "holds": [], "shows": ["synchro"], "cures": ["synchro"], "where": "under", "rides_on": "gearbox", "oily": true,
+   "fasteners": []},
+  {"id": "engine_mount_1", "name": "Engine mount, right", "about": "Rubber between the engine and your teeth.", "sys": "chassis", "kg": 1.6, "price": 36, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.09, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "under", "loose": "bushes",
+   "fasteners": [
+    {"id": "engine_mount_1_1", "type": "bolt", "head": "hex", "size": 17, "thread": 32, "pitch": 1.5, "torque": 50},
+    {"id": "engine_mount_1_2", "type": "bolt", "head": "hex", "size": 17, "thread": 32, "pitch": 1.5, "torque": 50},
+    {"id": "engine_mount_1_3", "type": "bolt", "head": "hex", "size": 17, "thread": 32, "pitch": 1.5, "torque": 50}
+   ]},
+  {"id": "engine_mount_2", "name": "Engine mount, left", "about": "The same rubber on the hot side, so it is older.", "sys": "chassis", "kg": 1.6, "price": 36, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.09, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "under", "loose": "bushes",
+   "fasteners": [
+    {"id": "engine_mount_2_1", "type": "bolt", "head": "hex", "size": 17, "thread": 32, "pitch": 1.5, "torque": 50},
+    {"id": "engine_mount_2_2", "type": "bolt", "head": "hex", "size": 17, "thread": 32, "pitch": 1.5, "torque": 50},
+    {"id": "engine_mount_2_3", "type": "bolt", "head": "hex", "size": 17, "thread": 32, "pitch": 1.5, "torque": 50}
+   ]},
+  {"id": "engine_mount_3", "name": "Gearbox mount", "about": "Carries the back half and never gets mentioned.", "sys": "chassis", "kg": 1.1, "price": 30, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.06, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "under", "loose": "bushes",
+   "fasteners": [
+    {"id": "engine_mount_3_1", "type": "bolt", "head": "hex", "size": 17, "thread": 24, "pitch": 1.5, "torque": 50},
+    {"id": "engine_mount_3_2", "type": "bolt", "head": "hex", "size": 17, "thread": 24, "pitch": 1.5, "torque": 50}
+   ]},
+  {"id": "block", "name": "Engine block", "about": "Seventy kilos of iron with six round holes. Nobody walks off with it.", "sys": "engine", "kg": 70.0, "price": 460, "consumable": false, "slide": [0.0, -1.0, 0.0], "travel": 0.22, "blocked_by": ["crankshaft", "head_gasket", "water_pump", "alternator", "alternator_strap", "oil_filter", "oil_pump", "dipstick", "distributor", "ignition_coil", "engine_mount_1", "engine_mount_2", "starter", "gearbox", "belt_tensioner", "timing_cover", "piston_1", "piston_2", "piston_3", "piston_4", "piston_5", "piston_6"], "holds": [], "shows": [], "cures": [], "where": "stand",
+   "fasteners": []}
+ ]
+}

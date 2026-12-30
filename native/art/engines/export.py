@@ -60,11 +60,23 @@ def glb(path, M):
 
 
 def blend(path):
+    """Saves with the pictures inside. The project is public, so no folder of this computer may stay in the file."""
     for im in bpy.data.images:
-        if im.source == 'FILE' and not im.packed_file:
-            im.pack()
+        if im.source == 'FILE':
+            if not im.packed_file:
+                im.pack()
+            n = '//' + bpy.path.basename(im.filepath)
+            for o, a in [(im, 'filepath_raw')] + [(k, 'filepath') for k in im.packed_files]:
+                setattr(o, a, '/' * 600)            # a shorter text leaves the tail of the longer one in the file
+                setattr(o, a, n)
+    for s in bpy.data.scenes:
+        s.render.filepath = '//'
+    for s in bpy.data.screens:
+        for q in (q for ar in s.areas for q in ar.spaces if q.type == 'FILE_BROWSER' and q.params):
+            q.params.directory = b'/' * 600
+            q.params.directory = b'//'
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=path, compress=True, relative_remap=False)
 
 
 def jpegs():

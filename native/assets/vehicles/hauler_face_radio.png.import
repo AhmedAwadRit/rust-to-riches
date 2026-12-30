@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1x4jvr7shx64"
-path="res://.godot/imported/hauler_face_radio.png-c66f4a05aa64055fc771dd1bc95a1bab.ctex"
+path.s3tc="res://.godot/imported/hauler_face_radio.png-c66f4a05aa64055fc771dd1bc95a1bab.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/hauler_face_radio.png"
-dest_files=["res://.godot/imported/hauler_face_radio.png-c66f4a05aa64055fc771dd1bc95a1bab.ctex"]
+dest_files=["res://.godot/imported/hauler_face_radio.png-c66f4a05aa64055fc771dd1bc95a1bab.s3tc.ctex"]
 
 [params]
 

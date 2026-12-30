@@ -57,11 +57,11 @@ def frame():
         for xl, y, z0 in HG:                                                                     # leaf spring hangers
             for q in (-.042, .042): zt = float(zr(y)) + .035; plate(m, rpoly([(-.030, z0 - .030, .020), (.030, z0 - .030, .020), (.050, zt, .008), (-.050, zt, .008)], .2, arc=3), .005, (), np.array([[0, 0, 1, s * xl + q - .0025], [1, 0, 0, y], [0, 1, 0, 0], [0, 0, 0, 1.]]), .0012, BL)
             rbox(m, (s * (x + .040), y, float(zr(y)) + .012), (.030, .10, .055), .003, 1, None, BL)
-        for y, d in ((F['rail'][0][0], 1), (F['rail'][-1][0], -1)): bar(m, [(s * (x + .002), y - d * .10, float(zr(y))), (s * (x + .002), y + d * F.get('iron', .080), float(zr(y)) + .012)], .012, .070)
+        for y, d in ((F['rail'][0][0], 1), (F['rail'][-1][0], -1)): bar(m, [(s * (x + .002), y - d * .10, float(zr(y))), (s * (x + .002), y + d * (lambda q: q if np.isscalar(q) else q[d < 0])(F.get('iron', .080)), float(zr(y)) + .012)], .012, .070)
     return m
 def gearbox_beam():
     """Crossmember under the gearbox, comes off with four bolts."""
-    m = MB(); y = EY - F['gearbox'][1]; x = F['x'] - .012; z = float(zr(y) - hr(y) / 2) + .012; zt = F.get('beam_z', EZ - .120 - .034); bx = F.get('beam_x', 0); bar(m, [(-x, y, z), (-x + .09, y, z), (-.16, y, zt - .012), (0, y, zt - .012), (.16, y, zt - .012), (x - .09, y, z), (x, y, z)], .085, .030, ds=.07); knob(m, (bx, y, zt), Z_, [(.040, 0), (.040, .006), (.030, .010), (.030, .030), (0, .030)], 16, 'rubber'); return m
+    m = MB(); y = EY - F['gearbox'][1]; x = F['x'] - .012; z = float(zr(y) - hr(y) / 2) + .012; zt = F.get('beam_z', EZ - .120 - .034); bx = F.get('beam_x', 0); bo, bi = F.get('beam_in', (x - .09, .16)); bar(m, [(-x, y, z), (-bo, y, z), (-bi, y, zt - .012), (0, y, zt - .012), (bi, y, zt - .012), (bo, y, z), (x, y, z)], .085, .030, ds=.07); knob(m, (bx, y, zt), Z_, [(.040, 0), (.040, .006), (.030, .010), (.030, .030), (0, .030)], 16, 'rubber'); return m
 # ---------------------------------------------------------------- front wheels on two arms
 SD = F.get('steer', -1); LB, UB, SA = V(-.091, 0, -.106), V(-.136, 0, .176), V(-.075, *((-.145, -.050) if SD < 0 else (.185, -.050)))          # lower and upper ball joint, end of the steering arm, from the wheel center
 def flange(m, tail=-.052):
@@ -82,7 +82,7 @@ def arm_upper():
     rod(m, [(x, YF - d - .012, z), (x, YF + d + .012, z)], .0095); joint(m, bj, -1); return m
 def front_beam():
     """Crossmember under the engine with the towers for springs and upper arms."""
-    m = MB(); x = F['x']; zc = EZ - .21 - .072; bar(m, [(-x - .01, YF, zr(YF) - .02), (-x + .03, YF, zr(YF) - .085), (-x + .13, YF, zc + .010), (-.14, YF, zc), (.14, YF, zc), (x - .13, YF, zc + .010), (x - .03, YF, zr(YF) - .085), (x + .01, YF, zr(YF) - .02)], .150, .062, ds=.07); xl, dl, zl = F['lower']; xu, du, zu = F['upper']; sx, _, zt = F['spring']
+    m = MB(); x = F['x']; bd, bh = F.get('beam', (.072, .062)); zc = EZ - .21 - bd; bar(m, [(-x - .01, YF, zr(YF) - .02), (-x + .03, YF, zr(YF) - .085), (-x + .13, YF, zc + .010), (-.14, YF, zc), (.14, YF, zc), (x - .13, YF, zc + .010), (x - .03, YF, zr(YF) - .085), (x + .01, YF, zr(YF) - .02)], .150, bh, ds=.07); xl, dl, zl = F['lower']; xu, du, zu = F['upper']; sx, _, zt = F['spring']
     for s in (-1, 1):
         for q in (-1, 1): rbox(m, (s * xl, YF + q * (dl - .034), zl + .004), (.060, .010, .066), .003, 1, None, BL); rbox(m, (s * (xl - .010), YF + q * .085, zl + .016), (.090, .080, .030), .004, 1, None, BL)
         lathe(m, [(.018, zt + .010), (.055, zt + .010), (.068, zt + .002), (.070, zt - .050), (.067, zt - .050), (.065, zt - .001), (.018, zt + .004)], 22, xf((s * sx, YF, 0)), BL); rbox(m, (s * (x + .045), YF, zt - .022), (.060, .150, .050), .006, 1, None, BL); bar(m, [(s * xu, YF - du + .036, zu - .018), (s * xu, YF + du - .036, zu - .018)], .044, .032)
@@ -94,7 +94,7 @@ def shock_front():
 # ---------------------------------------------------------------- steering
 def steering_box():
     """Box on the left rail with its arm."""
-    m = MB(); c = V(*F['box']); rbox(m, c, (.075, .130, .090), .018, 2, None, 'alloy_cast'); knob(m, c + V(0, 0, .040), Z_, [(.036, 0), (.036, .012), (.028, .018), (.010, .020), (.010, .026), (0, .026)], 16, 'alloy_cast'); d = unit(V(-.05, -.42, .52)); knob(m, c + V(0, -.040, .020), d, [(.030, 0), (.030, .050), (.022, .058), (.0125, .060), (.0125, .095), (0, .095)], 14, 'alloy_cast'); knob(m, c - V(0, 0, .040), -Z_, [(.026, 0), (.026, .020), (.014, .024), (.014, .040), (0, .040)], 14, CI)
+    m = MB(); c = V(*F['box']); rbox(m, c, (.075, .130, .090), .018, 2, None, 'alloy_cast'); knob(m, c + V(0, 0, .040), Z_, [(.036, 0), (.036, .012), (.028, .018), (.010, .020), (.010, .026), (0, .026)], 16, 'alloy_cast'); d = unit(V(*F.get('box_dir', (-.05, -.42, .52)))); knob(m, c + V(0, -.040, .020), d, [(.030, 0), (.030, .050), (.022, .058), (.0125, .060), (.0125, .095), (0, .095)], 14, 'alloy_cast'); knob(m, c - V(0, 0, .040), -Z_, [(.026, 0), (.026, .020), (.014, .024), (.014, .040), (0, .040)], 14, CI)
     y, z = F['link']; bar(m, [c - V(0, .004, .068), c * V(1, 0, 1) + V(.006, (c[1] + y) / 2, -.080), V(c[0] + .020, y, z + .026)], .026, .016, mat=CI, n=6); rbox(m, c + V(-.045, 0, 0), (.020, .110, .080), .003, 1, None, BL); return m
 def link_x(): return abs(F['box'][0]) - .020
 def center_link():
@@ -109,7 +109,7 @@ def tie_rod():
     for t in (.34, .67): solid(m, [(.0125, -.006), (.0160, -.006), (.0160, .006), (.0125, .006)], 12, xf(a + d * L * t, d), 'steel_zinc')
     joint(m, b, 1, .0165); joint(m, a, 1, .0150); return m
 def antiroll():
-    m = MB(); xl, dl, zl = F['lower']; zb = float(zr(2.135 - 1.80 + YF) - hr(2.135 - 1.80 + YF) / 2) - .022; H_ = [(.605, YF + .085, zl - .018), (.598, YF + .20, zl - .004), (.560, YF + .29, zl + .040), (.470, YF + .335, zb - .010), (.400, YF + .340, zb), (0, YF + .340, zb)]; P = np.vstack([A(H_), A(H_)[:-1][::-1] * f]); tube(m, smooth_path(P, n=49), .0125, 8, BL)
+    m = MB(); xl, dl, zl = F['lower']; zb = float(zr(2.135 - 1.80 + YF) - hr(2.135 - 1.80 + YF) / 2) - .022; H_ = [(.605, YF + .085, zl - .018), *(((.598, YF + .20, zl - .004), (.560, YF + .29, zl + .040)) if SD < 0 else ((.600, YF + .16, zl - .058), (.592, YF + .235, zl - .056), (.545, YF + .305, zl - .010))), (.470, YF + .335, zb - .010), (.400, YF + .340, zb), (0, YF + .340, zb)]; P = np.vstack([A(H_), A(H_)[:-1][::-1] * f]); tube(m, smooth_path(P, n=49), .0125, 8, BL)
     for s in (-1, 1): rbox(m, (s * (F['x'] - .012), YF + .340, zb + .002), (.034, .042, .040), .008, 2, None, 'rubber'); rbox(m, (s * (F['x'] - .012), YF + .340, zb - .020), (.030, .080, .004), .001, 1, None, 'steel_zinc'); lathe(m, [(.013, -.022), (.017, -.015), (.017, .015), (.013, .022)], 12, xf((s * .605, YF + .085, zl - .018), Y_), 'rubber')
     return m
 def antiroll_z(): return float(zr(YF + .335) - hr(YF + .335) / 2) - .022
@@ -204,14 +204,14 @@ def tank():
     grid(m, np.stack([np.stack([C[0] + cx * (a * s if s < .1 else a - (1 - s) * .10), C[1] + cy * (b * s if s < .1 else b - (1 - s) * .10), 0 * t + C[2] + z], 1) for z, s in L], 1), cu=True, mat='tank_steel', ang=40); q = m.p[0]; x = q['P'][q['F']]
     if (np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]) * (x.mean(1) - C)).sum() < 0: m.flip()
     for dy in (-b * .5, b * .5): P = [C + V(u, dy, w) for u, w in ((a + .010, c + .03), (a + .006, -c * .6), (a - .020, -c - .003), (0, -c - .004), (-a + .020, -c - .003), (-a - .006, -c * .6), (-a - .008, c + .03))]; sweep(m, A(P), [(-.0010, -.016), (.0010, -.016), (.0010, .016), (-.0010, .016)], Y_, mat='steel_zinc')
-    knob(m, C + V(0, .10, c), Z_, [(.034, 0), (.034, .006), (.014, .008), (.014, .018), (0, .019)], 18, 'steel_zinc'); knob(m, C + V(.04, -b * .8, -c), -Z_, [(.010, 0), (.010, .008), (0, .009)], 8, 'steel_zinc'); rod(m, [C + V(a * .5, -.17, c - .02), C + V(a * .9, -.19, c + .035), C + V(a + .11, -.22, c + .055), *F.get('filler', [(.66, -.800, .80), (.86, -.808, .985), (.945, -.810, 1.024)])], .024, 'rubber', 12, .06); return m
+    knob(m, C + V(0, .10, c), Z_, [(.034, 0), (.034, .006), (.014, .008), (.014, .018), (0, .019)], 18, 'steel_zinc'); knob(m, C + V(.04, -b * .8, -c), -Z_, [(.010, 0), (.010, .008), (0, .009)], 8, 'steel_zinc'); rod(m, F['filler'] if len(F.get('filler', ())) > 3 else [C + V(a * .5, -.17, c - .02), C + V(a * .9, -.19, c + .035), C + V(a + .11, -.22, c + .055), *F.get('filler', [(.66, -.800, .80), (.86, -.808, .985), (.945, -.810, 1.024)])], .024, 'rubber', 12, .06); return m
 def lines():
     """Brake and fuel runs along the frame, hand brake cable."""
     m = MB(); x = F['x'] - .036; yb = YR + .55; z = lambda y: float(zr(y)) + .012; Yp = [y for y in np.linspace(EY - .30, yb, 9)]; run = lambda d, h: [(-x + d, y, z(y) + h) for y in Yp]
     rod(m, [(-.36, FIT['fire'] + .03, EZ + .26), (-.36, FIT['fire'] + .05, EZ + .05)] + run(0, 0) + [(-.20, YR + .36, z(YR + .36) + .02), (-.05, YR + .25, WZ + .19)], .0026, 'brake_line', 5, .10); rod(m, [(-.05, YR + .25, WZ + .19), (-.015, YR + .14, WZ + .15), (0, YR - .02, WZ + .066)], .0060, 'rubber', 7)
     C, (a, b, c) = V(*F['tank'][0]), F['tank'][1]; s = np.sign(C[0]); rod(m, [C + V(s * .02, .10, c + .012), C + V(s * a * .8, .14, c + .020)] + [(s * x, y, z(y)) for y in np.linspace(C[1] + b * .8, EY - .25, 8)] + [(s * .330, EY - .16, EZ - .055)], .0042, 'fuel_line', 6, .10); q = V(*F.get('fuel', (.166, EY + .094, EZ - .014))); rod(m, [(s * .345, EY - .19, EZ - .055), (s * .290, EY - .10, EZ - .052), q - V(0, .055, .004), q - V(0, .004, 0)], .0065, 'rubber', 8, .03)
     for y in np.linspace(EY - .45, YR + .75, 6): rbox(m, (-x, y, z(y)), (.020, .014, .014), .002, 1, None, 'plastic_black'); rbox(m, (s * x, y, z(y)), (.020, .014, .014), .002, 1, None, 'plastic_black') if y > C[1] + b * .8 else None
-    for q in (-1, 1): rod(m, [(q * .03, .18, .575), (q * .06, -.10, .555), (q * .10, YR + .95, .530), (q * .30, YR + .45, .50), (q * (TRACK_R - .14), YR + .12, WZ + .03), (q * (TRACK_R - .035), YR + .03, WZ + .015)], .0050, 'rubber', 6, .10)
+    for q in (-1, 1): rod(m, [*[(q * u, y, z_) for u, y, z_ in F.get('hand', ((.03, .18, .575), (.06, -.10, .555), (.10, YR + .95, .530), (.30, YR + .45, .50)))], (q * (TRACK_R - .14), YR + .12, WZ + .03), (q * (TRACK_R - .035), YR + .03, WZ + .015)], .0050, 'rubber', 6, .10)
     if F['front'] == 'arms':
         for q in (-1, 1): rod(m, [(q * (F['x'] + .034), YF - .19, zr(YF) + .03), (q * (F['x'] + .10), YF - .20, zr(YF) + .02), (q * (TRACK_F - .16), YF - .16, WZ + .09), (q * (TRACK_F - .075), YF - .125, WZ + .045)], .0060, 'rubber', 7)
     return m
@@ -277,11 +277,32 @@ def exhaust_one():
     o['part_exhaust_mid'] = (m, V(x, y0, zc)); m = MB(); zt = WZ + .150; P = [V(x, ye + .028, zc), V(x, ye - .06, zc + .004), V(x, YR + .20, zt - .010), V(x, YR, zt), V(x + s * .010, YR - .15, zt - .010), V(x + s * .10, YR - .30, zt - .055), V(s * (TRACK_R - .20), YR - .42, zt - .085), V(s * (TRACK_R - .03), YR - .47, zt - .095), V(s * (TRACK_R + .115), YR - .49, zt - .100)]
     tp = smooth_path(P, n=44); tube(m, tp, r, 14, mat, caps=False); q = MB(); tube(q, tp[-5:], r - .002, 14, 'soot', caps=False); m.join(q.flip()); T, _, _ = frames(tp); h = MB(); lathe(h, [(r, 0), (r - .002, 0)], 14, xf(tp[-1], T[-1]), mat); m.join(h); cap(m, app(xf(tp[-5], T[-5]), np.column_stack([circle2((0, 0), r - .002, 14), np.zeros(14)])), T[-5], 'soot')
     k = np.argmin(np.abs(tp[:, 1] - (YR - .26))); p = tp[k]; rod(m, [p + V(0, 0, .020), p + V(s * .02, 0, .044), p + V(s * .05, 0, .050)], .0045, mat, 6); hanger(m, p + V(s * .050, 0, .048), p + V(s * .050, 0, .088)); y = ye - .035; S['exhaust_rear_1'] = clamp(m, V(x, y, float(np.interp(-y, -tp[:30, 1], tp[:30, 2]))), Y_, r + .001); o['part_exhaust_rear'] = (m, V(x, ye, zc)); return o, tp[-1], T[-1], S
+def exhaust_two():
+    """One pipe for each bank all the way: down beside the engine, silencer under the floor on both sides of the shaft, over the axle, out behind each wheel."""
+    x = F['exhaust']; mat = 'exhaust_steel'; z = F['pipe']; A_, B_ = F.get('box_ab', (.095, .050)); L = F.get('box_len', .50); yj = EY - F['gearbox'][1] - .20; o = {}; S = {}; f1, f2, f3 = MB(), MB(), MB(); tips = []
+    for s, e in zip((1, -1), OUT):
+        a = smooth_path(P3(e, e - V(0, 0, .060), (e[0] + s * .002, EY - .045, z + .110), (s * lerp(.262, x, .4), EY - .150, z + .022), (s * x, EY - .30, z), (s * x, yj + .16, z), (s * x, yj, z)), n=40); tube(f1, a, PIPE, 14, mat, caps=False); flange2(f1, e); j = V(s * x, yj, z); solid(f1, [(PIPE - .001, -.008), (.046, -.008), (.046, .002), (PIPE - .001, .002)], 16, xf(j, -Y_), mat)
+        y0 = yj - .010; yb = y0 - .060; ye = yb - L - .20; solid(f2, [(PIPE - .001, -.002), (.046, -.002), (.046, .008), (PIPE - .001, .008)], 16, xf(V(s * x, y0, z), Y_), mat); tube(f2, A([V(s * x, y0, z), V(s * x, yb - .01, z)]), PIPE - .002, 14, mat, caps=False)
+        oval(f2, [(yb, .30), (yb - .008, .62), (yb - .018, .95), (yb - .026, 1.03), (yb - .032, 1.03), (yb - .040, .98), (yb - L + .040, .98), (yb - L + .032, 1.03), (yb - L + .026, 1.03), (yb - L + .018, .95), (yb - L + .008, .62), (yb - L, .30)], (s * x, 0, z), A_, B_); tube(f2, A([V(s * x, yb - L + .006, z), V(s * x, ye, z)]), PIPE - .001, 14, mat, caps=False); S[f'exhaust_mid_{1 if s > 0 else 2}'] = clamp(f2, V(s * x, ye + .022, z), Y_, PIPE + .003)
+        for y in (yj - .035, yb - L - .05): rod(f2, [(s * x, y, z + .024), (s * (x + .02), y, z + .034), (s * (x + .070), y, z + .034)], .0045, mat, 6); hanger(f2, (s * (x + .064), y, z + .032), (s * (x + .098), y, z + .032))
+        zt = WZ + F.get('over', .163); T_ = smooth_path([V(s * x, ye + .030, z), V(s * x, ye - .05, z + .010), V(s * (x - .005), lerp(ye, YR + .24, .55), lerp(z, zt, .60)), V(s * (x - .015), YR + .22, zt - .022), V(s * (x - .015), YR, zt), V(s * x, YR - .16, zt - .035), V(s * (x + .075), YR - .31, WZ + .020), V(s * .52, YR - .415, WZ - .048), V(s * (TRACK_R - .09), YR - .465, WZ - .062), V(s * (TRACK_R + .045), YR - .490, WZ - .068)], n=56)
+        tube(f3, T_, PIPE - .0005, 14, mat, caps=False); T, _, _ = frames(T_); e1, d = T_[-1], T[-1]; M = xf(e1 - d * .055, d); solid(f3, [(PIPE + .0005, 0), (PIPE + .0045, 0), (PIPE + .0060, .004), (PIPE + .0060, .108), (PIPE + .0045, .112), (PIPE + .0030, .108), (PIPE + .0030, .010)], 18, M, 'chrome'); q = MB(); tube(q, A([e1 - d * .010, e1 + d * .052]), PIPE + .0028, 14, 'soot', caps=False); f3.join(q.flip()); cap(f3, app(xf(e1 - d * .008, d), np.column_stack([circle2((0, 0), PIPE + .0028, 14), np.zeros(14)])), d, 'soot'); tips.append((e1 + d * .057, d))
+        k = np.argmin(np.abs(T_[:, 1] - (YR - .26))); p = T_[k]; rod(f3, [p + V(0, 0, .024), p + V(s * .02, 0, .044), p + V(s * .05, 0, .050)], .0045, mat, 6); hanger(f3, p + V(s * .050, 0, .048), p + V(s * .050, 0, .082)); y = ye - .030; S[f'exhaust_rear_{1 if s > 0 else 2}'] = clamp(f3, V(s * x, y, float(np.interp(-y, -T_[:20, 1], T_[:20, 2]))), Y_, PIPE + .001)
+    o['part_exhaust_front'] = (f1, OUT[0]); o['part_exhaust_mid'] = (f2, V(0, y0, z)); o['part_exhaust_rear'] = (f3, V(0, ye, z)); return o, *tips[0], S
+def engine_mounts():
+    """Brackets for the rubber mounts of the V8. The exhaust comes down right beside them, so each one goes round behind the pipe: a flat plate with a box under it, bolted to the rail."""
+    m = MB(); x = F['x']; zt = EZ - .0284; yb = EY - .086; zr_ = float(zr(yb)); top = min(zr_, zt - .030)
+    for s in (-1, 1):
+        dy = -.010 * s; o = rpoly([(.152, .034, .012), (.214, .034, .010), (.2165, dy - .044, .022), (.330, dy - .050, .008), (.330, -.112, .008), (.152, -.112, .014)], .02, arc=4); plate(m, ccw(o * [s, 1]), .0075, (), xf((0, EY, zt - .0075)), .0015, BL)
+        bar(m, [(s * (x - .012), yb, top - .004), (s * (x - .060), yb, top), (s * .310, yb, lerp(top, zt - .022, .7)), (s * .240, yb, zt - .022), (s * .160, yb, zt - .022)], .046, .028, mat=BL, n=15, scale=np.stack([np.interp(L15, [0, .35, 1], [1.25, 1, 1]), np.interp(L15, [0, .35, 1], [1.9, 1.1, .85])], 1)); bar(m, [(s * .183, yb, zt - .017), (s * .183, EY + .026, zt - .013)], .040, .014, mat=BL)
+        f_ = xf((s * (x - .0225), yb, zr_), (-s, 0, 0), Y_); plate(m, rpoly([(-.066, -.044, .012), (.066, -.044, .012), (.066, .044, .012), (-.066, .044, .012)], .1), .005, (), f_, .001, BL); [hexhead(m, f_ @ xf((u, v, .005)), .015, .009, 'steel_zinc', True) for u in (-.052, .052) for v in (-.028, .028)]
+    return m
+L15 = np.linspace(0, 1, 15)
 # ---------------------------------------------------------------- the whole
 def make(kin):
     """All pieces, for the cache. kin gives wheel, cap and what differs."""
     k = K_DISC; o = dict(tire=to_size(tire()), spare=to_size(tire_spare()), rim=kin.wheel15(), cap=kin.hubcap(), disc=grow(disc(), k), drum=grow(drum(), K_DRUM), shoes=grow(shoes(), K_DRUM), hubr=axle_end())
-    cal, M = caliper(); o['cal'] = grow(cal, k); o['pads'] = grow(pads(M), k); o['rail'] = rail(); fr = frame(); [shock_ears(fr, s) for s in (-1, 1)]; o['frame'] = fr; o['beam'] = gearbox_beam(); o['axle'] = axle(); o['leaf'] = leaf()[0]; o['shock'] = shock(); o['prop'] = propshaft(); o['ex'] = exhaust_one() if 'outlet' in F else exhaust_v(); o['tank'] = tank(); o['lines'] = lines(); o['box'] = steering_box(); o['link'] = center_link(); o['idler'] = idler(); o['tie'] = tie_rod()
+    cal, M = caliper(); o['cal'] = grow(cal, k); o['pads'] = grow(pads(M), k); o['rail'] = rail(); fr = frame(); [shock_ears(fr, s) for s in (-1, 1)]; o['frame'] = fr; o['beam'] = gearbox_beam(); o['axle'] = axle(); o['leaf'] = leaf()[0]; o['shock'] = shock(); o['prop'] = propshaft(); o['ex'] = exhaust_one() if 'outlet' in F else exhaust_two() if F.get('twin') else exhaust_v(); o['tank'] = tank(); o['lines'] = lines(); o['box'] = steering_box(); o['link'] = center_link(); o['idler'] = idler(); o['tie'] = tie_rod()
     if F['front'] == 'arms': o.update(hubf=upright(), sub=front_beam(), lower=arm_lower(), upper=arm_upper(), coil=spring_front(), shockf=shock_front(), arb=antiroll())
     else: towers(fr); o.update(hubf=knuckle(), axf=axle_front(), leaff=leaf(F['leaf_f'], F['front_eye'], YF)[0], shockf=shock_f(), tcase=transfer_case(), propf=shaft_front())
     return o

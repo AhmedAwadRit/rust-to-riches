@@ -125,9 +125,9 @@ def synchro_set():
     k = 1.25
     out = [lathe([(0, 247), (7, 247), (8.1, 248.4), (8.1, 266), (13.1, 268), (13.1, 377), (17.6, 378), (17.6, 402), (20, 403), (20, 423), (0, 423)], (0, 0, 0), -X, 20, MILL)]
     out.append(extrude(gear(10, 13.0, 15.2, .5, .4), 'x', -324, -286, .5, mat='steel_bare'))
-    out.append(lathe([(0, 423), (17, 424), (17, 440), (20.4, 442), (20.4, 598), (18, 600), (18, 625), (17.4, 626), (17.4, 760), (14.2, 762), (14.2, 838), (13.4, 839), (0, 839)], (0, 0, 0), -X, 18, MILL))
-    out.append(lathe([(0, 380), (14, 380), (18, 382), (18, 600), (14, 601), (14, 622), (0, 622)], (0, *B), -X, 18, MILL))
-    pairs = [(-411, 28, 52, 17, 13, 24), (-470, 37, 43, 16, 18, 21), (-497, 45, 35, 16, 22, 17), (-554, 54, 26, 19, 26, 13), (-584, 49, 22, 15, 22, 10)]
+    out.append(lathe([(0, 423), (17, 424), (17, 440), (20.4, 442), (20.4, 598), (18, 600), (18, 625), (17.4, 626), (17.4, 760), (14.2, 762), (14.2, 838), (13.4, 839), (0, 839)], (0, 0, 0), -X, 16, MILL))
+    out.append(lathe([(0, 380), (14, 380), (18, 382), (18, 600), (14, 601), (14, 622), (0, 622)], (0, *B), -X, 16, MILL))
+    pairs = [(-411, 28, 52, 17, 10, 18), (-470, 37, 43, 16, 13, 15), (-497, 45, 35, 16, 16, 12), (-554, 54, 26, 19, 19, 9), (-584, 49, 22, 15, 16, 7)]
     for i, (x, ra, rb, w, na, nb) in enumerate(pairs):
         th = np.arctan2(B[1], B[0])
         pa = (th / (2 * np.pi) * na) % 1
@@ -136,14 +136,14 @@ def synchro_set():
         out.append(cog(na, ra, w, x, A, 0, tw, 20.3 if i else 17.5))
         out.append(cog(nb, rb, w, x, B, pb, -tw * rb / nb * na / ra, 17.8))
     q = (30.5, -57.4)                                 # idler for reverse
-    out.append(cog(8, 16, 15, -584, q, .3, 0, 7.9))
+    out.append(cog(6, 16, 15, -584, q, .3, 0, 7.9))
     out.append(lathe([(0, -604), (8, -604), (8, -568), (0, -568)], (0, *q), X, 10, MILL))
     for x, half, rail in ((-440.5, 9, 0), (-525.5, 12, 1)):
         c = V(x, *A)
-        P = [(20.4, -9), (39, -10), (40.5, -8.6), (40.5, -4.2), (35.8, -3.8), (35.8, 3.8), (40.5, 4.2), (40.5, 8.6), (39, 10), (20.4, 9)]
-        out.append(shade(lathe(P, c, X, 24, 'steel_bare', mats=[RAW] + [None] * 7 + [RAW]), 40))
+        P = [(20.4, -9.6), (40.5, -9.6), (40.5, -4.2), (35.8, -3.8), (35.8, 3.8), (40.5, 4.2), (40.5, 9.6), (20.4, 9.6)]
+        out.append(shade(lathe(P, c, X, 20, 'steel_bare', mats=[RAW] + [None] * 5 + [RAW]), 40))
         for sg in (1, -1):
-            out.append(shade(lathe([(35, sg * 10.2), (35, sg * 12.6), (28, sg * 13), (26.6, sg * (half + 8))], c, X, 20, 'brass'), 40))
+            out.append(shade(lathe([(35, sg * 10.2), (35, sg * 12.6), (28, sg * 13), (26.6, sg * (half + 8))], c, X, 16, 'brass'), 40))
         ry, rz = RAILS[rail]
         a0 = np.degrees(np.arctan2(rz, ry))
         f = extrude(np.concatenate([arc(45.4, a0 - 88, a0 + 88, 9), arc(36.6, a0 + 88, a0 - 88, 9)]), 'x', -3, 3, 0, mat=ALC)
@@ -157,7 +157,7 @@ def synchro_set():
     for c, x, r, ri, w in ((A, -389, 42, 17.6, 9), (B, -389, 26, 14, 8), (A, -612, 40, 18, 9), (B, -612, 30, 14, 9)):
         d = r - ri
         pr = [(ri, w), (ri + d * .3, w), (ri + d * .36, w - 1.4), (ri + d * .64, w - 1.4), (ri + d * .7, w), (r, w), (r, -w), (ri, -w)][::-1]
-        out.append(shade(lathe(pr, V(x, *c), X if x > -500 else -X, 20, 'steel_chrome', mats=[None] * 4 + ['steel_black'] + [None] * 2)))
+        out.append(shade(lathe(pr, V(x, *c), X if x > -500 else -X, 16, 'steel_chrome', mats=[None] * 4 + ['steel_black'] + [None] * 2)))
     store.save('synchro_set', join(*[outward(shade(o)) if o.n is None else o for o in out]), (-500, 0, 0))
 
 
@@ -179,7 +179,7 @@ def gearbox_mount():
     c = (-700, 0)
     pl = extrude(rect(-726, -54, -674, 54, 9, 3), 'z', -91.95, -82.05, 1.4, holes=[circle(f.seat[:2], 5.5, 12) for f in own('engine_mount_3')], mat=PAINT)
     rb = extrude(rect(-735, -23, -665, 23, 7, 3), 'z', -118, -91.9, 2, mat='rubber')
-    rb2 = [extrude(rect(-737, -25, -663, 25, 8, 3), 'z', z - 2.4, z + 2.4, 1.6, mat='rubber') for z in (-98, -106, -114)]
+    rb2 = [extrude(rect(-737, -25, -663, 25, 8, 3), 'z', z - 2.4, z + 2.4, 1.6, mat='rubber', steps=1) for z in (-98, -106, -114)]
     bt = extrude(rect(-740, -26, -660, 26, 7, 3), 'z', -124, -118, .8, mat=ZINC)
     st = Fa.shank(12, 26, pitch=1.75).move((-700, 0, -123.6))
     store.save('engine_mount_3', join(shade(pl), rb, *rb2, bt, st), (-700, 0, -92))

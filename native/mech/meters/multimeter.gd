@@ -62,7 +62,7 @@ func _loose_end(name: String, fallback: Vector3) -> Vector3:
 			continue
 		for v: Vector3 in n.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]:
 			var p := t * v
-			if absf(p.x) < car.size.x * 0.25 and p.y < low:
+			if absf(p.x) < Lifting.size_of(car).x * 0.25 and p.y < low:
 				low = p.y
 				best = n.global_transform * v
 	return best

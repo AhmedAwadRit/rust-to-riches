@@ -13,20 +13,30 @@ from fit import TUN
 OPT = getattr(own('numbers'), 'RWD', {}); REAR = OPT.get('rear', 'arms'); BRAKE_R = OPT.get('brake', 'drum'); f_ = V(-1, 1, 1); B_ = 'steel_black'
 # Outside points of the engines, from mount_engine, in the car: x right, y forward, z up. front, back: pulley and end of the gearbox; tail: where the propeller shaft starts
 ENGINES = {'i4': dict(front=.258, back=-.512, tail=(.026, -.023), sump=-.140, pan=.207, exhaust=[(-.118, 0, .091)], top=((-.1056, -.206, .2508), (-.97, 0, .24)), low=((-.176, .200, .117), (-.99, 0, .12)),
-                      heater=[((.06, -.225, .235), (0, -1, .1)), ((-.02, -.225, .215), (0, -1, .1))], mount=(.187, .135, .06), foot=(.16, -.370, -.146), knee=(.020, -.330, .125))}
-E = ENGINES[OPT.get('kind', 'i4')]; FI = own('numbers').FIT
-ENG = V(*OPT['engine']) if 'engine' in OPT else V(-E['tail'][0], FI['fire'] - E['back'] + .025, WZ + .062)
+                      heater=[((.06, -.225, .235), (0, -1, .1)), ((-.02, -.225, .215), (0, -1, .1))], mount=(.187, .135, .06), foot=(.16, -.370, -.146), knee=(.020, -.330, .125)),
+           # the eight stands on two feet of the front crossmember and has the back end of its gearbox with it; both banks end in a flange that looks down
+           'v8': dict(front=.435, back=-.860, tail=(0, 0), sump=-.205, pan=.258, exhaust=[(-.260, .010, -.010), (.260, -.010, -.010)], top=((0, .290, .340), (0, 1, 0)), low=((-.110, .330, .070), (-1, 0, 0)), necks=(.0222, .0242),
+                      heater=[((.100, .178, .330), (0, -1, 0)), ((.142, .308, .140), (1, 0, 0))], mount=(.187, 0, -.056), foot=(0, -.700, -.108), knee=None, up=(-.68, -.55, .48), height=.072)}
+KIND = OPT.get('kind', 'i4'); E = ENGINES[KIND]; FI = own('numbers').FIT
+ENG = V(*OPT['engine']) if 'engine' in OPT else V(-E['tail'][0], FI['fire'] - E['back'] + .025, WZ + .062) if KIND == 'i4' else V(0, YF + .128 - .036 - E['pan'], WZ + E['height'])
 ENGINE_M = xf(ENG, (0, 0, 1), (0, 1, 0))                                                   # the crank pulley, +x of the engine, points to the front
 TIE = V(-.062, .128, .010); RK = V(0, ENG[1] + E['pan'] + .036, min(WZ - .036, ENG[2] - .100)); PIN = -.250; FEET = (-.165, .215)     # steering arms point forward
-STEER = V(PIN - .004, RK[1] - .078, RK[2] + .040); LOW = -1                                 # end of the steering shaft; side of the lower radiator outlet
+UPR = E.get('up', (-.05, -.88, .44)); STEER = V(PIN - .004, RK[1] - .078, RK[2] + .040) if KIND == 'i4' else V(PIN, RK[1] + .004, RK[2] + .005) + unit(V(*UPR)) * .092; LOW = -1                                 # end of the steering shaft; side of the lower radiator outlet
 RAIL = FI['rail']; HEEL = FI['heel']; TAILY = FI['tail']
 turn_y = lambda m: m.mirrored().moved(np.diag([-1., -1., 1., 1.]))                          # mirrored front to back
 def crossmember_front():
     """Under the oil pan. The lower arms and the right engine mount are bolted to it."""
     m = MB(); X = UN.x; y = YF - .090; z0 = min(ENG[2] + E['sump'] - .040, WZ - .10); pr = rpoly([(-.036, -.018, .008), (.036, -.018, .008), (.036, .018, .008), (-.036, .018, .008)], .1, arc=3)
+    if KIND == 'v8': z0 += .012; pr = pr[:, ::-1] * [-1, 1]                                                                # lying flat under the deep oil pan
     sweep(m, smooth_path([(-X(.450), y, WZ + .078), (-X(.436), y, WZ + .004), (-X(.375), y, z0 + .010), (-.16, y, z0), (.16, y, z0), (X(.375), y, z0 + .010), (X(.436), y, WZ + .004), (X(.450), y, WZ + .078)], n=27), pr, V(0, 1, 0), mat=B_)
     for s in (-1, 1): sweep(m, smooth_path([(s * X(.385), YF - .225, WZ - .062), (s * X(.390), YF - .05, WZ - .066), (s * X(.395), YF + .110, WZ - .062), (s * X(.418), YF + .185, WZ - .010), (s * X(.450), YF + .200, WZ + .078)], n=17), rpoly([(-.022, -.016, .006), (.022, -.016, .006), (.022, .016, .006), (-.022, .016, .006)], .1, arc=2), V(0, 0, 1), mat=B_)
+    if KIND == 'v8': feet(m, y, z0)
     return m
+def feet(m, y, z):
+    """Two pressed feet on the crossmember, one under each mount of the eight."""
+    a = ENG + V(*E['mount'])
+    for s in (-1, 1):
+        p = a * V(s, 1, 1); sweep(m, smooth_path([(s * .200, y - .004, z + .006), (s * .200, y - .010, z + .060), (p[0], p[1] + .022, p[2] - .055), (p[0], p[1], p[2] - .004)], n=9), rpoly([(-.019, -.032, .006), (.019, -.032, .006), (.019, .032, .006), (-.019, .032, .006)], .1, arc=2), V(1, 0, 0), mat=B_, scale=np.linspace(1.15, .85, 9)); rbox(m, p - V(0, 0, .004), (.070, .066, .006), .0025, 1, None, B_); hexhead(m, xf(p - V(0, 0, .0075), (0, 0, -1)), .017, .009, 'steel_zinc')
 def antiroll_front():
     m = MB(); y1 = RK[1] + .095; z1 = RK[2] - .016; X = UN.x; H_ = [(X(.500), YF - .012, WZ - .078), (X(.490), YF + .10, WZ - .070), (X(.468), y1 - .060, z1 - .008), (X(.430), y1 - .008, z1), (X(.390), y1, z1), (0, y1, z1)]
     P = np.vstack([A(H_), A(H_)[:-1][::-1] * f_]); tube(m, smooth_path(P, n=61), .0098, 8, B_); x = X(.350)
@@ -36,16 +46,17 @@ GBX = V(ENG[0] + E['foot'][0] * .6, ENG[1] + E['foot'][1], ENG[2] + E['foot'][2]
 def crossmember():
     """Carries the back of the gearbox; four bolts into the frame rails."""
     m = MB(); y, z = GBX[1], GBX[2]; zr = float(np.interp(y, UN.y(A([.66, .73, .795, .85, .895, .97])), UN.z(A([.170, .172, .212, .285, .365, .410])))) - .050; P = smooth_path([(-RAIL - .03, y, zr), (-RAIL + .03, y, zr), (-RAIL + .09, y, lerp(z, zr, .4)), (-.20, y, z), (.24, y, z), (RAIL - .09, y, lerp(z, zr, .4)), (RAIL - .03, y, zr), (RAIL + .03, y, zr)], n=29)
-    sweep(m, P, rpoly([(-.034, -.012, .005), (-.026, -.012, .003), (-.022, .006, .004), (.022, .006, .004), (.026, -.012, .003), (.034, -.012, .005), (.028, .012, .005), (-.028, .012, .005)], .2, arc=2), V(0, 0, 1), mat=B_, ang=40); x = ENG[0] + E['foot'][0]; lathe(m, [(0, -.004), (.026, -.004), (.028, .000), (.028, .016), (.022, .022), (0, .022)], 20, xf((x, y, z + .008)), 'rubber'); return m, [(s * RAIL + u * .012, y + u * .021, zr - .012) for s in (-1, 1) for u in (-1, 1)]
+    sweep(m, P, rpoly([(-.034, -.012, .005), (-.026, -.012, .003), (-.022, .006, .004), (.022, .006, .004), (.026, -.012, .003), (.034, -.012, .005), (.028, .012, .005), (-.028, .012, .005)], .2, arc=2), V(0, 0, 1), mat=B_, ang=40); x = ENG[0] + E['foot'][0]; KIND == 'i4' and lathe(m, [(0, -.004), (.026, -.004), (.028, .000), (.028, .016), (.022, .022), (0, .022)], 20, xf((x, y, z + .008)), 'rubber'); return m, [(s * RAIL + u * .012, y + u * .021, zr - .012) for s in (-1, 1) for u in (-1, 1)]
 def engine_brackets():
-    """On the body side: an arm from the right rail to the mount on the block, and one from the bulkhead to the mount on top of the gearbox."""
+    """On the body side: an arm from the right rail to the mount on the block, and one from the bulkhead to the mount on top of the gearbox. The eight needs neither: here are its cables."""
+    if KIND == 'v8': return lines_v8()
     m = MB(); a = ENG + V(*E['mount']); zr = UN.z(.418); x1 = RAIL - .028; P = A([(x1, a[1] - .01, zr), (lerp(x1, a[0], .35), a[1] - .006, lerp(zr, a[2], .3)), (a[0] + .012, a[1], a[2])]); sweep(m, smooth_path(P, n=7), rpoly([(-.027, -.020, .005), (.027, -.020, .005), (.027, .020, .005), (-.027, .020, .005)], .1, arc=2), V(0, 0, 1), mat=B_, scale=np.linspace(1.2, .85, 7)); rbox(m, a + V(.006, 0, 0), (.014, .060, .056), .003, 1, None, B_)
     F_ = xf((x1 + .001, a[1] - .01, zr), (-1, 0, 0), (0, 1, 0)); plate(m, rpoly([(-.048, -.040, .01), (.048, -.040, .01), (.048, .040, .01), (-.048, .040, .01)], .1), .004, (), F_, .001, B_); [hexhead(m, F_ @ xf((u, v, .004)), .013, .007, 'steel_zinc', False) for u in (-.037, .037) for v in (-.028, .028)]
     k = ENG + V(*E['knee']); y0 = FI['fire'] - .002; sweep(m, smooth_path([(k[0], y0, k[2] + .035), (k[0], lerp(y0, k[1], .5), k[2] + .028), (k[0], k[1] - .012, k[2] + .006)], n=7), rpoly([(-.030, -.004, .003), (.030, -.004, .003), (.030, .004, .003), (-.030, .004, .003)], .1, arc=2), V(0, 0, 1), mat=B_); rbox(m, (k[0], y0 + .004, k[2] + .030), (.090, .006, .080), .003, 1, None, B_); lathe(m, [(0, -.004), (.020, -.004), (.021, .010), (0, .010)], 16, xf((k[0], k[1] - .014, k[2] - .006)), 'rubber'); return m
 # ---- driveline
 T0 = ENG + V(E['tail'][0], E['back'], E['tail'][1])                                         # end of the gearbox
 DIFF = V(0, YR + .004, WZ + .004); NOSE = .190                                              # middle of the differential, length to its front flange
-COUP = T0 - V(0, .175, .006)                                                                # rubber coupling
+COUP = T0 - (V(0, .175, .006) if KIND == 'i4' else V(0, .0155, 0))                                                                # rubber coupling
 def tail_housing():
     """The back end of the gearbox, in the tunnel."""
     m = MB(); M = xf(T0 + V(0, .012, 0), (0, -1, 0), (1, 0, 0)); lathe(m, [(.070, 0), (.071, .008), (.058, .014), (.050, .040), (.041, .100), (.041, .128), (.036, .134), (.030, .138), (.024, .160), (0, .160)], 26, M, 'alloy_cast')
@@ -138,12 +149,25 @@ def silencer(m, c, y0, y1, rx, rz, k=.8):
     if (nn * (x.mean(1) - A(c)) * V(1, 0, 1)).sum() < 0: g.flip()
     m.join(g)
 EX0 = ENG + V(*E['exhaust'][0]); XP = -.087                                                  # exhaust flange under the manifold; the pipe's x in the tunnel
+def front_v8(y1):
+    """Both downpipes: the right one crosses under the bell housing and joins the left one, which goes on into the tunnel."""
+    ex = 'exhaust_steel'; m = MB(); g = lambda dx, dy, dz: ENG + V(dx, dy, dz); l, r = (ENG + V(*p) for p in E['exhaust']); seats = {}; zc = WZ - .058; b = GBX[2] - .012 - .036; yj = -.560
+    pl = smooth_path([l, l - V(0, .002, .030), g(-.254, -.060, -.120), g(-.225, -.170, -.182), g(-.180, -.330, -.197), g(-.125, -.470, -.193), g(-.096, yj, -.186), (XP - .004, GBX[1], b), (XP, GBX[1] - .10, lerp(b, zc, .55)), (XP, y1 + .06, zc), (XP, y1, zc)], n=58)
+    pr_ = smooth_path([r, r - V(0, .002, .030), g(.254, -.070, -.120), g(.222, -.180, -.184), g(.140, -.300, -.200), g(.020, -.400, -.200), g(-.060, -.485, -.195), g(-.094, yj + .005, -.187)], n=44)
+    k = np.linalg.norm(pl - g(-.096, yj, -.186), axis=1).argmin(); rl = np.where(np.arange(len(pl)) < k, .0190, .0225); tube(m, pl, rl, 14, ex, caps=False); tube(m, pr_, .0190, 14, ex, caps=False)
+    for i, e in enumerate((l, r)):
+        plate(m, rpoly([(-.012, -.058, .012), (.012, -.058, .012), (.034, 0, .02), (.012, .058, .012), (-.012, .058, .012), (-.034, 0, .02)], .1), .009, [circle2((0, 0), .0180, 16), circle2((0, -.044), .0055, 8), circle2((0, .044), .0055, 8)], xf(e - V(0, 0, .009), (0, 0, 1), (0, 1, 0)), .001, ex)
+        for j, u in enumerate((1, -1)): seats[f'exhaust_front_{2 * i + j + 1}'] = (e + V(u * .044, 0, -.0092), V(0, 0, -1), 14, 10, 26)
+    solid(m, [(.0190, -.02), (.0225, -.02), (.0225, .028), (.0190, .028)], 18, xf(pl[-1], (0, 1, 0)), ex); return m, seats
 def exhaust_rwd():
     o = {}; ex = 'exhaust_steel'; seats = {}; m = MB(); e = EX0; g = lambda dx, dy, dz: ENG + V(dx, dy, dz); y1 = FI['fire'] - .39
+    if KIND == 'v8': m, seats = front_v8(y1); o['part_exhaust_front'] = (m, e); return exhaust_back(o, seats, y1)
     pf = smooth_path([e, g(-.119, -.005, .015), g(-.128, -.040, -.055), g(-.152, -.13, -.100), g(-.172, -.27, -.124), g(-.172, E['back'] + .08, -.132), (lerp(-.172 + ENG[0], XP, .55), FI['fire'] - .03, WZ - .064), (XP - .012, FI['fire'] - .16, WZ - .058), (XP, FI['fire'] - .27, WZ - .058), (XP, y1, WZ - .058)], n=52); tube(m, pf, .0195, 14, ex, caps=False)
     plate(m, rpoly([(-.049, -.012, .012), (0, -.032, .02), (.049, -.012, .012), (.049, .012, .012), (0, .032, .02), (-.049, .012, .012)], .1), .009, [circle2((0, 0), .0185, 16), circle2((-.036, 0), .0045, 8), circle2((.036, 0), .0045, 8)], xf(e - V(0, 0, .009), (0, 0, 1), (0, 1, 0)), .001, ex); solid(m, [(.0190, -.02), (.0225, -.02), (.0225, .028), (.0190, .028)], 18, xf(pf[-1], (0, 1, 0)), ex); o['part_exhaust_front'] = (m, e)
     for i, s in enumerate((-1, 1)): seats[f'exhaust_front_{i+1}'] = (e + V(0, s * .036, -.0092), V(0, 0, -1))
-    m = MB(); z = WZ - .058; yb = y1 - .20; tube(m, resample(A([V(XP, y1 + .025, z), V(XP, yb + .01, z)]), n=6), .0178, 14, ex, caps=False); silencer(m, V(XP - .008, 0, z), yb + .02, yb - .32, .034, .036, 1.); x2 = -.215; zo = WZ + (.066 if REAR == 'axle' else .062)
+    return exhaust_back(o, seats, y1)
+def exhaust_back(o, seats, y1):
+    ex = 'exhaust_steel'; m = MB(); z = WZ - .058; yb = y1 - .20; tube(m, resample(A([V(XP, y1 + .025, z), V(XP, yb + .01, z)]), n=6), .0178, 14, ex, caps=False); silencer(m, V(XP - .008, 0, z), yb + .02, yb - .32, .034, .036, 1.); x2 = -.215; zo = WZ + (.066 if REAR == 'axle' else .062)
     mid = smooth_path([V(XP, yb - .30, z), V(XP, HEEL + .16, z), V(XP - .020, HEEL + .02, z + .006), V(-.150, HEEL - .11, z + .038), V(-.200, YR + .33, WZ + .008), V(x2, YR + .20, WZ + .026), V(x2 - .004, YR + .05, zo), V(x2 - .008, YR - .06, zo), V(x2 - .030, YR - .16, WZ + .030), V(x2 - .055, YR - .235, WZ - .002)], n=60); tube(m, mid, .0178, 12, ex, caps=False); o['part_exhaust_mid'] = (m, V(XP, y1, z)); seats['exhaust_mid_1'] = clamp(m, V(XP, y1 + .010, z), V(0, 1, 0), .0225); tube(m, [V(XP - .018, HEEL + .20, z + .008), V(XP - .024, HEEL + .20, z + .040)], .004, 6, ex); hanger(m, (XP - .024, HEEL + .20, z + .034), (XP - .024, HEEL + .20, z + .062))
     m = MB(); ys = YR - .275; ye = max(ys - .42, TAILY + .17); C = V(x2 - .100, 0, WZ - .036); silencer(m, C, ys, ye, .098, .060); j = mid[-1]; tube(m, smooth_path([j + V(.004, .028, .006), j, V(x2 - .072, ys - .012, WZ - .016)], n=7), .0208, 14, ex, caps=False); seats['exhaust_rear_1'] = clamp(m, j + V(.002, .014, .003), unit(mid[-1] - mid[-3]), .0212)
     tp = smooth_path([V(C[0] - .035, ye + .010, C[2] - .012), V(C[0] - .046, ye - .06, C[2] - .020), V(C[0] - .052, min(ye - .10, TAILY + .03), C[2] - .032), V(C[0] - .053, TAILY - .045, C[2] - .038)], n=12); tube(m, tp, .0185, 14, ex, caps=False); q = MB(); tube(q, tp[-4:], .0168, 14, 'soot', caps=False); q.flip(); m.join(q); T, _, _ = frames(tp); G = MB(); lathe(G, [(.0185, 0), (.0168, 0)], 14, xf(tp[-1], T[-1]), ex); m.join(G); t = np.arange(14) / 14 * 2 * np.pi; cap(m, tp[-4] + np.stack([np.cos(t) * .0168, 0 * t, np.sin(t) * .0168], 1), T[-1], 'soot')
@@ -183,7 +207,7 @@ def chassis(s, opt, bd):
             if REAR == 'arms': b = SPRING_R + V(0, 0, .016); s.add('part_arm_' + key, side(o['arm']), (ARM_P[0] + ARM_P[1]) / 2 * k); s.add('part_driveshaft_' + key, side(driveshaft(necks_ + .008, CR)), c)
             else: b = SPRING_R + V(0, 0, .004); e = V(LINK[0], YR, WZ - .044); s.add('part_arm_' + key, side(rod(LINK, e)), LINK * k)
             h = RM.z(.400) - b[2]; s.add('part_spring_' + key, side(coil(xf(b), .052, 0, h, max(3.4, h / .036), .0062, r1=.058)), b * k)
-    s.add('part_rack', rack(RK, PIN, (-.05, -.88, .44), FEET), RK); s.add('part_subframe', o['sub'], (0, YF - .09, WZ - .09)); s.add('part_antiroll', o['arb'][0], (0, *o['arb'][1][1:])); s.add('part_crossmember', o['gbx'][0], GBX * V(0, 1, 1)); s.add('gearbox_tail', o['tail'], T0); s.add('part_propshaft', o['prop'][0], MID); s.add('part_tank', o['tank'], TANK); s.add('body_lines', o['lines'])
+    s.add('part_rack', rack(RK, PIN, UPR, FEET), RK); s.add('part_subframe', o['sub'], (0, YF - .09, WZ - .09)); s.add('part_antiroll', o['arb'][0], (0, *o['arb'][1][1:])); s.add('part_crossmember', o['gbx'][0], GBX * V(0, 1, 1)); KIND == 'i4' and s.add('gearbox_tail', o['tail'], T0); s.add('part_propshaft', o['prop'][0], MID); s.add('part_tank', o['tank'], TANK); s.add('body_lines', o['lines'])
     for i, p in enumerate(o['gbx'][1]): seats[f'crossmember_{i+1}'] = (V(*p), V(0, 0, -1), 17, 10, 30)
     ex, tip, td, es = o['ex']; seats.update(es); seats.update(o['prop'][1]); [s.add(k, m, p) for k, (m, p) in ex.items()]
     if REAR == 'arms': s.add('part_differential', o['diff'][0], DIFF); seats.update(o['diff'][1]); s.add('part_subframe_rear', o['subr'], (0, SUB_Y, SUB_Z))
@@ -202,17 +226,37 @@ def bolts(s, screw, un):
     if REAR == 'axle': screw(s, 'panhard_1', 19, 12, 50, PAN[1] + V(0, -.0185, 0), -Y); screw(s, 'panhard_2', 19, 12, 50, PAN[0] + V(0, -.0185, 0), -Y)
     for h, ends in hose_ends(s).items():
         for i, (p, n, r) in enumerate(ends): M = xf(p, n); screw(s, f'hose_{h}_{i+1}', 0, 5, 10, app(M, [(r + .0045, .0075, 0)])[0], M[:3, 1])
+NT, NL = E.get('necks', (.0192, .0180))                                                     # outside of the hoses over the necks of the engine
 def hose_ends(s):
     """Both ends of the two radiator hoses: where the clamp sits, which way the hose leaves, radius. First the radiator, then the engine."""
     d = s.un.by.get('radiator', V(0, 0, 0)); t, l = E['top'], E['low']; x = RX0 if LOW < 0 else RX1
-    return dict(top=[(V(RX0 + .020, RY - .050, RZ1 - .055) + d, V(0, -1, 0), .0192), (ENG + V(*t[0]) + unit(V(*t[1])) * .014, unit(V(*t[1])), .0192)], bottom=[(V(x + LOW * .027, RY, RZ0 + .045) + d, V(LOW, 0, 0), .0180), (ENG + V(*l[0]) + unit(V(*l[1])) * .014, unit(V(*l[1])), .0180)])
+    return dict(top=[(V(RX0 + .020, RY - .050, RZ1 - .055) + d, V(0, -1, 0), .0192), (ENG + V(*t[0]) + unit(V(*t[1])) * .014, unit(V(*t[1])), NT)], bottom=[(V(x + LOW * .027, RY, RZ0 + .045) + d, V(LOW, 0, 0), .0180), (ENG + V(*l[0]) + unit(V(*l[1])) * .014, unit(V(*l[1])), NL)])
 def cables():
     """Where the cables between body and engine run; the harness in common_bay.py draws them."""
     y0 = FI['fire']; g = lambda *p: ENG + V(*p); u = UN.v; at = lambda x, d, z: V(UN.x(x), y0 + d, UN.z(z))
+    if KIND == 'v8': return dict(plug=[at(-.10, .026, .800), at(-.02, .060, .790), g(.078, -.24, .385), g(.082, -.145, .330), g(.082, -.129, .306)], vacuum=[at(-.26, .022, .72), at(-.24, .070, .755), g(-.185, -.26, .405), g(-.125, -.170, .350), g(-.075, -.140, .305), g(-.032, -.118, .283), g(-.022, -.094, .280)],
+                                speedo=[at(-.12, .004, .60), at(-.13, .040, .57), V(-.158, y0 + .035, ENG[2] + .080), V(-.152, y0 - .02, ENG[2] + .010), g(-.110, -.725, 0), g(-.084, -.750, 0)], strap=[at(.20, .018, .53), at(.215, .060, .50), g(.205, -.30, .062), g(.168, -.274, .062)])
     return dict(plug=[at(-.10, .026, .800), at(-.06, .060, .760), g(.050, -.36, .30), g(.055, -.335, .075)], vacuum=[at(-.26, .022, .72), at(-.16, .055, .745), g(.06, -.33, .37), g(.150, -.215, .300)],
                 speedo=[at(-.12, .004, .60), at(-.12, .045, .59), g(-.105, -.42, .12), g(-.062, -.425, -.004)], strap=[at(.20, .018, .53), at(.20, .050, .50), g(.170, -.36, .05), g(.112, -.375, .004)])
+def lines_v8():
+    """Cables that end on the eight: throttle, clutch, alternator, starter, backup lamps."""
+    m = MB(); y0 = FI['fire']; g = lambda *p: ENG + V(*p); at = lambda x, d, z: V(UN.x(x), y0 + d, UN.z(z)); S_ = lambda P, n: smooth_path(A([tuple(p) for p in P], float), n=n); T = 'tape_black'
+    tube(m, S_([at(-.34, .004, .700), at(-.335, .050, .715), g(-.190, -.24, .385), g(-.095, -.080, .352), g(-.081, 0, .334), g(-.080, .030, .332)], 20), .0036, 6, 'rubber')
+    tube(m, S_([at(-.30, .004, .520), at(-.300, .070, .520), g(-.300, -.40, .150), g(-.260, -.355, .156), g(-.233, -.348, .156)], 14), .0052, 7, 'rubber')
+    x = -FI['wall'] + .030; tube(m, S_([(x, YF + .16, UN.z(.690)), (x + .06, YF + .20, UN.z(.670)), (-.360, g(0, .30, 0)[1], ENG[2] + .275), g(-.240, .262, .250), g(-.200, .252, .250)], 16), .0045, 7, T)
+    tube(m, S_([(.470, YF + .22, UN.z(.60)), (.420, YF + .16, UN.z(.46)), (.345, g(0, .06, 0)[1], ENG[2] - .015), g(.262, -.075, -.075), g(.205, -.120, -.082), g(.190, -.126, -.080)], 20), .0056, 7, 'cable_red')
+    tube(m, S_([at(-.08, .012, .600), at(-.095, .040, .560), (-.150, y0 + .045, ENG[2] + .070), (-.146, y0 + .010, ENG[2] - .010), g(-.110, -.588, -.030), g(-.097, -.588, -.030)], 14), .0036, 6, T); return m
+def bay_v8(s):
+    h = hose_ends(s); back = lambda q: (q[0] - q[1] * .014, q[1]); (a, da), (b, db) = map(back, h['top']); (c, dc), (e, de) = map(back, h['bottom']); g = lambda *p: ENG + V(*p); y0 = FI['fire'] + .006
+    top = hose([a, a + da * .045, (lerp(a[0], -.205, .4), lerp(a[1], g(0, .435, 0)[1], .55), lerp(a[2], ENG[2] + .372, .6)), g(-.205, .420, .372), g(-.105, .372, .372), g(-.012, .350, .350), b], np.r_[np.full(17, .0192), np.linspace(.0192, NT, 9), np.full(14, NT)], n=40)
+    low = hose([c, c + dc * .040, V(c[0] + LOW * .045, c[1] - .060, lerp(c[2], e[2], .3)), (c[0] - .010, lerp(c[1], g(0, .43, 0)[1], .75), lerp(c[2], e[2], .6)), g(-.285, .430, .045), g(-.250, .362, .060), g(-.185, .331, .070), e], np.r_[np.full(15, .0180), np.linspace(.0180, NL, 9), np.full(16, NL)], n=40)
+    p, r = (ENG + V(*q) for q, _ in E['heater']); z = UN.z(.640); w = lambda x, d: (UN.x(x), y0 + d, z); xs = .392
+    sup = hose([w(.12, 0), w(.12, .040), g(.150, -.300, .300), g(.158, -.120, .352), g(.120, .060, .352), g(.101, .125, .333), p], .0105, n=26)
+    ret = hose([w(.17, 0), w(.17, .040), (.300, y0 + .100, z + .020), (xs - .010, y0 + .230, z + .025), (xs, YF - .23, z + .015), (xs, YF - .02, z - .020), (.360, YF + .10, ENG[2] + .190), g(.280, .316, .150), g(.200, .309, .141), r], .0105, n=34)
+    return dict(hose_top=(top, (a + b) / 2), hose_bottom=(low, (c + e) / 2), hose_heater=(MB().join(sup).join(ret), V(UN.x(.145), y0, z)), mounts=engine_brackets())
 def bay_parts(s):
     """What joins engine and body: hoses, heater hoses, brackets. s has the radiator in place already."""
+    if KIND == 'v8': return bay_v8(s)
     h = hose_ends(s); back = lambda q: (q[0] - q[1] * .014, q[1]); (a, da), (b, db) = map(back, h['top']); (c, dc), (e, de) = map(back, h['bottom']); xl = min(b[0] - .085, a[0] + .02)
     top = hose([a, a + da * .045, V(lerp(a[0], xl, .55), lerp(a[1], b[1], .30), a[2] + .012), V(xl + .004, lerp(a[1], b[1], .62), lerp(a[2], b[2], .7) + .012), V(xl + .012, b[1] + .055, b[2] + .014), b + db * .050, b], .0192, n=34)
     low = hose([c, c + dc * .040, V(c[0] + LOW * .050, c[1] - .050, lerp(c[2], e[2], .25)), V(lerp(c[0] + LOW * .04, e[0], .5), lerp(c[1], e[1], .60), lerp(c[2], e[2], .75)), e + de * .055 + V(0, .012, 0), e], .0180, n=28); y0 = FI['fire'] + .006; H = []

@@ -8,8 +8,9 @@ from scipy import fft, ndimage
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 G, GAP = 512, 1
-def islands(uv, P, i):
-    key = np.column_stack([np.round(uv.reshape(-1, 2) * 2e4).astype(np.int64), np.round(P.reshape(-1, 3) * 1e4).astype(np.int64), np.repeat(i, 3)]); u, iv = np.unique(key, axis=0, return_inverse=True); iv = iv.reshape(-1, 3); n = len(iv)
+def islands(uv, P, i, poly):
+    D = (uv[:, 1, 0] - uv[:, 0, 0]) * (uv[:, 2, 1] - uv[:, 0, 1]) - (uv[:, 2, 0] - uv[:, 0, 0]) * (uv[:, 1, 1] - uv[:, 0, 1]); _, q = np.unique(poly, return_inverse=True); turn = np.bincount(q, D)[q] < -1e-9          # front and back of a sheet without thickness share places and corners: they are two islands. A whole face goes one way, its halves share corners
+    key = np.column_stack([np.round(uv.reshape(-1, 2) * 2e4).astype(np.int64), np.round(P.reshape(-1, 3) * 1e4).astype(np.int64), np.repeat(i * 2 + turn, 3)]); u, iv = np.unique(key, axis=0, return_inverse=True); iv = iv.reshape(-1, 3); n = len(iv)
     g = coo_matrix((np.ones(2 * n), (np.r_[iv[:, 0], iv[:, 1]], np.r_[iv[:, 1], iv[:, 2]])), shape=(len(u),) * 2); c, lab = connected_components(g, False); return c, lab[iv[:, 0]]
 def unfold(tris, scale, poly):
     """Where an island folds over itself (rims in inner corners), the smaller triangles there become islands of their own. Gives lists of triangle numbers."""
@@ -62,13 +63,13 @@ def place(t, scale, spot):
     for _ in range(r): X, Y, a, b = Y, b - X, b, a
     return np.stack([(X + x) / G, (Y + y) / G], -1)
 if __name__ == '__main__':
-    t0 = time.process_time(); d = np.load(sys.argv[1]); uv = d['uv1'] * d['share'][:, None, None]; c, lab = islands(d['uv1'], d['P'], d['i']); o = np.argsort(lab, kind='stable'); cut = np.searchsorted(lab[o], np.arange(c + 1)); ids = [o[cut[k]:cut[k+1]] for k in range(c)]; tris = [uv[k] for k in ids]
+    t0 = time.process_time(); d = np.load(sys.argv[1]); uv = d['uv1'] * d['share'][:, None, None]; c, lab = islands(d['uv1'], d['P'], d['i'], d['poly']); o = np.argsort(lab, kind='stable'); cut = np.searchsorted(lab[o], np.arange(c + 1)); ids = [o[cut[k]:cut[k+1]] for k in range(c)]; tris = [uv[k] for k in ids]
     s = G * np.sqrt(.70 / 17.96) * 4; new = c; look = np.unique(lab)
     for _ in range(3):                                                              # what was cut out may fold over itself again
         again = []
         for k in look:
             ix = np.nonzero(lab == k)[0]; f = unfold(uv[ix], s, d['poly'][ix]) if len(ix) > 3 else []
-            if len(f): n, l2 = islands(d['uv1'][ix[f]], d['P'][ix[f]], d['i'][ix[f]]); lab[ix[f]] = new + l2; again += [k, *range(new, new + n)]; new += n
+            if len(f): n, l2 = islands(d['uv1'][ix[f]], d['P'][ix[f]], d['i'][ix[f]], d['poly'][ix[f]]); lab[ix[f]] = new + l2; again += [k, *range(new, new + n)]; new += n
         look = again
     _, lab = np.unique(lab, return_inverse=True); c = lab.max() + 1; o = np.argsort(lab, kind='stable'); cut = np.searchsorted(lab[o], np.arange(c + 1)); ids = [o[cut[k]:cut[k+1]] for k in range(c)]; tris = [uv[k] for k in ids]; print('unfolded into', c, 'time %.0f' % (time.process_time() - t0), flush=True)
     ar = sum(np.abs((t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 2, 0] - t[:, 0, 0]) * (t[:, 1, 1] - t[:, 0, 1])).sum() / 2 for t in tris); s = G * np.sqrt(.70 / ar); print(c, 'islands, area %.2f m2' % ar, 'time %.0f' % (time.process_time() - t0), flush=True)

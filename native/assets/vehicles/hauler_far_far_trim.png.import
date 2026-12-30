@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://u5537iseny5w"
-path="res://.godot/imported/hauler_far_far_trim.png-99aae8bd6f1a4edb513129067d462aa1.ctex"
+path.s3tc="res://.godot/imported/hauler_far_far_trim.png-99aae8bd6f1a4edb513129067d462aa1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/hauler_far_far_trim.png"
-dest_files=["res://.godot/imported/hauler_far_far_trim.png-99aae8bd6f1a4edb513129067d462aa1.ctex"]
+dest_files=["res://.godot/imported/hauler_far_far_trim.png-99aae8bd6f1a4edb513129067d462aa1.s3tc.ctex"]
 
 [params]
 

@@ -53,14 +53,14 @@ def louvers(m):
     H_, V_ = .0355, .0150
     for x, b in SLOTS:
         g = [];
-        for v in W(0, 1, 6):
-            for u in W(-1, 1, 9): k = (1 - abs(u) ** 3.2) * math.sin(min(v * 1.0, 1) * math.pi * .56) ; g.append((x + u * H_ * (1 - .05 * v), b + V_ * (.95 - 1.75 * v), .0098 * k * (1 if v < 1 else .97)))
-        g = A(g); P, N = HATCH(g[:, :2]); P = P + N * (g[:, 2:3] + .0002); sheet(m, P.reshape(6, 9, 3).transpose(1, 0, 2), N.mean(0), .0009, 'paint_body', 70)
+        for v in (0, .55, 1):
+            for u in (-1, -.68, .68, 1): k = (1 - abs(u) ** 3.2) * math.sin(min(v * 1.0, 1) * math.pi * .56) ; g.append((x + u * H_ * (1 - .05 * v), b + V_ * (.95 - 1.75 * v), .0098 * k * (1 if v < 1 else .97)))
+        g = A(g); P, N = HATCH(g[:, :2]); P = P + N * (g[:, 2:3] + .0002); G = P.reshape(3, 4, 3).transpose(1, 0, 2); n = N.mean(0); sheet(m, G, n, 0, 'paint_body', 70); sheet(m, G - n * .0009, -n, 0, 'paint_body', 70)
 RP = .130                             # radius of the round patch that carries a lamp pod
 def pod_patch(m, sx):
     """The lamp pod: rings of quads round the lamp, spaced along the metal."""
-    n = 44; t = np.arange(n + 1) / n * 2 * math.pi; r = np.r_[W(LAMP_R + .0065, POD - .013, 4), W(POD - .012, POD + .012, 26), W(POD + .013, RP, 12)]; G = []
-    for a in t: q, _ = FACE(np.stack([sx * LAMP_AT[0] + r * math.cos(a), LAMP_AT[1] + r * math.sin(a)], 1)); G.append(resample(q, n=13))
+    n = 36; t = np.arange(n + 1) / n * 2 * math.pi; r = np.r_[W(LAMP_R + .0065, POD - .013, 4), W(POD - .012, POD + .012, 26), W(POD + .013, RP, 12)]; G = []
+    for a in t: q, _ = FACE(np.stack([sx * LAMP_AT[0] + r * math.cos(a), LAMP_AT[1] + r * math.sin(a)], 1)); G.append(resample(q, n=10))
     G = A(G); G[-1] = G[0]; N = FACE.nrm(G.reshape(-1, 3)).reshape(G.shape); rim = G[:, 0]; c = V(sx * LAMP_AT[0], 0, LAMP_AT[1]); inw = unit((c - rim) * [1, 0, 1]); a_ = W(0, math.pi / 2, 4)[1:]
     roll = np.stack([rim + inw * .003 * math.sin(x) - V(0, 1, 0) * .003 * (1 - math.cos(x)) for x in a_] + [rim + inw * .003 - V(0, .030, 0)], 1); rn = np.stack([V(0, 1, 0) * math.cos(x) + inw * math.sin(x) for x in a_] + [inw], 1)
     P = np.concatenate([roll[:, ::-1], G], 1); N = np.concatenate([rn[:, ::-1], N], 1); s_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[0], axis=0), axis=1))]); uv = np.stack(np.meshgrid(t * .10, s_, indexing='ij'), 2) + V(4 + 2 * (sx > 0), 0); grid(m, P, mat='paint_body', N=N, uv=uv, flip=orient_flip(P[:, 4:], N[:, 4:]))
@@ -89,7 +89,7 @@ def skins():
     m = MB(); panel(m, SIDE, flap_loop(), e=edge(gap=.0015, r=.0015, fold=.006, hem=.006), back=.002); out['flap'] = m
     # ---- nose, looked at from the front
     m = MB(); R, _ = SIDE(nose); R = R[:, [0, 2]]; xe = R[0, 0]; xt = W(xe, .28, 12); zt = lerp(.650, R[0, 1], sstep((xt - .285) / .075)); tr = np.stack([xt, zt], 1); mid = np.stack([W(.28, -.28, 15), np.full(15, .650)], 1); L_ = lambda q: q[::-1] * [-1, 1]
-    lamp = lambda s: circle2((s * LAMP_AT[0], LAMP_AT[1]), RP, 44); bt = np.stack([W(-R[-1, 0], R[-1, 0], 26), np.full(26, ZN)], 1)
+    lamp = lambda s: circle2((s * LAMP_AT[0], LAMP_AT[1]), RP, 36); bt = np.stack([W(-R[-1, 0], R[-1, 0], 26), np.full(26, ZN)], 1)
     o = [(bt, wrap), (R[::-1], BUTT), (tr, BUTT), (mid, BUTT), (L_(tr), BUTT), (L_(R[::-1]), BUTT)]; o = joined(o); panel(m, FACE, o, [(lamp(1), BUTT), (lamp(-1), BUTT)], us=np.r_[W(-.60, -.32, 13), W(-.28, .28, 13), W(.32, .60, 13)], vs=np.r_[W(.262, .46, 7), W(.48, .72, 12)], cell=.028); pod_patch(m, 1); pod_patch(m, -1); out['nose'] = m
     # ---- top of the tub in front: fender crowns, cowl, foot of the windshield
     P, N = pillar(); m = MB(); T3, _ = SIDE(top); F3, _ = SIDE(f0); fr = np.stack([tr[:, 0], tr[:, 1]], 1); G3, _ = FACE(fr); M3, _ = FACE(mid); xb = W(P[0, -1, 0], -P[0, -1, 0], 24); B3 = ws_pt(xb, .8930 + (P[0, -1, 2] - .8930) * (xb / xb[0]) ** 2)
@@ -124,7 +124,7 @@ def skins():
     o = [(kinv(np.vstack([s0, up, s0 * MX])), e), (kinv(S3 * MX), BUTT), (kinv(X3 * MX), BUTT), (kinv(C3[::-1] * MX), BUTT), (kinv(D3[::-1]), BUTT), (kinv(C3), BUTT), (kinv(X3)[::-1], BUTT), (kinv(S3)[::-1], BUTT)]; o = joined(o); at = lambda P_: int(np.argmin([np.linalg.norm(q - kinv(P_[None]), axis=1).min() for q, _ in o]))
     panel(m, DECK, o, us=np.r_[W(-.70, -.46, 11), W(-.42, .42, 19), W(.46, .70, 11)], vs=np.r_[W(-1.50, -1.18, 12), W(-1.15, -.76, 16)], cell=.026, layers=layers_for(o, at(S3[17]), ROW[:4]) + layers_for(o, at(S3[17] * MX), ROW[:4]) + layers_for(o, at(D3[12]), [.010, .022])); out['deck'] = m
     # ---- engine lid with its louvers, and the panel under it
-    m = MB(); slot = lambda x, b: rpoly([(x - .030, b - .0085, .003), (x + .030, b - .0085, .003), (x + .030, b + .0045, .003), (x - .030, b + .0045, .003)], .02)
+    m = MB(); slot = lambda x, b: rpoly([(x - .030, b - .0085, .003), (x + .030, b - .0085, .003), (x + .030, b + .0045, .003), (x - .030, b + .0045, .003)], .07, arc=1)
     panel(m, HATCH, hatch_loop(.025), [(slot(x, b), edge(gap=0, r=.0008, fold=.003, seg=1)) for x, b in SLOTS], us=W(-.44, .44, 23), vs=np.r_[W(.43, .66, 7), .678, .721, .763, .805, .848, W(.88, 1.0, 5)], e=edge(fold=.012, hem=.012), he=edge(gap=0, r=.0008, fold=.003, seg=1), back=.0011); louvers(m); out['lid'] = m
     m = MB(); w = W(-LID_X, LID_X, 16); o = [(np.stack([w, np.full(16, ZN)], 1), wrap), (A([[LID_X, ZN], [LID_X, .32], [LID_X, HZ0]]), e), (np.stack([w[::-1], np.full(16, HZ0)], 1), e), (A([[-LID_X, HZ0], [-LID_X, .32], [-LID_X, ZN]]), e)]; panel(m, TAIL, o, us=W(-.42, .42, 13), vs=W(.265, .385, 5), e=e, back=.0011); out['tail'] = m
     # ---- roof

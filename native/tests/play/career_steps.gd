@@ -163,7 +163,7 @@ func _first_flip() -> void:
 	await main.shop.check(node, "start")
 	await until(free_hands, "listening to the engine")
 	main.shop.sit(node)
-	await until(func() -> bool: return main.shop.driver.active, "sitting in it")
+	await until(func() -> bool: return main.shop.driver.active and not main.shop.busy, "sitting in it")
 	await sec(0.5)
 	await shot("seat")
 	main.shop.driver.turn_key()

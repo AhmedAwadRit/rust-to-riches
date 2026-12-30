@@ -1,5 +1,6 @@
 """Shops and public places: Harbor Road, Market Street, the auction hall, the junkyard. Sizes from plan.json (world axes)."""
 from works import *
+from fronts import *
 import signs as SG
 
 def dims(b): w, d, h = b['size']; return (d, w, h) if b['rotation'] % 180 else (w, d, h)
@@ -17,10 +18,10 @@ def flat_roof(K, w, d, H, cap=.35, tint=(.62, .615, .60), capt=(.80, .79, .75), 
     M.mat('concrete', capt, decay=.2); [M.box(*q, .012) for q in ((-w / 2 - .05, H - .01, d / 2 - t - .03, w / 2 + .05, H + .08, d / 2 + .06), (-w / 2 - .05, H - .01, -d / 2 - .06, w / 2 + .05, H + .08, -d / 2 + t + .03), (-w / 2 - .06, H - .01, -d / 2 + t + .03, -w / 2 + t + .03, H + .08, d / 2 - t - .03), (w / 2 - t - .03, H - .01, -d / 2 + t + .03, w / 2 + .06, H + .08, d / 2 - t - .03))]
     r = random.Random(seed); F.mat('zinc', (.7, .71, .71), decay=.4)
     for _ in range(2): x, z = r.uniform(-w * .3, w * .3), r.uniform(-d * .3, d * .3); F.cyl(.09, y, y + .7, 9, x, z); F.lathe([(.16, y + .68), (.02, y + .8)], 9, x=x, z=z)
-def shutterbox(K, o, tint='#8C9294', drop=0.0, z=-.12):
+def shutterbox(K, o, tint='#8C9294', drop=0.0, z=-.12, decay=.38):
     """Roller shutter in an opening, let down by `drop` 0..1 of its height; 1 is shut."""
     M = K.M; w = o[2] - o[0]; y0 = o[3] - (o[3] - o[1]) * drop; n = max(1, round((o[3] - y0) / .11)); pr = []
-    M.mat('steel', '#5A5F60', decay=.4); [M.box(u, o[1], z - .05, u + .07, o[3], z + .05, .004, 'xXZ') for u in (o[0], o[2] - .07)]; M.mat('sheet', tint, decay=.38); M.box(o[0], o[3] - .32, z - .20, o[2], o[3], z + .06, .01, 'ZyY')
+    M.mat('steel', '#5A5F60', decay=.4); [M.box(u, o[1], z - .05, u + .07, o[3], z + .05, .004, 'xXZ') for u in (o[0], o[2] - .07)]; M.mat('sheet', tint, decay=decay); M.box(o[0], o[3] - .32, z - .20, o[2], o[3], z + .06, .01, 'ZyY')
     if drop > .02:
         ys = np.linspace(y0, o[3], n * 3 + 1); zz = [z + (.022 if i % 3 == 1 else .016 if i % 3 == 2 else 0) for i in range(len(ys))]; M.grid(np.array([[(u, y, q) for u in (o[0] + .05, o[2] - .05)] for y, q in zip(ys, zz)]), smooth=False); M.mat('steel', '#5A5F60', decay=.4); M.box(o[0] + .05, y0 - .03, z - .02, o[2] - .05, y0 + .06, z + .04, .005)
 def hang_sign(K, name, x, y, w, z=.10, lit=0, back=None, pad_=.12, frame=True):
@@ -100,10 +101,11 @@ def diner(K):
         with K.at(3.0, 0, d / 2 + 1.3): bench(M, R_)
         wheel_bin(F, -3, -d / 2 - .6, 0); wheel_bin(F, -2.3, -d / 2 - .65, 5); sign(K, 'open', -w / 2 + 2.0 + .75, 1.9, d / 2 + .02, w=.45, lit=.02) if False else None
         with K.at(.6, 0, d / 2 + 2.0, 8): F.mat('wood_old'); [F.beam((q, 0, .22 * k), (q, .95, 0), .03, .04, .003) for q in (-.3, .3) for k in (-1, 1)]; [F.box(-.33, .2, 0, .33, .9, .02, .003)] if False else None; F.mat('plain', '#23292B'); F.beam((0, .15, .20), (0, .92, .02), .6, .02, .003, up=(0, 0, 1))
-def pump(K, x, z):
+def pump(K, x, z, no=0):
     M, F = K.M, K.F; M.mat('plain', '#E9E5D8', decay=.18); M.box(x - .36, .16, z - .24, x + .36, 1.62, z + .24, .02); M.mat('plain', '#1F6A78', decay=.12); M.box(x - .38, 1.62, z - .26, x + .38, 1.88, z + .26, .02); M.box(x - .37, .16, z - .25, x + .37, .5, z + .25, .015)
     for sg in (-1, 1): F.mat('plain', '#15191A'); F.box(x - .26, 1.18, z + sg * .245 - .006, x + .26, 1.50, z + sg * .245 + .006, .003); F.mat('plain', '#C9D6C0', lit=1.0); [F.box(x - .20, y, z + sg * .252 - .003, x + .10, y + .08, z + sg * .252 + .003, .001) for y in (1.24, 1.37)]; F.mat('rubber'); F.tube([(x + .37, 1.35, z + sg * .1), (x + .56, 1.1, z + sg * .12), (x + .58, .45, z + sg * .16), (x + .46, .35, z + sg * .2), (x + .42, .9, z + sg * .2)], .016, 6, bend=.12); F.mat('plain', '#A5342B' if sg > 0 else '#2F6B4A'); F.box(x + .37, .86, z + sg * .2 - .03, x + .44, 1.1, z + sg * .2 + .03, .008)
     K.box(x - .38, 0, z - .26, x + .38, 1.9, z + .26, 'metal')
+    [sign(K, f'no{no}', x, 1.75, z + sg * .264, w=.21, ry=0 if sg > 0 else 180, lit=.05) for sg in (-1, 1)] if no else None
 def gas(K):
     p = plot('B2'); M, F = K.M, K.F; r = K.r; f = p['floor']; TE = '#1F6A78'; IV = '#E9E5D8'; b = bld(p, 'canopy'); w, d, h = b['size']
     with seat(K, p, b):
@@ -113,7 +115,8 @@ def gas(K):
         for x in (-4.4, 4.4):
             for z in (-1.6, 1.6): M.mat('plain', IV, decay=.25); M.box(x - .14, 0, z - .14, x + .14, y, z + .14, .015); M.mat('plain', TE, decay=.2); M.box(x - .16, .0, z - .16, x + .16, 1.1, z + .16, .015); K.box(x - .16, 0, z - .16, x + .16, 3, z + .16, 'metal')
             M.mat('concrete', (.95, .94, .9)); M.box(x - .62, -.1, -2.6, x + .62, .16, 2.6, .05); K.box(x - .62, -.1, -2.6, x + .62, .16, 2.6); M.mat('plain', '#D9A93A', decay=.3); [M.tube([(x - .45, .1, z), (x - .45, .75, z), (x + .45, .75, z), (x + .45, .1, z)], .04, 8, bend=.1) for z in (-2.45, 2.45)]
-            with K.at(x, 0, 0, 90): pump(K, -.62, 0); pump(K, .62, 0)
+            with K.at(x, 0, 0, 90): pump(K, -.62, 0, 1 if x < 0 else 3); pump(K, .62, 0, 2 if x < 0 else 4)
+            with K.at(x, 0, 0): oil_rack(K)
             F.mat('plain', '#2F6B8C'); F.box(x - .14, .16, -2.18, x + .14, .5, -1.98, .02); bin_round(F, x, 2.15)
         for x in (-4.6, 0, 4.6):
             for z in (-2.4, 2.4): M.mat('plain', (1, .97, .88), lit=1.04); M.box(x - .55, y - .03, z - .22, x + .55, y - .005, z + .22, .004)
@@ -130,11 +133,13 @@ def gas(K):
                 elif q == 'left': shop_window(K, ops[0], '#C9CCC8', 2, lit=.03, dep=2, stall=False)
                 elif q == 'back': door(K, ops[0], 'flush', '#6A6F6B', '#C9CCC8', decay=.5)
         flat_roof(K, w + .7, d + .7, h - .02, .1, seed=5); K.box(-w / 2, 0, -d / 2, w / 2, h, d / 2); K.occlude(-w / 2 + .3, 0, -d / 2 + .2, w / 2 - .3, h - .6, d / 2 - 3.2); K.lamp(0, 2.6, d / 2 + .6, 'shop', .03)
+        gas_front(K, (w, d), None)
         with K.at(3.4, .03, d / 2 + .5): vending(K)
         with K.at(-3.6, .03, d / 2 + .55): ice_box(K)
         for i in range(3): F.mat('wood_old'); F.box(1.2, .06 + i * .4, d / 2 + .25, 2.3, .10 + i * .4, d / 2 + .7, .004) if False else None
     with K.at(0, f, 0):
         x, z = 94.2, 8.2; M.mat('steel', '#C9CCC8', decay=.3); [M.box(x + s * .75 - .07, -.3, z - .07, x + s * .75 + .07, 4.9, z + .07, .008) for s in (-1, 1)]; M.mat('plain', '#17333A', decay=.1); M.box(x - 1.0, 1.75, z - .12, x + 1.0, 4.95, z + .12, .02); sign(K, 'tern_board', x, 3.35, z + .124, h=3.0, lit=.03); sign(K, 'tern_board', x, 3.35, z - .124, h=3.0, ry=180, lit=.03); K.box(x - 1, 0, z - .12, x + 1, 5, z + .12, 'metal'); K.lamp(x, 3.4, z + 1.6, 'sign', .03)
+        gas_yard(K)
         with K.at(134.6, 0, -4.5, -90): F.mat('plain', '#C9CCC8', decay=.3); F.box(-.22, 0, -.16, .22, 1.35, .16, .02); F.mat('plain', '#A5342B'); F.box(-.2, .95, .16, .2, 1.28, .175, .004); hose(K, .4, .1)
         with K.at(90, 0, -22): chain_fence(K, 48, 1.8, 3.0, decay=.4)
         BEDS.append((90.5, -21.6, 137.5, -19.8, 'waste', f)); BEDS.append((90.4, 7.4, 93, 10.4, 'rough', f))
@@ -190,13 +195,14 @@ def halyard(K):
         M.mat('concrete', (.85, .84, .8)); M.box(-w / 2 - .05, -.8, -d / 2 - .05, w / 2 + .05, .02, d / 2 + .05, .01); fr = [(.6, .6, 4.6, 2.75), (5.0, .03, 6.9, 2.6), (7.3, .6, 13.3, 2.75)]
         for q, a, ops in (('front', w, fr), ('left', d, [(1.2, .03, 5.2, 3.3), (7.4, 1.2, 9.2, 2.5), (10.6, 1.2, 12.4, 2.5)]), ('right', d, [(5, 1.6, 7, 2.5)]), ('back', w, [(6, .03, 7, 2.1)])):
             with K.face(q, w, d):
-                k = skin(M, lo); wall(M, a, 3.5, ops, 'flat', base=-.6); [reveal(M, o, .12) for o in ops]; sheets(M.mat('sheet', G_, decay=.28), a, h, (), pitch=.19, amp=.028, rib=True, base=3.5, z=.05, joint=9); M.mat('plain', '#D9D4C6', decay=.3); M.box(-.05, 3.42, .0, a + .05, 3.54, .11, .008); M.box(-.05, h - .1, .0, a + .05, h + .06, .12, .008); [M.box(u - .06, 3.5, .0, u + .06, h, .10, .006) for u in (0, a)]
-                if q == 'front': shop_window(K, ops[0], '#D9D4C6', 3, lit=.1, dep=3); shop_window(K, ops[2], '#D9D4C6', 4, lit=.1, dep=3); door(K, ops[1], 'double', G_, '#D9D4C6', depth=.12, lit=.1); hang_sign(K, 'halyard', a / 2, 4.5, 9.0, .16, .12, '#E9E4D6'); lamps_over(K, 2.5, a - 2.5, 5.12, 4, .12); [tire_flat(F, 8.0 + (i % 5) * 1.05, .75 + .0, -.5 + .0) for i in range(5)] if False else None; [(F.mat('plain', r.choice(['#C9A23A', '#A5342B', '#3E5F7A', '#D9D4C6'])), F.box(x, .62, -.6, x + .3, .62 + r.uniform(.2, .5), -.3, .01)) for x in np.arange(7.6, 13, .42)]
-                elif q == 'left': shutterbox(K, ops[0], '#8C9A93', .72); room(K, ops[0], 3.0, z=-.3, lit=.1, floor=0, ceil=.1, side=0, dark=.5); [window(K, o, 'metal', '#D9D4C6', fill='blind', lit=.1) for o in ops[1:]]; hang_sign(K, 'halyard', a / 2 + .2, 4.5, 8.0, .13, 0, '#E9E4D6')
+                k = skin(M, lo); wall(M, a, 3.5, ops, 'flat', base=-.6); [reveal(M, o, .12) for o in ops]; sheets(M.mat('sheet', G_, decay=.08 if q in ('front', 'left') else .22), a, h, (), pitch=.19, amp=.028, rib=True, base=3.5, z=.05, joint=9); M.mat('plain', '#D9D4C6', decay=.3); M.box(-.05, 3.42, .0, a + .05, 3.54, .11, .008); M.box(-.05, h - .1, .0, a + .05, h + .06, .12, .008); [M.box(u - .06, 3.5, .0, u + .06, h, .10, .006) for u in (0, a)]
+                if q == 'front': shop_window(K, ops[0], '#D9D4C6', 3, lit=.1, dep=3); shop_window(K, ops[2], '#D9D4C6', 4, lit=.1, dep=3); [door(K, (a_, ops[1][1], a_ + .93, ops[1][3]), 'glass', G_, '#D9D4C6', depth=.12, lit=.1) for a_ in (ops[1][0], ops[1][2] - .93)]; hang_sign(K, 'halyard', a / 2, 4.5, 9.0, .16, .12, '#E9E4D6'); lamps_over(K, 2.5, a - 2.5, 5.12, 4, .12); [tire_flat(F, 8.0 + (i % 5) * 1.05, .75 + .0, -.5 + .0) for i in range(5)] if False else None; [(F.mat('plain', r.choice(['#C9A23A', '#A5342B', '#3E5F7A', '#D9D4C6'])), F.box(x, .62, -.6, x + .3, .62 + r.uniform(.2, .5), -.3, .01)) for x in np.arange(7.6, 13, .42)]
+                elif q == 'left': shutterbox(K, ops[0], '#8C9A93', .72, decay=.16); room(K, ops[0], 3.0, z=-.3, lit=.1, floor=0, ceil=.1, side=0, dark=.5); [window(K, o, 'metal', '#D9D4C6', fill='blind', lit=.1) for o in ops[1:]]; hang_sign(K, 'halyard', a / 2 + .2, 4.5, 8.0, .13, 0, '#E9E4D6')
                 elif q == 'right': window(K, ops[0], 'metal', '#D9D4C6', fill='blind', lit=.1); decal(K, 'ghost', 9, 2.2, .012, 3, a=.6)
                 else: door(K, ops[0], 'flush', '#5A615E', '#D9D4C6', decay=.5)
                 decal(K, 'damp', a / 2, .5, .013, a * .95, 1.5, a=.35); decal(K, 'runs', a / 2, 4.9, .12 if q not in ('front', 'left') else .085, a * .95, 1.0, a=.4)
         flat_roof(K, w, d, h, .3, seed=7); K.box(-w / 2, -.5, -d / 2, w / 2, h, d / 2); K.occlude(-w / 2 + .3, 0, -d / 2 + .3, w / 2 - .3, h - .3, d / 2 - 3.2)
+        parts_front(K, w, d)
         with K.at(-.55, .02, d / 2): M.mat('concrete', (.9, .9, .87)); M.box(-1.2, -.9, 0, 1.2, .0, .75, .015); K.box(-1.2, -.6, 0, 1.2, 0, .7)
     with K.at(0, p['floor'], 0): [pallet(F, x, .0 + k * .15, z, a) for x, z, a, k in ((-73.5, 7.4, 3, 0), (-73.5, 7.4, -4, 1), (-73.5, 7.4, 2, 2), (-71.9, 7.6, 12, 0))]; drum(F, -78.4, 6.2, '#7A3E34'); drum(F, -77.7, 6.4, '#4C5B60'); wheel_bin(F, -76.4, 6.2, 0); [decal(K, 'oil_a', -82, .012, 8, 1.6, rx=-90, a=.7), decal(K, 'tires', -82, .012, 8, 1.7, rx=-90, a=.4)]; street_lamp(K, -94, 9.4, 180, 7.5, 1.6, 0, order=.25)
 def brightwork(K):
@@ -213,11 +219,11 @@ def brightwork(K):
                         for i in range(n):
                             for j in range(3): x = o[0] + .25 + i * (o[2] - o[0] - .5) / n; F.mat('plain', np.array(srgb(cols[i])) * (1.1 - .22 * j), decay=0); F.box(x, 1.5 + j * .28, -.34, x + .26, 1.73 + j * .28, -.33, .001)
                         for i in range(9): x = o[0] + .35 + i * .46; F.mat('zinc'); F.cyl(.085, .58, .78, 10, x, -.42); F.mat('plain', cols[(i * 3) % 14]); F.cyl(.087, .61, .74, 10, x, -.42)
-                    door(K, fr[1], 'glass', IV, IV, depth=.16, lit=.12); shutterbox(K, fr[3], '#6E8088', 1.0); porch_light(K, 14.1, 3.15, .02, order=.3)
+                    door(K, fr[1], 'glass', IV, IV, depth=.16, lit=.12); shutterbox(K, fr[3], '#6E8088', 1.0, decay=.14); porch_light(K, 14.1, 3.15, .02, order=.3)
                 elif q == 'left': [window(K, o, 'metal', IV, fill='', lit=0, munt=(3, 2)) for o in ops]; decal(K, 'ghost', a * .5, 1.7, .012, 5, 2.2, a=.6)
                 else: [window(K, o, 'metal', IV, fill='', lit=0, munt=(3, 3)) for o in ops]
                 decal(K, 'damp', a / 2, .5, .013, a * .95, 1.8, a=.35); decal(K, 'runs_b', a / 2, h - 1.0, .013, a * .95, 1.3, a=.5); (downpipe(K, .5, h - .4, .11, .02, -.4) if q != 'front' else None)
-        flat_roof(K, w, d, h, .35, seed=8); K.box(-w / 2, -.5, -d / 2, w / 2, h, d / 2); K.occlude(-w / 2 + .3, 0, -d / 2 + .3, w / 2 - .3, h - .4, d / 2 - 2.8); M.mat('concrete', (.9, .9, .87)); M.box(-w / 2 + 5.7, -.9, d / 2, -w / 2 + 7.3, .02, d / 2 + .5, .012)
+        flat_roof(K, w, d, h, .35, seed=8); K.box(-w / 2, -.5, -d / 2, w / 2, h, d / 2); K.occlude(-w / 2 + .3, 0, -d / 2 + .3, w / 2 - .3, h - .4, d / 2 - 2.8); M.mat('concrete', (.9, .9, .87)); M.box(-w / 2 + 5.7, -.9, d / 2, -w / 2 + 7.3, .02, d / 2 + .5, .012); paint_front(K, w, d)
         [drum(F, -w / 2 + 14.4 + i * .0, -d / 2 - .6 - i * .7, c) for i, c in enumerate(('#2F5A78', '#A8322B'))]
 def cinema(K):
     p = plot('C5'); b = p['buildings'][0]; w, d, h = dims(b); M, F = K.M, K.F; CR = '#D9CBA6'; s = ('render', CR, .34); R_ = '#8C2F33'
@@ -308,6 +314,7 @@ def auction(K):
         for z in (2.6, 6.6): [M.cyl(.03, .0, 1.05, 8, x, z) for x in (-6, -3, 3, 6)]; [M.tube([(x0, y, z), (x1, y, z)], .022, 7) for x0, x1 in ((-6, -3), (3, 6)) for y in (.55, 1.0)]; [K.box(x0, 0, z - .05, x1, 1.05, z + .05, 'metal') for x0, x1 in ((-6, -3), (3, 6))]
         for q in ((-w / 2, 0, -d / 2, w / 2, H, -d / 2 + .2), (-w / 2, 0, -d / 2, -w / 2 + .2, H, d / 2), (w / 2 - .2, 0, -d / 2, w / 2, H, d / 2)): K.box(*q)
         K.occlude(-w / 2, 0, -d / 2, w / 2, H, -d / 2 + .1); K.occlude(-w / 2, 0, -d / 2, -w / 2 + .1, H, d / 2); K.occlude(w / 2 - .1, 0, -d / 2, w / 2, H, d / 2); [decal(K, n, x, .02, z, s, rx=-90, ry=a, a=q) for n, x, z, s, a, q in (('oil_a', 0, 4, 1.6, 0, .6), ('tires', 0, 6, 1.7, 0, .5), ('damp', -8, 2, 6, 0, .4), ('crack_a', 9, 1, 5, 40, .8))]
+    with K.at(0, f, 0): auction_front(K)
     with K.at(0, f, 0):
         # the block: a low stand beside the lane, with a roof lamp
         with K.at(-126.8, 0, -19.5): M.mat('wood_dark'); M.box(-1.1, 0, -1.0, 1.1, .62, 1.0, .015); M.mat('siding', '#1E3A4A', decay=.25); M.box(-1.1, .62, .72, 1.1, 1.7, .80, .01); M.box(-1.1, .62, -.9, -1.02, 1.7, .8, .01); M.mat('wood_new', (.7, .55, .4)); M.box(-1.15, 1.7, .45, 1.15, 1.76, .92, .008); K.box(-1.1, 0, -1, 1.1, 1.75, 1, 'wood'); F.mat('plain', '#2C3134'); F.tube([(.6, 1.76, .6), (.6, 2.1, .55), (.6, 2.15, .4)], .01, 5); F.lathe([(.03, 2.13), (.06, 2.07)], 9, x=.6, z=.36); [M.box(1.1, .0 + .2 * i, -.6, 1.6 - .0, .0 + .2 * i + .04, .2, .004) for i in ()]
@@ -361,6 +368,7 @@ def salvage(K):
             for j in range(n_): fl = r.uniform(.25, 1.0) if j < n_ - 1 else r.uniform(.6, 1); wreck(M, gx + r.uniform(-.12, .12), y, gz + r.uniform(-.12, .12), ry + r.uniform(-5, 5) + 180 * (k % 2), TW[k % 10], fl, k); y += .72 + .42 * fl; k += 1
             q = (1.0, 2.1) if ry == 90 else (2.1, 1.0); K.box(gx - q[0], 0, gz - q[1], gx + q[0], y, gz + q[1], 'metal')
         wreck(M, -112.5, .26, 50.5, 65, '#D9A93A', 1, 50); K.box(-114, 0, 49, -111, 1.4, 52, 'metal'); wreck(M, -140.5, .26, 47.5, -20, '#4E6A78', 1, 51); K.box(-142.4, 0, 46.4, -138.6, 1.4, 48.6, 'metal')
+        junk_front(K, z0)
         def heap(cx, cz, n_, what):
             for i in range(n_): a_ = r.uniform(0, 6.3); q = r.random() ** .6 * 1.5; what(cx + q * math.cos(a_), max(0, 1.3 * (1 - q / 1.6)) * r.uniform(.2, 1), cz + q * math.sin(a_), r)
             K.box(cx - 1.4, 0, cz - 1.4, cx + 1.4, .9, cz + 1.4, 'metal')

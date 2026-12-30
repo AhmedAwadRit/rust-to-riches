@@ -54,12 +54,15 @@ def mirror(C=(1.150, .795, 1.335), feet=((.850, 1.030), (.690, 1.030))):
     foot = [on(SIDE, ab, 0, V(0, 1, 0)) for ab in feet]
     for F, e in zip(foot, (V(.0, .034, -.06), V(.0, .034, -.10))): rbox(m, (0, 0, .004), (.052, .040, .008), .0035, 2, F, 'chrome'); a = F[:3, 3] + F[:3, 2] * .006; tube(m, smooth_path([a, a + V(.045, 0, .012), C + V(-.055, 0, -.150) + e * .3, C + e], n=13), .0068, 8, 'chrome'); [lathe(m, [(.0050, .007), (.0050, .0105), (0, .0115)], 6, F @ xf(V(q, 0, 0)), 'steel_zinc') for q in (-.017, .017)]
     rbox(m, tuple(C + V(0, .036, -.080)), (.034, .016, .090), .004, 2, None, 'chrome'); return m, g, foot[0][:3, 3]
+def drip():
+    """Drip rail; its lower end reaches past the point where body side and pillar meet."""
+    m = MB(); r = rail(.028); r = np.vstack([r[:1] - unit(r[1:2] - r[:1]) * .018, r]); on_chart(m, SIDE, r, rpoly([(.0075, -.003), (.0075, .0075, .002), (.0045, .0085, .001), (.003, .0035, .001), (-.0045, .003, .001), (-.0075, -.003)], .1, arc=2), 0, mat='paint_body'); return m
 def cowl():
     """Air intake between hood and windshield, with slots; its ends run under the pillars."""
-    m = MB(); zw = 1.2005; x = W(-.863, .863, 35); yf = WS(x, zw) - .002; yb = np.where(np.abs(x) < HX, HOOD_BACK(x) - .0045, 1.1255); H_ = []
-    for c in np.r_[np.arange(-.70, -.20, .046), np.arange(.20, .72, .046)]: a = (HOOD_BACK(c) + WS(c, zw)) / 2 - .003; H_.append(rpoly([(c - .017, a - .012, .003), (c + .017, a - .012, .003), (c + .017, a + .012, .003), (c - .017, a + .012, .003)], .1, arc=2))
-    panel(m, HOOD.shifted(-.004), [(np.stack([x, yf], 1), edge(gap=0, r=.002, fold=.006)), (np.stack([x[::-1], yb[::-1]], 1), edge(gap=0, r=.003, fold=.022))], [(h, edge(gap=0, r=.001, fold=.006, seg=1)) for h in H_], us=x[1:-1], cell=.03, mat=PB)
-    q = np.stack([[HOOD(np.array([[a, lerp(HOOD_BACK(a) - .006, WS(a, zw), k)]]), -.017)[0][0] for k in (0, 1)] for a in W(-.75, .75, 15)]); grid(m, q, mat='black_void'); fixf(m.p[-1], V(0, 0, 1))
+    m = MB(); zw = 1.2005; g = W(-.863, .863, 35); XE = .838; x = np.sort(np.r_[g, -XE - .001, -XE, XE, XE + .001]); yf = np.where(np.abs(x) <= XE, WS(HOOD.raw(np.stack([x, 0 * x + 1.05], 1))[:, 0], zw) - .002, glass_foot(x, -.001)); yb = np.where(np.abs(x) < HX, HOOD_BACK(x) - .0045, 1.1255); H_ = []
+    for c in np.r_[np.arange(-.70, -.20, .046), np.arange(.20, .72, .046)]: a = (HOOD_BACK(c) + float(glass_foot(A([c]))[0])) / 2 + .001; H_.append(rpoly([(c - .017, a - .012, .003), (c + .017, a - .012, .003), (c + .017, a + .012, .003), (c - .017, a + .012, .003)], .1, arc=2))
+    panel(m, HOOD.shifted(-.004), [(np.stack([x, yf], 1), edge(gap=0, r=.002, fold=.006)), (np.stack([x[::-1], yb[::-1]], 1), edge(gap=0, r=.003, fold=.022))], [(h, edge(gap=0, r=.001, fold=.006, seg=1)) for h in H_], us=g[1:-1], vs=[lambda w: glass_foot(w, .0030), lambda w: glass_foot(w, -.0010), lambda w: glass_foot(w, -.0040)], cell=.03, mat=PB)
+    q = np.stack([[HOOD(np.array([[a, lerp(HOOD_BACK(a) - .006, float(glass_foot(A([a]), .004)[0]), k)]]), -.017)[0][0] for k in (0, 1)] for a in W(-.75, .75, 15)]); grid(m, q, mat='black_void'); fixf(m.p[-1], V(0, 0, 1))
     for x_ in (-.33, .33): J = on(HOOD, (x_, HOOD_BACK(x_) - .017), -.004, V(1, 0, 0)); rbox(m, (0, 0, .0030), (.020, .013, .0065), .0025, 2, J, PB); rbox(m, (0, -.0060, .0040), (.006, .003, .0025), .0008, 1, J, 'black_void')
     return m
 def plates():

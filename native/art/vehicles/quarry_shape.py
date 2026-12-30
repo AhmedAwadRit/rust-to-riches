@@ -14,7 +14,7 @@ def _side(y, z, e): t = hinge(z - zs(y), e); q = np.minimum(z, zs(y)); return .8
 def S(y, z):
     """Half width of the side, sill to roof."""
     y, z = np.asarray(y, float), np.asarray(z, float); w = _side(y, z, .004) + ribs(y, z)
-    for yc in (YF, YR): d = arch_d(y, z, yc); w = w + .024 * sstep((z - .46) / .10) * (1 - sstep((d - .040) / .018)) * np.where(d < .3, 1, 0)      # a broad flat lip round each wheel
+    for yc in (YF, YR): d = arch_d(y, z, yc); w = w + .024 * sstep((z - np.where(y < yc, LOW + .085 if yc == YF else .745, .725 if yc == YF else LOW + .085)) / .11) * (1 - sstep((d - .040) / .018)) * np.where(d < .3, 1, 0)      # a broad flat lip round each wheel, running out toward the lower edge
     return w
 def smooth_side(y, z): return _side(np.asarray(y, float), np.asarray(z, float), .02)
 _H = Spline([(.4, 1.243), (.7, 1.238), (1.0, 1.232), (1.3, 1.222), (1.55, 1.208), (1.75, 1.190), (1.95, 1.166)])
@@ -89,6 +89,11 @@ COWL = YD + .158                                                     # rear end 
 def fender_top(n=34, y0=None):
     """That seam in space: from the cowl to the nose and round to the edge of the hood; and its place in the side chart."""
     X = hood_side(float(zj(1.75))); w1 = float(w_face(X[0], X[2])[0, 0]); w = np.linspace(COWL if y0 is None else y0, w1, n * 8)[:-1]; q = np.stack([w, zj(w)], 1); J = SIDE.raw(q); k = int(np.nonzero(np.linalg.norm(J - X, axis=1) > .013)[0][-1]) + 1; i = np.unique(np.r_[np.arange(0, k, 8), k - 1]); return J[i], q[i]
+def glass_foot(p, d=0):
+    """y where the hood surface meets the glass, for places p across the hood chart (beyond .64 these are not x any more)."""
+    p = np.asarray(p, float); y = 0 * p + .80
+    for _ in range(14): X = HOOD.raw(np.stack([p, y], 1)); y = WS(X[:, 0], X[:, 2]) + .0015
+    return y - .0015 + d
 TIP = 1.150                                                     # height on the hood's edge where that strip ends
 def ind_loop(ds=.02, g=0): a = float(w_face(HX + .017, .95)[0, 0]) + g; return rpoly([(1.668 - g, .868 - g, .010), (1.668 - g, 1.102 + g, .010), (a, 1.102 + g, .010), (a, .868 - g, .010)], ds)
 def tail_loop(ds=.022, g=0): a = float(w_back(.690, .9)[0, 0]) - g; return rpoly([(-1.700 + g, .790 - g, .012), (-1.700 + g, 1.060 + g, .012), (a, 1.060 + g, .012), (a, .790 - g, .012)], ds)

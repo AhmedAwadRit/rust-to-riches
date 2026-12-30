@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://assets/town/materials/land.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/noise.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/far_land.webp" id="2"]
+[ext_resource type="Texture2DArray" path="res://assets/town/textures/ground_a.webp" id="3"]
+
+[resource]
+resource_name = "town_land"
+shader = ExtResource("s")
+shader_parameter/land = ExtResource("2")
+shader_parameter/ground_tex = ExtResource("3")
+shader_parameter/noise_tex = ExtResource("1")

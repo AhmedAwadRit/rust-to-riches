@@ -1,7 +1,7 @@
 extends "res://tests/play/career_steps.gd"
 ## Drives the test loop of the plan from the driver's seat, with the player's own controls: pedals and wheel, nothing else.
 ## Says for every stretch how fast the picture was, what the longest frame took, how far the car got off its lane and how hard it was shaken.
-##   gd_copy.sh <mirror> -s res://tests/play/town_drive.gd -- <folder> [model=pico] [hour=10.5] [wet] [from=<meter>] [probe=<meter>]
+##   gd_copy.sh <mirror> -s res://tests/play/town_drive.gd -- <folder> [model=pico] [hour=10.5] [wet] [from=<meter>] [probe=<meter>] [mirrors|nomirrors] [to=<meter>]
 
 var car: Car
 var route := PackedVector2Array()      ## the middle of the lane, a point every meter
@@ -115,6 +115,7 @@ func _go() -> void:
 	var hour := 10.5
 	var first := 0
 	var probe := 0
+	var looked := false
 	for x: String in a.slice(1):
 		if x.begins_with("model="):
 			model = x.trim_prefix("model=")
@@ -146,8 +147,9 @@ func _go() -> void:
 	if "wet" in a:
 		main.town.set("wet", 1.0)
 	main.shop.sit(car)
-	await sec(0.6)
 	var driver: Driver = main.shop.driver
+	await until(func() -> bool: return driver.active and not main.shop.busy, "getting in", 20)
+	await sec(0.6)
 	ok(driver.active and driver.may_drive, "in the seat, allowed to drive")
 	var start := Vector3(route[first].x, 0, route[first].y)
 	var ahead := Vector3(route[first + 3].x, 0, route[first + 3].y) - start
@@ -170,10 +172,38 @@ func _go() -> void:
 	var stood := 0.0
 	var shots: int = maxi(0, ceili((first - 25) / 95.0))
 	var worst_y := 0.0
+	var built := _pipes()
 	var skip := 0
 	var up_v := 0.0
-	while i < route.size() - 3 and Time.get_ticks_msec() - from < 420000:
+	var end := route.size() - 3
+	for x: String in a:
+		if x.begins_with("to="):
+			end = mini(end, int(x.trim_prefix("to=")))
+		elif x == "nomirrors":
+			driver.mirrors.shut()
+	print("    built before the start:%s" % _built({"canvas": 0, "mesh": 0, "surface": 0, "draw": 0, "special": 0, "video": 0, "nodes": 0}))
+	if "why" in a: # is it the time or the place that makes the driver build new draw programs?
+		var t0 := Time.get_ticks_msec()
+		var was := _pipes()
+		while Time.get_ticks_msec() - t0 < 12000:
+			await get_tree().process_frame
+			if _pipes().surface - was.surface > 5 or _pipes().draw - was.draw > 5:
+				print("      standing, after %.1f s:%s" % [(Time.get_ticks_msec() - t0) / 1000.0, _built(was)])
+			was = _pipes()
+		last = Time.get_ticks_usec()
+		from = Time.get_ticks_msec()
+	var seen_before := {} # slow: every step looks through the whole town
+	while i < end and Time.get_ticks_msec() - from < 420000:
 		await get_tree().process_frame
+		if "why" in a:
+			var seen_now := _special()
+			for x: String in seen_now:
+				if not seen_before.has(x):
+					print("      %.1f m in sight: %s   (surface %d, draw %d)" % [car.global_position.x, x, _pipes().surface, _pipes().draw])
+			for x: String in seen_before:
+				if not seen_now.has(x):
+					print("      %.1f m gone: %s" % [car.global_position.x, x])
+			seen_before = seen_now
 		var now := Time.get_ticks_usec()
 		var ms := (now - last) / 1000.0
 		last = now
@@ -214,6 +244,9 @@ func _go() -> void:
 		b.ms += ms
 		b.worst = maxf(b.worst, ms)
 		b.slow += 1 if ms > 50.0 else 0
+		if ms > 90.0:
+			print("      long: %4.0f ms at %d m, %.0f,%.0f%s" % [ms, i, here.x, here.y, _built(built)])
+		built = _pipes()
 		b.off = maxf(b.off, here.distance_to(route[i]))
 		b.fast = maxf(b.fast, v)
 		b.calls = maxi(b.calls, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
@@ -223,6 +256,18 @@ func _go() -> void:
 		var hit := main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 0.6, car.global_position + Vector3.DOWN * 3.0, 1)) as Dictionary
 		if hit:
 			worst_y = maxf(worst_y, absf(hit.position.y - car.global_position.y))
+		if i > first + 60 and not looked and ("mirrors" in a):
+			looked = true
+			for look: Array in [["mirror_left", 0.62, -0.16], ["mirror_inside", -0.42, 0.16], ["over_shoulder", 2.3, -0.1]]:
+				driver._yaw = look[1]
+				driver._pitch = look[2]
+				for k in 6:
+					await get_tree().process_frame
+				await shot(look[0])
+			driver._yaw = 0.0
+			driver._pitch = -0.08
+			skip = 5
+			last = Time.get_ticks_usec()
 		if i >= 25 + shots * 95:
 			await shot("seat_%02d_%s" % [shots, stretch[i]])
 			shots += 1
@@ -232,13 +277,57 @@ func _go() -> void:
 		var b: Dictionary = book[k]
 		print("  %-20s %5.1f fps  longest %4.0f ms, %2d over 50  | %4d draw calls, %.2f M triangles | off the lane %.1f m, fastest %2.0f km/h, jolt %.2f m/s" % [k, 1000.0 * b.n / maxf(b.ms, 1.0), b.worst, b.slow, b.calls, b.tris, b.off, b.fast * 3.6, b.jolt])
 		ok(b.off < 1.9, "%s: stays in its lane" % k)
-	ok(i >= route.size() - 3, "all the way round (%d of %d m) in %d s" % [i, route.size(), (Time.get_ticks_msec() - from) / 1000])
+	ok(i >= end, "all the way round (%d of %d m) in %d s" % [i, route.size(), (Time.get_ticks_msec() - from) / 1000])
 	ok(worst_y < 0.45, "always on the road (%.2f m at most)" % worst_y)
 	for x: String in ["move_left", "move_right", "move_forward", "move_back"]:
 		Input.action_release(x)
 	print("  seen on the way: %s" % [driver._done.keys()])
 	print("drive: %d good, %d bad, video memory %d MB" % [good, bad.size(), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	get_tree().quit(1 if bad else 0)
+
+## How many draw programs the graphics driver has had to build so far, by reason. Building one while somebody drives is a hitch.
+func _pipes() -> Dictionary:
+	return {"canvas": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS), "mesh": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH), "surface": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE),
+		"draw": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW), "special": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION), "video": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, "nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT)}
+
+## Lights with a shadow, light volumes, probes and decals the camera can see: each kind may ask for draw programs of its own.
+func _special() -> Dictionary:
+	var cam := get_viewport().get_camera_3d()
+	var planes := cam.get_frustum()
+	var out := {}
+	for n: Node in get_tree().root.find_children("*", "VisualInstance3D", true, false):
+		if n is GeometryInstance3D or not (n as VisualInstance3D).is_visible_in_tree() or n is DirectionalLight3D:
+			continue
+		var box: AABB = (n as VisualInstance3D).global_transform * (n as VisualInstance3D).get_aabb()
+		var inside := true
+		for pl: Plane in planes:
+			if pl.is_point_over(box.get_support(-pl.normal)):
+				inside = false
+				break
+		if not inside:
+			continue
+		var extra := ""
+		if n is Light3D:
+			var d: float = box.get_center().distance_to(cam.global_position)
+			if n.distance_fade_enabled and d > n.distance_fade_begin + n.distance_fade_length:
+				continue
+			extra = " shadow" if n.shadow_enabled and (not n.distance_fade_enabled or d < n.distance_fade_shadow) else ""
+			if n is OmniLight3D and extra:
+				extra += " cube" if n.omni_shadow_mode == OmniLight3D.SHADOW_CUBE else " paraboloid"
+			if n.light_projector:
+				extra += " projector"
+			if n.light_size > 0.0:
+				extra += " soft"
+		out["%s %s%s" % [n.get_class(), n.name, extra]] = true
+	return out
+
+func _built(before: Dictionary) -> String:
+	var now := _pipes()
+	var s := ""
+	for k: String in now:
+		if absf(now[k] - before[k]) > 0.4:
+			s += "  %s %+d" % [k, now[k] - before[k]]
+	return s if s else "  nothing built"
 
 ## What the picture costs without each branch: the difference is what it draws.
 func _who_draws(top: Node, deep: int, pre := "") -> void:

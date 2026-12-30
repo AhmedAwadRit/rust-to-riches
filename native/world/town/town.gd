@@ -92,6 +92,33 @@ func _sky(e: Environment, s: Dictionary) -> void:
 	e.ambient_light_sky_contribution = 0.7; e.ambient_light_color = Color(0.92, 0.81, 0.66) * s.day; e.ambient_light_energy = lerpf(1.0, 1.3, s.day) # light thrown back by the ground: shade is not only blue
 	e.fog_light_color = c.lerp(sun, 0.3 * low * (1.0 - n)); e.fog_light_energy = s.day * 0.95
 
+# ---------- before the first look ----------
+
+## Where the eye stands and what it looks at, so that every material of the town is drawn once in every kind of light.
+const WARM := [[Vector3(0, 1.4, 15), Vector3(-40, 2, 15)], [Vector3(-40, 1.4, 15), Vector3(-80, 1, 24)], [Vector3(-188, 1.4, 10), Vector3(-180, 4, -40)], [Vector3(-173, 14.3, -198), Vector3(-120, 13, -196)], [Vector3(-53, 14.3, -198), Vector3(0, 13, -190)],
+	[Vector3(168, 12.8, -168), Vector3(168, 6, -110)], [Vector3(168, 7.6, -106), Vector3(150, 5, -70)], [Vector3(110, 1.4, 15), Vector3(60, 1, 10)], [Vector3(56, 1.4, 15), Vector3(0, 1, 2)], [Vector3(-62, 7.6, -92), Vector3(-62, 1, 0)], [Vector3(0, 1.7, -5), Vector3(0, 1.2, 30)]]
+
+## The graphics card gets its orders for a material the first time it is drawn, 40 ms each and in the middle of the picture: the first look down Customs Hill
+## took a third of a second. This looks everywhere once, by night and by day. Call it while the screen is dark:   await town.warm_up(set_hour, [car, person])
+## set_hour: who sets the clock for everybody (main.set_hour). Camera and clock are put back.
+## things: what else will be seen out there. The garage has bounced light, so whatever was drawn only beside it gets new orders the moment it leaves:
+## a car and a person, any, are held before the camera at every place and put back.
+func warm_up(set_hour := Callable(), things: Array = []) -> void:
+	var view := get_viewport(); var was := view.get_camera_3d(); var hour := time_of_day; var clock := set_hour if set_hour.is_valid() else set_time
+	var cam := Camera3D.new(); cam.fov = 95.0; cam.near = 0.05; cam.far = was.far if was else 4000.0; add_child(cam); cam.make_current()
+	var homes: Array = []; for n: Node3D in things: homes.append([n.global_transform, n.visible, n.process_mode]); n.process_mode = Node.PROCESS_MODE_DISABLED; n.visible = true
+	for h: float in [20.5, 10.5]:
+		clock.call(h)
+		for v: Array in WARM:
+			cam.look_at_from_position(v[0], v[1])
+			for i in things.size(): (things[i] as Node3D).global_position = cam.to_global(Vector3(i * 2.4 - 0.6, -1.3, -3.6))
+			for i in 2: await get_tree().process_frame
+	if time_of_day == 10.5: clock.call(hour)
+	for i in things.size():
+		if is_instance_valid(things[i]): things[i].global_transform = homes[i][0]; things[i].visible = homes[i][1]; things[i].process_mode = homes[i][2]
+	if is_instance_valid(was) and view.get_camera_3d() == cam: was.make_current() # unless somebody else took over meanwhile
+	cam.queue_free()
+
 # ---------- places ----------
 
 func has_spot(id: String) -> bool: return has_node("spots/" + id)

@@ -16,6 +16,11 @@ prints frames per second, draw calls, triangles and video memory beside every gr
 | Metal inside the hood floated and shadows crawled | Every bolt threw a shadow from every lamp | Small parts are on a render layer of their own; only the work light draws their shadows |
 | Brown filler all over an engine that was half taken apart | Buried parts were drawn before anything was off | `mech/data/buried`: 45 of 92 parts wait for a cover to come off |
 | Sellers stood on a gray slab in nowhere | No town yet | The town |
+| Mirrors were gold | No reflection in them at all | `play/mirrors.gd`: two small cameras behind the glass, one picture each every other frame |
+| The mirror showed the back of its own housing | Its near plane was the glass, and the physics step was 18 cm ahead of the picture | Near plane 12 cm behind the glass, drawn positions |
+| An open hood showed a black hole | No light gets in there | `play/hood_lamp.gd` |
+| Dash grain glittered black and white | Pictures without smaller versions of themselves | Defaults in `project.godot`, `tools/compress_textures.py` |
+| All six warning lamps looked lit | Colored plastic without a dark state | `Car._warn_lamps` |
 | No hands on the steering wheel | An opened door was still being "let go of" in the seat | `play/my_hands.gd` |
 
 ## Open
@@ -24,7 +29,6 @@ prints frames per second, draw calls, triangles and video memory beside every gr
 |---|---|---|
 | An even beige film over alloy, rubber and leads | engine, close up | paint |
 | Short parallel dashes on inner fenders and strut towers | engine bay | paint |
-| Mirrors are gold | car, inside and out | car |
 | The parts trolley stands in the way of bay 1 | garage | garage |
 | Not enough light on a car in bay 1 in the afternoon | garage | garage |
 

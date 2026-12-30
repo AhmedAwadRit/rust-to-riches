@@ -50,7 +50,7 @@ def lighthead(af, h, flange, mat, hole=0, th=1.6):
         fs += [([18 + j, 18 + (j + 1) % 12, 30 + (j + 1) % 12, 30 + j], 'steel_thread') for j in range(12)]
     else:
         fs.append(list(range(12, 18)))
-    return join(shade(polys(np.array(v), fs, mat), 20), lathe([(hole or af * .22, 0), (flange, .1), (af / 2 * .94, th + .7)], segs=10, mat=mat))
+    return join(shade(polys(np.array(v), fs, mat), 20), lathe([(hole or af * .22, 0), (flange, .1), (af / 2 * .94, th + .7)], segs=8, mat=mat))
 
 
 def shank(M, Lt, plain=0.0, mat='steel_thread', pitch=1.25, segs=8, end='steel_zinc'):
@@ -58,7 +58,7 @@ def shank(M, Lt, plain=0.0, mat='steel_thread', pitch=1.25, segs=8, end='steel_z
     r = M / 2
     segs = min(segs, 6) if segs == 8 and getattr(L, 'LIGHT', False) else segs
     c = min(1.0, r * .3)
-    pr = [(0, -Lt), (r - c, -Lt), (r, -Lt + c)] + ([(r, -plain), (r * .97, -plain + .3)] if plain else []) + [(r, .5)]
+    pr = [(0, -Lt), (r, -Lt)] if segs == 6 else [(0, -Lt), (r - c, -Lt), (r, -Lt + c)] + ([(r, -plain), (r * .97, -plain + .3)] if plain else []) + [(r, .5)]
     p = lathe(pr, segs=segs, mat=mat, mats=[end] + [mat] * (len(pr) - 3 if plain else len(pr) - 2) + ([end] if plain else []))
     p = shade(p)
     v = p.v[p.t]
@@ -119,7 +119,7 @@ def meshes():
         elif f.kind == 'wingnut':
             out[f.mesh] = wingnut()
         elif f.kind == 'clamp':
-            out[f.mesh] = clamp()
+            out[f.mesh] = clamp(f.M / 2 + .1)
         elif f.kind == 'clip':
             out[f.mesh] = clip()
     return out

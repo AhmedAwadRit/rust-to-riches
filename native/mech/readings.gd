@@ -254,13 +254,14 @@ static func _thousands(n: int) -> String:
 # ---------- underneath ----------
 
 ## The four places the flashlight goes to: {name, points: [[id, where (a node of the car, or a part of the engine), what can be wrong there, what a sound one looks like]]}
+## A point names what it may sit on. The first of these the car has is the one: a car with a live axle in front has no lower arm.
 const UNDER := {
-	"front": {"name": "Front end", "points": [["radiator", "part_radiator", ["radiator"], "Radiator dry"], ["rail", "part_rail_r", ["bentFrame"], "Rail straight"],
-		["arm", "part_arm_fl", ["bushes", "alignment"], "Rubber good, thread even"], ["fender", "fender_l", ["sloppyFit", "respray"], "Factory bolts, factory paint"]]},
-	"engine": {"name": "Engine and transmission", "points": [["block", "oil_pan", ["rockerGasket"], "Block dry"], ["bell", "clutch_cover", ["rearMain"], "Bell housing dry"],
-		["gearbox", "gearbox", ["clutchCable", "synchro"], "Cable has room, oil clean"]]},
-	"middle": {"name": "Exhaust and rails", "points": [["exhaust", "part_exhaust_mid", ["exhaust"], "Pipe solid"], ["sill", "part_rail_l", ["frameRot"], "Rail solid"]]},
-	"rear": {"name": "Rear suspension", "points": [["shock", "part_shock_rl", ["shocks"], "Shock dry"]]}}
+	"front": {"name": "Front end", "points": [["radiator", ["part_radiator"], ["radiator"], "Radiator dry"], ["rail", ["part_rail_r"], ["bentFrame"], "Rail straight"],
+		["arm", ["part_arm_fl", "part_axle_front"], ["bushes", "alignment"], "Rubber good, thread even"], ["fender", ["fender_l"], ["sloppyFit", "respray"], "Factory bolts, factory paint"]]},
+	"engine": {"name": "Engine and transmission", "points": [["block", ["oil_pan"], ["rockerGasket"], "Block dry"], ["bell", ["clutch", "flywheel", "gearbox"], ["rearMain"], "Bell housing dry"],
+		["gearbox", ["gearbox"], ["clutchCable", "synchro"], "Cable has room, oil clean"]]},
+	"middle": {"name": "Exhaust and rails", "points": [["exhaust", ["part_exhaust_mid"], ["exhaust"], "Pipe solid"], ["sill", ["part_rail_l"], ["frameRot"], "Rail solid"]]},
+	"rear": {"name": "Rear suspension", "points": [["shock", ["part_shock_rl"], ["shocks"], "Shock dry"]]}}
 ## fault: [what it looks like (a kind of MechMarks), what you say when the light is on it]
 const SEEN := {
 	"radiator": ["wet", "Green crust, wet underneath"], "bentFrame": ["crack", "Rail kinked, creases in the paint"], "alignment": ["score", "Fresh clamp marks, thread uneven"],
@@ -268,12 +269,12 @@ const SEEN := {
 	"rearMain": ["wet", "Oil drips from the bell housing"], "clutchCable": ["score", "Cable adjuster is at its end"], "synchro": ["score", "Brass glitter on the drain plug"],
 	"exhaust": ["rust", "A hole you can put a thumb in"], "frameRot": ["rust", "Rail comes off in flakes"], "bushes": ["crack", "Rubber split to the bolt"], "shocks": ["wet", "Wet from the seal down"]}
 
-## What the light shows at a place: [{id, node, faults, kind, text}], one for each point, sound ones too.
+## What the light shows at a place: [{id, nodes, faults, kind, text}], one for each point, sound ones too.
 func under(place: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for p: Array in UNDER[place].points:
 		var bad: Array = p[2].filter(has)
-		out.append({"id": p[0], "node": p[1], "faults": bad, "kind": SEEN[bad[0]][0] if bad else "", "text": ". ".join(bad.map(func(f: String) -> String: return SEEN[f][1])) if bad else p[3]})
+		out.append({"id": p[0], "nodes": p[1], "faults": bad, "kind": SEEN[bad[0]][0] if bad else "", "text": ". ".join(bad.map(func(f: String) -> String: return SEEN[f][1])) if bad else p[3]})
 	return out
 
 # ---------- reading it back ----------

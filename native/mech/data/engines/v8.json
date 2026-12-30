@@ -36,7 +36,7 @@
     {"id": "carburetor_3", "type": "nut", "head": "hex", "size": 13, "thread": 8, "pitch": 1.25, "torque": 16},
     {"id": "carburetor_4", "type": "nut", "head": "hex", "size": 13, "thread": 8, "pitch": 1.25, "torque": 16}
    ]},
-  {"id": "intake_manifold", "name": "Intake manifold", "about": "Eight runners and the roof of the valley. Nothing gets to the lifters without a ticket from it.", "sys": "fuel", "kg": 8.2, "price": 170, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.13, "blocked_by": ["air_box", "fuel_line", "vacuum_hose", "distributor", "ignition_leads", "ignition_leads_l"], "holds": [], "shows": [], "cures": [], "where": "bay", "loose": "vacuumLeak", "wet": "coolant",
+  {"id": "intake_manifold", "name": "Intake manifold", "about": "Eight runners and the roof of the valley. Nothing gets to the lifters without a ticket from it.", "sys": "fuel", "kg": 8.2, "price": 170, "consumable": false, "slide": [0.0, 1.0, 0.0], "travel": 0.13, "blocked_by": ["air_box", "fuel_line", "vacuum_hose", "distributor", "ignition_leads", "ignition_leads_l"], "holds": [], "shows": [], "cures": [], "where": "bay", "loose": "vacuumLeak", "wet": "coolant", "order": ["intake_manifold_1", "intake_manifold_2", "intake_manifold_3", "intake_manifold_4", "intake_manifold_5", "intake_manifold_6", "intake_manifold_7", "intake_manifold_8"],
    "fasteners": [
     {"id": "intake_manifold_1", "type": "bolt", "head": "hex", "size": 17, "thread": 46, "pitch": 1.5, "torque": 40},
     {"id": "intake_manifold_2", "type": "bolt", "head": "hex", "size": 17, "thread": 46, "pitch": 1.5, "torque": 40},
@@ -348,7 +348,7 @@
     {"id": "rod_cap_3_1", "type": "nut", "head": "hex", "size": 17, "thread": 9, "pitch": 1.0, "torque": 62},
     {"id": "rod_cap_3_2", "type": "nut", "head": "hex", "size": 17, "thread": 9, "pitch": 1.0, "torque": 62}
    ]},
-  {"id": "rod_cap_4", "name": "Rod cap 4 and bearing", "about": "Half a bearing shell and two nuts between you and a hole in the block.", "sys": "engine", "kg": 0.3, "price": 38, "consumable": true, "slide": [0.0, -0.7071, 0.7071], "travel": 0.005, "blocked_by": ["oil_pan"], "holds": ["piston_4"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+  {"id": "rod_cap_4", "name": "Rod cap 4 and bearing", "about": "Half a bearing shell and two nuts between you and a hole in the block.", "sys": "engine", "kg": 0.3, "price": 38, "consumable": true, "slide": [0.0, -0.7071, 0.7071], "travel": 0.004, "blocked_by": ["oil_pan"], "holds": ["piston_4"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
    "fasteners": [
     {"id": "rod_cap_4_1", "type": "nut", "head": "hex", "size": 17, "thread": 9, "pitch": 1.0, "torque": 62},
     {"id": "rod_cap_4_2", "type": "nut", "head": "hex", "size": 17, "thread": 9, "pitch": 1.0, "torque": 62}
@@ -363,7 +363,7 @@
     {"id": "rod_cap_6_1", "type": "nut", "head": "hex", "size": 17, "thread": 9, "pitch": 1.0, "torque": 62},
     {"id": "rod_cap_6_2", "type": "nut", "head": "hex", "size": 17, "thread": 9, "pitch": 1.0, "torque": 62}
    ]},
-  {"id": "rod_cap_7", "name": "Rod cap 7 and bearing", "about": "Half a bearing shell and two nuts between you and a hole in the block.", "sys": "engine", "kg": 0.3, "price": 38, "consumable": true, "slide": [0.0, -0.7071, -0.7071], "travel": 0.005, "blocked_by": ["oil_pan"], "holds": ["piston_7"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+  {"id": "rod_cap_7", "name": "Rod cap 7 and bearing", "about": "Half a bearing shell and two nuts between you and a hole in the block.", "sys": "engine", "kg": 0.3, "price": 38, "consumable": true, "slide": [0.0, -0.7071, -0.7071], "travel": 0.004, "blocked_by": ["oil_pan"], "holds": ["piston_7"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
    "fasteners": [
     {"id": "rod_cap_7_1", "type": "nut", "head": "hex", "size": 17, "thread": 9, "pitch": 1.0, "torque": 62},
     {"id": "rod_cap_7_2", "type": "nut", "head": "hex", "size": 17, "thread": 9, "pitch": 1.0, "torque": 62}

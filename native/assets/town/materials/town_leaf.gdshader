@@ -1,4 +1,5 @@
-// Leaves on cards. COLOR.rgb tint, COLOR.a how far the wind moves it; UV2 = (phase, shade inside the crown).
+// Leaves on cards. Rain makes them darker, not shiny: a card is flat and would throw back the whole sky like a tin plate.
+// COLOR.rgb tint, COLOR.a how far the wind moves it; UV2 = (phase, shade inside the crown).
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque, diffuse_burley;
 uniform sampler2D sheet : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -14,6 +15,6 @@ void vertex() {
 }
 void fragment() {
 	vec4 a = texture(sheet, UV); float px = length(fwidth(UV)) * 2048.0; vec3 n = NORMAL; if (!FRONT_FACING) n = -n;
-	ALBEDO = a.rgb * pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * mix(0.62, 1.05, v_shade); ALPHA = clamp(a.a * (1.0 + 0.18 * log2(max(px, 1.0))), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42; ALPHA_ANTIALIASING_EDGE = 0.3; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(sheet, 0));
-	NORMAL = n; NORMAL_MAP = texture(normals, UV).rgb; NORMAL_MAP_DEPTH = 0.7; ROUGHNESS = mix(0.78, 0.35, wet); SPECULAR = mix(0.12, 0.35, wet); AO = mix(0.6, 1.0, v_shade); AO_LIGHT_AFFECT = 0.5; EMISSION = ALBEDO * vec3(0.095, 0.112, 0.150) * night; BACKLIGHT = ALBEDO * vec3(0.70, 0.80, 0.35) * 0.65;
+	ALBEDO = a.rgb * pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * mix(0.62, 1.05, v_shade) * mix(1.0, 0.80, wet); ALPHA = clamp(a.a * (1.0 + 0.18 * log2(max(px, 1.0))), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42; ALPHA_ANTIALIASING_EDGE = 0.3; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(sheet, 0));
+	NORMAL = n; NORMAL_MAP = texture(normals, UV).rgb; NORMAL_MAP_DEPTH = 0.7; ROUGHNESS = mix(0.78, 0.58, wet); SPECULAR = mix(0.12, 0.15, wet); AO = mix(0.6, 1.0, v_shade); AO_LIGHT_AFFECT = 0.5; EMISSION = ALBEDO * vec3(0.095, 0.112, 0.150) * night; BACKLIGHT = ALBEDO * vec3(0.70, 0.80, 0.35) * 0.65;
 }

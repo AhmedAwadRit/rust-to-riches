@@ -4,7 +4,7 @@ from nonna_shape import *
 from nonna_shape import _shift
 from nonna_skin import W, WN, XB, ZR
 from kit import *
-LOOK = {'band_white': dict(c=(.70, .68, .62), r=.75), 'vinyl': dict(ntex='grain_n', ns=.7, c=(.205, .092, .040), r=.50), 'plastic_trim': dict(ntex='grain_n', ns=.6, c=(.56, .47, .33), r=.58), 'headliner': dict(ntex='pile_n', ns=.35, c=(.60, .55, .44), r=.9), 'fabric_seat': dict(tex='fabric_seat', c=(.30, .20, .11), r=.85), 'plastic_dash_top': dict(ntex='grain_n', ns=.9, c=(.060, .030, .016), r=.72), 'face_gauges': dict(tex='face_gauges', c=(.70, .64, .50), r=.5), 'face_radio': dict(tex='face_radio', c=(.55, .50, .38), r=.4), 'enamel_cream': dict(c=(.78, .70, .52), r=.28), 'paint_wheel': dict(c=(.74, .70, .60), r=.32), 'steel_wheel': dict(c=(.62, .60, .53), m=.15, r=.38)}
+LOOK = {'plastic_ivory': dict(c=(.78, .68, .46), r=.42), 'band_white': dict(c=(.70, .68, .62), r=.75), 'vinyl': dict(ntex='grain_n', ns=.7, c=(.205, .092, .040), r=.50), 'plastic_trim': dict(ntex='grain_n', ns=.6, c=(.56, .47, .33), r=.58), 'headliner': dict(ntex='pile_n', ns=.35, c=(.60, .55, .44), r=.9), 'fabric_seat': dict(tex='fabric_seat', c=(.30, .20, .11), r=.85), 'plastic_dash_top': dict(ntex='grain_n', ns=.9, c=(.060, .030, .016), r=.72), 'face_gauges': dict(tex='face_gauges', c=(.70, .64, .50), r=.5), 'face_radio': dict(tex='face_radio', c=(.55, .50, .38), r=.4), 'enamel_cream': dict(c=(.78, .70, .52), r=.28), 'paint_wheel': dict(c=(.74, .70, .60), r=.32), 'steel_wheel': dict(c=(.62, .60, .53), m=.15, r=.38)}
 CH = 'chrome'
 MXX = V(-1, 1, 1)
 def ring_path(front, z, off, w0):
@@ -21,7 +21,7 @@ def bumpers(front):
     for x in (-.270, .270):                                                                    # horns
         i = np.argmin(np.abs(P[:, 0] - x)); p = P[i]; b = V(p[0], p[1] + y * .006, z)
         G = [];
-        for t in W(0, 1, 11): a = (t - .5) * math.pi; r = math.cos(a) ** .55 * .0165 if 0 < t < 1 else 1e-5; h = math.sin(a) * .060; G.append([b + V(math.cos(u) * r, y * (max(math.sin(u), -.3) * r * 1.45 + .004 - .012 * (h / .06) ** 2), h + .004) for u in np.arange(14) / 14 * 2 * math.pi])
+        for t in W(0, 1, 8): a = (t - .5) * math.pi; r = math.cos(a) ** .55 * .0165 if 0 < t < 1 else 1e-5; h = math.sin(a) * .060; G.append([b + V(math.cos(u) * r, y * (max(math.sin(u), -.3) * r * 1.45 + .004 - .012 * (h / .06) ** 2), h + .004) for u in np.arange(10) / 10 * 2 * math.pi])
         g = MB(); grid(g, A(G).transpose(1, 0, 2), cu=True, mat=CH, ang=70); face(g.p[0], ('from', b)); m.join(g)
         rbox(m, b - V(0, y * .040, 0), (.024, .070, .018), .003, 1, None, 'steel_black')
     return m
@@ -32,9 +32,9 @@ def dome_lens(M, R, h, mat, amp, pitch, base=.004, n=40, vertical=True, k=9):
 LX = xf(V(LAMP_AT[0], POD_Y + .001, LAMP_AT[1]), V(0, 1, 0), V(-1, 0, 0))
 IND = (.292, .505)                    # front indicator (x, z)
 def lamps_front():
-    o = {}; R = LAMP_R; o['glass_head_r'] = dome_lens(LX, R - .0010, .017, 'lens_clear', .20, .0125, .006, 44)
-    m = MB(); rr = np.r_[.012, .022, .036, .052, .066, .076, R - .001]; lathe(m, [(r, -.062 + .066 * (r / R) ** 2) for r in rr], 32, LX, 'reflector'); face(m.p[-1], ('to', app(LX, V(0, 0, .15)))); lathe(m, [(.0125, -.061), (.0125, -.056), (.006, -.054)], 14, LX, 'steel_zinc'); bulb(m, LX @ xf(V(0, 0, -.056)), .0065, .030); o['light_head_r'] = m
-    m = MB(); lathe(m, [(R + .0150, -.006), (R + .0170, .001), (R + .0165, .008), (R + .0115, .0150), (R + .0055, .0165), (R + .0008, .0130), (R - .0005, .0060), (R - .0005, -.010)], 44, LX, CH, ang=60); lathe(m, [(.0035, .0), (.0035, .003), (0, .0036)], 8, LX @ xf(V(0, -R - .0125, .0135)), 'steel_zinc')
+    o = {}; R = LAMP_R; o['glass_head_r'] = dome_lens(LX, R - .0010, .017, 'lens_clear', .20, .0125, .006, 34)
+    m = MB(); rr = np.r_[.012, .022, .036, .052, .066, .076, R - .001]; lathe(m, [(r, -.062 + .066 * (r / R) ** 2) for r in rr], 24, LX, 'reflector'); face(m.p[-1], ('to', app(LX, V(0, 0, .15)))); lathe(m, [(.0125, -.061), (.0125, -.056), (.006, -.054)], 14, LX, 'steel_zinc'); bulb(m, LX @ xf(V(0, 0, -.056)), .0065, .030); o['light_head_r'] = m
+    m = MB(); lathe(m, [(R + .0150, -.006), (R + .0172, .004), (R + .0125, .0145), (R + .0055, .0165), (R + .0004, .0125), (R - .0005, -.010)], 36, LX, CH, ang=60); lathe(m, [(.0035, .0), (.0035, .003), (0, .0036)], 8, LX @ xf(V(0, -R - .0125, .0135)), 'steel_zinc')
     M = on(FACE, IND, 0, V(-1, 0, 0)); o['light_indicator_fr'] = dome_lens(M, .0240, .012, 'lens_amber', .25, .007, .007, 24, True, 6); lathe(m, [(.0330, -.004), (.0335, .003), (.0300, .0085), (.0262, .0095), (.0243, .0070), (.0240, .001)], 26, M, CH, ang=60); lathe(m, [(.0240, .002), (.010, .0005), (0, .0005)], 16, M, 'reflector'); bulb(m, M @ xf(V(0, 0, .001)), .006, .010); o['lamp_front_r'] = m; return o
 def capsule(M, R, L, v0, v1, mat, ribs):
     """A slice of the long tail lens between the heights v0 and v1."""

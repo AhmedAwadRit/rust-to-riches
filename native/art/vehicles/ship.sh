@@ -9,4 +9,5 @@ python "$here/make_data.py"; mkdir -p "$assets"; node "$here/slim.mjs" "$cache/$
 for f in "$here"/textures/*.png "$here"/textures/$CAR/*.png; do [ -f "$f" ] || continue; t="$assets/${CAR}_$(basename "$f")"; cmp -s "$f" "$t" || cp "$f" "$t"; done
 cp "$cache/${CAR}_slim.glb" "$assets/$CAR.glb"; cp "$cache/${CAR}_far.glb" "$assets/${CAR}_far.glb"; cp "$cache/${CAR}_far_far_trim.png" "$assets/${CAR}_far_far_trim.png"
 for f in $CAR ${CAR}_far; do node "$here/../../tools/gltf/check.mjs" "$assets/$f.glb" --kind car | grep -v "^ \+[0-9,]\+  \|^  [a-z_]\+  metal\|has a rotation" || true; done
+[ -f "$assets/${CAR}_ao.png.import" ] && sed -i "s/compress\/high_quality=false/compress\/high_quality=true/" "$assets/${CAR}_ao.png.import"      # the simple packing puts blocks of two centimeters into the shade
 python "$here/../../tools/compress_textures.py" | tail -1          # pictures without small copies glitter in the distance

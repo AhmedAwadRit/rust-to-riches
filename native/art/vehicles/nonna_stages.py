@@ -19,7 +19,7 @@ def trim(s, opt):
         o = dict(front=T.bumpers(True), rear=T.bumpers(False), grille=T.grille(), strips=T.side_strips(), hood=T.hood_trim(), handle=T.handle(), mirror=T.mirror(), bar=T.vent_bar(), gutter=T.gutter(), plates=T.plates(), lid=T.lid_handle(), aerial=T.aerial(), jets=T.jets()); o['lf'] = T.lamps_front(); o['lr'] = T.lamps_rear(); o['g'], o['s'] = T.seals()
         o['w1'], o['w2'] = T.wiper(*T.WIPERS['l']), T.wiper(*T.WIPERS['r']); o['name'] = T.script(sh.HATCH, (.150, .6120), .050); M = T.on(sh.FACE, (0, .597), .001, V(-1, 0, 0)); o['badge'] = T.badge(M, .92), M; return o
     o = cached('trim', make, 'nonna_trim', 'nonna_skin', 'common_trim'); h = s.h; I = lambda m: m; hd, en = ('hinge_hood', h['hood']), ('hinge_engine', h['engine'])
-    s.add('bumper_front', o['front'], (0, 1.5, .39)); s.add('bumper_rear', o['rear'], (0, -1.5, .37)); s.add('grille', o['grille']); s.add('cowl_grille', o['jets'])
+    s.add('bumper_front', o['front'], (0, 1.5, .39)); s.add('bumper_rear', o['rear'], (0, -1.5, .37), 'part_tail_panel'); s.add('grille', o['grille']); s.add('cowl_grille', o['jets'])
     for q in (o['lf'], o['lr']):
         for k, m in q.items(): c = mid(m); l = k[:-1] + 'l'; s.add(k, m, c); s.add(l, L(m), c * F_)
     g, r = o['g'], o['s']; s.add('glass_windshield', g['glass_windshield']); s.add('part_seal_windshield', r['seal_windshield'], mid(r['seal_windshield'])); s.add('glass_rear', g['glass_rear']); s.add('seal_rear_glass', r['seal_rear_glass']); s.add('drip_rail', o['gutter'])
@@ -51,8 +51,8 @@ def chassis(s, opt):
 def inner(s, opt):
     import nonna_inner as N
     o = cached('inner', N.build, 'nonna_inner', 'common_inner'); h = s.h; two = lambda k: MB().join(o[k]).join(L(o[k]))
-    s.add('body_shuts', under(two('jamb').join(two('sill')))); s.add('seal_doors', two('jseal')); s.add('body_front', under(MB().join(o['trunk']).join(o['bulk']), .022, .76, .62)); s.add('body_trunk', under(MB().join(o['bay']).join(o['rear']).join(o['pan']).join(o['hinges']))); s.add('body_floor', MB().join(o['floor']).join(two('house')).join(o['belly']).join(o['trunk_u']).join(o['bay_u']))
-    s.add('seal_hood', o['trunk_s']); s.add('seal_engine', o['bay_s']); s.add('body_strikers', two('latch_b')); s.add('hood_inner', o['hood'], h['hood'], 'hinge_hood'); s.add('engine_lid_inner', o['lid'], h['engine'], 'hinge_engine')
+    s.add('body_shuts', under(two('jamb').join(two('sill')))); s.add('seal_doors', two('jseal')); s.add('body_front', under(MB().join(o['trunk']).join(o['bulk']), .022, .76, .62)); tail, bay = N.split(o['bay'], N.LOWER); st, sb = N.split(o['bay_s'], N.LOWER); s.add('tail_inner', under(tail), (0, -1.45, .39), 'part_tail_panel'); s.add('seal_tail', st, (0, -1.45, .42), 'part_tail_panel'); s.add('body_trunk', under(MB().join(bay).join(o['rear']).join(o['pan']).join(o['hinges']))); s.add('body_floor', MB().join(o['floor']).join(two('house')).join(o['belly']).join(o['trunk_u']).join(o['bay_u']))
+    s.add('seal_hood', o['trunk_s']); s.add('seal_engine', sb); s.add('body_strikers', two('latch_b')); s.add('hood_inner', o['hood'], h['hood'], 'hinge_hood'); s.add('engine_lid_inner', o['lid'], h['engine'], 'hinge_engine')
     for S_, F in (('r', lambda m: m), ('l', L)): dh = h['door'] * (F_ if S_ == 'l' else 1); s.add('door_inner_' + S_, F(o['door']), dh, 'hinge_door_' + S_); s.add('door_latch_' + S_, F(o['latch_d']), dh, 'hinge_door_' + S_)
 def bay(s, opt):
     import nonna_bay as Y
@@ -78,4 +78,5 @@ def cabin(s, opt):
     s.add('part_bench_cushion', o['bench'][0], (0, -.67, .49)); s.add('part_bench_back', o['bench'][1], (0, -.87, .57)); s.add('belts', two('belt')); m, v, r, g, l = o['lin']; s.add('headliner', m); s.add('visors', v); s.add('part_heater_core', o['heat'], (.01, .56, .56)); s.add('cabin_fittings', r); s.add('mirror_glass_inside', g); s.add('light_dome', l, (0, sh.RF.y(-.12), sh.RF.z(1.365)))
     s.add('trim_pillars', under(two('pil'), .008)); s.add('trim_quarter', under(two('quarter'), .010)); s.add('trim_sills', two('sill')); s.add('parcel_shelf', o['shelf']); m, lv, H_, wd, W_, kn, P = o['card']
     for S_, F in (('r', lambda m: m), ('l', L)): k = F_ if S_ == 'l' else V(1, 1, 1); dh = h['door'] * k; D_ = 'hinge_door_' + S_; s.add('door_card_' + S_, F(m), dh, D_); s.add('door_pull_' + S_, F(lv), H_[:3, 3] * k, D_); s.add('winder_' + S_, F(wd), W_[:3, 3] * k, D_); s.add('lock_knob_' + S_, F(kn), P * k, D_)
-STAGES = dict(skin=skin, trim=trim, chassis=chassis, inner=inner, bay=bay, cabin=cabin)
+def finish(s, opt): __import__('nonna_finish').finish(s, B_.screw)
+STAGES = dict(skin=skin, trim=trim, chassis=chassis, inner=inner, bay=bay, cabin=cabin, finish=finish)

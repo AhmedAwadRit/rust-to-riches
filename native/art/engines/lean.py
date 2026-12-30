@@ -44,6 +44,7 @@ KEEP = dict(gearbox=lambda m: m in ('steel_bare', 'steel_zinc'), synchro_set=lam
 
 if hasattr(L, 'KEEP'):
     KEEP = L.KEEP
+RIMS = getattr(L, 'RIMS', ())             # castings whose machined holes keep their edges
 
 
 def fixed(p, name):
@@ -57,7 +58,7 @@ def fixed(p, name):
     return fix
 
 
-def thin(p, goal, fix):
+def thin(p, goal, fix, rimmed=False):
     """Collapse what is not fixed to `goal` triangles, normals and UVs taken over or made new."""
     keep, rest = part(p, fix), part(p, ~fix)
     if len(rest) <= goal:
@@ -65,11 +66,16 @@ def thin(p, goal, fix):
     ob = G.to_obj(rest)
     bm = bmesh.new(); bm.from_mesh(ob.data)
     border = [v.index for v in bm.verts if len({f.material_index for f in v.link_faces}) > 1 or v.is_boundary]
+    hold = rims(bm, rest, keep) if rimmed else []
     bm.free()
+    if len(hold) * 2 > goal:
+        print(f'   {len(hold)} rim points want {len(hold) * 2} triangles, there are {goal}')
     d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = goal / len(rest); d.use_collapse_triangulate = True
     if border:
         g = ob.vertex_groups.new(name='free'); g.add(range(len(rest.v)), 1.0, 'REPLACE'); g.add(border, .25, 'REPLACE')
         d.vertex_group = 'free'; d.vertex_group_factor = .06
+        if hold:                                            # the same pull on borders, and one nothing overcomes on the rims
+            g.add(border, 1 - .75 * .06 / 50, 'REPLACE'); g.add(hold, 0.0, 'REPLACE'); d.vertex_group_factor = 50
     me = G.evaluated(ob)
     q = G.from_mesh(me)
     bpy.data.meshes.remove(me); G.drop(ob)
@@ -79,6 +85,28 @@ def thin(p, goal, fix):
     q.n = normals_from(rest, q)
     q.uv = G.box_uv(q)
     return join(keep, q) if len(keep) else q
+
+
+SKIN = {G.MI[m] for m in ('alloy_cast', 'cast_iron_painted', 'cast_iron', 'iron_raw', 'steel_painted', 'gasket_paper', 'gasket_metal', 'rubber')}
+
+
+def rims(bm, p, keep):
+    """Points on the edges of machined holes and where the piece was split: collapsing turns a bolt hole into a triangle, so they stay."""
+    used = sorted(set(p.m.tolist()))                         # to_obj numbers the materials anew
+    skin = {i for i, m in enumerate(used) if m in SKIN}
+    at = {tuple(x) for x in np.round(keep.v[np.unique(keep.t)], 2).tolist()} if len(keep) else set()
+    out = {v.index for v in bm.verts if v.is_boundary and tuple(round(c, 2) for c in p.v[v.index].tolist()) in at}
+    for e in bm.edges:
+        f = e.link_faces
+        if len(f) == 2 and f[0].material_index not in skin and f[1].material_index not in skin and e.calc_face_angle(0) > .5:
+            out |= {v.index for v in e.verts}
+    return sorted(out)
+
+
+def count_rims(p, keep):
+    ob = G.to_obj(p); bm = bmesh.new(); bm.from_mesh(ob.data)
+    n = len(rims(bm, p, keep)); bm.free(); G.drop(ob)
+    return n
 
 
 def part(p, sel):
@@ -140,9 +168,14 @@ if __name__ == '__main__':
     P = {n: store.load(n) for n in al}
     F = {n: np.ones(len(p), bool) if n in EVEN else fixed(p, n) for n, p in P.items()}
     nf = {n: int(f.sum()) for n, f in F.items()}
+    low = {n: 2 * count_rims(part(P[n], ~F[n]), part(P[n], F[n])) if n in RIMS else 0 for n in al}
 
     def goal(n, k):
         free = len(P[n]) - nf[n]
+        if n in RIMS:                                       # the rims come first, WANT is what the rest of the surface gets
+            return int(min(free, low[n] + max(60, want(n) or free) * k))
+        if RIMS:
+            return int(min(free, max(60, (want(n) or len(P[n])) - (0 if kept(n) else nf[n]))))
         return int(min(free, max(60, (want(n) or len(P[n])) * k - (0 if kept(n) else nf[n]))))
     a, b = .3, 1.3                                      # one share for all, so that the sum comes out right
     for _ in range(30):
@@ -151,7 +184,7 @@ if __name__ == '__main__':
     print(f'bolts {nb}, left alone {sum(nf.values())}, the rest scaled by {a:.3f}')
     tot = 0
     for n in pick:
-        q = P[n] if n in EVEN else thin(P[n], goal(n, a), F[n])
+        q = P[n] if n in EVEN else thin(P[n], goal(n, a), F[n], n in RIMS)
         store.save_lean(n, q, P[n].o)
         tot += len(q) * times[n]
     print('LEAN', tot, '+', nb, '=', tot + nb)

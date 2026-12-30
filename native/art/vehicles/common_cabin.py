@@ -10,13 +10,13 @@ def carpet():
     xx, yy = np.meshgrid(X, Y, indexing='ij'); f = lambda x, y: np.maximum.reduce([.197 + .115 * sstep((y - .60) / .20), .197 + .160 * sstep((-.555 - y) / .085), .197 + TUN(np.abs(x), y)]) + .040 * (1 - sstep((np.abs(y - .02) - .035) / .018)) * sstep((np.abs(x) - .12) / .02)
     z = f(xx, yy) + .010 + .0015 * np.sin(xx * 23 + yy * 11) * np.sin(yy * 17); edge_ = sstep((np.abs(xx) - .575) / .03); z = z + edge_ * .020; sheet(m, np.stack([xx * 1.025, yy, z], 2), V(0, 0, 1), 0, CA, 70)
     # up the bulkhead, behind the pedals
-    G = rows(*[np.stack([X * .81, 0 * X + y, 0 * X + z_], 1) for y, z_ in ((.775, .322), (.786, .42), (.786, .56), (.784, .72), (.780, .835))]); G[0, :, 2] = z[:, -1]; sheet(m, G, V(0, -1, 0), 0, CA, 60)
+    G = rows(*[np.stack([X * .81, 0 * X + y, 0 * X + z_], 1) for y, z_ in ((.775, .322), (.786, .42), (.786, .56), (.784, .72), (.780, .835))]); G[0, :, 2] = np.interp(X * .81, X * 1.025, z[:, -1]) - .014; G[0, :, 1] -= .002; sheet(m, G, V(0, -1, 0), 0, CA, 60)
     for s in (-1, 1): sheet(m, rows(*[np.stack([s * (0 * Q_ + x), Q_, 0 * Q_ + z_], 1) for x, z_ in ((.622, .232), (.628, .40), (.640, .62)) for Q_ in [np.linspace(.66, .785, 5)]]), V(-s, 0, 0), 0, CA, 60); sheet(m, np.stack([np.stack([s * np.linspace(.47, .640, 5), 0 * np.zeros(5) + .782, 0 * np.zeros(5) + z_], 1) for z_ in (.25, .45, .70, .84)]), V(0, -1, 0), 0, CA)
     return m
 def mats():
     m = MB()
     for s in (-1, 1):
-        o = rpoly([(.160, .120, .03), (.540, .120, .03), (.555, .50, .04), (.150, .52, .04)], .05); hs = 0; F = Func(lambda ab, s=s: np.stack([s * ab[:, 0], ab[:, 1], .2105 + .115 * sstep((ab[:, 1] - .60) / .20) + .0035 + .0022 * (np.sin(ab[:, 0] * 2 * np.pi / .026) > .2) * (inside(offset2(ccw(A(o)), .030), ab))], 1), 1); _, N = F(np.array([[.3, .3]])); F.sign = 1 if N[0][2] > 0 else -1
+        a_ = max(.150, TW[1] + .004); o = rpoly([(a_ + .010, .120, .03), (.540, .120, .03), (.555, .50, .04), (a_, .52, .04)], .05); hs = 0; F = Func(lambda ab, s=s: np.stack([s * ab[:, 0], ab[:, 1], .2105 + .115 * sstep((ab[:, 1] - .60) / .20) + .0035 + .0022 * (np.sin(ab[:, 0] * 2 * np.pi / .026) > .2) * (inside(offset2(ccw(A(o)), .030), ab))], 1), 1); _, N = F(np.array([[.3, .3]])); F.sign = 1 if N[0][2] > 0 else -1
         x = np.arange(.185, .53, .0065); panel(m, Func(lambda ab, s=s: np.stack([s * ab[:, 0], ab[:, 1], .2125 + .0040 + 0 * ab[:, 0]], 1), 1 if s > 0 else -1), o, us=np.linspace(.18, .53, 6), cell=.08, e=edge(gap=0, r=.002, fold=.002), mat='rubber_mat')
         for q in np.arange(.185, .530, .020): sweep(m, [(s * q, .155, .2162), (s * q, .480, .2162)], [(-.0045, 0), (.0045, 0), (.0028, .0026), (-.0028, .0026)], V(0, 0, 1), mat='rubber_mat')
     return m
@@ -44,10 +44,13 @@ def pedals():
         lathe(m, [(0, -.018), (.011, -.018), (.011, .018), (0, .018)], 14, xf(top, (1, 0, 0)), 'steel_black'); o[nm] = (m, top)
     m = MB(); x = -.245; top = V(x, .735, .540); tube(m, smooth_path([top, V(x, .725, .46), V(x + .004, .706, .385), V(x + .004, .692, .345)], n=8), .0045, 8, 'steel_black'); M = xf(V(x + .004, .680, .318), unit(V(0, -.82, .57)), (1, 0, 0)); rbox(m, (0, 0, .003), (.044, .100, .008), .003, 2, M, 'rubber_pedal'); [rbox(m, (0, v, .0075), (.034, .0035, .002), .0006, 1, M, 'rubber_pedal') for v in np.linspace(-.040, .040, 9)]; o['pedal_throttle'] = (m, top)
     b = MB(); rbox(b, (-.392, .742, .565), (.170, .060, .070), .004, 1, None, 'steel_black'); return o, b
+def on_tunnel(y):
+    """Lifts and tilts what is drawn on the Pico's tunnel at y so that it stands on this car's tunnel."""
+    a = math.atan(float(TUN(0, y + .06) - TUN(0, y - .06)) / .12); c, s = math.cos(a), math.sin(a); T = np.eye(4); T[1:3, 1:3] = [[c, -s], [s, c]]; T[:3, 3] = V(0, y, .197 + float(TUN(0, y))) - T[:3, :3] @ V(0, y, .315); return T
 def levers():
     g = MB(); p = V(0, .250, .325); q = smooth_path([p, p + V(0, .004, .10), p + V(0, -.018, .19)], n=8); tube(g, q, .0055, 10, 'steel_black'); K = xf(q[-1], q[-1] - q[-2]); lathe(g, [(.008, -.030), (.013, -.018), (.0165, .0), (.0195, .014), (.0205, .024), (.0185, .034), (.0120, .0405), (0, .042)], 20, K, DB); lathe(g, [(.0125, .0408), (.0118, .0416), (0, .0424)], 18, K, 'face_knob'); u = g.p[-1]; L = app(np.linalg.inv(K), u['P'])[u['F']]; u['UV'] = L[..., :2] / .025 + .5
     lathe(g, [(.0, .075), (.0098, .072), (.018, .064), (.0165, .058), (.027, .050), (.0245, .043), (.038, .034), (.0350, .026), (.050, .014)][::-1], 20, xf(p + V(0, 0, -.012)), 'rubber'); bz = MB(); rbox(bz, (0, .250, .3305), (.128, .165, .012), .005, 2, None, DA)
-    h = MB(); hp = V(0, -.085, .345); P = smooth_path([hp, hp + V(0, -.06, .016), hp + V(0, -.115, .040)], n=7); sweep(h, P, [(-.008, -.011), (.008, -.011), (.008, .011), (-.008, .011)], V(0, .2, 1), mat='steel_black'); d = unit(P[-1] - P[-2]); H_ = xf(P[-1], d, (1, 0, 0)); lathe(h, [(.0125, -.004), (.0145, .004), (.0135, .020), (.0148, .045), (.0140, .080), (.0155, .108), (.0125, .114), (.0065, .115)], 18, H_, DB); lathe(h, [(.0055, .112), (.0055, .124), (.0045, .1255), (0, .1255)], 12, H_, 'chrome'); b2 = MB(); rbox(b2, (0, -.105, .331), (.074, .150, .018), .007, 2, None, DA); return g, p, bz, h, hp, b2
+    h = MB(); hp = V(0, -.085, .345); P = smooth_path([hp, hp + V(0, -.06, .016), hp + V(0, -.115, .040)], n=7); sweep(h, P, [(-.008, -.011), (.008, -.011), (.008, .011), (-.008, .011)], V(0, .2, 1), mat='steel_black'); d = unit(P[-1] - P[-2]); H_ = xf(P[-1], d, (1, 0, 0)); lathe(h, [(.0125, -.004), (.0145, .004), (.0135, .020), (.0148, .045), (.0140, .080), (.0155, .108), (.0125, .114), (.0065, .115)], 18, H_, DB); lathe(h, [(.0055, .112), (.0055, .124), (.0045, .1255), (0, .1255)], 12, H_, 'chrome'); b2 = MB(); rbox(b2, (0, -.105, .331), (.074, .150, .018), .007, 2, None, DA); G_, B_ = on_tunnel(.250), on_tunnel(-.105); return g.moved(G_), app(G_, [p])[0], bz.moved(G_), h.moved(B_), app(B_, [hp])[0], b2.moved(B_)
 def soft(M, outline, h, thick, us, vs, mats, bulge=.012, r=.022, pipe=.0032, side='vinyl', bottom=True):
     """A stuffed pad. outline in local xy, h(ab) height of its top above z = 0, sides go down by thick. mats(ab) picks the cover."""
     m = MB(); o = ccw(A(outline)); F = Func(lambda ab: app(M, np.column_stack([ab, h(ab)])), 1); _, N = F(o.mean(0)[None]); F.sign = 1 if N[0] @ M[:3, 2] > 0 else -1; k = len(m.p); i = offset2(o, r * .9)
@@ -112,10 +115,16 @@ def lining():
     return m, v, r, g, l
 def pillars():
     """Plastic covers: A pillar and header, B pillar with quarter window frame. Right side."""
-    m = MB(); pillar_a(m); header(m); rear_molding(m); return m
+    m = MB(); pillar_a(m); kick(m); header(m); rear_molding(m); return m
 def pillar_a(m):
     n = 14; Z = DR.z; z = np.linspace(Z(.900), Z(1.318), n); g = .016; xg = XS(z) - g - .006 * sstep((z - Z(1.28)) / .05); a, N = SCREEN(np.stack([xg, z], 1), -.013); d = ccw(door_loop(.03)); nn = normals2(d); k = (d[:, 1] > Z(.905)) & (d[:, 0] > PILLAR - .04); q = d[k]; o = np.argsort(q[:, 1]); q = q[o]; nk = nn[k][o]; q = q + nk * .0160; zq = np.linspace(q[0, 1], q[-1, 1], n); q = np.stack([np.interp(zq, q[:, 1], q[:, 0]), zq], 1); b = np.column_stack([smooth_side(q[:, 0], q[:, 1]) - .074, q])
     mid = (a + b) / 2 + V(-.022, -.016, -.006); sheet(m, rows(a + V(.004, .002, 0), a + V(-.003, -.010, -.002), lerp(a, mid, .6) + V(-.006, -.006, 0), mid, lerp(b, mid, .5) + V(-.010, .001, 0), b + V(-.009, .001, 0), b + V(-.002, .002, 0)), V(-1, -1, -.2), 0, 'plastic_trim', 50)
+def kick(m, z1=.740):
+    """Plastic panel in the footwell, from the front edge of the door opening in to the carpet. Without it one looks into the fender."""
+    L = DGAP(); q = L + normals2(L) * .0172; k = (q[:, 0] > YD - .052) & (q[:, 1] < DR.z(z1)); q = q[k]; q = q[np.argsort(q[:, 1])]; y, z = q.T; n = len(q); xs = smooth_side(y, z); yk = 0 * y + YD - .0172; cx = RM.x(np.interp(z, [.232, .40, .62, .80], [.622, .628, .640, .646]))
+    if (xs - .090 < cx).any(): return                                   # a narrow car: the carpet reaches the flange
+    z3 = z.copy(); z3[0] = RM.z(.222); C = lambda x, y_, zz: np.stack([x, y_, zz], 1)
+    sheet(m, rows(C(xs - .0765, y + .0020, z), C(xs - .0815, y - .0012, z), C(xs - .0850, y + .0010, z), C(lerp(xs - .085, cx, .55), lerp(y, yk, .7) + .010, lerp(z, z3, .5)), C(cx + .006, yk + .030, z3), C(cx - .0040, yk + .046, z3), C(cx - .0050, yk + .100, z3), C(cx + .002, yk + .104, z3)), V(-1, -.5, 0), 0, 'plastic_trim', 50)
 def header(m, y0=PILLAR + .005, y1=None):
     """Above the door."""
     y = np.linspace(y0, YE - .015 if y1 is None else y1, 15); zt = np.array([float(RAIL_ROOF(min(v, PILLAR))) - .027 - .0150 for v in y]); xb = smooth_side(y, zt) - .072; P, _ = ROOFC(np.stack([0 * y + RF.x(.535), y], 1), -.031); sheet(m, rows(np.stack([xb, y, zt], 1), np.stack([xb - .010, y, zt + .002], 1), np.stack([xb - .017, y, zt + .010], 1), P + V(.0, 0, -.002)), V(-1, 0, -.6), 0, 'headliner', 60)

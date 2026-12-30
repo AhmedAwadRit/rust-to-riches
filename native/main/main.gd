@@ -132,6 +132,55 @@ func _load_world() -> void:
 	_title_cam.fov = 42.0
 	add_child(_title_cam)
 
+## Behind the black picture: one look at everything that is drawn in a way of its own. The graphics driver builds a draw program the first time
+## it needs one, and Godot asks for all of them anew when the garage's light volume leaves the picture for the first time. That was a hitch
+## of two seconds at the garage gate, on everybody's first drive. A car stands in the picture, lamps on at night, because cars have programs of their own.
+func _first_look() -> void:
+	var gi := garage.get_node_or_null("gi") as VoxelGI
+	var lit: bool = gi != null and gi.visible
+	await life.fill()
+	var car: Car = _title_cars[0]
+	var things: Array = [car]
+	if not life.crowd.walkers.is_empty():
+		things.append(life.crowd.walkers[0].body)
+	var clock := func(h: float) -> void:
+		set_hour(h)
+		car.set_lights(h > 18.0)
+		if gi:
+			gi.visible = false
+	await town.warm_up(clock, things)
+	car.set_lights(false)
+	car.reset_physics_interpolation()
+	if gi:
+		gi.visible = lit
+
+## Draws what is in the picture now once without the garage's light volume, so that driving out of the gate does not stop the game for it.
+func rehearse() -> void:
+	var gi := garage.get_node_or_null("gi") as VoxelGI
+	if gi == null or not gi.visible or DisplayServer.get_name() == "headless":
+		return
+	gi.visible = false
+	for i in 3:
+		await get_tree().process_frame
+	gi.visible = true
+
+## How far the sun throws shadows. In the garage one sharp map of the hall is enough; in town the houses down the street have them too.
+func _reach(town_wide: bool) -> void:
+	var sun := garage.get_node_or_null("lights/sun") as DirectionalLight3D
+	if sun == null:
+		return
+	var fine: bool = int(Settings.get_value("graphics", "shadows", 2)) >= 2
+	if town_wide:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if fine else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_max_distance = 130.0 if fine else 70.0
+		sun.directional_shadow_split_1 = 0.07 if fine else 0.2
+		sun.directional_shadow_split_2 = 0.2
+		sun.directional_shadow_split_3 = 0.45
+		sun.directional_shadow_blend_splits = fine
+	else:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 34.0
+
 ## The time on every clock, and where the sun is.
 func set_hour(h: float) -> void:
 	garage.set("time_of_day", h)
@@ -145,7 +194,6 @@ func spot(id: String, fallback := Transform3D.IDENTITY) -> Transform3D:
 # ---------- title ----------
 
 func title(intro := false) -> void:
-	mode = Mode.TITLE
 	get_tree().paused = false
 	if hud:
 		hud.set("visible", false)
@@ -153,6 +201,9 @@ func title(intro := false) -> void:
 	_clear()
 	hud_call("quiet", [true])
 	_dress_title()
+	if intro and town and DisplayServer.get_name() != "headless":
+		await _first_look() # before the title is on: from then on its camera moves by itself
+	mode = Mode.TITLE
 	_title_light(true)
 	Sfx.ambience("garage_night")
 	Sfx.music("title_theme")
@@ -224,6 +275,8 @@ func _air() -> void:
 	var hour: float = town.get("time_of_day")
 	if is_equal_approx(k, _outdoors) and (k == 0.0 or is_equal_approx(hour, _air_hour)):
 		return
+	if (k > 0.5) != (_outdoors > 0.5) or _outdoors < 0.0:
+		_reach(k > 0.5)
 	_outdoors = k
 	_air_hour = hour
 	var e := we.environment

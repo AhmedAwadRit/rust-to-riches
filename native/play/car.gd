@@ -110,6 +110,7 @@ func _spec() -> Dictionary:
 	for k: String in info.get("drive", {}):
 		var v: Variant = info.drive[k]
 		s[k] = Vector3(v[0], v[1], v[2]) if k == "com" and v is Array else v
+	s.merge(DriveNumbers.of(car.get("model", STAND_IN), stand_in), true)
 	var w := {}
 	for id: String in IDS:
 		w[id] = spots.get("wheel_" + id, spec.wheels[id])
@@ -246,6 +247,17 @@ func _lids() -> void:
 		h.sound_shut = {"hood": "hood_close", "hatch": "hood_close", "trunk": "hood_close", "engine": "hood_close", "tailgate": "hood_close", "glovebox": "latch", "fuel": "latch"}.get(id, "door_close")
 		h.moved.connect(func(x: Hinge) -> void: lid_moved.emit(x.id, x.open))
 		hinges[id] = h
+	var tops: Array = []
+	for k: String in ["up", "down"]:
+		var list: Array[Node3D] = []
+		for id: String in info.get("soft_top", {}).get(k, []):
+			var n := find(id)
+			if n:
+				list.append(n)
+		tops.append(list)
+	if tops[0] and tops[1]:
+		hinges.top = SoftTop.build(tops[0], tops[1])
+		hinges.top.moved.connect(func(x: Hinge) -> void: lid_moved.emit(x.id, x.open))
 
 ## The lid over the engine. In most cars that is the hood; two of them carry the engine at the back.
 func engine_lid() -> String:
@@ -400,6 +412,12 @@ func add_engine() -> void:
 	engine_model = AssemblyView.load_model(d)
 	if engine_model == null:
 		return
+	var without: Array = info.get("engine_without", []) # part ids this car's engine does not have
+	for id_: String in without:
+		for n: Node in engine_model.find_children("part_" + id_, "", true, false) + engine_model.find_children("bolt_" + id_ + "_*", "", true, false):
+			n.get_parent().remove_child(n)
+			n.queue_free()
+	d = Assembly.leave_out(d, without)
 	for p: Dictionary in d.parts:
 		_engine_ids[p.id] = true
 	d.buried = Assembly.load_data(BURIED % d.id)

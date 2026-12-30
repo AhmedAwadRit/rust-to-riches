@@ -36,6 +36,9 @@ const RULES = [
   [/./, { mm: 0.5, n: 1.8, open: 1 }],
 ];
 
+const PAINTED = { mm: 0.25, n: 4, fixed: 1 };          // a bumper in the color of the car shines like a fender
+const CAST = { mm: 0.6, n: 2.2, fixed: 1, open: 1 };        // the face of a cast wheel is what one looks at from the side
+
 await MeshoptSimplifier.ready;
 const io = new NodeIO();
 const doc = await io.read(src);
@@ -58,12 +61,34 @@ function single(ix, pos, paint) {
   return dead.size ? new Uint32Array([...Array(ix.length / 3).keys()].filter((t) => !dead.has(t * 3)).flatMap((t) => [ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]])) : ix;
 }
 
+/** Points of the full mesh where the thinned one shades more than `deg` degrees differently. */
+function bent(full, thin, pos, nrm, deg) {
+  const cell = 0.03, map = new Map(), key = (x, y, z) => `${x},${y},${z}`, g = (v) => Math.floor(v / cell), out = [], c = Math.cos(deg * Math.PI / 180), T = thin.length / 3;
+  for (let t = 0; t < T; t++) {
+    const v = [0, 1, 2].map((q) => thin[t * 3 + q] * 3), lo = [0, 1, 2].map((q) => g(Math.min(...v.map((i) => pos[i + q])) - 0.001)), hi = [0, 1, 2].map((q) => g(Math.max(...v.map((i) => pos[i + q])) + 0.001));
+    for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const h = key(x, y, z); let l = map.get(h); if (!l) map.set(h, (l = [])); l.push(t); }
+  }
+  for (const i of new Set(full)) {
+    const p = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]; let best = -2;
+    for (const t of map.get(key(g(p[0]), g(p[1]), g(p[2]))) ?? []) {
+      const [a, b, d] = [thin[t * 3] * 3, thin[t * 3 + 1] * 3, thin[t * 3 + 2] * 3], e = [0, 1, 2].map((q) => pos[b + q] - pos[a + q]), f = [0, 1, 2].map((q) => pos[d + q] - pos[a + q]), h = [0, 1, 2].map((q) => p[q] - pos[a + q]), dot = (r, s) => r[0] * s[0] + r[1] * s[1] + r[2] * s[2];
+      const ee = dot(e, e), ef = dot(e, f), ff = dot(f, f), he = dot(h, e), hf = dot(h, f), det = ee * ff - ef * ef; if (det < 1e-18) continue;
+      const v = (ff * he - ef * hf) / det, w = (ee * hf - ef * he) / det; if (v < -1e-3 || w < -1e-3 || v + w > 1.001) continue;
+      const off = Math.hypot(...[0, 1, 2].map((q) => h[q] - v * e[q] - w * f[q])); if (off > 0.0006) continue;
+      const m = [0, 1, 2].map((q) => (1 - v - w) * nrm[a + q] + v * nrm[b + q] + w * nrm[d + q]); best = Math.max(best, (m[0] * nrm[i * 3] + m[1] * nrm[i * 3 + 1] + m[2] * nrm[i * 3 + 2]) / (Math.hypot(...m) || 1));
+    }
+    if (best > -2 && best < c) out.push(i);
+  }
+  return out;
+}
+
 let before = 0, after = 0;
 const rows = [];
 for (const [mesh, name] of names) {
-  const rule = RULES.find(([re]) => re.test(name))[1];
+  const named = RULES.find(([re]) => re.test(name))[1];
   let a = 0, b = 0;
   for (const p of mesh.listPrimitives()) {
+    const mat = p.getMaterial()?.getName(), rule = /^bumper/.test(name) && mat === 'paint_body' ? PAINTED : /^part_wheel_(?!spare)/.test(name) && mat === 'alloy_cast' ? CAST : named;
     const idx = new Uint32Array(p.getIndices().getArray());
     a += idx.length / 3;
     if (!rule || idx.length < 60) { b += idx.length / 3; continue; }
@@ -82,8 +107,13 @@ for (const [mesh, name] of names) {
     const w = rule.n / 1000, m = (rule.mm * (rule.fixed ? 1 : Number(scale))) / 1000;
     // A texture may slide by about the same distance as the surface; on the atlas 1.0 is roughly 4.6 m.
     const u = painted ? 1.2 : 0.12;
-    const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, at, k, [w, w, w, u * 0.25, u * 0.25], null, 3, m, painted || !rule.open ? ['ErrorAbsolute'] : ['ErrorAbsolute', 'Permissive', 'PreserveFolds']);
-    let kept = out.length ? single(out, pos, painted) : idx;
+    const thin = (lock) => { const [out] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, at, k, [w, w, w, u * 0.25, u * 0.25], lock, 3, m, painted || !rule.open ? ['ErrorAbsolute'] : ['ErrorAbsolute', 'Permissive', 'PreserveFolds']); return out.length ? single(out, pos, painted) : idx; };
+    let kept = thin(null);
+    if (painted && rule.fixed) {          // the error is an average over the surface, so a narrow crease can lose its middle line and its reflection breaks into dashes: look where the light would fall differently, hold those points, thin again
+      const lock = new Uint8Array(n); let held = 0;
+      for (let turn = 0; turn < 6; turn++) { const bad = bent(idx, kept, pos, nrm, 8); let more = 0; for (const i of bad) if (!lock[i]) { lock[i] = 1; more++; } held += more; if (!more) break; kept = thin(lock); }
+      if (held) console.log(`${name}: ${held} points held for the reflection`);
+    }
     if (!kept.length) { kept = idx; console.log(`${name}: ${p.getMaterial()?.getName()} would vanish, left as it is`); } // a tiny piece that would vanish stays as it was: Godot refuses a whole car for one empty mesh
     p.getIndices().setArray(kept);
     b += kept.length / 3;

@@ -26,8 +26,13 @@ def nipple(p, d, r=4, ln=18, mat='steel_zinc', bore=2.2):
 
 
 # ---- oil pump ------------------------------------------------------------------------------------------------------
-def oil_pump():
+PICKUP = [(120, 62, -68), (0, 62, -68), (-40, 60, -70), (-62, 46, -92), (-75, 26, -108)]
+
+
+def oil_pump(way=PICKUP):
+    """way: where its pickup pipe runs, the last point is over the strainer."""
     s = Sdf()
+    q = V(way[-1][0], way[-1][1] - 2, 0)
     s.add(cyl((174, 0, 0), (195.5, 0, 0), 46, 44, r=2), k=0)
     s.add(ext([(-70, -56), (70, -56), (68, -28), (44, 4), (-44, 4), (-68, -28)], 'x', 174, 190, r=2), k=6)
     for f in L.F:
@@ -55,23 +60,24 @@ def oil_pump():
         add.append(screw(V(178.35, 31 * np.cos(a), 31 * np.sin(a)), -X, 3.4, .05))
     add.append(Fa.hexhead(17, 9, 10, 'steel_zinc').along(-Y, (189.5, -56, -40)))
     # pickup: along the side of the pan, then down to the strainer
-    pts = spline([(184.5, 63, -44), (184.5, 63, -58), (176, 63, -67), (120, 62, -68), (0, 62, -68), (-40, 60, -70), (-62, 46, -92), (-75, 26, -108)], 4)
+    pts = spline([(184.5, 63, -44), (184.5, 63, -58), (176, 63, -67)] + list(way), 4)
     add.append(sweep(pts, 6.0, 10, 'steel_zinc'))
     add.append(lathe([(5.8, 0), (8.6, 0), (8.6, 3), (5.8, 3)], (184.5, 63, L.RAIL - 3.4), Z, 14, 'steel_zinc', closed=True))
-    cup = lathe([(0, 2), (12, 2), (26, -7), (28, -9), (28, -14.5), (26.6, -14.5), (26.6, -9)][::-1], (-75, 24, -108), Z, 24, 'steel_zinc')
-    gz = lathe([(26.8, -13.4), (20, -13.0), (0, -12.4)][::-1], (-75, 24, -108), -Z, 24, 'brass')
-    grid = [extrude(rect(-26, k - .5, 26, k + .5), 'z', -122.6, -121.2, 0, mat='steel_zinc').move((-75, 24, 0)) for k in (-14, -7, 0, 7, 14)]
-    for i, k in enumerate((-14, -7, 0, 7, 14)):
-        g = np.sqrt(26.6 ** 2 - k * k); grid[i] = extrude(rect(-g, k - .5, g, k + .5), 'z', -122.4, -121.2, 0, mat='steel_zinc').move((-75, 24, 0))
-    gz = lathe([(26.8, 0), (0, .3)], (-75, 24, -121.4), -Z, 24, 'brass')
+    cup = lathe([(0, 2), (12, 2), (26, -7), (28, -9), (28, -14.5), (26.6, -14.5), (26.6, -9)][::-1], q - (0, 0, 108), Z, 24, 'steel_zinc')
+    grid = []
+    for k in (-14, -7, 0, 7, 14):
+        g = np.sqrt(26.6 ** 2 - k * k); grid.append(extrude(rect(-g, k - .5, g, k + .5), 'z', -122.4, -121.2, 0, mat='steel_zinc').move(q))
+    gz = lathe([(26.8, 0), (0, .3)], q - (0, 0, 121.4), -Z, 24, 'brass')
     add += [shade(cup), gz] + grid
     p = machine('oil_pump', s, ALC, cuts, h=1.3, tris=2500, add=add)
     store.save('oil_pump', p, (190, 0, 0))
 
 
 # ---- water pump ----------------------------------------------------------------------------------------------------
-def water_pump():
+def water_pump(way=((198, 12, -2), (200, 40, 2), (200, 82, 9))):
+    """way: the inlet pipe, from the shaft (x along the crank, y and z from the shaft)."""
     py, pz = L.PUMP
+    way = [c_ * V(1, 1, 1) for c_ in np.array(way, float)]
     c = V(0, py, pz)
     s = Sdf()
     o = ears((py, pz), 43, [f.seat[1:] for f in L.F if f.part == 'water_pump'], 10.5, n=6)
@@ -81,11 +87,11 @@ def water_pump():
     for a in np.radians((20, 100, 170, 240, 310)):
         u = V(0, np.cos(a), np.sin(a))
         s.add(tube([c + u * 15 + (207, 0, 0), c + u * 40 + (186, 0, 0)], 3), k=4)
-    s.add(tube([c + (198, 12, -2), c + (200, 40, 2), c + (200, 82, 9)], [17, 17, 16]), k=7)
-    s.add(tube([c + (200, 72, 7.2), c + (200, 78, 8.2)], 17.6), k=2)
-    s.cut(tube([c + (198, 16, -1), c + (200, 40, 2), c + (200, 70, 7)], 12.6), k=1)
+    q = c + way[-1]; pd = unit(way[-1] - way[-2])
+    s.add(tube([c + w for w in way], [17] * (len(way) - 1) + [16]), k=7)
+    s.add(tube([q - pd * 10.2, q - pd * 4.1], 17.6), k=2)
+    s.cut(tube([c + way[0] + (0, 4, 1)] + [c + w for w in way[1:-1]] + [q - pd * 12.2], 12.6), k=1)
     s.cut(cyl(c + (150, 0, 0), c + (182, 0, 0), 31, r=2), k=1)
-    q = c + (200, 82, 9); pd = unit((0, 42, 7))
     cuts = [[slab((150, 0, 0), (178, 260, 260), ALM)], [lathe([(0, 0), (24, 0), (24, 25), (0, 25)], q - pd * 1.5, pd, 18, ALM)], [lathe([(0, -30), (13.2, -30), (13.2, 5), (0, 5)], q, pd, 20, 'g_alloy')], [slab((221, 60, 70), (240, 130, 140), ALM)], clears('water_pump', 'g_alloy', .9)]
     add = []
     imp = []
@@ -187,19 +193,20 @@ def alternator_strap():
 
 
 # ---- cooling at the head ----------------------------------------------------------------------------------------------
-def thermostat():
+def thermostat(way=((-20, 4, 2), (-26, 24, 8), (-28, 46, 15), (-28, 92, 26)), r=17.4):
+    """way: its pipe, from the middle of the seat. r: outside of the pipe."""
     ty, tz = L.THERMO
     c = V(-L.FACE, ty, tz)
     s = Sdf()
     s.add(ext(hull(((ty + 36, tz), 12), ((ty, tz), 32), ((ty - 36, tz), 12)), 'x', -189.5, -174, r=1.5), k=0)
     s.add(cyl(c, c - (30, 0, 0), 28, 25, r=8), k=5)
-    pts = spline([c + (-20, 4, 2), c + (-26, 24, 8), c + (-28, 46, 15), c + (-28, 92, 26)], 4)
-    s.add(tube(pts, 17.4), k=7)
+    pts = spline([c + w for w in way], 4)
+    s.add(tube(pts, r), k=7)
     d = unit(pts[-1] - pts[-2])
-    s.add(tube([pts[-1] - d * 9, pts[-1] - d * 3], 19), k=2)
+    s.add(tube([pts[-1] - d * 9, pts[-1] - d * 3], r + 1.6), k=2)
     s.add(cyl(c + (-18, -5, -6), c + (-33, -9, -9), 11.5, 10.5), k=5)
     s.cut(cyl(c + (10, 0, 0), c + (-22, 0, 0), 22.5, r=5), k=1)
-    s.cut(tube(np.concatenate([pts, [pts[-1] + d * 20]]), 13.6), k=1)
+    s.cut(tube(np.concatenate([pts, [pts[-1] + d * 20]]), r - 3.8), k=1)
     cut = [[slab((-178, -60, 180), (-160, 90, 270), ALM)], [slab((-8, -30, 0), (30, 30, 40), ALM).turn(*S.frame(d)[:2], d, pts[-1] - d * .5)], clears('thermostat_housing', 'g_alloy', .8)]
     cut[1] = [lathe([(0, 0), (30, 0), (30, 25), (0, 25)], pts[-1] - d * .5, d, 16, ALM)]
     add = [extrude(offset_poly(hull(((ty + 36, tz), 12), ((ty, tz), 32), ((ty - 36, tz), 12)), .4), 'x', -178.6, -178.0, 0, holes=[circle((ty, tz), 27.2, 24)], mat='gasket_paper')]
@@ -216,7 +223,7 @@ def thermostat_piece(c):
     q.append(lathe([(23.4, -.8), (27.1, -.8), (27.1, 2.4), (23.4, 2.4)], c + (1.4 + 4, 0, 0), -X, 30, 'rubber', closed=True))
     q.append(lathe([(0, -3), (12, -3), (17.6, .6), (17.6, 1.4), (12, -1.2), (6, -1.2), (6, 3), (0, 3)], c + (5.4, 0, 0), -X, 24, 'brass'))
     q.append(lathe([(0, 32), (6.4, 32), (7.4, 31), (7.4, 14), (9, 13), (9, 10), (7.4, 9), (7.4, 3), (0, 3)][::-1], c + (5.4, 0, 0), X, 16, 'brass'))
-    q.append(coil(11, .9, 20, 5, 10, 4, 'spring_steel').turn(Y, Z, X, c + (8, 0, 0)))
+    q.append(coil(11, .9, 20, 4, 8, 3, 'spring_steel').turn(Y, Z, X, c + (8, 0, 0)) if LIGHT else coil(11, .9, 20, 5, 10, 4, 'spring_steel').turn(Y, Z, X, c + (8, 0, 0)))
     for sg in (1, -1):
         q.append(sweep([c + (5, sg * 18, 0), c + (18, sg * 16.5, 0), c + (29, sg * 10, 0), c + (29.4, sg * 5, 0)], 1, section=rect(-.6, -4, .6, 4), mat='brass', up=(0, 1, 0)))
         q.append(sweep([c + (4, sg * 18, 0), c + (-6, sg * 13, 0), c + (-9, sg * 4, 0), c + (-9, 0, 0)], 1, section=rect(-.6, -3.4, .6, 3.4), mat='brass', up=(0, 1, 0)))
@@ -256,7 +263,7 @@ def distributor():
     out.append(lathe([(30.8, 226), (30.8, 228), (0, 228)], c, -X, 28, 'steel_zinc'))
     cap = lathe([(31, 232), (37.6, 232), (37.6, 240), (36.4, 242), (35.4, 268), (32, 274), (20, 276), (0, 276)], c, -X, 32, 'plastic_brown')
     out.append(cap)
-    for i in range(5):
+    for i in range(len(TOWER)):
         out.append(lathe([(9.4, 16), (8.8, 36), (7.6, 38), (7.2, 52), (6.4, 53), (3.4, 53), (3.2, 40), (0, 40)], tower(i, 0), D, 14, 'plastic_brown', mats=[None] * 6 + ['brass']))
     for sg in (1, -1):      # cap clips
         q = c + W * sg * 38.6
@@ -278,10 +285,10 @@ def plug_piece(light=False):
         [(6.6, 21), (6.4, 26), (5.6, 27.6), (5.9, 29), (5.3, 30.6), (5.6, 32), (5.0, 33.6), (5.3, 35), (4.7, 37), (4.5, 48), (3.4, 49.5)]
     hx = extrude(circle((0, 0), 21 / 2 / np.cos(np.pi / 6), 6), 'z', 6, 18, (.5, 1.4), mat='steel_chrome')
     b = [Fa.shank(14, 19, pitch=1.25, segs=m), hx,
-         lathe([(7, -.2), (10.2, -.2), (10.4, .8), (10.2, 1.8), (7, 1.8)], segs=n, mat='steel_zinc', closed=True),
+         lathe([(7, -.2), (10.2, -.2), (10.2, 1.8), (7, 1.8)], segs=n, mat='steel_zinc') if light else lathe([(7, -.2), (10.2, -.2), (10.4, .8), (10.2, 1.8), (7, 1.8)], segs=n, mat='steel_zinc', closed=True),
          lathe([(7.2, 1.6), (10.2, 2.4), (10.2, 6.2)], segs=n, mat='steel_chrome'), lathe([(10.4, 17.8), (8.6, 20.6), (6.6, 21.6)], segs=n, mat='steel_chrome'),
          lathe(rib, segs=m, mat='ceramic'),
-         lathe([(3.4, 49.3), (3.4, 53), (2.6, 54), (3.2, 55.4), (3.2, 57.4), (2.4, 58.4), (0, 58.4)], segs=8 if light else 12, mat='steel_chrome'),
+         lathe([(3.4, 49.3), (3.4, 53), (2.5, 54.4), (3.2, 56.4), (0, 58.4)] if light else [(3.4, 49.3), (3.4, 53), (2.6, 54), (3.2, 55.4), (3.2, 57.4), (2.4, 58.4), (0, 58.4)], segs=8 if light else 12, mat='steel_chrome'),
          lathe([(0, -21.8), (1.3, -21.8), (1.3, -20.4), (3, -19.2), (3.6, -16.8)], segs=8 if light else 10, mat='ceramic', mats=['steel_bare'] * 2 + [None] * 2),
          sweep([(0, 5.6, -18.8), (0, 5.8, -21.2), (0, 4.6, -23.2), (0, 0, -23.6), (0, -.8, -23.6)], 1, section=rect(-.7, -1.4, .7, 1.4), mat='spring_steel', up=(0, 1, 0))]
     return join(*b)
@@ -330,7 +337,7 @@ def ignition_leads():
 def filter_piece(c):
     """Oil filter screwed on along +Y, its rubber ring at c."""
     w = lambda i, r, a: r - ({10: .8, 11: 1.9, 12: 1.2}.get(i, 0) * np.maximum(0, np.cos(a * 12)))
-    can = lathe([(31, 3), (36, 3), (38, 4.4), (38.4, 6), (37.4, 8), (37.2, 33), (37.2, 38), (37.2, 40), (37.2, 57), (37.2, 58), (37.0, 66), (36.0, 76), (31, 82), (20, 84.5), (0, 85)], c, Y, 48, 'filter_paint', wave=w,
+    can = lathe([(31, 3), (36, 3), (38, 4.4), (38.4, 6), (37.4, 8), (37.2, 33), (37.2, 38), (37.2, 40), (37.2, 57), (37.2, 58), (37.0, 66), (36.0, 76), (31, 82), (20, 84.5), (0, 85)], c, Y, 36 if LIGHT else 48, 'filter_paint', wave=w,
                 mats=['steel_zinc'] * 4 + [None, 'steel_painted', None, 'steel_painted'] + [None] * 6)
     base = lathe([(0, 12), (8.8, 12), (8.8, 4), (12, 3.4), (26, 3.4), (26, 2.6), (31, 3)], c, Y, 28, 'steel_zinc', mats=['steel_black', 'steel_thread'] + [None] * 4)
     base = Piece(base.v, base.t, base.m)
@@ -365,7 +372,8 @@ def dipstick():
     store.save('dipstick', join(bl, rod, *marks, cap, shade(ring, 60)).along(d, e, up=Y), e)
 
 
-def fuel_pump():
+def fuel_pump(line=None):
+    """line: a steel pipe that the fuel comes through, from the pump's mouth (away from its middle); without it a hose nipple."""
     fx, fz = L.FUELP
     c = V(fx, 0, fz)
     o = hull(((fx + 26, fz), 10.5), ((fx, fz), 18), ((fx - 26, fz), 10.5), n=20)
@@ -385,7 +393,12 @@ def fuel_pump():
     out.append(shade(arm))
     # inlet, outlet and the hose to the carburetor
     p1, p2 = c + (0, -112, 0) + (-22, 0, -8), c + (0, -112, 0) + (10, 0, 21)
-    out.append(nipple(p1, unit((-1, 0, -.35)), 3.8, 22))
+    if line is None:
+        out.append(nipple(p1, unit((-1, 0, -.35)), 3.8, 22))
+    else:
+        ln = [c + w for w in np.array(line, float)]
+        out.append(shade(sweep(spline(ln, 4), 4, 8, 'steel_zinc'), 60))
+        out += [lathe([(4, -9), (4.9, -8), (4, -7)], ln[-1], unit(ln[-1] - ln[-2]), 8, 'steel_zinc'), Fa.hexhead(14, 9, 0, 'brass').along(unit(ln[1] - ln[0]), ln[0])]
     out.append(nipple(p2, unit((.45, 0, 1)), 3.8, 14))
     d2 = unit((.45, 0, 1)); q = FUEL_IN
     pts = spline([p2 + d2 * 4, p2 + d2 * 14, p2 + d2 * 24 + (4, -8, -2), (q + p2) / 2 + (-6, -38, 17), q + (-3, -34, 2), q + (0, -18, 0), q + (0, -3, 0)], 5)

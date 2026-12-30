@@ -204,7 +204,7 @@ AIR = 402.0                                         # where the air cleaner sits
 Fst('air_box_lid', 1, 'wingnut', 6, 0, 8, (CARB[0], CARB[1], AIR + 74), Z, 3, 'air_box', head='hand', typ='nut')
 bolts('fuel_pump', [(FUELP[0] + s * 31, -122, FUELP[1]) for s in (1, -1)], 8, 13, 28, -Y, 20, 'block')
 FUEL_A, FUEL_B = np.array([196.0, -166.0, 14.0]), np.array([116.0, -34.0, 352.0])      # both nipples look forward, so the line pulls straight off
-VAC_A, VAC_B = np.array([-40.0, 90.0, 322.0]), np.array([-224.0, 108.0, 282.0])         # both look to the left
+VAC_A, VAC_B = np.array([-40.0, 90.0, 342.0]), np.array([-224.0, 108.0, 282.0])         # both look to the left
 for i, p in enumerate((FUEL_A, FUEL_B)):
     Fst('fuel_line', i + 1, 'clamp', 13, 0, 0, p + [6, 0, 0], Z, 2, None, head='slotted')
 for i, p in enumerate((VAC_A, VAC_B)):
@@ -268,21 +268,21 @@ for c in (2, 3):                                    # the front cap carries the 
 # ---- what the game file is allowed to weigh, and how it is colored -------------------------------------------------------------------
 # Share of the full number of steps of turned pieces, by the function that builds them (see lib/geo.STEPS)
 LIGHT = True                                        # simpler bolt heads: there are 194
-STEPS = dict(carburetor=.72, distributor=.62, alternator=.62, clutch=.56, air_cleaner=.66, crank_pulley=.8, water_pump=.8, starter=.7, fuel_side=.8, ignition_coil=.75, engine_mount=.8, thermostat=.76,
-             synchro_set=.72, crankshaft=.8, camshaft=.7, flywheel=.8, gearbox=.76, gearbox_cover=.8, rear_main_seal=.8, caps=.8, small_parts=.86, belt_and_fan=.7, valves=.9, tappets=1, chain_drive=.8, oil_pump=.7)
-WANT = dict(cylinder_head_l=7000, block=9600, rocker_shaft_l=3000, carburetor=6200, exhaust_manifold_l=3000, synchro_set=5500, gearbox=6600, valve_cover_l=2500, intake_manifold=5200, crankshaft=4600,
-            gearbox_cover=3200, water_pump=3000, oil_pan=3300, alternator=2200, camshaft=2700, clutch=2100, timing_cover=2300, flywheel=3000, distributor=1500, head_gasket_l=900, timing_chain=3400,
-            engine_mount_1=1100, ignition_leads=2600, ignition_leads_l=2100, valve_seals_l=700, starter=2700, oil_pump=2300, cooling_fan=2300, cam_pulley=1800, crank_pulley=2400, fuel_pump=1300,
-            air_box=2300, air_box_lid=2100, pushrods_l=640, heat_shield=1500, rear_main_seal=1100, thermostat_housing=1250, oil_filter=1900, ignition_coil=1300, air_filter=1200, crank_sprocket=700,
-            thermostat=1000, fuel_line=900, breather=900, valve_cover_gasket_l=420, vacuum_hose=800, oil_cap=700, engine_mount_3=700, clutch_cable=650, cam_plate=320, fan_belt=400, alternator_strap=380,
-            dipstick=400, drain_plug=250)
-GROUP = dict(piston_=950, main_cap_=420, rod_cap_=230, valve_spring_=480, valve_=330, tappet_=320, spark_plug_=540)
+STEPS = dict(carburetor=.6, distributor=.52, alternator=.52, clutch=.56, air_cleaner=.66, crank_pulley=.7, water_pump=.65, starter=.7, fuel_side=.8, ignition_coil=.55, engine_mount=.8, thermostat=.6,
+             synchro_set=.72, crankshaft=.62, camshaft=.66, flywheel=.7, gearbox=.76, gearbox_cover=.8, rear_main_seal=.62, rear_seal=.62, caps=.8, small_parts=.72, belt_and_fan=.7, valves=.9, tappets=1, chain_drive=.8, oil_pump=.7)
+# What the skin of a casting gets on top of its machined rims, times the share that fits; for a part without RIMS: what it gets altogether (see lean.py)
+WANT = dict(cylinder_head_l=2400, block=4200, carburetor=1600, exhaust_manifold_l=2600, gearbox=4600, valve_cover_l=1500, intake_manifold=4200, crankshaft=3600,
+            gearbox_cover=2400, water_pump=1500, oil_pan=2000, alternator=2200, camshaft=1100, clutch=1400, timing_cover=1700, flywheel=2000, distributor=1100, engine_mount_1=900, starter=900, oil_pump=600,
+            cam_pulley=300, fuel_pump=450, heat_shield=1000, rear_main_seal=400, thermostat_housing=900, ignition_coil=600, crank_sprocket=250, thermostat=700, valve_cover_gasket_l=420, oil_cap=300,
+            engine_mount_3=700, alternator_strap=380, drain_plug=120, main_cap_1=420, main_cap_2=380, main_cap_5=400)
+GROUP = {}
 # Turned, bent and bolted-on pieces that go through the thinning untouched (see lean.KEEP); EVEN: the whole part does
 CAST_ = ('alloy_cast', 'alloy_machined', 'cast_iron_painted', 'cast_iron', 'iron_machined', 'iron_raw')
 _turned = lambda m: m not in CAST_
-KEEP = dict(clutch=lambda m: m in ('spring_steel', 'friction', 'brass'), water_pump=_turned, distributor=_turned, alternator=_turned, fuel_pump=_turned, block=lambda m: m == 'steel_zinc', cylinder_head_l=lambda m: m == 'steel_zinc',
+KEEP = dict(clutch=lambda m: m in ('spring_steel', 'friction', 'brass'), water_pump=_turned, distributor=_turned, alternator=_turned, fuel_pump=_turned, block=lambda m: m == 'steel_zinc', cylinder_head_l=lambda m: m in ('steel_zinc', 'steel_bare'),
             gearbox=lambda m: m in ('steel_bare', 'steel_zinc'), gearbox_cover=lambda m: m in ('steel_bare', 'steel_zinc', 'iron_machined'))
-EVEN = tuple(f'{a}_{i}' for a in ('piston', 'tappet', 'valve', 'valve_spring', 'rod_cap', 'spark_plug') for i in range(1, 9)) + ('valve_seals_l', 'pushrods_l', 'head_gasket_l', 'synchro_set', 'air_filter', 'cam_plate', 'air_box', 'air_box_lid', 'oil_filter', 'crank_pulley', 'vacuum_hose', 'fuel_line', 'fan_belt', 'dipstick', 'breather', 'clutch_cable', 'cooling_fan', 'ignition_leads', 'ignition_leads_l')
+EVEN = tuple(f'{a}_{i}' for a in ('piston', 'tappet', 'valve', 'valve_spring', 'rod_cap', 'spark_plug') for i in range(1, 9)) + ('valve_seals_l', 'pushrods_l', 'head_gasket_l', 'synchro_set', 'air_filter', 'cam_plate', 'air_box', 'air_box_lid', 'oil_filter', 'crank_pulley', 'vacuum_hose', 'fuel_line', 'fan_belt', 'dipstick', 'breather', 'clutch_cable', 'cooling_fan', 'ignition_leads', 'ignition_leads_l', 'rocker_shaft_l', 'timing_chain', 'camshaft', 'cam_pulley', 'crank_sprocket', 'flywheel', 'rear_main_seal', 'ignition_coil', 'oil_cap', 'thermostat', 'drain_plug', 'engine_mount_3',
+                                                 'alternator_strap', 'valve_cover_gasket_l')
 
 
 def _bores(c):
@@ -296,9 +296,19 @@ def _bores(c):
     return out
 
 
-FIXED = dict(block=_bores)
+
+
+def _well(c):
+    """Walls of the hole the distributor stands in."""
+    r = np.hypot(c[..., 0] - DIST[0], c[..., 1] - DIST[1])
+    return ((r > 21) & (r < 22.6) & (c[..., 2] > 95)).all(1)
+
+
+FIXED = dict(block=lambda c: _bores(c) | _well(c), intake_manifold=_well)
+RIMS = ('cylinder_head_l', 'block', 'gearbox', 'gearbox_cover', 'intake_manifold', 'exhaust_manifold_l', 'water_pump', 'starter', 'oil_pump', 'engine_mount_1', 'timing_cover', 'fuel_pump', 'thermostat_housing',
+        'oil_pan', 'valve_cover_l', 'main_cap_1', 'main_cap_2', 'main_cap_5', 'alternator', 'distributor', 'carburetor')      # their machined holes keep their edges
 COLOR = {'cast_iron_painted': (.20, .030, .016), 'steel_painted': (.012, .012, .013)}      # brick red block, black tin
-TOTAL = 158700                                      # aimed at; collapsing stops a little short of it
+TOTAL = 173800                                      # aimed at; collapsing stops a little short of it
 
 # What is meant to touch when it comes off (see check.py): hoses on nipples, shafts in bores, threads, a chain on its wheels.
 FIT = {('crank_pulley', 'crankshaft'), ('crank_sprocket', 'crankshaft'), ('synchro_set', 'gearbox'), ('drain_plug', 'oil_pan'), ('air_box', 'carburetor'), ('vacuum_hose', 'distributor'), ('vacuum_hose', 'carburetor'),

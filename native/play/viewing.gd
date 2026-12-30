@@ -176,6 +176,7 @@ func sit(car: Car) -> void:
 	var home := car.global_transform
 	main.hands(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await main.fade(true, 0.16)
 	car.set_open("door_l", false)
 	main.player.visible = false
 	main.player.process_mode = Node.PROCESS_MODE_DISABLED
@@ -184,8 +185,11 @@ func sit(car: Car) -> void:
 	driver.enter(car)
 	main.player.hands.to(driver.camera, driver)
 	main.player.hands.steer(car.find("part_steering_wheel"), driver.wheel_axis(), driver.camera.global_position)
+	await main.rehearse()
+	main.fade(false, 0.3)
 	busy = false
-	await driver.left
+	if driver.active: # or somebody was out again before the picture came back
+		await driver.left
 	busy = true
 	main.hud_call("checklist", [[], ""])
 	car.park(true)

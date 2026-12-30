@@ -15,7 +15,7 @@ def S(y, z):
     """Half width of the side, sill to roof."""
     y, z = np.asarray(y, float), np.asarray(z, float); w = _side(y, z, .005) + ribs(y, z)
     for yc, h in ((YF, .0165), (YR, .0165)):
-        d = arch_d(y, z, yc); fade = np.where((y - yc) * np.sign(yc) > 0, sstep((z - .50) / .12), .30 + .70 * sstep((z - .42) / .10)); w = w + h * fade * (1 - sstep((d - .026) / .022)) * np.where(d < .3, 1, 0)
+        d = arch_d(y, z, yc); fade = np.where((y - yc) * np.sign(yc) > 0, sstep((z - .585) / .11), sstep((z - .485) / .11)); w = w + h * fade * (1 - sstep((d - .026) / .022)) * np.where(d < .3, 1, 0)
     return w
 def smooth_side(y, z): return _side(np.asarray(y, float), np.asarray(z, float), .02)
 _H = Spline([(.9, 1.204), (1.2, 1.194), (1.5, 1.187), (1.8, 1.177), (2.1, 1.163), (2.35, 1.144), (2.6, 1.112)])
@@ -74,6 +74,11 @@ def back_window(ds=.035): return rpoly([(.650, 1.245, .050), (.580, 1.592, .055)
 HX = .846                                                       # half width of the hood: the fender keeps a strip of its own beside it
 HOOD_BACK = lambda x: 1.165 - .052 * (np.minimum(np.abs(x), HX) / HX) ** 2
 ZF = 1.066                                                      # lower edge of the hood on the nose
+def glass_foot(p, d=0):
+    """y where the hood surface meets the glass, for places p across the hood chart (beyond the flat middle these are not x any more)."""
+    p = np.asarray(p, float); y = 0 * p + 1.20
+    for _ in range(14): X = HOOD.raw(np.stack([p, y], 1)); y = WS(X[:, 0], X[:, 2]) + .0015
+    return y - .0015 + d
 def drop(ch, p, z, lo, hi):
     """Hood chart q where the surface at p has come down to height z in front."""
     p = np.atleast_1d(np.asarray(p, float)); lo, hi = np.full(len(p), lo), np.full(len(p), hi)

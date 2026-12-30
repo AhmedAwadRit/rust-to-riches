@@ -103,7 +103,7 @@ part('oil_pan', 'Oil pan', 'Five liters of oil and whatever fell off the bearing
 part('oil_pump', 'Oil pump', 'Two gears in a box, hanging in their own soup.', 'engine', 2.1, 85, DOWN, 170, by=['oil_pan'], where='under', oily=True, loose='bigEnd')
 for c in range(1, 9):
     pin, wrist, _ = L.rod(c - 1)
-    part(f'rod_cap_{c}', f'Rod cap {c} and bearing', 'Half a bearing shell and two nuts between you and a hole in the block.', 'engine', .3, 38, (pin - wrist) / L.ROD, 5 if c in (4, 7) else 12, by=['oil_pan'], holds=[f'piston_{c}'],
+    part(f'rod_cap_{c}', f'Rod cap {c} and bearing', 'Half a bearing shell and two nuts between you and a hole in the block.', 'engine', .3, 38, (pin - wrist) / L.ROD, 4 if c in (4, 7) else 12, by=['oil_pan'], holds=[f'piston_{c}'],
          shows=['bigEnd'], cures=['bigEnd'], where='under', oily=True, loose='bigEnd', wear=True)
 for c in range(1, 9):
     k, _, s = side(c)
@@ -130,6 +130,6 @@ part('block', 'Engine block', 'Eighty kilos of iron. The one part you cannot los
      by=['crankshaft', 'camshaft', 'cam_plate', 'head_gasket_l', 'head_gasket_r', 'water_pump', 'oil_filter', 'dipstick', 'engine_mount_1', 'engine_mount_2', 'starter', BOX, 'timing_cover', 'fuel_pump'] + names('piston', 8))
 
 if __name__ == '__main__':
-    book.write(OUT, order=['cylinder_head_l', 'cylinder_head_r'], ring=['flywheel', 'clutch'], id='v8', name='V8, sixteen valves', model='res://assets/engines/v8.glb',
+    book.write(OUT, order=['cylinder_head_l', 'cylinder_head_r', 'intake_manifold'], ring=['flywheel', 'clutch'], id='v8', name='V8, sixteen valves', model='res://assets/engines/v8.glb',
                about='Eight cylinders, one camshaft in the valley, one carburetor with four barrels. Cast iron from end to end. Between five and seven liters, depending on who is selling.',
                hoist={'off': ['air_box', 'cooling_fan', 'clutch_cable', 'engine_mount_1', 'engine_mount_2', 'engine_mount_3']}, cure_any=['headGasket'])

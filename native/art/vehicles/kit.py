@@ -8,7 +8,7 @@ The rest  sweeps, tubes, lathes, plates, rounded boxes, bolts
 Blender axes: front +Y, right +X, up +Z, meters.
 """
 import os
-import bpy, bmesh, math
+import bpy, bmesh, math, itertools
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.geometry import delaunay_2d_cdt
@@ -219,15 +219,17 @@ def _boxmesh(size, r, seg):
     return _cache[k]
 def boxuv(P, F):
     X = P[F]; n = np.cross(X[:, 1] - X[:, 0], X[:, -1] - X[:, 0]); a = np.abs(n).argmax(1); return np.stack([np.where(a[:, None] == 0, X[..., 1], X[..., 0]), np.where(a[:, None] == 2, X[..., 1], X[..., 2])], 2)
+_GRP = itertools.count(1)          # a number per box, never used twice: id() of an array comes back once the array is gone
 def rbox(mb, c, size, r=.003, seg=2, M=None, mat='steel_bare', ang=60, taper=None):
     """Rounded box around c. taper(P) may bend the points before placing."""
     P, F = _boxmesh(size, r, seg); P = P.copy()
     if taper: P = taper(P)
     P = P + A(c); P = P if M is None else app(M, P)
+    g = (os.getpid(), next(_GRP))          # with the run in it: pieces from an earlier run's store join new ones
     for k in (3, 4):
         f = A([q for q in F if len(q) == k], int)
-        if len(f): 
-            mb.p.append(dict(P=P, F=f, UV=boxuv(P, f), N=None, mat=mat, ang=ang, grp=id(P)))
+        if len(f):
+            mb.p.append(dict(P=P, F=f, UV=boxuv(P, f), N=None, mat=mat, ang=ang, grp=g))
     return mb
 def fill2(outer, holes=()):
     """Triangles over a polygon with holes. Returns points and triangles, counter-clockwise."""
@@ -329,17 +331,36 @@ def panel(mb, ch, outer, holes=(), us=None, vs=None, cell=.045, e=None, he=None,
             for q, sp in l:
                 q = A(q); q = q[1:] if len(P) and np.linalg.norm(P[-1] - q[0]) < 1e-6 else q
                 P += list(q); S += [sp] * len(q)
-            if np.linalg.norm(P[0] - P[-1]) < 1e-6: P.pop(); S.pop()
+            last = S[0]
+            if np.linalg.norm(P[0] - P[-1]) < 1e-6: P.pop(); last = S.pop()                 # what runs from the last point back to the first
             P = A(P)
-        else: P = A(l, float); S = [dflt] * len(P)
-        if (area2(P) > 0) == bool(hole): P = P[::-1]; S = S[::-1]
-        return P, S
+        else: P = A(l, float); S = [dflt] * len(P); last = dflt
+        G = [S[(i + 1) % len(S)] for i in range(len(S))]            # what runs from point i to the next one: a point where two pieces meet carries the first one's
+        if (area2(P) > 0) == bool(hole): P = P[::-1]; S = S[::-1]; G = list(S)
+        G[-1] = last; return P, S, G
     loops = [loop(outer, e, 0)] + [loop(h, he, 1) for h in holes]; rings = []
-    for P, S in loops:
-        d = A([x['gap'] + x['r'] for x in S]); n = normals2(P); rings.append((P + n * d[:, None], S, n))
+    for P, S, G in loops:
+        d = A([x['gap'] + x['r'] for x in S]); n = normals2(P); R = P + n * d[:, None]; S = list(S); along = {}; m = len(P); left = lambda t: A([-t[1], t[0]])
+        for i in range(m):                                  # where a gap ends at a welded seam, the corner slides along the seam, so that the pieces on both sides still meet
+            a, b = G[i - 1], G[i]
+            if (a['seg'] == 0) == (b['seg'] == 0) or m < 4: continue
+            t0, t1 = unit(P[i] - P[i - 1]), unit(P[(i + 1) % m] - P[i]); c = t0[0] * t1[1] - t0[1] * t1[0]; k = 1 if b['seg'] == 0 else -1; ed, t, no = (a, t1, left(t0)) if k == 1 else (b, -t0, left(t1)); S[i] = ed
+            if abs(c) < .3: continue
+            q3 = ch(P[[i, (i + k) % m, (i - k) % m]])[0]; l3 = np.linalg.norm(q3[1] - q3[0]); s3, e3 = (q3[1] - q3[0]) / l3, unit(q3[2] - q3[0])          # measured on the metal, not in the chart: the two pieces have different charts
+            w = np.sign(t @ no) * (ed['gap'] + ed['r']) / max(np.linalg.norm(s3 - e3 * (s3 @ e3)), .3) * np.linalg.norm(P[(i + k) % m] - P[i]) / l3; R[i] = P[i] + t * w; along[i] = t / float(t @ no); js = []; j = (i + k) % m
+            if w <= 0: R[i] = P[i] - t * -w; continue
+            while len(js) < 6 and np.linalg.norm(P[j] - P[i]) < w + .0015 and G[j if k == 1 else (j - 1) % m]['seg'] == 0: js.append(j); j = (j + k) % m
+            for q, j_ in enumerate(js): R[j_] = R[i] + (P[j] - R[i]) * (q + 1) / (len(js) + 1)
+        rings.append((R, S, n, G, along))
     R0 = rings[0][0]; LL = []; region = R0
     for (i0, i1, ds) in layers:                             # structured rows along part of the rim
-        i1 = i1 if i1 > i0 else i1 + len(R0); idx = np.arange(i0, i1 + 1) % len(R0); n = normals2(R0)[idx]; LL.append((idx, [R0[idx]] + [R0[idx] + n * d for d in ds]))
+        i1 = i1 if i1 > i0 else i1 + len(R0); idx = np.arange(i0, i1 + 1) % len(R0); n = normals2(R0)[idx]
+        a, s = R0, np.roll(R0, -1, 0) - R0; f = np.full(len(idx), 9.)                    # how far it is across to the other edge: in a narrow strip the outer rows move in
+        for q, i in enumerate(idx):
+            w = a - R0[i]; c = n[q, 0] * s[:, 1] - n[q, 1] * s[:, 0]; c = np.where(np.abs(c) < 1e-9, 1e-9, c); t = (w[:, 0] * s[:, 1] - w[:, 1] * s[:, 0]) / c; u = (w[:, 0] * n[q, 1] - w[:, 1] * n[q, 0]) / c
+            hit = (t > 5e-4) & (u > -.001) & (u < 1.001); hit[[i, i - 1]] = False; f[q] = np.clip((t[hit].min() if hit.any() else 9) - .006, .006, max(ds) + .02)
+        g = np.pad(f, 1, 'edge'); f = np.minimum(f, (g[:-2] + g[2:] + f) / 3); K = len(ds)
+        LL.append((idx, [R0[idx]] + [R0[idx] + n * np.minimum(d, f - (K - 1 - k) * np.minimum(.0022, f / (K + 1)))[:, None] for k, d in enumerate(ds)]))
     if LL:
         keep = np.ones(len(R0), bool); ins = {}
         for idx, rows in LL:
@@ -407,15 +428,15 @@ def panel(mb, ch, outer, holes=(), us=None, vs=None, cell=.045, e=None, he=None,
             mb.add(P3, F, P2[F], N3[F], mat)
             if back is not None: B = turned(F); mb.add(P3 - N3 * back, B, P2[B], -N3[B], backmat or mat)
     # rims
-    for (R, S, n), (P, _) in zip(rings, loops):
-        m = len(R); nn = normals2(R); p, N = ch(R); q, _ = ch(R - nn * 1e-3); Tn = q - p; Tn = unit(Tn - N * (Tn * N).sum(1, keepdims=True)); rows = []
+    for R, S, n, G, along in rings:
+        m = len(R); nn = normals2(R); nn = A([along.get(i, nn[i]) for i in range(m)]); p, N = ch(R); q, _ = ch(R - nn * 1e-3); Tn = q - p; Tn = unit(Tn - N * (Tn * N).sum(1, keepdims=True)); rows = []
         sg = max(x['seg'] for x in S)
         if sg == 0: continue
         r = A([x['r'] for x in S])[:, None]; fo = A([x['fold'] for x in S])[:, None]; he_ = A([x['hem'] for x in S])[:, None]
         for i in range(sg + 1): t = i / sg * math.pi / 2; rows.append((p + Tn * r * math.sin(t) - N * r * (1 - math.cos(t)), N * math.cos(t) + Tn * math.sin(t), R - nn * r * t))
         s = r * math.pi / 2; q = p + Tn * r - N * r; rows += [(q, Tn, R - nn * s), (q - N * fo, Tn, R - nn * (s + fo))]
         if he_.max() > 0: q = q - N * fo; rows += [(q, -N, R - nn * (s + fo)), (q - Tn * he_, -N, R - nn * (s + fo + he_))]
-        on = A([x['seg'] > 0 for x in S]); a = np.arange(m); b = (a + 1) % m; sel = on[a] & on[b]; a, b = a[sel], b[sel]
+        a = np.arange(m); b = (a + 1) % m; sel = A([x['seg'] > 0 for x in G]); a, b = a[sel], b[sel]
         for (p0, n0, u0), (p1, n1, u1) in zip(rows, rows[1:]):
             if np.abs(p0 - p1).max() < 1e-9: continue
             Q3 = np.vstack([p0, p1]); F = np.stack([a, b, b + m, a + m], 1); UV = np.stack([u0[a], u0[b], u1[b], u1[a]], 1); Nn = np.stack([n0[a], n0[b], n1[b], n1[a]], 1)

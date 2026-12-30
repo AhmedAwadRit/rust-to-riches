@@ -150,7 +150,9 @@ func _go() -> void:
 		await shot("hands_door")
 		await sec(0.6)
 		main.shop.sit(car)
-		await sec(1.0)
+		while not main.shop.driver.active or main.shop.busy:
+			await get_tree().process_frame
+		await sec(0.8)
 		await shot("hands_wheel")
 		var mine: MyHands = main.player.hands
 		print("  wheel %s, hands %s seen %s, eye %s, palms %s %s, pose %s %s, wheel at %s" % [car.find("part_steering_wheel"), mine.get_path(), mine.is_visible_in_tree(), main.shop.driver.camera.global_position, mine.hands.palm("r"), mine.hands.palm("l"), mine._pose, mine.hands.now, car.find("part_steering_wheel").global_position if car.find("part_steering_wheel") else null])
@@ -213,6 +215,28 @@ func _go() -> void:
 		await numbers("far_near")
 		await pic("far_far", w.call(1.9, 1.7, 16.5), w.call(0.0, 0.7, 0.0), 10)
 		await numbers("far_far")
+	if want("family") and main.town and not only.is_empty(): # every model that has a body of its own, side by side at the curb of Harbor Road
+		main.set_hour(10.5)
+		var row: Array[Car] = []
+		var k := 0
+		for id: String in SimModels.MODELS:
+			if not ResourceLoader.exists(Car.MODELS % id):
+				continue
+			var one := Car.make(SimCar.create(SimRng.make(40 + k), id, "show", [0.25, 0.8, 0.5][k % 3]), {"small_maps": true})
+			main.add_child(one)
+			one.global_transform = Where.grounded(main.get_world_3d(), Transform3D(Basis(Vector3.UP, deg_to_rad(205.0)), Vector3(-22.0 - k * 3.4, 0, 13.4)))
+			one.park(true)
+			row.append(one)
+			k += 1
+			await sec(0.4)
+		await sec(1.0)
+		var mid := row[row.size() / 2].global_position
+		var top := mid.y
+		for v: Array in [["family_front", Vector3(3.0, 1.75, 11.5), Vector3(0.0, 0.7, 0.0), 78.0], ["family_left", Vector3(13.5, 1.6, 6.8), Vector3(4.0, 0.7, 0.0), 55.0], ["family_right", Vector3(-14.5, 1.6, 6.8), Vector3(-5.0, 0.7, 0.0), 55.0], ["family_above", Vector3(1.0, 9.0, 13.0), Vector3(0.0, 0.0, 0.0), 62.0], ["family_back", Vector3(2.0, 2.2, -10.0), Vector3(0.0, 0.7, 0.0), 78.0]]:
+			await pic(v[0], mid + v[1], mid + v[2], v[3])
+			await numbers(v[0])
+		for old in row:
+			old.queue_free()
 	if want("town") and main.town:
 		main.set_hour(10.5)
 		for v: Array in [["town_yard", Vector3(4, 1.7, 8), Vector3(-40, 2, 17)], ["town_east", Vector3(0, 1.7, 12), Vector3(60, 2, 14)], ["town_row", Vector3(20, 1.7, -99), Vector3(60, 2, -101)], ["town_rico", Vector3(-6, 1.7, 14), Vector3(14, 1.5, 34)], ["town_high", Vector3(-60, 45, 70), Vector3(20, 0, -40)]]:

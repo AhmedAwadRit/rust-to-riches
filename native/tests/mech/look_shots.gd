@@ -515,3 +515,98 @@ func shot_rear() -> void:
 		c.queue_free()
 		lamp.queue_free()
 		await get_tree().process_frame
+
+## The real rear-wheel-drive cars from below, with their wheels hanging, and then the engine coming out of each.
+func shot_real() -> void:
+	for id: String in ["sedan", "sprint", "hauler", "nonna"]:
+		if not ResourceLoader.exists("res://assets/vehicles/%s.glb" % id):
+			continue
+		var c := _car([], 7, id)
+		if not ResourceLoader.exists("res://assets/engines/%s.glb" % SimModels.MODELS[id].engine):
+			c.car.model = "pico"
+		c.add_engine()
+		var lamp := OmniLight3D.new()
+		lamp.light_energy = 1.6
+		lamp.omni_range = 5.0
+		stage.add_child(lamp)
+		var z: float = c.spots.wheel_rl.z
+		lamp.position = Vector3(0.3, 0.25, z + 0.9)
+		cam.fov = 60
+		cam.make_current()
+		for l: Array in [["level", 0.0, 0.0], ["both", 0.09, 0.09], ["left", 0.09, 0.0]]:
+			Lifting.hang_wheels(c, {"fl": 0.0, "fr": 0.0, "rl": l[1], "rr": l[2]})
+			c.position.y = 0.45
+			cam.look_at_from_position(Vector3(-0.15, 0.22, z - 1.25), Vector3(0, 0.78, z + 0.1))
+			await snap("real_%s_%s" % [id, l[0]])
+		cam.look_at_from_position(Vector3(-0.1, 0.18, z - 0.7), Vector3(-0.75, 0.80, z + 0.05))
+		await snap("real_%s_side" % id)
+		c.position.y = 0.0
+		Lifting.hang_wheels(c, {"fl": 0.0, "fr": 0.0, "rl": 0.0, "rr": 0.0})
+		lamp.queue_free()
+		var x := _lifting(c)
+		x[0].refusal("out", c)
+		for p: String in c.asm.data.hoist.off:
+			for q in c.asm.path_to(p):
+				c.asm.ps(q).on = false
+		c.engine.refresh()
+		await _heave("real_%s_out" % id, x[0], func() -> bool: return await x[0].engine_out(c, cam), 2.6, 8)
+		x[1].queue_free()
+		c.queue_free()
+		await get_tree().process_frame
+
+## The front ends without struts, wheels off, on the ground and hanging. Then a V8 with the gauge, the tip and the trolley at it.
+func shot_front() -> void:
+	for id: String in ["hauler", "quarry"]:
+		if not ResourceLoader.exists("res://assets/vehicles/%s.glb" % id):
+			continue
+		var c := _car([], 7, id)
+		c.add_engine()
+		for w: String in ["wheel_fl", "wheel_fr"]:
+			c.asm.ps(w).on = false
+		c.engine.refresh()
+		var z: float = c.spots.wheel_fl.z
+		var x: float = c.spots.wheel_fl.x
+		var lamp := OmniLight3D.new()
+		lamp.light_energy = 1.4
+		lamp.omni_range = 5.0
+		stage.add_child(lamp)
+		lamp.position = Vector3(x - 0.7, 0.7, z - 0.9)
+		cam.fov = 50
+		cam.make_current()
+		c.position.y = 0.4
+		for l: Array in [["level", 0.0], ["hangs", 0.08]]:
+			Lifting.hang_wheels(c, {"fl": l[1], "fr": l[1], "rl": 0.0, "rr": 0.0})
+			cam.look_at_from_position(Vector3(x - 0.75, 0.62, z - 0.55), Vector3(x + 0.22, 0.82, z))
+			await snap("front_%s_%s" % [id, l[0]])
+			cam.look_at_from_position(Vector3(0.1, 0.15, z - 1.0), Vector3(x * 0.6, 0.72, z))
+			await snap("front_%s_%s_below" % [id, l[0]])
+		c.queue_free()
+		lamp.queue_free()
+		await get_tree().process_frame
+
+func shot_v8() -> void:
+	for k: Array in [["compression", ["rings"]], ["stethoscope", ["exhaust"]], ["multimeter", ["alternator"]], ["scanner", ["vacuumLeak"]]]:
+		await _measure(k[0], k[1], 7, 12, "hauler", "v8_" + k[0])
+
+## From underneath: engine in the tail, engine in the middle, and a live axle in front.
+func shot_under() -> void:
+	for id: String in ["nonna", "cuneo", "quarry"]:
+		await _measure("ramps", ["exhaust", "bushes", "rearMain"], 7, 12, id, "under_" + id)
+
+## A mid-engined V8: the gauge and the engine out.
+func shot_mid() -> void:
+	await _measure("compression", ["rings"], 7, 6, "cuneo", "mid_compression")
+	var c := _car([], 7, "cuneo")
+	c.add_engine()
+	for w: String in ["wheel_rl", "wheel_rr"]:
+		c.asm.ps(w).on = false
+	c.engine.refresh()
+	c.position.y = 0.4
+	var at: Vector3 = c.spots.wheel_rl
+	cam.fov = 50
+	cam.make_current()
+	for l: Array in [["level", 0.0], ["hangs", 0.09]]:
+		Lifting.hang_wheels(c, {"fl": 0.0, "fr": 0.0, "rl": l[1], "rr": l[1]})
+		cam.look_at_from_position(Vector3(at.x - 0.35, 0.18, at.z + 0.95), Vector3(at.x * 0.5, 0.66, at.z))
+		await snap("mid_rear_%s" % l[0])
+	c.queue_free()

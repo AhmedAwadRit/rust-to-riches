@@ -450,9 +450,10 @@ static func auction_look(g: Dictionary) -> Dictionary:
 	var a: Dictionary = g.auction
 	return {"phase": "look", "cash": g.cash, "minutes": a.left, "lots": a.lots.map(func(l: Dictionary) -> Dictionary:
 		var car: Dictionary = l.car
-		var known: Array = SimHaggle.evidence_cards(car).slice(0, 3).map(func(c: Dictionary) -> String: return c.label)
+		var known: Array = SimHaggle.evidence_cards(car).slice(0, 3).map(func(c: Dictionary) -> String: return c.label.to_lower())
+		var seen := listed(known)
 		var done: String = l.done if l.done else ""
-		return {"id": l.id, "title": SimModels.label(car), "miles": car.miles, "start": l.start, "looked": car.known.checks.size(), "known": listed(known), "done": bidder(done) if SimAuction.BIDDERS.has(done) else "somebody" if done == "gone" else done, "price": l.price if l.price else 0})}
+		return {"id": l.id, "title": SimModels.label(car), "miles": miles_line(car), "start": l.start, "looked": car.known.checks.size(), "known": seen.left(1).to_upper() + seen.substr(1), "done": bidder(done) if SimAuction.BIDDERS.has(done) else "somebody" if done == "gone" else done, "price": l.price if l.price else 0})}
 
 static func bidder(id: Variant) -> String:
 	return SimAuction.BIDDERS[id].name if id != null and SimAuction.BIDDERS.has(id) else "you" if id == "you" else ""

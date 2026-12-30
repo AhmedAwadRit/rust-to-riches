@@ -6,13 +6,13 @@ What is wrong or missing in the native game today. Newest state: 2026-12-30.
 
 1. **The graphics driver reset in long test runs** (`Vulkan device was lost`), each time with several programs drawing on the same card. One reset came from a
    test script that switched on the most expensive light effects. The game uses 1.2 to 1.9 GB of video memory. Needs a long run on a quiet PC.
-2. **Only one car has its own body, and only one engine exists.** The other twelve models borrow the Pico's shape and the four-cylinder.
+2. **Six cars still borrow the Pico's shape**: wagon, kanzler, magpie, brute, cuneo, goshawk. Seven have their own (pico, loaf, hauler, sedan, nonna,
+   sprint, quarry). There are two engines: the four-cylinder and the V8. The six-cylinder and Nonna's two-cylinder still use the four-cylinder.
 3. **No frame rate has been measured on a quiet PC.** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 
 ## Missing
 
 - Sounds for wipers, windows and turn signals. Walls do not muffle sound.
-- The dash lamps and seats of every car but the Pico.
 
 ## In the game, not yet played through by a person
 

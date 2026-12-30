@@ -16,8 +16,9 @@ extends HandsOn
 
 const PROPS := "res://assets/garage/props/%s.glb"
 const HOOD := 100.0                    ## degrees, folded back for the hoist
-const HOOK := Vector3(0, 1.50, -0.54)  ## where the hook hangs, in the hoist's own space
-const RISE := 0.68                     ## how far an engine has to come up to clear the front of the car
+const PAST := 0.05                     ## a lengthwise engine comes this much further forward before it levels
+const LEAN := 8.0                      ## degrees a front wheel leans at most when it hangs between two arms
+const RISE := 0.68                     ## how far an engine comes up at least
 const PLATE := 0.53                    ## from the stand's plate to the middle of the engine: the gearbox fits between. More for a longer one
 const OUT_BY := 0.90                   ## an engine under the rear body rolls this far back on the jack before the hoist can have it
 const AXIS := 0.08                     ## the engine turns about a line this far above its crankshaft
@@ -42,7 +43,7 @@ var _away_by := 1.0         ## the jack: 1 out of the way, 0 under the car
 var _view := {}
 var _refused := ""
 # hoist
-var _hoist: Node3D
+var _hoist: MechHoist
 var _sling: Array[MeshInstance3D] = []
 var _rise := 0.0            ## 0 in the car, 1 clear of it
 var _path := 0.0            ## 0 over the car, 1 over the stand
@@ -54,6 +55,11 @@ var _run_in := -1.0         ## from how far, or as far as the wall behind it let
 var _swing := Vector2.ZERO
 var _swing_v := Vector2.ZERO
 var _last_hook := Vector3.INF
+var _draw := 0.0            ## how far a lengthwise engine comes forward while it rises
+var _high := RISE           ## how far this one has to come up to clear the front of the car
+var _ears := []             ## where the sling holds the engine
+var _reach := 0.6           ## the hook hangs this far above the crankshaft
+var _drop := 0.46           ## and on this much chain
 var _from_car := Transform3D.IDENTITY ## where the hoist picks the engine up: its place, but the car's directions
 var _back := false          ## the body is above the engine: out on the jack first, then up
 var _jacked := false        ## the jack has been called
@@ -133,13 +139,22 @@ static func pose(c: Car, s: LiftState) -> void:
 		c.wheels[id].press = c.spec.travel * 0.5 - lows[id]
 	hang_wheels(c, lows)
 
+## Width, height and length as the car's own data has them. `Car.size` was the Pico's for every car when this was written.
+static func size_of(c: Car) -> Vector3:
+	var s: Array = c.info.get("size", [])
+	return Vector3(s[0], s[1], s[2]) if s.size() == 3 else c.size
+
 ## Each wheel this far below its place, and everything between it and the body along with it.
 static func hang_wheels(c: Car, lows: Dictionary) -> void:
 	var led := {}
+	var bones := {}
 	if c.engine:
 		if not c.engine.has_meta("level"):
 			c.engine.set_meta("level", [c.engine._home.duplicate(), c.engine._bolt_home.duplicate()])
 		led = _led(c, lows)
+		for e: String in ["fl", "fr"]:
+			if c.engine.part_nodes.has("arm_" + e) and c.engine.part_nodes.has("arm_f_upper_" + e):
+				bones[e] = _two_arms(c, e, minf(lows[e], droop(c, e)))
 	for id: String in LiftState.IDS:
 		var n := c.find("knuckle_" + id)
 		if n == null:
@@ -154,8 +169,73 @@ static func hang_wheels(c: Car, lows: Dictionary) -> void:
 				if not n.has_meta("straight"):
 					n.set_meta("straight", n.basis)
 				n.basis = (led[id] as Transform3D).basis * (n.get_meta("straight") as Basis)
+		elif bones.has(id): # the steering may have turned it, so only the lean is taken back and put on again
+			var lean: Basis = bones[id].knuckle.basis
+			n.position = bones[id].knuckle * at
+			n.basis = (lean * (n.get_meta("lean", Basis.IDENTITY) as Basis).inverse() * n.basis).orthonormalized()
+			n.set_meta("lean", lean)
 	if c.engine:
-		_springs(c, lows, led)
+		_springs(c, lows, led, bones)
+
+## How far a front wheel between two arms can hang before the upper arm holds it: up to there it leans less than LEAN. Then it leaves the floor.
+static func droop(c: Car, end: String) -> float:
+	var v := c.engine
+	if v == null or not v.part_nodes.has("arm_" + end) or not v.part_nodes.has("arm_f_upper_" + end):
+		return INF
+	if not v.has_meta("droop_" + end):
+		var far := 0.0
+		while far < 0.16 and absf(_two_arms(c, end, far + 0.002).lean) < deg_to_rad(LEAN):
+			far += 0.002
+		v.set_meta("droop_" + end, far)
+	return v.get_meta("droop_" + end)
+
+## A knuckle between two arms. Each arm turns about its own bolts, the knuckle keeps its length between the two ball joints, so the wheel leans a little
+## and comes in a little while it sinks. How the knuckle, the lower and the upper arm have moved in the car.
+static func _two_arms(c: Car, end: String, low: float) -> Dictionary:
+	var v := c.engine
+	var home: Dictionary = v.get_meta("level")[0]
+	var hub: Vector3 = c.spots["wheel_" + end]
+	var p: Vector3 = home["arm_" + end].origin
+	var q: Vector3 = home["arm_f_upper_" + end].origin
+	var ball := _ball_joints(c, end)
+	var l: Vector3 = ball[0] - p
+	var u: Vector3 = ball[1] - q
+	var k: Vector3 = ball[1] - ball[0]
+	u.z = 0.0
+	var a := 0.0
+	var lean := 0.0
+	var foot: Vector3 = ball[0]
+	var e := u
+	for i in 12:
+		foot = p + Basis(Vector3.BACK, a) * l
+		for j in 4: # the lean with which the upper ball joint is as far from its bolts as the arm is long
+			var top := Basis(Vector3.BACK, lean) * k
+			e = foot + top - q
+			e.z = 0.0
+			lean -= (e.length_squared() - u.length_squared()) / (2.0 * e.dot(Vector3(-top.y, top.x, 0)))
+		var y: float = (foot + Basis(Vector3.BACK, lean) * (hub - (ball[0] as Vector3))).y
+		if absf(y - (hub.y - low)) < 0.00001:
+			break
+		a = clampf(a - (y - (hub.y - low)) / (Basis(Vector3.BACK, a) * l).x, -0.8, 0.8)
+	var b := u.signed_angle_to(e, Vector3.BACK)
+	var knuckle := _about(ball[0], Basis(Vector3.BACK, lean))
+	knuckle.origin += foot - (ball[0] as Vector3)
+	return {"knuckle": knuckle, "lower": _about(p, Basis(Vector3.BACK, a)), "upper": _about(q, Basis(Vector3.BACK, b)), "lean": lean}
+
+## The lower and the upper ball joint of a front hub, in the car: its lowest and its highest nut.
+static func _ball_joints(c: Car, end: String) -> Array:
+	var v := c.engine
+	var bolts: Dictionary = v.get_meta("level")[1]
+	var hub: Vector3 = c.spots["wheel_" + end]
+	var at: Array = []
+	for f: Dictionary in v.asm.parts["hub_" + end].get("fasteners", []) if v.asm.parts.has("hub_" + end) else []:
+		if bolts.has(f.id):
+			var o: Vector3 = (bolts[f.id] as Transform3D).origin
+			at.append(o + hub if str(v.bolt_nodes[f.id].get_parent().name).begins_with("knuckle") else o)
+	at.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y < b.y)
+	if at.size() >= 2 and at[-1].y - at[0].y > 0.1:
+		return [at[0], at[-1]]
+	return [_far_end(v, "arm_" + end), _far_end(v, "arm_f_upper_" + end)]
 
 ## How the thing that leads a wheel has moved in the car, for each corner that has one: a live axle takes both wheels along, a trailing arm its own.
 ## A twist beam and the front struts are not in here; those are done by their own rules in _springs.
@@ -230,7 +310,7 @@ static func _swing_to(fixed: Vector3, was: Vector3, now: Vector3) -> Transform3D
 	return _about(fixed, Basis(Quaternion(d, b.normalized())) * longer)
 
 ## The arms, shafts and springs follow a wheel that hangs this far below its place. Parts and bolts that are off stay where they are.
-static func _springs(c: Car, lows: Dictionary, led: Dictionary) -> void:
+static func _springs(c: Car, lows: Dictionary, led: Dictionary, bones: Dictionary) -> void:
 	var v := c.engine
 	var home: Dictionary = v.get_meta("level")[0]
 	var bolts: Dictionary = v.get_meta("level")[1]
@@ -261,18 +341,54 @@ static func _springs(c: Car, lows: Dictionary, led: Dictionary) -> void:
 			var now: Vector3 = led[end] * hub
 			move = _about(hub, Basis(Quaternion((hub - joint).normalized(), (now - joint).normalized()))) # it slides in the differential, not in the hub
 			move.origin += now - hub
-		elif led.has(end) and (id.begins_with("shock_") or id.begins_with("spring_")): # the foot goes with the axle or the arm, the top stays
+		elif id == "propshaft" and led.has("rl") and v.part_nodes.has("axle_rear"): # its back end hangs on the axle, the front in the gearbox or its bearing
+			var last := (h * box).end.z
+			var from := h.origin.z
+			_bend(v, id, [func(p: Vector3) -> float: return clampf((p.z - from) / maxf(last - from, 0.1), 0.0, 1.0)], [(lows.rl + lows.rr) * 0.5])
+			continue
+		elif id == "propshaft_front" and led.has("fl"): # from the transfer case forward to a front axle
+			var whole := h * box
+			_bend(v, id, [func(p: Vector3) -> float: return clampf((whole.end.z - p.z) / maxf(whole.size.z, 0.1), 0.0, 1.0)], [(lows.fl + lows.fr) * 0.5])
+			continue
+		elif id == "antiroll" or id == "antiroll_rear": # its middle stays in its clamps on the body, each end goes with the arm on its side
+			var ends := _bar_ends(v, id)
+			var from := _bar_clamps(v, id, ends[0].z)
+			var downs := []
+			for i in 2:
+				var on: String = ("f" if id == "antiroll" else "r") + "lr"[i]
+				var arm := Transform3D.IDENTITY
+				if led.has(on):
+					arm = led[on]
+				elif bones.has(on):
+					arm = bones[on].lower
+				elif on.begins_with("f") and v._box.has("arm_" + on):
+					arm = _wishbone(v, "arm_" + on, lows[on])
+				downs.append(ends[i].y - (arm * ends[i]).y)
+			var share := func(p: Vector3) -> float: return clampf((p.z - from) / (ends[0].z - from), 0.0, 1.0)
+			_bend(v, id, [func(p: Vector3) -> float: return share.call(p) if p.x < 0.0 else 0.0, func(p: Vector3) -> float: return share.call(p) if p.x >= 0.0 else 0.0], downs)
+			continue
+		elif led.has(end) and id.begins_with("spring_") and _eyes(v, id) != Vector2.ZERO: # a leaf spring: the eyes stay on the frame, the middle goes with the axle
+			var eyes := _eyes(v, id)
+			var seat := h.origin.z
+			_bend(v, id, [func(p: Vector3) -> float:
+				var t := clampf((p.z - eyes.x) / (seat - eyes.x) if p.z < seat else (eyes.y - p.z) / (eyes.y - seat), 0.0, 1.0)
+				return t * (3.0 - t * t) * 0.5], [h.origin.y - (led[end] * h.origin).y])
+			continue
+		elif (id.begins_with("shock_") or id.begins_with("spring_")) and (led.has(end) or end.begins_with("f") and v._box.has("arm_" + end) and not v._box.has("strut_" + end)): # the foot goes with the axle or the arm, the top stays
 			var top := h.origin.y + box.end.y
-			var d: Vector3 = led[end] * h.origin - h.origin
+			var d: Vector3 = (led[end] if led.has(end) else bones[end].lower if bones.has(end) else _wishbone(v, "arm_" + end, low)) * h.origin - h.origin
 			var tall := maxf(top - h.origin.y, 0.05)
 			move = Transform3D(Basis(Vector3.RIGHT, Vector3.UP - d / tall, Vector3.BACK), d * top / tall)
-		elif id.begins_with("arm_f") or id.begins_with("tie_rod_f") or id.begins_with("driveshaft_f"):
-			var out := box.position.x if side < 0.0 else box.end.x
-			var pivot := h.origin
-			if id.begins_with("drive"): # this one is drawn from the wheel in
-				out = box.end.x if side < 0.0 else box.position.x
-				pivot = h * Vector3(out, 0, 0)
-			move = _about(pivot, Basis(Vector3.BACK, -side * asin(clampf(low / maxf(absf(out), 0.05), 0.0, 0.9))))
+		elif bones.has(end) and id.begins_with("arm_f"):
+			move = bones[end].upper if id.begins_with("arm_f_upper") else bones[end].lower
+		elif bones.has(end) and id.begins_with("tie_rod_f"):
+			var tip := _far_end(v, id)
+			move = _swing_to(h.origin, tip, bones[end].knuckle * tip)
+		elif id.begins_with("arm_f") or id.begins_with("tie_rod_f"):
+			move = _wishbone(v, id, low)
+		elif id.begins_with("driveshaft_f"): # this one is drawn from the wheel in
+			var out := box.end.x if side < 0.0 else box.position.x
+			move = _about(h * Vector3(out, 0, 0), Basis(Vector3.BACK, -side * asin(clampf(low / maxf(absf(out), 0.05), 0.0, 0.9))))
 		elif id == "beam":
 			move = _about(h.origin, Basis(Vector3.RIGHT, asin(clampf(tail / maxf(box.end.z - 0.06, 0.1), 0.0, 0.9))))
 		elif id.begins_with("strut_f") or id.begins_with("spring_f"): # the top is bolted to the car, the bottom goes with the wheel
@@ -297,6 +413,87 @@ static func _springs(c: Car, lows: Dictionary, led: Dictionary) -> void:
 			if b == null:
 				continue
 			v._bolt_home[f.id] = Transform3D((b as Transform3D).basis, move * (b as Transform3D).origin) if id.begins_with("s") else Transform3D(move.basis.orthonormalized() * (b as Transform3D).basis, move * (b as Transform3D).origin)
+			v.place_bolt(f.id)
+
+## A front arm or tie rod swings about its origin on the body until its outer end is that much lower.
+static func _wishbone(v: AssemblyView, id: String, low: float) -> Transform3D:
+	var box: AABB = v._box[id]
+	var left := id.ends_with("l")
+	var out := box.position.x if left else box.end.x
+	return _about((v.get_meta("level")[0][id] as Transform3D).origin, Basis(Vector3.BACK, (1.0 if left else -1.0) * asin(clampf(low / maxf(absf(out), 0.05), 0.0, 0.9))))
+
+## Where the eyes of a leaf spring are along the car, from its bolts: one well ahead of the axle and one well behind it. Zero: no leaf spring.
+static func _eyes(v: AssemblyView, id: String) -> Vector2:
+	var seat: float = (v.get_meta("level")[0][id] as Transform3D).origin.z
+	var bolts: Dictionary = v.get_meta("level")[1]
+	var out := Vector2(seat, seat)
+	for f: Dictionary in v.asm.parts[id].get("fasteners", []):
+		if bolts.has(f.id):
+			var z: float = (bolts[f.id] as Transform3D).origin.z
+			out = Vector2(minf(out.x, z), maxf(out.y, z))
+	return out if seat - out.x > 0.3 and out.y - seat > 0.3 else Vector2.ZERO
+
+## Where an anti-roll bar takes hold of the arms, left and right: the ends of its shape that are furthest from its clamps.
+static func _bar_ends(v: AssemblyView, id: String) -> Array[Vector3]:
+	var b: AABB = (v.get_meta("level")[0][id] as Transform3D) * (v._box[id] as AABB)
+	var clamps := _bar_clamps(v, id, NAN)
+	var z := b.end.z if b.end.z - clamps > clamps - b.position.z else b.position.z
+	return [Vector3(b.position.x + 0.015, b.get_center().y, z), Vector3(b.end.x - 0.015, b.get_center().y, z)]
+
+## Where its clamps end on the side that is nearer to `to`, along the car. Without a side: their middle.
+static func _bar_clamps(v: AssemblyView, id: String, to: float) -> float:
+	var bolts: Dictionary = v.get_meta("level")[1]
+	var z := []
+	for f: Dictionary in v.asm.parts[id].get("fasteners", []):
+		if bolts.has(f.id):
+			z.append((bolts[f.id] as Transform3D).origin.z)
+	if z.is_empty():
+		return (v.get_meta("level")[0][id] as Transform3D).origin.z
+	return (z.min() + z.max()) * 0.5 if is_nan(to) else z.max() + 0.02 if to > z.max() else z.min() - 0.02
+
+## Bends a part down by `lows[i]` where `shares[i]` (of a place in the car) is 1, and not at all where it is 0. Its shape gets one shape key for each,
+## the first time it is needed. Its bolts go along.
+static func _bend(v: AssemblyView, id: String, shares: Array, lows: Array) -> void:
+	var node: Node3D = v.part_nodes[id]
+	var level: Transform3D = v.get_meta("level")[0][id]
+	if lows.any(func(low: float) -> bool: return absf(low) > 0.0005) and not node.has_meta("bends"):
+		node.set_meta("bends", true)
+		for m: MeshInstance3D in v._own[id]:
+			var at := level * node.global_transform.affine_inverse() * m.global_transform
+			var down := at.basis.inverse() * Vector3.DOWN
+			var made := ArrayMesh.new()
+			for k in shares.size():
+				made.add_blend_shape("low_%d" % k)
+			made.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+			for i in m.mesh.get_surface_count():
+				var a := m.mesh.surface_get_arrays(i)
+				var keys: Array[Array] = []
+				for share: Callable in shares:
+					var moved: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
+					for n in moved.size():
+						moved[n] += down * float(share.call(at * moved[n]))
+					var key := []
+					key.resize(3) # places, normals, tangents
+					key[Mesh.ARRAY_VERTEX] = moved
+					key[Mesh.ARRAY_NORMAL] = a[Mesh.ARRAY_NORMAL]
+					key[Mesh.ARRAY_TANGENT] = a[Mesh.ARRAY_TANGENT]
+					keys.append(key)
+				made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, keys)
+				made.surface_set_material(i, m.mesh.surface_get_material(i))
+			m.mesh = made
+			m.extra_cull_margin = 0.2
+	if node.has_meta("bends"):
+		for m: MeshInstance3D in v._own[id]:
+			for k in shares.size():
+				m.set_blend_shape_value(k, lows[k])
+	var bolts: Dictionary = v.get_meta("level")[1]
+	for f: Dictionary in v.asm.parts[id].get("fasteners", []):
+		if bolts.has(f.id):
+			var b: Transform3D = bolts[f.id]
+			var down := 0.0
+			for k in shares.size():
+				down += lows[k] * float(shares[k].call(b.origin))
+			v._bolt_home[f.id] = Transform3D(b.basis, b.origin + Vector3.DOWN * down)
 			v.place_bolt(f.id)
 
 static func _about(pivot: Vector3, b: Basis) -> Transform3D:
@@ -750,6 +947,9 @@ func _hoist_work(c: Car, from_cam: Camera3D, what: Doing, word: String) -> bool:
 	_out = 0.0 if what == Doing.OUT else float(_back)
 	_plate = _plate_of(c)
 	_from_car = Transform3D(ground(c).basis, _rolled(1.0 if _back else 0.0).origin)
+	_draw = _draw_of(c)
+	_high = _high_of(c)
+	_measure_sling(c)
 	_make_hoist()
 	_plan_way()
 	if _back:
@@ -804,6 +1004,77 @@ static func _low_point(c: Car) -> Vector3:
 			box = b if box.size == Vector3.ZERO else box.merge(b)
 	return Vector3(0, box.position.y, 0)
 
+## The gearbox of a lengthwise engine reaches in under the bulkhead, so it cannot go straight up: this far forward first. Zero for one that lies across.
+static func _draw_of(c: Car) -> float:
+	var h: Hinge = c.hinges.get("hood")
+	if h == null or c.engine_lid() != "hood" or c.spots.engine.z > 0.0:
+		return 0.0
+	var back := -INF
+	for id: String in c.engine.part_nodes:
+		var n: Node3D = c.engine.part_nodes[id]
+		if c.asm.is_on(id) and c.engine_model.is_ancestor_of(n):
+			back = maxf(back, (Transform3D(c.engine_turn, c.spots.engine) * c.engine_model.global_transform.affine_inverse() * n.global_transform * (c.engine._box[id] as AABB)).end.z)
+	var by := back + 0.03 - (ground(c).affine_inverse() * h.node.global_position).z
+	return minf(by, 0.6) if by > 0.05 else 0.0
+
+## Up over the steering rack first, nose up so that the gearbox stays low, then forward, and level again at the top.
+## A long gearbox has to wait until the pulleys are above the front panel. While the engine levels, the gearbox comes up right behind the edge of the cowl:
+## for that it goes PAST a little further, once the pulleys are over the front panel. The numbers come from moving the real shapes of Hauler, Quarry, Sedan,
+## Sprint and Magpie through their bodies: with them nothing touches but a bracket on the bulkhead.
+func _drawn() -> float:
+	if _draw <= 0.0:
+		return 0.0
+	var long := _long()
+	var over := lerpf(0.60, 0.85, long)
+	return _draw * smoothstep(lerpf(0.20, 0.47, long), over, _rise) + PAST * smoothstep(over, minf(over + 0.2, 1.0), _rise)
+
+func _nose_up() -> float:
+	if _draw <= 0.0:
+		return 0.0
+	var long := _long()
+	return deg_to_rad(lerpf(24.0, 32.0, long)) * smoothstep(lerpf(0.05, 0.0, long), lerpf(0.35, 0.40, long), _rise) * (1.0 - smoothstep(lerpf(0.75, 0.80, long), 1.0, _rise))
+
+func _long() -> float:
+	return clampf((_draw - 0.20) / 0.24, 0.0, 1.0)
+
+## The oil pan has to clear the edge the hood lies on.
+static func _high_of(c: Car) -> float:
+	var h: Hinge = c.hinges.get("hood")
+	if h == null or c.engine_lid() != "hood" or c.spots.engine.z > 0.0:
+		return RISE
+	var edge: float = (h._home * c.engine._bounds(h.node)).position.y + c.here(h.node.get_parent()).y
+	return clampf(edge + 0.07 - (c.spots.engine.y + _low_point(c).y), RISE, 1.0)
+
+## Two lifting eyes at opposite corners of the head, or of the two heads. Between two heads stands the carburetor, and the chains have to pass it.
+func _measure_sling(c: Car) -> void:
+	var into := c.engine_model.global_transform.affine_inverse()
+	var box := func(id: String) -> AABB: return into * c.engine.part_nodes[id].global_transform * (c.engine._box[id] as AABB)
+	var top := 0.0
+	for id: String in c.engine.part_nodes:
+		if c.asm.is_on(id) and c.engine_model.is_ancestor_of(c.engine.part_nodes[id]):
+			top = maxf(top, (box.call(id) as AABB).end.y)
+	var heads := c.asm.both("cylinder_head").filter(func(id: String) -> bool: return c.engine.part_nodes.has(id))
+	if heads.size() == 2:
+		var l: AABB = box.call("cylinder_head_l")
+		var r: AABB = box.call("cylinder_head_r")
+		var y := l.end.y - 0.035
+		_ears = [Vector3(l.end.x - 0.01, y, l.end.z - 0.045), Vector3(r.position.x + 0.01, y, r.position.z + 0.045)]
+		_reach = maxf(0.6, top + 0.26)
+	else:
+		var h: AABB = box.call(heads[0]) if heads.size() == 1 else AABB(Vector3(-0.18, 0.18, -0.08), Vector3(0.36, 0.12, 0.16))
+		_ears = [Vector3(h.position.x + 0.038, h.end.y - 0.03, -0.05), Vector3(h.end.x - 0.028, h.end.y - 0.03, 0.05)]
+		_reach = maxf(0.6, top + 0.17)
+	_drop = clampf(MechHoist.PIN.y - 0.04 - (_from_car.origin.y - ground(c).origin.y + _reach), MechHoist.SHORTEST, 0.8)
+
+## How high the crankshaft hangs now.
+func _level() -> float:
+	var up := _from_car.origin.y + _high * _rise
+	return lerpf(up, _seat(0.0).origin.y, smoothstep(0.8, 1.0, _path)) if _path > 0.0 else up
+
+## The boom where the load needs it.
+func _boom() -> void:
+	_hoist.raise(_level() + _reach - ground(car).origin.y, _drop)
+
 ## Far enough from the stand's plate for the gearbox. Worked out once for each car, from where everything sits when it is on.
 static func _plate_of(c: Car) -> float:
 	if not c.has_meta("plate"):
@@ -829,7 +1100,7 @@ func _hood_back(c: Car, back: bool) -> void:
 	var stay := c.find("hood_stay") if lid == "hood" else null
 	if stay:
 		stay.visible = not back
-	create_tween().tween_method(func(v: float) -> void:
+	h.create_tween().tween_method(func(v: float) -> void:
 		if is_instance_valid(h):
 			h.limit = v
 			h._place(), h.limit, wide if back else usual, 0.9)
@@ -839,7 +1110,7 @@ func _hoisted() -> bool:
 
 func _make_hoist() -> void:
 	if _hoist == null:
-		_hoist = _prop("engine_hoist")
+		_hoist = MechHoist.take(_prop("engine_hoist"))
 		add_child(_hoist)
 		for i in 2:
 			var m := MeshInstance3D.new()
@@ -933,14 +1204,14 @@ func turn_engine(degrees: float, c: Car) -> void:
 ## Straight back until the engine is clear of the bodywork.
 func _clear_by() -> float:
 	var at := absf((ground(car).affine_inverse() * _from_car.origin).z)
-	return maxf(1.35, car.size.z / 2.0 + 0.60 - at)
+	return maxf(1.35, size_of(car).z / 2.0 + 0.60 - at)
 
 ## A car with the engine in the tail and the stand by its nose: the hoist goes around it, not through it.
 func _plan_way() -> void:
 	_round = null
 	var into := ground(car).affine_inverse()
 	var f := m_front()
-	var half := Vector2(car.size.x, car.size.z) / 2.0
+	var half := Vector2(size_of(car).x, size_of(car).z) / 2.0
 	var from := into * _from_car.origin
 	var to := into * _seat(0.0).origin
 	var back := Vector2(from.x, from.z + f * _clear_by())
@@ -970,21 +1241,23 @@ static func _crosses(a: Vector2, b: Vector2, r: Rect2) -> bool:
 ## The hoist's place for a share of the way: back from the car, round, and up to the stand.
 func _hoist_at(t: float) -> Transform3D:
 	var from := Basis(Vector3.UP, PI if m_front() < 0.0 else 0.0) # it stands at the engine's end of the car
-	var a := _from_car * Transform3D(from, -(from * HOOK))
+	var at_hook := Vector3(_hoist.hook.x, 0, _hoist.hook.z)
+	var a := _from_car * Transform3D(from, -(from * at_hook))
 	a.origin.y = ground(car).origin.y
 	var seat := _seat(0.0)
 	# At the stand it comes from the front, its legs on both sides of the stand's foot.
 	var bb := stand_pose().basis * Basis(Vector3.UP, PI)
-	var b := Transform3D(bb, Vector3(seat.origin.x, a.origin.y, seat.origin.z) - bb * Vector3(HOOK.x, 0, HOOK.z))
+	var b := Transform3D(bb, Vector3(seat.origin.x, a.origin.y, seat.origin.z) - bb * at_hook)
 	var back := a.origin + ground(car).basis.z * _clear_by() * m_front()
 	var x := smoothstep(0.0, 1.0, t)
+	var ahead := ground(car).basis.z * m_front() * _drawn() * (1.0 - x)
 	if _round: # the hook keeps to the way, the hoist turns around it once it is past the car
 		var at := _round.sample_baked(x * _round.get_baked_length(), true)
 		var turn := Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), smoothstep(_last_corner, 1.0, x)))
 		var hook := ground(car) * Vector3(at.x, 0, at.y)
-		return Transform3D(turn, hook - turn * Vector3(HOOK.x, 0, HOOK.z))
+		return Transform3D(turn, hook - turn * at_hook + ahead)
 	var p := a.origin.bezier_interpolate(back, b.origin.lerp(back, 0.35), b.origin, x)
-	return Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), smoothstep(0.35, 1.0, x))), p)
+	return Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), smoothstep(0.35, 1.0, x))), p + ahead)
 
 func m_front() -> float:
 	return -1.0 if car.spots.engine.z <= 0.0 else 1.0
@@ -1026,7 +1299,8 @@ func _hoisting(dt: float) -> void:
 	if auto and _blend >= 1.0 and (_here >= 2.0 or _on_jack()):
 		for a: String in step.hold:
 			_ghost[a] = step.hold[a]
-	var hook_at := _hoist_at(_path) * HOOK
+	_boom()
+	var hook_at := _hoist_at(_path) * _hoist.hook
 	var by_jack := _on_jack()
 	if _back:
 		_rolling(dt)
@@ -1045,7 +1319,8 @@ func _hoisting(dt: float) -> void:
 		elif _hooked:
 			_move_hoist(dt, hook_at)
 	# It hangs: when the hoist moves, it lags behind and swings.
-	hook_at = _hoist_at(_path) * HOOK
+	_boom()
+	hook_at = _hoist_at(_path) * _hoist.hook
 	if _last_hook != Vector3.INF and _hooked:
 		var v := (hook_at - _last_hook) / maxf(dt, 0.001)
 		_swing_v += (Vector2(-v.x, -v.z) * 0.10 - _swing * 9.0 - _swing_v * 1.5) * minf(dt, 0.05)
@@ -1168,7 +1443,7 @@ func _move_hoist(dt: float, at: Vector3) -> void:
 	elif held_down("alt") and _path <= 0.0:
 		if pressed("alt"):
 			sound("jack_lower", at)
-		_rise = maxf(0.0, _rise - dt * 0.42)
+		_rise = maxf(0.0, _rise - dt * (0.42 if _draw == 0.0 else 0.26))
 		if _rise <= 0.0:
 			sound("part_seat", at, 0.0, 0.7)
 			if doing == Doing.IN:
@@ -1190,20 +1465,17 @@ func _hang() -> void:
 			car.engine_model.top_level = true
 			car.engine_model.global_transform = _rolled(_out)
 		return
-	var hook := _hoist.global_transform * HOOK
-	var level: float = _from_car.origin.y + RISE * _rise
+	var hook := _hoist.global_transform * _hoist.hook
 	var seat := _seat(0.0)
 	var x := smoothstep(0.55, 1.0, _path)
-	var up_there := lerpf(level, seat.origin.y, smoothstep(0.8, 1.0, _path)) if _path > 0.0 else level
 	var turned := (_from_car.basis * car.engine_turn).get_rotation_quaternion().slerp(seat.basis.get_rotation_quaternion(), x)
 	var lean := Basis(Vector3.RIGHT, _swing.y) * Basis(Vector3.BACK, -_swing.x)
-	var arm := Vector3(0, up_there - hook.y, 0)
+	var arm := Vector3(0, _level() - hook.y, 0)
 	car.engine_model.top_level = true
-	car.engine_model.global_transform = Transform3D(lean * Basis(turned), hook + lean * arm)
+	car.engine_model.global_transform = Transform3D(lean * Basis(ground(car).basis.x.normalized(), _nose_up()) * Basis(turned), hook + lean * arm)
 	var top := car.engine_model.global_transform
-	var ears := [Vector3(-0.14, 0.27, -0.05), Vector3(0.15, 0.27, 0.05)] # the two lifting eyes on the head
 	for i in 2:
-		var to: Vector3 = top * ears[i]
+		var to: Vector3 = top * (_ears[i] as Vector3)
 		var d := to - hook
 		var y := -d.normalized()
 		var side := y.cross(Vector3.BACK).normalized()
@@ -1220,7 +1492,7 @@ func _hoist_view(dt: float) -> void:
 	var x := smoothstep(0.15, 0.9, _path)
 	var goal := near.lerp(from_stand, x)
 	if _round: # walk along on the outside, a step behind the hook
-		var h := g.affine_inverse() * (_hoist_at(_path) * HOOK)
+		var h := g.affine_inverse() * (_hoist_at(_path) * _hoist.hook)
 		var beside := Vector3(_side * maxf(absf(h.x) + 1.5, 1.85), 1.45, h.z + f * 1.3)
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(g * Vector3(h.x, 1.45, h.z), g * beside, 1))
 		var eye := g * beside if hit.is_empty() else (hit.position as Vector3).lerp(g * Vector3(h.x, 1.45, h.z), 0.15)
@@ -1233,16 +1505,16 @@ func _hoist_view(dt: float) -> void:
 	var k := 1.0 if _setting("reduced_motion", false) else 1.0 - exp(-3.0 * dt)
 	_view.eye = (_view.eye as Vector3).lerp(goal, k)
 	if _round and _hooked: # it swings round in front of you: step back
-		var off: Vector3 = _view.eye - _hoist_at(_path) * HOOK
+		var off: Vector3 = _view.eye - _hoist_at(_path) * _hoist.hook
 		var flat := Vector2(off.x, off.z)
 		var into := g.affine_inverse()
-		var half := Vector2(car.size.x, car.size.z) / 2.0
+		var half := Vector2(size_of(car).x, size_of(car).z) / 2.0
 		var body := Rect2(-half, half * 2.0).grow(0.25)
 		flat = (flat if flat.length() > 0.01 else Vector2(g.basis.x.x, g.basis.x.z) * _side).limit_length(1000.0)
 		flat = flat.normalized() * maxf(flat.length(), 1.7)
 		for i in 121: # not into the car while stepping back, but round the engine
 			var p := flat.rotated(deg_to_rad((i + 1) / 2 * 3.0) * (1.0 if i % 2 == 0 else -1.0))
-			var there := _hoist_at(_path) * HOOK + Vector3(p.x, off.y, p.y)
+			var there := _hoist_at(_path) * _hoist.hook + Vector3(p.x, off.y, p.y)
 			var on := into * there
 			if not body.has_point(Vector2(on.x, on.z)):
 				_view.eye = there

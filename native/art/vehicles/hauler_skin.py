@@ -10,13 +10,30 @@ def strip(m, J, end, ch, us, vs, ei):
     """Top of a side: between the seam J in its rounding and an inner line, closed by `end` lines. All in the lid chart ch."""
     g = np.stack([np.minimum(np.abs(J[:, 0]), .95), J[:, 1]], 1); q = ch.inv(J, g); panel(m, ch, [(q, BUTT)] + end(q), us=us, vs=vs, e=ei)
 def across(a, b, n=9): return np.stack([W(a[0], b[0], n), W(a[1], b[1], n)], 1)          # over the rounding of a shoulder one needs points in between
+RL = sorted(c + d for c in RIBS for d in (-.0158, -.0085, .0085, .0158))
+def ribbed(o, closed=True):
+    """Points on a gap where the ribs cross it: without them the ribs flatten out before the edge."""
+    o = A(o); n = len(o); out = []
+    for i in range(n):
+        a, b, c = o[i - 1], o[i], o[(i + 1) % n]; inner = closed or 0 < i < n - 1
+        if not (inner and max(abs(a[0] - b[0]), abs(c[0] - b[0])) < 1e-5 and min(abs(b[1] - z) for z in RL) < .007): out.append(b)
+        if closed or i < n - 1: lo, hi = sorted((b[1], c[1])); z = [z for z in RL if lo < z < hi]; out += [b + (c - b) * (q - b[1]) / (c[1] - b[1]) for q in (z if c[1] > b[1] else z[::-1])]
+    return A(out)
+def pillar_foot(P, N, xk):
+    """Lets the foot of a pillar stand on the seam of the fender (columns outside xk) and dive into the cowl (the others)."""
+    y = P[0, :, 1]; k = (P[0, :, 0] > xk)[:, None]; P = P.copy(); P[0] = np.where(k, SIDE.raw(np.stack([y, zj(y)], 1)), P[0])
+    return np.concatenate([P[:1] + np.where(k, V(-.006, 0, -.02), V(0, .005, -.012)), P]), np.concatenate([N[:1], N])
+def cowl_tile(m, xc, c, guess, us, vs):
+    """Painted cowl beside the windshield, in front of the pillar: from the line xc of the hood chart out to the seam of the fender, from the glass to y = c."""
+    iv = lambda y: HOOD.inv(SIDE.raw(np.stack([y, zj(y)], 1)), np.stack([0 * y + guess, y], 1)); pe = float(iv(A([c]))[0, 0]); q = iv(W(float(glass_foot(A([pe]), .0008)[0]), c, 5)); p = W(xc, pe, 9)[:-1]; ft = np.stack([p, glass_foot(p, .0008)], 1)
+    panel(m, HOOD, [(q, edge(gap=-.0008, r=.0015, fold=.010)), (across(q[-1], [xc, c]), under), (np.array([[xc, c], ft[0]]), under), (np.vstack([ft, q[:1]]), BUTT)], us=us, vs=vs, e=e)
 def hood():
     m = MB(); b = BROW; us = np.r_[-.838, -.826, -.812, -.795, W(-.775, -.50, 7), -b - .044, -b - .030, -b - .016, -b - .002, W(-b + .03, b - .03, 10), b + .002, b + .016, b + .030, b + .044, W(.50, .775, 7), .795, .812, .826, .838]
     panel(m, HOOD, hood_outline(), us=us, vs=np.r_[W(1.18, 2.28, 18), 2.32, 2.35, 2.375, 2.395, 2.41, 2.422, 2.434, 2.445, 2.46, 2.475, 2.50, 2.525], e=edge(gap=.0023, r=.0035, fold=.016, hem=.014), back=.0012); return m
 def fender():
     m = MB(); J, jq = fender_top(); a = arch(YF, .52, LOW + .006); zl = .700; wl = float(w_face(HX, zl)[0, 0]); zz = W(ZF, zl, 12)[1:-1]; hs = [hood_side(z) for z in (TIP, 1.082, 1.074, ZF)]; nose_ = np.vstack([[[float(w_face(p[0], p[2])[0, 0]), p[2]] for p in hs], [[float(w_face(x, ZF)[0, 0]), ZF] for x in W(hs[-1][0], HX, 4)[1:]], [[float(w_face(HX, z)[0, 0]), z] for z in zz], [[wl, zl]]])      # a tab goes on under the corner of the hood
     yl = 2.262; back = np.linspace(YD, 1.128, 5)[:-1]; top = np.stack([back, zj(back)], 1)
-    o = [(top, under), (jq, BUTT), (nose_, e), (np.stack([W(wl, yl, 12), 0 * W(0, 1, 12) + zl], 1), under), (np.array([[yl, zl], [yl, .60], [yl, .52]]), under), (np.array([[yl, .52], [a[0, 0], .52]]), under), (a, LIPE), (np.array([a[-1], [1.18, LOW + .006], [YD, LOW + .006]]), under), (np.array([[YD, z] for z in (LOW + .006, SILL, .60, .75, .90, 1.0, float(zj(YD)))]), e)]
+    o = [(top, under), (jq, BUTT), (nose_, e), (np.stack([W(wl, yl, 12), 0 * W(0, 1, 12) + zl], 1), under), (np.array([[yl, zl], [yl, .60], [yl, .52]]), under), (np.array([[yl, .52], [a[0, 0], .52]]), under), (a, LIPE), (np.array([a[-1], [1.18, LOW + .006], [YD, LOW + .006]]), under), (ribbed([[YD, z] for z in (LOW + .006, SILL, .60, .75, .85, .97, 1.04, float(zj(YD)))], False), e)]
     i0, i1 = lines_of(o, 6); panel(m, SIDE, o, [(ind_loop(), edge(gap=0, r=.002, fold=.014))], us=np.r_[W(YD + .03, 2.30, 34), W(2.335, 2.56, 12)], vs=LV(), layers=[(i0, i1, LIP)], e=e)
     def end(q): y1 = float(drop(HOOD, HX, TIP, 2.33, 2.595)[0]); return [(np.stack([0 * hood_edge(1.128, y1) + HX, hood_edge(1.128, y1)[::-1]], 1), e), (across([HX, 1.128], q[0]), under)]
     y1 = float(drop(HOOD, HX, TIP, 2.33, 2.595)[0]); g = np.stack(np.meshgrid(HX + A([.0046, .0085, .013, .019]), y1 + A([-.011, -.005, 0, .005, .011]), indexing='ij'), 2); P, N = HOOD(g.reshape(-1, 2), -.0005); grid(m, P.reshape(g.shape[:2] + (3,)), mat='paint_body', N=N.reshape(g.shape[:2] + (3,)), uv=g); face(m.p[-1], unit(N[0]))      # closes the notch where three edges meet
@@ -24,16 +41,13 @@ def fender():
 PE = .690
 def side():
     """Cab: sill, door frame, rear corner. The A pillar comes along."""
-    m = MB(); d = door_loop(); r = rail(); dp = door_part(d, float(zj(YD))); zb = np.r_[W(LOW + .006, 1.16, 14), W(1.19, 1.655, 12)]; gb = w_back(XB(zb), zb); ww = W(r[-1, 0], gb[-1, 0], 8); seam = np.stack([ww, np.interp(ww, [ww[-1], ww[0]], [gb[-1, 1], r[-1, 1]])], 1)
+    m = MB(); d = door_loop(); r = rail(); dp = ribbed(door_part(d, float(zj(YD))), False); zb = np.r_[W(LOW + .006, 1.16, 14), W(1.19, 1.655, 12)]; gb = w_back(XB(zb), zb); ww = W(r[-1, 0], gb[-1, 0], 8); seam = np.stack([ww, np.interp(ww, [ww[-1], ww[0]], [gb[-1, 1], r[-1, 1]])], 1)
     c, w0 = 1.128, 1.047; low = np.stack([W(YD, gb[0, 0], 26), 0 * W(0, 1, 26) + LOW + .006], 1); dp[0] = [YD, float(zj(YD))]; zv = W(1.131, float(zj(w0)), 3); up = np.stack([0 * zv + w0, zv], 1)
     o = [(dp, e), (np.array([[YD, SILL], [YD, LOW + .006]]), under), (low, under), (gb, BUTT), (seam[::-1], BUTT), (r[::-1], under), (np.vstack([r[:1], up]), BUTT), (np.array([up[-1], dp[0]]), under)]
-    panel(m, SIDE, o, us=np.r_[W(-.70, -.22, 26), W(-.18, .99, 29)], vs=LV(1.650), e=e); P, N = pillar(PE, 1.180, 1.676, 1.62); grid(m, P[:, ::-1], mat='paint_body', N=N[:, ::-1], uv=puv(P, 3.0))
+    panel(m, SIDE, o, us=np.r_[W(-.70, -.22, 26), W(-.18, .99, 29)], vs=LV(1.650), e=e); P, N = pillar_foot(*pillar(PE, 1.180, 1.676, 1.62), .935); grid(m, P[:, ::-1], mat='paint_body', N=N[:, ::-1], uv=puv(P, 3.0))
     # cowl beside the windshield, seen from above: the pillar stands on it
-    w = W(w0, c, 6); J = SIDE.raw(np.stack([w, zj(w)], 1)); D = SIDE.raw(up); x = W(.864, D[0, 0] - .012, 6); y = np.full(6, 1.05)
-    for _ in range(12): y = WS(x, H(x, y)) + .003
-    foot = np.vstack([np.stack([x, y, H(x, y)], 1), D[:1]]); iv = lambda X: HOOD.inv(X, np.stack([np.minimum(X[:, 0] + .10 * np.maximum(X[:, 0] - .90, 0), .97), X[:, 1]], 1)); q = iv(J); ft = iv(foot[:-1]); d = iv(D)
-    panel(m, HOOD, [(q, under), (across(q[-1], [.864, c]), under), (np.array([[.864, c], ft[0]]), under), (np.vstack([ft, d[:1]]), under), (d, BUTT)], us=[.885, .905, .925, .945], vs=W(1.05, 1.11, 4), e=e); return m, P, r, seam, gb
-def door(): m = MB(); d = door_loop(); panel(m, SIDE, d, [(door_window(), edge(gap=0, r=.002, fold=.014))], us=W(YE + .03, YD - .03, 27), vs=LV(1.650), e=edge(gap=.0023, r=.0028, fold=.012, hem=.011)); return m
+    cowl_tile(m, .864, c, .905, [.874, .884, .894], W(1.095, 1.118, 3)); return m, P, r, seam, gb
+def door(): m = MB(); d = ribbed(door_loop()); panel(m, SIDE, d, [(door_window(), edge(gap=0, r=.002, fold=.014))], us=W(YE + .03, YD - .03, 27), vs=LV(1.650), e=edge(gap=.0023, r=.0028, fold=.012, hem=.011)); return m
 def roof(P, r, seam):
     m = MB(); inv = lambda X: ROOFC.inv(X, np.stack([X[:, 0], np.clip(X[:, 1], -.42, .82)], 1)); C, _ = SIDE(r[r[:, 0] < PE + .001]); C = np.vstack([P[-1, :1], C[1:]]); hs, _ = SIDE(seam); x = W(hs[-1, 0], -hs[-1, 0], 22); bk, _ = CABB(np.stack([x, ZT(x)], 1)); bk[0], bk[-1] = hs[-1], hs[-1] * V(-1, 1, 1)
     fr = P[-1]; xg = W(fr[-1, 0], -fr[-1, 0], 26); zg = fr[-1, 2] + .0150 * (1 - (xg / fr[-1, 0]) ** 2); yg = ws_pt(xg, zg); fl = V(-1, 1, 1)
@@ -51,7 +65,7 @@ class Flip(Chart):
     def raw(s, ab): return s.b.raw(A(ab, float) * [1, -1])
 def bed_side(flap=False):
     m = MB(); z0 = .465; a = arch(YR, .470, .470, n=26); w1 = float(w_tail(GX + .003, BT - .0065)[0, 0]); w = np.r_[W(BF, -2.40, 30), W(-2.43, w1, 14)]; jq = np.stack([w, 0 * w + BT - .0065], 1); J = BSIDE.raw(jq); zz = W(BT - .0065, z0 + .06, 16); tl = np.array([[float(w_tail(GX + .003, z)[0, 0]), z] for z in zz])
-    o = [(jq, BUTT), (tl, e), (np.stack([W(tl[-1, 0], a[-1, 0], 16), np.r_[W(z0 + .06, z0 + .005, 4), np.full(12, z0 + .005)]], 1), under), (a[::-1], LIPE), (np.stack([W(a[0, 0], BF, 10), 0 * W(0, 1, 10) + z0 + .005], 1), under), (np.array([[BF, z] for z in W(z0 + .005, BT - .0065, 10)]), edge(gap=0, r=.004, fold=.030))]
+    o = [(jq, BUTT), (tl, e), (np.stack([W(tl[-1, 0], a[-1, 0], 16), np.r_[W(z0 + .06, z0 + .005, 4), np.full(12, z0 + .005)]], 1), under), (a[::-1], LIPE), (np.stack([W(a[0, 0], BF, 10), 0 * W(0, 1, 10) + z0 + .005], 1), under), (ribbed([[BF, z] for z in W(z0 + .005, BT - .0065, 10)], False), edge(gap=0, r=.004, fold=.030))]
     holes = [(tail_loop(), edge(gap=0, r=.002, fold=.016))] + ([(flap_loop(), edge(gap=.0015, r=.0015, fold=.018))] if flap else []); i0, i1 = lines_of(o, 3)
     panel(m, BSIDE, o, holes, us=np.r_[W(-2.76, -2.44, 22), W(-2.41, BF - .03, 36)], vs=zlevels(.510, None, (), 1.197, RIBS, 8), layers=[(i0, i1, LIP)], e=e)
     pin = [rpoly([(.838, y - .032, .006), (.892, y - .032, .006), (.892, y + .032, .006), (.838, y + .032, .006)], .03, arc=3) for y in (-.560, -1.50, -2.40)]

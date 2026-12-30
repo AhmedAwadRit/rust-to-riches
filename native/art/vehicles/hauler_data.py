@@ -3,7 +3,7 @@ import hauler_parts
 CAR = dict(name='Stallard Hauler', engine='v8', years=[1982, 1997], size=[1.99, 1.77, 5.34], colors=['#2e5f8a', '#a33a2c', '#e6e2d8', '#3e5a48', '#b48a4e'],
            mass=1840, com=[0, .64, -.40], drive='rwd', lock_turns=2.2,
            open=(62, 88, 66),
-           needles={'speed': [0, -256], 'temp': [0, -240], 'fuel': [0, -240]})
+           needles={'speed': [0, -288], 'temp': [0, -240], 'fuel': [0, -240]})
 PARTS = {}
 def finish(D, part, fst):
     by = hauler_parts.change(D, part, fst, wheel='Five bolts, and heavier than it looks. Pressed steel, 15 inches, 235/75 tire. Roll it, do not carry it.')

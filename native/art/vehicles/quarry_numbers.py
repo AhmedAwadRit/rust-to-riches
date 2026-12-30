@@ -19,7 +19,7 @@ MASK = .690, .848, 1.122              # the dark opening in the nose: half width
 DX = -.360                           # middle of the driver's place, minus is left
 WHEEL_AT, WHEEL_AXIS = (DX, .235, 1.195), (0, -.800, .600)     # steering wheel, axis toward the driver
 EYE = (-.360, -.300, 1.600)          # driver's eyes
-HINGE_HOOD, HINGE_HATCH = (0, .795, 1.246), (-.640, -1.850, 1.10)      # the rear door turns about an upright pin outside on the left
+HINGE_HOOD, HINGE_HATCH = (0, .795, 1.246), (-.640, -1.812, .965)      # the rear door turns about an upright pin outside on the left
 BUMP = (.095, .085)                  # how far the bumpers stand out, front and rear
 ENGINE, ENGINE_TURN = (.000, 1.195, .690), 90                  # middle of the crankshaft; quarter turn that brings the pulley end (+X of the engine) to the front
 LEVER = (.026, .330, .860)           # where the gear lever leaves the gearbox
@@ -34,9 +34,11 @@ FIT = dict(
     hatch_x=.600, hatch_lo=HZ0, hatch_hi=1.735,
     roof_f=.440, roof_r=-1.520, roof_x=.640)
 PLACE = {}
-# frame: half distance of the rails; their line from front to rear as (y, middle height, height of the section); crossmembers; rubber mounts (y, top) of the body
+# frame: half distance of the rails; their line from front to rear as (y, middle height, height of the section); crossmembers; rubber mounts (y, top) of the body.
+# front='axle': a second live axle. leaf: (x, width, number) of the springs; eyes: (length to the fixed end, to the shackle, height). tail: end of the gearbox, case: middle of the transfer case
 FRAME = dict(x=.390, rail=[(1.750, .590, .100), (1.500, .585, .115), (.900, .585, .125), (-.600, .585, .125), (-.900, .630, .115), (-1.230, .668, .105), (-1.560, .640, .100), (-1.790, .636, .095)],
-             cross=[(1.690, 'hat'), (-.780, 'tube'), (-1.760, 'hat')], bridge=None, mounts=[(1.560, .690), (.560, .700), (-.520, .700), (-1.640, .720)], holes=(.86, .55, .25, -.05, -.45),
-             front='axle', front_eye=(.500, .500, .560), front_diff=.215, rear_eye=(.520, .480, .565), leaf=(.500, .058, 5), leaf_f=(.500, .058, 5), box=(-.335, 1.560, .560),
-             case=(.026, .085, .640), case_front=.215, exhaust=-.225, tank=((.225, -.150, .520), (.120, .330, .085)))
+             cross=[(1.690, 'hat'), (-.780, 'tube'), (-1.760, 'hat')], bridge=None, mounts=[(1.560, .690), (.560, .700), (-.520, .700), (-1.640, .720)], holes=(.62, .35, .05, -.25, -.48), iron=.070,
+             front='axle', steer=1, front_diff=.215, front_eye=(.440, .440, .505), leaf_f=(.468, .058, 5), tower=.850, rear_eye=(.500, .460, .560), leaf=(.500, .058, 5), shock_x=(.335, .300),
+             link=(1.385, .325), box=(-.322, 1.515, .515), tail=(.026, .683, .667), case=(.026, .165, .650), case_front=.215, gearbox=(.86, .995), beam_z=.530, beam_x=.05,
+             exhaust=-.215, outlet=(-.118, 1.195, .781), tank=((.225, -.330, .515), (.115, .310, .080)), filler=[(.45, -.520, .74), (.66, -.530, .98), (.785, -.535, 1.070)], fuel=(.166, 1.195, .60), spare=None)
 WHEEL_BOLTS, BOLT_R = 5, .070        # bolts and the radius of their circle

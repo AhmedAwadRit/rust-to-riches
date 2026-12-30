@@ -38,7 +38,8 @@ void fragment() {
 		float worn = 0.62 * g.r + 0.30 * g3.g + 0.25 * m.a; float pt = smoothstep(0.44, 0.54, m.b) * (1.0 - smoothstep(0.46, 0.70, worn)) * solid_here; c = mix(c, vec3(0.50, 0.49, 0.44) * (0.75 + 0.3 * g.g), pt * 0.85); rough = mix(rough, 0.6, pt);
 		float stain = smoothstep(0.06, 0.86, m.a) * (0.55 + 0.6 * g.r); c *= 1.0 - 0.62 * stain; rough = mix(rough, 0.45, stain * 0.6 * solid_here); still = smoothstep(0.90, 0.97, m.a);
 	}
-	float pud = max(wet * smoothstep(0.56, 0.68, g2.r) * step(0.5, hard + q.g), still); c *= 1.0 - 0.35 * wet; c *= 1.0 - 0.45 * still; rough = mix(rough, 0.5, wet * 0.5); rough = mix(rough, 0.03, pud); vec2 b = (nd - 0.5) * 2.0 * mix(1.2, 0.0, pud);
+	float level = smoothstep(0.9970, 0.9992, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y); // water runs off everything that is not flat, and what stays is a puddle, not a lake
+	float pud = max(wet * level * smoothstep(0.69, 0.75, g2.r * 0.50 + g.r * 0.34 + g3.r * 0.16) * step(0.5, hard + q.g), still); c *= 1.0 - 0.35 * wet; c *= 1.0 - 0.45 * still; rough = mix(rough, 0.5, wet * 0.5); rough = mix(rough, 0.03, pud); vec2 b = (nd - 0.5) * 2.0 * mix(1.2, 0.0, pud);
 	ALBEDO = c; ROUGHNESS = clamp(rough, 0.03, 1.0); SPECULAR = mix(mix(0.14, 0.4, max(wet, hard * 0.5)), 0.5, pud); AO = d.a; AO_LIGHT_AFFECT = 0.3; NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(b.x, 0.0, -b.y, 0.0)).xyz);
 	EMISSION = c * town_night(v_world, CAMERA_POSITION_WORLD, 1.0);
 }

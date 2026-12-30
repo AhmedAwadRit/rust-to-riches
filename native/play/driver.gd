@@ -11,6 +11,7 @@ const EFFORT := {"floorIt": 3.0, "handsOff": 2.4}
 
 var car: Car
 var camera := Camera3D.new()
+var mirrors := Mirrors.new()
 var active := false
 var may_drive := true            ## false: only sitting in it
 var may_leave := Callable()      ## () -> String: why you cannot get out here
@@ -39,6 +40,7 @@ func _init() -> void:
 	camera.near = 0.04
 	camera.far = 1200.0
 	add_child(camera)
+	add_child(mirrors)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	set_process(false)
 	set_physics_process(false)
@@ -67,6 +69,8 @@ func enter(c: Car) -> void:
 	_find_wheel()
 	car._warn_lamps()
 	car.from_seat(true)
+	if Mirrors.wanted():
+		mirrors.open(car)
 	set_process(true)
 	set_physics_process(true)
 	set_process_unhandled_input(true)
@@ -85,6 +89,7 @@ func leave() -> void:
 	car.steer = 0.0
 	car.handbrake = 1.0
 	car.from_seat(false)
+	mirrors.shut()
 	if _wheel:
 		_wheel.transform = _wheel_home
 	left.emit(car)

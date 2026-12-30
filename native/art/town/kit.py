@@ -101,12 +101,14 @@ def _wall(M, W, H, ops=(), kind='flat', rise=0, peak=.5, lap=.14, base=0.0, z=0.
     if edge.any():
         o_ = M.tint; M.tint = tuple(.66 * q for q in o_); M.quads(A_[edge], B_[edge], C_[edge], D_[edge], NN[edge], U4[edge].reshape(-1, 2)); M.tint = o_  # the shadow line under each board
     if kind == 'board':
-        n = round(W / .2)
+        n = round(W / .2); i0 = len(M.N)
         for i in range(n + 1):
             u = W * i / n; t = H + (rise * (1 - abs(u - peak * W) / (peak * W if u < peak * W else (1 - peak) * W)) if rise else 0); seg = [(base, t)]
             for o in ops:
                 if o[0] - .02 < u < o[2] + .02: seg = [s for a, b in seg for s in ((a, min(b, o[1])), (max(a, o[3]), b)) if s[1] - s[0] > .02]
             for a, b in seg: M.box(max(u - .022, 0), a, z, min(u + .022, W), b - (.02 if rise else 0), z + .018, .003, 'xXYZ')
+        face = np.asarray(M.x)[:3, 2]  # the sides of the battens are thinner than a pixel from the road: lit for themselves they turn into rows of sparks beside a lamp or in low sun
+        for i in range(i0, len(M.N)): M.N[i] = unit(np.asarray(M.N[i], float) * .22 + face * .78)
 def sheets(M, W, H, ops=(), rise=0, peak=.5, pitch=.076, amp=.018, seg=6, base=0.0, z=0.0, rib=False, joint=2.4):
     with M.stand_in() as P: _sheets(M, W, H, ops, rise, peak, pitch, amp, seg, base, z, rib, joint); P is not None and flat_shade(P, W, H, ops, rise, peak, base, z)
     if z > .02:  # sheets that stand off the frame: a folded strip closes the corner

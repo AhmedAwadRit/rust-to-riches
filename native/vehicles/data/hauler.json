@@ -14,7 +14,7 @@
   "drive": {"mass": 1840, "com": [0, 0.64, -0.4], "radius": 0.366, "drive": "rwd", "power_kw": 112, "peak_rpm": 3900, "torque_nm": 348, "torque_rpm": 2000, "idle": 650, "redline": 4700, "gears": [3.25, 1.85, 1.22, 0.86], "reverse": 3.3, "final": 3.42, "drag_area": 1.18, "travel": 0.2, "spring_hz": 1.55, "damping": 0.3, "grip": 0.86, "steer": 35, "brake_g": 0.8},
   "steering_axis": [0, 1, 0],
   "lock_turns": 2.2,
-  "needles": {"speed": [0, -256], "temp": [0, -240], "fuel": [0, -240]},
+  "needles": {"speed": [0, -288], "temp": [0, -240], "fuel": [0, -240]},
   "lights": {"head": ["light_head_l", "light_head_r"], "tail": ["light_tail_l", "light_tail_r"], "brake": ["light_brake_l", "light_brake_r"], "reverse": ["light_reverse_l", "light_reverse_r"], "indicator_l": ["light_indicator_fl", "light_indicator_rl"], "indicator_r": ["light_indicator_fr", "light_indicator_rr"], "dome": ["light_dome"], "warning": {"oil": "light_warn_oil", "battery": "light_warn_battery", "temp": "light_warn_temp", "brake": "light_warn_brake", "high_beam": "light_warn_high_beam", "indicator": "light_warn_indicator"}},
   "mounts": {"eye": "mount_driver_eye", "engine": "mount_engine", "exhaust_engine": "mount_exhaust_front", "exhaust_tip": "mount_exhaust_tip", "plate_f": "mount_plate_f", "plate_r": "mount_plate_r", "jack": ["mount_jack_fl", "mount_jack_fr", "mount_jack_rl", "mount_jack_rr"], "stand": ["mount_stand_fl", "mount_stand_fr", "mount_stand_rl", "mount_stand_rr"], "lift": ["mount_lift_fl", "mount_lift_fr", "mount_lift_rl", "mount_lift_rr"]},
   "structure": {"frameRot": {"nodes": ["part_rail_l", "part_rail_r"], "where": "under", "job": "weld"}, "bentFrame": {"nodes": ["body_front", "part_subframe"], "where": "under", "job": "jig"}},

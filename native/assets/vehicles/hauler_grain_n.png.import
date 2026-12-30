@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwtn4o6qua2mv"
-path="res://.godot/imported/hauler_grain_n.png-eb8cd49e07dabcb3ab8c83150fe8d23e.ctex"
+path.s3tc="res://.godot/imported/hauler_grain_n.png-eb8cd49e07dabcb3ab8c83150fe8d23e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/hauler_grain_n.png"
-dest_files=["res://.godot/imported/hauler_grain_n.png-eb8cd49e07dabcb3ab8c83150fe8d23e.ctex"]
+dest_files=["res://.godot/imported/hauler_grain_n.png-eb8cd49e07dabcb3ab8c83150fe8d23e.s3tc.ctex"]
 
 [params]
 

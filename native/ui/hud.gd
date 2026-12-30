@@ -405,9 +405,14 @@ func checklist(items: Array, title := "") -> void:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.custom_minimum_size.x = 372
 	_list.add_child(p)
+	# In the driver's seat it hangs low, on the passenger's side: up there are the mirror and the road.
+	var low := title == "Test drive"
+	_list.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if low else Control.PRESET_TOP_RIGHT)
+	_list.grow_vertical = Control.GROW_DIRECTION_BEGIN if low else Control.GROW_DIRECTION_END
 	_list.offset_right = -EDGE
 	_list.offset_left = -EDGE - 372
-	_list.offset_top = EDGE + 112
+	_list.offset_top = -EDGE - 60 if low else EDGE + 112
+	_list.offset_bottom = _list.offset_top
 
 ## Something that takes time: "Pulling the engine", 0.4. Below zero takes it away.
 func progress(text: String, k := -1.0) -> void:

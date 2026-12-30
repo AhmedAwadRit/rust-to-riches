@@ -9,7 +9,7 @@ YF, YR = 1.35, -1.22                 # axles
 TRACK_F, TRACK_R = .712, .714        # half
 WR, WZ = .2980, .2980                # tire radius (185/65 R 14), height of the hub
 TIRE_W, RIM_R = .183, .1917          # tire width, radius of the bead seat
-RIM = 'cast'; COWL_CORNERS = True          # cast wheels with the badge on the cap; plastic pieces in the lower corners of the windshield
+RIM = 'cast'; COWL_CORNERS = (.797, .862)          # cast wheels with the badge on the cap; plastic pieces in the lower corners of the windshield
 ARCH_R, ARCH_Z, ARCH_N = .345, .312, 2.55                      # wheel opening: radius, height of its middle, squareness (2 is a circle)
 RA, RA_R = .372, .370                # radius of the inner wheel housings, front and rear
 # openings

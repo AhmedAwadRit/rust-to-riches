@@ -205,7 +205,7 @@ def frames(K):
             for y in lev:
                 for x0, z0, x1, z1 in ((-w / 2, -d / 2, w / 2, -d / 2), (-w / 2, d / 2, w / 2, d / 2), (-w / 2, -d / 2, -w / 2, d / 2), (w / 2, -d / 2, w / 2, d / 2), (0, -d / 2, 0, d / 2)):
                     L_ = math.hypot(x1 - x0, z1 - z0); n = round(L_ / .6); NW(); M.beam((x0, y + .02, z0), (x1, y + .02, z1), .1, .05, 0); M.beam((x0, y + 2.45, z0), (x1, y + 2.45, z1), .1, .1, 0)
-                    for i in range(n + 1): t = i / n; NW(); M.box(x0 + (x1 - x0) * t - .03, y + .04, z0 + (z1 - z0) * t - .03, x0 + (x1 - x0) * t + .03, y + 2.4, z0 + (z1 - z0) * t + .03, 0, 'xXzZ')
+                    for i in range(n + 1): t = i / n; NW(); M.box(x0 + (x1 - x0) * t - .036, y + .04, z0 + (z1 - z0) * t - .036, x0 + (x1 - x0) * t + .036, y + 2.4, z0 + (z1 - z0) * t + .036, 0, 'xXzZ')  # under .07 it would vanish at 75 m and leave the roof in the air
                 [(NW(), M.beam((-w / 2, y + 2.58, q), (w / 2, y + 2.58, q), .05, .16, 0)) for q in np.arange(-d / 2, d / 2 + .1, .6)]
             if len(lev) > 1:
                 for q in np.arange(-w / 2, w / 2 + .1, .9): NW(); [M.beam((q, 5.25, sg * (d / 2 + .3)), (q, h + .2, 0), .05, .14, 0) for sg in (-1, 1)]

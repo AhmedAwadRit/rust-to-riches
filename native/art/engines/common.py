@@ -33,7 +33,17 @@ def piece(n, lean=False):
     return q
 
 
-def clears(part, mill='g_alloy', spot=None, extra=.45, skip=(), segs=12, F=None):
+LIGHT = getattr(L, 'LIGHT', False)     # an engine with twice the bolts: rounder holes than these nobody can tell apart
+
+
+def drill(p, d, r, depth, ch=0.5, out=30, mat='g_alloy', tip=True, segs=14):
+    """lib/geo.drill; black inside and LIGHT: a pointed pit, it looks like a hole and has no bottom to pay for."""
+    if LIGHT and mat == 'g_black':
+        return lathe([(0, -depth - 2), (r, 0), (r, out), (0, out)], p, d, segs, mat)
+    return G.drill(p, d, r, depth, ch, out, mat, tip, segs)
+
+
+def clears(part, mill='g_alloy', spot=None, extra=.45, skip=(), segs=8 if LIGHT else 12, F=None):
     """Clearance holes and spot faces of the fasteners that pass through a part. spot: washer clearance added to the flange. F: the fasteners, if not all."""
     out = []
     for f in L.F if F is None else F:
@@ -43,7 +53,7 @@ def clears(part, mill='g_alloy', spot=None, extra=.45, skip=(), segs=12, F=None)
             if first:
                 out.append(drill(f.seat, f.d, f.M / 2 + extra, depth, 0, 25, mill, tip=False, segs=segs))
                 if spot is not None:
-                    out.append(spotface(f.seat, f.d, head_r(f) + spot, 22, mill))
+                    out.append(spotface(f.seat, f.d, head_r(f) + spot, 22, mill, segs=12 if LIGHT else 16))
             else:
                 out.append(drill(f.seat, f.d, f.M / 2 + extra, depth, 0, 25, mill, tip=False, segs=segs))
     return out
@@ -53,7 +63,7 @@ def head_r(f):
     return {8: 5.4, 10: 7, 12: 8.2, 13: 9, 14: 9.2, 17: 11, 19: 12.5, 21: 13, 22: 15}.get(f.hex, 6)
 
 
-def taps(part, off, mill='g_black', extra=3, segs=10, skip=(), F=None):
+def taps(part, off, mill='g_black', extra=3, segs=7 if LIGHT else 10, skip=(), F=None):
     """Tapped holes. off: distance from the bolt's seat to this part's surface, by owner of the bolt (prefix match)."""
     out = []
     for f in L.F if F is None else F:

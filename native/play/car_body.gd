@@ -150,9 +150,11 @@ func _engine(dt: float) -> void:
 	temp = move_toward(temp, lerpf(0.5, 1.0, feel.hot * clampf(0.35 + effort, 0.0, 1.0)), dt * (0.012 + 0.05 * feel.hot * (0.3 + effort)))
 	if _shift <= 0.0 and gear > 0:
 		var top: int = spec.gears.size()
-		if rpm > lerpf(2600.0, spec.peak_rpm * 0.99, throttle) and gear < top and turning > 1700.0:
+		# In shares of what this engine turns, not in rpm: a V8 is done where a small four has only woken up.
+		var peak: float = spec.peak_rpm
+		if rpm > peak * lerpf(0.48, 0.99, throttle) and gear < top and turning > peak * 0.31:
 			shift_to(gear + 1)
-		elif gear > 1 and turning < lerpf(1350.0, 2500.0, throttle):
+		elif gear > 1 and turning * spec.gears[gear - 2] / spec.gears[gear - 1] < peak * lerpf(0.4, 0.86, throttle): # only if the lower gear has room above
 			shift_to(gear - 1)
 
 func _wheel(id: String, dt: float) -> bool:
