@@ -16,13 +16,13 @@ def box_sweep(m, P, w, h, r=.006, up=(0, 0, 1), mat=BK, scale=None, caps=True):
     return sweep(m, P, rpoly([(-w / 2, -h / 2, r), (w / 2, -h / 2, r), (w / 2, h / 2, r), (-w / 2, h / 2, r)], .1, arc=2), V(*up), mat=mat, scale=scale, caps=caps, ang=50)
 def semi_arm(po, pi, hub, spring, shock):
     """Semi-trailing arm: two boxed legs from the body pivots po (outer) and pi (inner) to the bearing housing at hub, a web between them, spring seat and damper ear."""
-    m = MB(); h = V(hub[0] - .066, hub[1], hub[2]); a = smooth_path([po + V(0, -.012, 0), lerp(po, h, .5) + V(.004, 0, .006), h + V(.004, .040, .004)], n=9); b = smooth_path([pi + V(.004, -.014, 0), lerp(pi, h, .5) + V(.010, .008, .008), h + V(-.016, .030, .002)], n=11)
-    box_sweep(m, a, .042, .056, .010, scale=W_(.85, 1.1, 9)); box_sweep(m, b, .040, .052, .010, scale=W_(.85, 1.1, 11))
+    m = MB(); h = V(hub[0] - .066, hub[1], hub[2]); a = smooth_path([po + V(0, -.012, 0), lerp(po, h, .5) + V(.004, 0, .006), h + V(.004, .040, .004)], n=7); b = smooth_path([pi + V(.004, -.014, 0), lerp(pi, h, .5) + V(.010, .008, .008), h + V(-.016, .030, .002)], n=8)
+    box_sweep(m, a, .042, .056, .010, scale=W_(.85, 1.1, 7)); box_sweep(m, b, .040, .052, .010, scale=W_(.85, 1.1, 8))
     # web between the legs
-    k = 7; G = np.stack([lerp(a[np.linspace(1, 7, k).astype(int)], b[np.linspace(2, 9, k).astype(int)], t) + V(0, 0, .012 * math.sin(t * math.pi)) for t in (.06, .35, .65, .94)], 1); sheet(m, G, V(0, 0, 1), .004, BK)
-    lathe(m, [(0, -.052), (.040, -.052), (.0445, -.046), (.0445, .006), (.0400, .012), (0, .012)], 24, wm(h), 'cast_iron')
+    k = 5; G = np.stack([lerp(a[np.linspace(1, 5, k).astype(int)], b[np.linspace(1, 6, k).astype(int)], t) + V(0, 0, .012 * math.sin(t * math.pi)) for t in (.06, .35, .65, .94)], 1); sheet(m, G, V(0, 0, 1), .004, BK)
+    lathe(m, [(0, -.052), (.040, -.052), (.0445, -.046), (.0445, .006), (.0400, .012), (0, .012)], 18, wm(h), 'cast_iron')
     for p in (po, pi): bush(m, xf(p, unit(po - pi)), .021, .052)
-    c = V(spring[0], spring[1], spring[2]); lathe(m, [(0, -.010), (.050, -.010), (.0585, -.006), (.0600, .004), (.0570, .0045), (.0500, -.002), (.030, -.002), (.026, .008), (0, .009)], 26, xf(c), BK); box_sweep(m, [c + V(.0, 0, -.014), lerp(c, h, .55) + V(0, 0, -.010), h + V(-.01, .02, 0)], .050, .020, .004)
+    c = V(spring[0], spring[1], spring[2]); lathe(m, [(0, -.010), (.050, -.010), (.0585, -.006), (.0600, .004), (.0570, .0045), (.0500, -.002), (.030, -.002), (.026, .008), (0, .009)], 20, xf(c), BK); box_sweep(m, [c + V(.0, 0, -.014), lerp(c, h, .55) + V(0, 0, -.010), h + V(-.01, .02, 0)], .050, .020, .004)
     q = V(*shock); box_sweep(m, [h + V(-.008, -.030, .0), lerp(h, q, .6), q + V(-.018, .006, 0)], .030, .036, .006); rbox(m, q + V(-.018, 0, 0), (.007, .036, .044), .003, 1, None, BK); lathe(m, [(.0055, -.02), (.0055, .024), (0, .025)], 10, xf(q, (1, 0, 0)), 'steel_zinc'); return m
 W_ = np.linspace
 def halfshaft(p0, p1, r=(.045, .044)):
@@ -40,7 +40,7 @@ def damper(lo, hi, r=.0200, top_pin=True):
     return m
 def rail_(path, w=.056, h=.052, t=.002, mat='paint_under', flange=.014, scale=None):
     """Open channel under the floor with welding flanges, seen from outside and below."""
-    m = MB(); q = [(-w / 2 - flange, h), (-w / 2, h), (-w / 2, .010, .008), (-w / 2 + .008, 0, .006), (w / 2 - .008, 0, .006), (w / 2, .010, .008), (w / 2, h), (w / 2 + flange, h)]; pr = rpoly(q, .1, closed=False, arc=2); P = smooth_path(path, .06); g = MB(); sweep(g, P, pr[::-1], V(0, 0, 1), cprof=False, caps=False, mat=mat, ang=40, scale=scale)
+    m = MB(); q = [(-w / 2 - flange, h), (-w / 2, h), (-w / 2, .010, .008), (-w / 2 + .008, 0, .006), (w / 2 - .008, 0, .006), (w / 2, .010, .008), (w / 2, h), (w / 2 + flange, h)]; pr = rpoly(q, .1, closed=False, arc=2); P = smooth_path(path, .09); g = MB(); sweep(g, P, pr[::-1], V(0, 0, 1), cprof=False, caps=False, mat=mat, ang=40, scale=scale)
     for f in g.p: face(f, V(0, 0, -1))
     m.join(g); m.join(g_back(g, t, mat)); return m
 def g_back(g, t, mat):

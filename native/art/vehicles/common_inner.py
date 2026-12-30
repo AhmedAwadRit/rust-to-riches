@@ -158,6 +158,7 @@ def firewall():
         G = np.stack([np.stack([sg * np.linspace(UN.x(.690), float(smooth_side(yw, z)) - .003, 4), np.full(4, yw - .003), np.full(4, z)], 1) for z in np.linspace(UN.z(.715), top, 6)]); sheet(m, G, V(0, 1, 0), .0015, PB)
     return m
 def solid_ring(m, M, ro, ri, h): lathe(m, [(ro, -.001), (ro, h * .5), (ro * .85, h), (ri * 1.1, h), (ri, h * .6), (ri, -.02)], 16, M, 'rubber', ang=50)
+LOAD = getattr(own('numbers'), 'LOAD', False)          # a wagon: its lined load area is drawn by load_area() in its dash file
 WELL = V(*getattr(own('numbers'), 'WELL', RM.xy([(-.115, -1.385)])[0])); WELL_R = .283         # middle and radius of the spare wheel well, in this car
 def floor_z(x, y, well=None):
     """Bottom of the floor of the Pico at (x, y) in the Pico; floor() stretches it to the car. well: the same places in this car, to press the spare wheel well into it."""
@@ -219,7 +220,7 @@ def rear_body():
     sheet(m, rows(*rr), V(0, -1, 0), 0, PB, 34); P, N = HATCH(g + n * .0200); path = np.vstack([P - N * .052 + V(0, 0, 0)]); lowx = np.linspace(path[-1, 0], path[0, 0], 13)[1:-1]; low = np.stack([lowx, REAR(lowx, Z(.53)) + .0315, 0 * lowx + Z(.536)], 1); pp = np.vstack([path, low]); up = np.vstack([-N, np.broadcast_to(V(0, -.35, .94), (len(low), 3))]); up = unit(up); up[:len(path)] = unit(N); sweep(s, pp, circle2((0, .004), .0072, 8), up, True, mat='rubber')
     for sg in (-1, 1):                                                              # trunk side: from the wheel housing back to the lamp
         y = np.linspace(-1.50, -1.655, 5); G = np.stack([np.stack([sg * np.interp(y, [-1.655, -1.50], [.605, .640]), y, 0 * y + z], 1) for z in (.355, .45, .54)]); sheet(m, RM.p(G), V(-sg, 0, 0), 0, PB)
-        G = rows(*[np.stack([sg * np.interp(np.linspace(0, 1, 6), [0, 1], [.585, .625]), np.linspace(-1.625, -1.590, 6), 0 * np.zeros(6) + z], 1) for z in (.355, .535)]); sheet(m, RM.p(G), V(0, 1, 0), 0, PB); y = np.linspace(-1.50, -1.10, 6); G = np.stack([np.stack([sg * (0 * y + .640), y, 0 * y + z], 1) for z in (.63, .70, .78, .86)]); sheet(m, RM.p(G), V(-sg, 0, 0), 0, PB)
+        G = rows(*[np.stack([sg * np.interp(np.linspace(0, 1, 6), [0, 1], [.585, .625]), np.linspace(-1.625, -1.590, 6), 0 * np.zeros(6) + z], 1) for z in (.355, .535)]); sheet(m, RM.p(G), V(0, 1, 0), 0, PB); y = np.linspace(-1.50, -1.10, 6); G = np.stack([np.stack([sg * (0 * y + .640), y, 0 * y + z], 1) for z in (.63, .70, .78, .86)]); LOAD or sheet(m, RM.p(G), V(-sg, 0, 0), 0, PB)
     M = xf((0, float(REAR(0, Z(.53))) + .020, Z(.5215)), (0, 0, 1)); rbox(m, (0, 0, .001), (.060, .026, .003), .001, 1, M, 'steel_zinc'); tube(m, app(M, [(-.012, 0, .002), (-.012, 0, .020), (-.006, 0, .026), (.006, 0, .026), (.012, 0, .020), (.012, 0, .002)]), .0035, 8, 'steel_zinc')
     valance(m); return m, s
 def valance(m):

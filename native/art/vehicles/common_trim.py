@@ -2,7 +2,7 @@
 from car import *
 from kit import *
 BUMP = getattr(own('numbers'), 'BUMP', (.078, .056))          # how far the bumpers stand out, front and rear
-PB, RU = 'plastic_black', 'rubber'
+PB, RU = 'plastic_black', 'rubber'; BM = getattr(own('numbers'), 'BUMPER_MAT', PB)          # 'chrome' for bright bumpers
 def bumper_path(front, ds=.03):
     """Half path, from the wheel opening to the middle, at its outermost line, z = 0."""
     sx = lambda y: WIDE(y) + .0165
@@ -19,13 +19,13 @@ def bumper(front, prof_):
     m = MB(); P = bumper_path(front); F = full(P); F = F if front else F[::-1]                    # keeps the outside on the same hand
     o = rpoly(prof_, .06, closed=False, arc=4)
     prof = np.stack([-o[:, 0], o[:, 1]], 1)                                                        # side axis points inward for this winding
-    sweep(m, F, np.vstack([prof]), V(0, 0, 1), cprof=False, mat=PB, caps=False, ang=40)
+    sweep(m, F, np.vstack([prof]), V(0, 0, 1), cprof=False, mat=BM, caps=False, ang=40)
     if (np.cross(m.p[0]['P'][m.p[0]['F'][0][1]] - m.p[0]['P'][m.p[0]['F'][0][0]], m.p[0]['P'][m.p[0]['F'][0][2]] - m.p[0]['P'][m.p[0]['F'][0][0]]) @ V(0, 0, 1)) < 0: m.flip()
     # closed ends at the wheel openings
     T, Sd, U = frames(F, V(0, 0, 1))
     for i, sg in ((0, -1), (-1, 1)):
         r = F[i] + Sd[i] * prof[:, :1] + U[i] * prof[:, 1:]; n = T[i] * sg; x = np.stack([(r - F[i]) @ Sd[i], r[:, 2]], 1); v, t = fill2(x)
-        t = t if (np.cross(*(np.diff(F[i] + Sd[i] * v[t[0]][:, :1] + U[i] * v[t[0]][:, 1:], axis=0))) @ n) > 0 else t[:, ::-1]; m.add(F[i] + Sd[i] * v[:, :1] + U[i] * v[:, 1:], t, v[t], None, PB)
+        t = t if (np.cross(*(np.diff(F[i] + Sd[i] * v[t[0]][:, :1] + U[i] * v[t[0]][:, 1:], axis=0))) @ n) > 0 else t[:, ::-1]; m.add(F[i] + Sd[i] * v[:, :1] + U[i] * v[:, 1:], t, v[t], None, BM)
     return m, F
 def flutes(P, N, u, amp, pitch, ax):
     """Bends normals like molded prism ribs in a lens."""

@@ -7,5 +7,6 @@ set -e -o pipefail; here="$(cd "$(dirname "$0")" && pwd -W)"; export CAR="${CAR:
 python "$here/make_data.py"; mkdir -p "$assets"; node "$here/slim.mjs" "$cache/${CAR}_full.glb" "$cache/${CAR}_slim.glb" "$scale"; node "$here/far.mjs" "$cache/${CAR}_full.glb" "$cache/${CAR}_far.glb"
 # Godot lays the pictures of a glb next to it when it imports. They go along, so that a copy of the project has them at once.
 for f in "$here"/textures/*.png "$here"/textures/$CAR/*.png; do [ -f "$f" ] || continue; t="$assets/${CAR}_$(basename "$f")"; cmp -s "$f" "$t" || cp "$f" "$t"; done
-cp "$cache/${CAR}_slim.glb" "$assets/$CAR.glb"; cp "$cache/${CAR}_far.glb" "$assets/${CAR}_far.glb"
+cp "$cache/${CAR}_slim.glb" "$assets/$CAR.glb"; cp "$cache/${CAR}_far.glb" "$assets/${CAR}_far.glb"; cp "$cache/${CAR}_far_far_trim.png" "$assets/${CAR}_far_far_trim.png"
 for f in $CAR ${CAR}_far; do node "$here/../../tools/gltf/check.mjs" "$assets/$f.glb" --kind car | grep -v "^ \+[0-9,]\+  \|^  [a-z_]\+  metal\|has a rotation" || true; done
+python "$here/../../tools/compress_textures.py" | tail -1          # pictures without small copies glitter in the distance

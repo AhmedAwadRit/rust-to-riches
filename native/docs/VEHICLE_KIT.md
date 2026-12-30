@@ -30,23 +30,27 @@ Copy the Pico's, rename them to `<id>_*.py`, change the imports, then work from 
 - **`WELL = (x, y)`** is the middle of the spare wheel well, in your car. On `rwd` the tank sits ahead of it and the silencer to its left.
 - **A layout of your own** starts with `from common_fwd import *` and has to define `chassis(s, opt, build)`, `bolts(s, screw, un)`, `bay_parts(s)` (hoses and brackets), `cables()`, `shock_ends()`, `TIE`, `STEER`, `LOW` and `BRAKE_R`. `common_rwd.py` shows each of them.
 
-- **`FUEL = (y, z)`** is the middle of the filler flap. The pipe finds its own way to the tank.
+- **`FUEL = (y, z)`** is the middle of the filler flap. The pipe finds its own way to the tank. If the flap is not in `body_side_r`, `FLAP_AT = (object name, y, z)` tells the masks where rust starts round it.
 
 **Written by other artists:** an engine in the back (`common_rear.py`) and a ladder frame (`common_frame.py`). **Not covered yet:** a folding roof.
+
+**Head lamps that hide, optional:** two nodes `hinge_lamp_l` and `hinge_lamp_r` with the lid, its housing and `light_head_l`/`_r` under them, and in the data file `"lamps_up": {"nodes": ["hinge_lamp_l", "hinge_lamp_r"], "axis": [1, 0, 0], "degrees": 48}`. The game turns them when the head lamps go on: a plus sign lifts the front edge of a lid that is hinged at its rear edge, a minus sign the rear edge of one that is hinged in front. Close the well under the lid.
 
 ## Rear doors and a trunk lid
 `sedan` has both. Copy from its files.
 - **Rear doors:** `DOORS = 4` and `YR2`, the rear edge of the rear door, in the numbers file. `YE` is then the gap in the middle of the B post. The shape file needs `door_loop_r()` and `door_window_r()`, the skin file one more piece `door_r`. Inner frame, card, bolster beside the rear seat, winder, belts and post come from `common_doors.py`, which runs the code of the front door with the numbers of the rear one.
 - **Trunk lid with a fixed rear window:** `LID = 'trunk'`. `HINGE_HATCH` is then the hinge line of the lid. The shape file needs `DECK(x, y)`, the charts `LIDC` (lid) and `BACK` (rear window with its frame), `lid_loop()`, `LID_FRONT(x)`, `back_ab(P)`, `back_window()` and `c_seam()`, the welded seam down the rear pillar. The skin file returns `trunk` and `back` in place of `hatch`. Shelf, trunk walls, gutter and the two swing arms come from `common_trunk.py`. In the data file the lid is `trunk` and its hide list `trunk_shut`.
 - **Lamps and dashboard, optional:** `common_lamps.py` has `front()` for lamps in a band across the nose and `rear()` for a lamp cluster cut into cells. `common_dash.py` has all dashboard pieces and `Board`, a dashboard made from an outline, with a strip and a center console turned to the driver.
-- **Switches in the numbers file:** `RIM = 'cast'` gives cast wheels, `CAP_BADGE = True` puts `badge()` on the caps of pressed ones, `COWL_CORNERS = True` closes the lower corners of the windshield with plastic pieces.
+- **Switches in the numbers file:** `RIM = 'cast'` gives cast wheels, `CAP_BADGE = True` puts `badge()` on the caps of pressed ones, `COWL_CORNERS = True` closes the lower corners of the windshield with plastic pieces. `RIM_SLOTS` is the number of slots in a cast wheel, `BUMPER_MAT = 'chrome'` gives chrome bumpers.
+- **Taller than the Pico:** `HEIGHTS = dict(belt, pillar_0, pillar_1, pillar_bend, hatch_corner, hatch_foot)` says at which heights the panels are cut, see `common_skin.py`. `Board(LIFT=.03).raised()` lifts the whole dashboard.
+- **Wagon:** `LOAD = True`, and `load_area()` and `back_in()` in the dash file: cover, floor and side lining behind the back seat. `more()` in the trim file may return a `roof_rack`. Copy from `wagon`.
 - **Corners of a gap:** where a gap edge meets a welded seam (`BUTT`), give both pieces an extra point about 2 mm beside the corner. Without it a notch opens there.
 
 ## Commands, from `native/`
 One Blender at a time on this PC. Without `CAR` you build the Pico.
 
 - **Look:** `CAR=x CAR_SHOTS=<folder> bash tools/bl.sh --factory-startup --python art/vehicles/build.py -- --pose 60,0,80 --shots q_front:clay,right:zebra,bay:mat`. `--pose` is hood, doors, hatch in degrees. Views: `front rear left right top under q_front q_rear q_low eye bay nose tailc sidec`. Modes: `clay zebra wire mat cyc`. `--only skin` builds the body alone; use it until the shape is right.
-- **Ship:** `CAR=x bash art/vehicles/ship.sh 2.2 bake --blend` builds, makes atlas, shade and masks, writes the data file, thins the mesh, makes the far version and copies all of it to `assets/vehicles/` and `vehicles/data/`. The number is how hard it thins. `ship.sh 2.2 rest` repeats only what comes after Blender.
+- **Ship:** `CAR=x bash art/vehicles/ship.sh 2.2 bake --blend` builds, makes atlas, shade and masks, writes the data file, thins the mesh, makes the far version and copies all of it to `assets/vehicles/` and `vehicles/data/`. The number is how hard it thins. `ship.sh 2.2 rest` repeats only what comes after Blender. A car with more doors needs about 3 instead of 2.2. The far version loosens by itself until it fits; `FAR_LOOSE` sets where it starts.
 
 ## Names the game looks for
 - Opens: `hinge_hood`, one of `hinge_hatch hinge_trunk hinge_tailgate hinge_engine`, `hinge_door_l r rl rr`, `hinge_glovebox`, `hinge_fuel`.
@@ -54,6 +58,7 @@ One Blender at a time on this PC. Without `CAR` you build the Pico.
 - `mount_engine`, `mount_driver_eye`, `mount_exhaust_tip`, `mount_plate_f`, `mount_jack_ mount_stand_ mount_lift_` for each corner.
 - **Engine lengthwise:** turn `mount_engine` a quarter turn, `xf(place, (0, 0, 1), (0, 1, 0))`. The crank pulley then points to the front, the gearbox to the back, the exhaust side of the i4 to the left. The game takes place and rotation from this node.
 - Lamps: `light_head_ light_tail_ light_brake_ light_indicator_ light_reverse_` with the side. Name bulb and lens materials with `bulb` and `lens`.
+- Dash lamps: `light_warn_oil battery temp brake high_beam indicator`, one mesh each, with `lamp_red`, `lamp_blue` or `lamp_green` in surface 0. The game switches them.
 - Driver: `part_steering_wheel`, `needle_speed temp fuel rpm`, `pedal_throttle brake clutch`, `gear_lever`, `handbrake`, `ignition_key`.
 - Every part in the data file is `part_<id>`, every fastener `bolt_<id>`. Painted metal is `paint_body`, plates are `plate`. A fixed rear window is `glass_rear` with `seal_rear_glass`.
 
@@ -68,12 +73,12 @@ The same part has the same id on every chassis. If you need a new one, ask the V
 - **Cabin:** `seat_l seat_r heater_core seal_windshield`.
 
 ## Budgets
-| | Limit | Pico |
-|---|---|---|
-| Triangles with hood and hatch shut | 120,000 | 119,262 in 454 surfaces |
-| Triangles, everything visible | 200,000 | 137,896 in 541 surfaces |
-| Far version, from 14 m | 6,000, at most 3 surfaces | 5,746 in 2 |
-| Textures | masks and shade 2048, cabin 2048, trim 1024 | 14 pictures, `.glb` 12 MB |
+| | Limit | Pico | Sedan |
+|---|---|---|---|
+| Triangles with hood and hatch shut | 120,000 | 119,262 in 454 surfaces | 117,908 in 541 |
+| Triangles, everything visible | 200,000 | 137,896 in 541 surfaces | 135,906 in 633 |
+| Far version, from 14 m | 6,000, at most 3 surfaces | 5,648 in 2 | 5,939 in 2 |
+| Textures | masks and shade 2048, cabin 2048, trim 1024 | 14 pictures, `.glb` 12 MB | the same |
 
 ## Before you call it done
 1. `ship.sh` ends with 0 validator errors. The only OVER may be the count for everything visible, which it measures against 120,000. Pixels used twice in UV2 stay near 1,000.
@@ -81,7 +86,8 @@ The same part has the same id on every chassis. If you need a new one, ask the V
 3. A test like `tests/mech/test_pico.gd` for your data file passes.
 4. Pictures from the game: `bash tools/gd_copy.sh <mirror> -s res://tests/play/pictures.gd -- <folder> car open bay`. Look with everything shut, with everything open, with only the hood open, from below, from the driver's seat, and with rust.
 
-## The three mistakes that cost the most time
+## The four mistakes that cost the most time
 1. **Believing a picture after a failed import.** Godot goes on showing the old car. One piece without triangles is enough to make it refuse the whole file. Run check 2 before you look.
 2. **Paint that shares texels.** Curved panels can unfold onto themselves, so rust shows up in two places. Sheets that lie flat against a panel turn black in the shade. Look at the masks and `<id>_ao.png` after each change to painted metal, and always ship with `bake`, because the atlas moves.
-3. **Editing files while a build runs.** Blender and bash read them as they go, and you get half old and half new. Work in a copy of the folder.
+3. **Pictures without small copies.** They glitter black and white in the sun. New ones get them by default now, and `ship.sh` ends with `tools/compress_textures.py`, which repairs older ones.
+4. **Editing files while a build runs.** Blender and bash read them as they go, and you get half old and half new. Work in a copy of the folder.

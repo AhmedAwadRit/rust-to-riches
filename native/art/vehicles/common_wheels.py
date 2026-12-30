@@ -62,7 +62,7 @@ def rim():
     # weight and valve
     rbox(m, (0, 0, 0), (.0045, .026, .010), .0015, 1, xf((.0625, .1700 * np.cos(.6), .1700 * np.sin(.6)), (1, 0, 0), (0, 0, 1)) @ xf((0, 0, .001), (0, 0, 1)) @ xf((0, 0, 0), (0, 1, 0)), 'steel_zinc')
     a = -1.15; tube(m, [(.036, .140 * np.cos(a), .140 * np.sin(a)), (.050, .137 * np.cos(a), .137 * np.sin(a)), (.068, .134 * np.cos(a), .134 * np.sin(a))], [.0052, .0042, .0034], 8, 'rubber'); return m
-def rim_cast(n=11, mat='alloy_cast'):
+def rim_cast(n=getattr(own('numbers'), 'RIM_SLOTS', 11), mat='alloy_cast'):
     """Cast wheel: a dished face with n slanting slots. Same bolts and same places as rim(), which it borrows the barrel from."""
     m = MB(); o = [(.1375, .0165), (.1405, .0300), (.1560, .0390), (.1600, .0510), (.1660, .0585), (.1735, .0600), (.1738, .0628), (.1700, .0640), (.1595, .0590), (.1548, .0520), (.1520, .0365), (.1375, .0265), (.1375, -.004), (.1485, -.015), (.1502, -.050), (.1600, -.0590), (.1715, -.0637), (.1738, -.0610), (.1690, -.0575), (.1585, -.0520), (.1560, -.012), (.1405, -.002)]
     g = MB(); lathe(g, o, 44, wm((0, 0, 0)), mat, closed=True, ang=40); q = g.p[0]; f = q['P'][q['F']]; c = f.mean(1); nn = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]); i = np.argmax(c[:, 0])

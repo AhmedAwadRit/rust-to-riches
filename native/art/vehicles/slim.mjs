@@ -28,7 +28,7 @@ const RULES = [
   [/^(part_wheel_spare|part_shoes|body_strikers|door_latch|part_pads)/, { mm: 1.0, n: 1.2, open: 1 }],
   [/^(tire_)/, { mm: 0.75, n: 1.5, open: 1 }],
   [/^part_wheel_/, { mm: 0.45, n: 1.8, open: 1 }],
-  [/^(body_floor|body_trunk|body_lines|part_rail|part_tank|part_beam|part_subframe|part_exhaust|part_antiroll|part_arm|part_hub|part_strut|part_shock|part_spring|part_driveshaft|part_rack|part_tie|part_disc|part_drum|part_caliper)/, { mm: 0.8, n: 1.7, open: 1 }],
+  [/^(body_floor|body_trunk|body_lines|part_rail|part_propshaft|part_differential|part_axle|part_crossmember|part_panhard|gearbox_tail|part_tank|part_beam|part_subframe|part_exhaust|part_antiroll|part_arm|part_hub|part_strut|part_shock|part_spring|part_driveshaft|part_rack|part_tie|part_disc|part_drum|part_caliper)/, { mm: 0.8, n: 1.7, open: 1 }],
   [/^(seal_|part_seal|drip_|belts|part_loom|part_hose|carpet|mats|headliner|visors|trim_|parcel|trunk|cabin_fit|pedal)/, { mm: 0.7, n: 1.6, open: 1 }],
   [/^(part_seat|part_bench|door_card)/, { mm: 1.1, n: 2.2, open: 1 }],
   [/^(body_front|body_shuts|hood_inner|hatch_inner|trunk_inner|tailgate_inner|engine_inner|door_inner)/, { mm: 0.6, n: 1.7 }],
