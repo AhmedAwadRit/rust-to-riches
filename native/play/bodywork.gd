@@ -158,7 +158,7 @@ func _hold(on: bool) -> void:
 	if s == null:
 		return
 	if on:
-		var id: String = {"wash": "pressure_washer_loop", "grind": "grinder_loop", "sand": "sander_loop", "fill": "gasket_scrape", "prime": "spray_loop", "spray": "spray_loop", "polish": "sander_loop", "dent": "dent_puller"}.get(tool, "")
+		var id: String = {"wash": "washer_loop", "grind": "grinder_loop", "sand": "sander_loop", "fill": "gasket_scrape", "prime": "spray_loop", "spray": "spray_loop", "polish": "sander_loop", "dent": "dent_puller"}.get(tool, "")
 		_loop = s.call("loop", id, _ring.global_position) if id else null
 	elif _loop != null:
 		s.call("stop", _loop)

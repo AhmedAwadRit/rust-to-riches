@@ -73,6 +73,11 @@ func _events(list: Array) -> void:
 			"cured", "renewed":
 				for f: String in e.faults:
 					_credit(f, e)
+			"set_right":
+				for f: String in e.faults:
+					SimGame.set_right(c, f)
+				car.set_condition(car.signs(), int(c.get("seed", 1)))
+				Game.tell("The %s holds now, as it should have the first time." % car.asm.name_of(e.part), "good")
 			"hardware":
 				if int(e.price) > 0:
 					SimGame.spend(g, e.price, "Bolts and seals")

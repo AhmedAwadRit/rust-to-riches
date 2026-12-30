@@ -115,9 +115,13 @@ func _voice(id: String, e: Dictionary, world: bool) -> Node:
 	_pool[out] = {"id": id, "since": Time.get_ticks_usec(), "loop": e.get("loop", false)}
 	return out
 
+## What the driver operates ("cabin" in the table) is in the car with you, also on the far side of a wide one.
+func _side(e: Dictionary, at: Vector3) -> String:
+	return "" if e.get("cabin", false) or not at.is_finite() else Ears.side_of(at)
+
 ## side: "street" or "hall", or nothing: then the place says it. Sounds without a place are in your head and meet no wall.
 func _dress(p: Node, e: Dictionary, at: Vector3, side := "") -> void:
-	p.bus = Ears.bus(e.get("bus", "Master"), side if side else Ears.side_of(at) if at.is_finite() else "")
+	p.bus = Ears.bus(e.get("bus", "Master"), side if side else _side(e, at))
 	if p is AudioStreamPlayer3D:
 		p.unit_size = maxf(e.get("near", 2.0), 0.1)
 		p.max_distance = e.get("far", 30.0)
@@ -152,8 +156,8 @@ func _loop_voice(id: String, e: Dictionary, s: AudioStream, at: Vector3, volume_
 	p.play(from if from >= 0.0 else randf() * s.get_length() * 0.9)
 	return {"id": id, "player": p, "db": volume_db, "gain": gain, "goal": 1.0, "speed": speed, "node": null, "at": at}
 
-## Ends a loop. Its run-down sound plays if it has one.
-func stop(handle: int, fade := 0.12) -> void:
+## Ends a loop. Its run-down sound plays if it has one, unless you say no.
+func stop(handle: int, fade := 0.12, run_down := true) -> void:
 	var l: Dictionary = _loops.get(handle, {})
 	if l.is_empty():
 		return
@@ -162,8 +166,16 @@ func stop(handle: int, fade := 0.12) -> void:
 	l.speed = 1.0 / maxf(fade, 0.02)
 	_leaving.append(l)
 	var e := SoundBank.entry(l.id)
-	if e.has("stop") and l.gain > 0.25:
+	if run_down and e.has("stop") and l.gain > 0.25:
 		play(e.stop, l.at, l.db)
+
+## Fades one shots that are still sounding, like the start of a machine that was switched off again at once.
+func cut(ids: Array, fade := 0.12) -> void:
+	for p: Node in _pool:
+		var v: Dictionary = _pool[p]
+		if p.playing and not v.loop and v.id in ids:
+			v.loop = true # nobody takes this voice until it is silent
+			_leaving.append({"id": v.id, "player": p, "db": p.volume_db - SoundBank.table()[v.id].db, "gain": 1.0, "goal": 0.0, "speed": 1.0 / maxf(fade, 0.02), "node": null, "at": Vector3.INF})
 
 ## The tool bites or comes free: same handle, other loop, no start or stop sound.
 func swap(handle: int, id: String, fade := 0.07) -> void:
@@ -291,7 +303,8 @@ func _walls(dt: float) -> void:
 		for h: int in _loops: # a loop that was carried through the gate
 			var l: Dictionary = _loops[h]
 			if l.at.is_finite():
-				var b := Ears.bus(SoundBank.table()[l.id].get("bus", "Master"), Ears.side_of(l.at))
+				var e: Dictionary = SoundBank.table()[l.id]
+				var b := Ears.bus(e.get("bus", "Master"), _side(e, l.at))
 				if l.player.bus != b:
 					l.player.bus = b
 	Ears.glide(dt)

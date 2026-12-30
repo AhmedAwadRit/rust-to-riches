@@ -30,6 +30,10 @@ const ACTIONS := {
 	"flashlight": ["Flashlight", "Hands", [[K, KEY_L], [B, JOY_BUTTON_DPAD_DOWN]]],
 	"horn": ["Horn", "Driving", [[K, KEY_H], [B, JOY_BUTTON_LEFT_STICK]]],
 	"handbrake": ["Handbrake", "Driving", [[K, KEY_SPACE], [B, JOY_BUTTON_A]]],
+	"signal_left": ["Turn signal left", "Driving", [[K, KEY_Z], [B, JOY_BUTTON_LEFT_SHOULDER]]],
+	"signal_right": ["Turn signal right", "Driving", [[K, KEY_X], [B, JOY_BUTTON_RIGHT_SHOULDER]]],
+	"wipers": ["Wipers", "Driving", [[K, KEY_V], [B, JOY_BUTTON_DPAD_RIGHT]]],
+	"window": ["Your window", "Driving", [[K, KEY_B], [B, JOY_BUTTON_RIGHT_STICK]]],
 	"cancel": ["Back, or pause", "Screens", [[K, KEY_ESCAPE], [B, JOY_BUTTON_START]]],
 }
 

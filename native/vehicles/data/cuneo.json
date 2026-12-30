@@ -3,6 +3,7 @@
   "name": "Fazzari Cuneo",
   "model": "res://assets/vehicles/cuneo.glb",
   "engine": "v8",
+  "engine_dress": "v8_cuneo",
   "years": [1981, 1989],
   "size": [1.93, 1.11, 4.16],
   "wheelbase": 2.52,

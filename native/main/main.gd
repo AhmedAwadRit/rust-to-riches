@@ -19,6 +19,7 @@ var shop: Shop
 var trip: Viewing              ## a seller's place or the auction, while you are there
 var town: Node3D
 var life: StreetLife            ## people passing by outside
+var weather: Weather
 var _outdoors := -1.0          ## 0 inside the garage, 1 out in town
 var _air_hour := -1.0
 var _fade: ColorRect
@@ -27,10 +28,12 @@ var _title_cam: Camera3D
 var _title_time := 0.0
 var _title_cars: Array[Node] = []
 var _was_mouse := Input.MOUSE_MODE_VISIBLE
+var _broke_off := false       ## the game before this one never came to its end
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = false
+	_broke_off = LastRun.counts() and LastRun.begin()
 	_make_fade()
 	stack = ScreenStack.new()
 	add_child(stack)
@@ -71,6 +74,7 @@ func quit() -> void:
 			shop.remember()
 		Game.save()
 	Sfx.stop_all(0.0)
+	LastRun.end()
 	get_tree().quit()
 
 # ---------- loading ----------
@@ -141,6 +145,9 @@ func _load_world() -> void:
 		life.main = self
 		life.process_mode = Node.PROCESS_MODE_PAUSABLE
 		add_child(life)
+	weather = Weather.new()
+	weather.main = self
+	add_child(weather)
 	_title_cam = Camera3D.new()
 	_title_cam.fov = 42.0
 	add_child(_title_cam)
@@ -200,6 +207,7 @@ func _reach(town_wide: bool) -> void:
 
 ## The time on every clock, and where the sun is.
 func set_hour(h: float) -> void:
+	weather.tell(h)
 	garage.set("time_of_day", h)
 	if town:
 		town.set("time_of_day", h)
@@ -239,8 +247,24 @@ func title(intro := false) -> void:
 		_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_wait.queue_free()
 		_wait = null
+		if _broke_off:
+			_say_it_broke_off()
 		return
 	await fade(false, 0.6)
+
+## Once the opening is through.
+func _say_it_broke_off() -> void:
+	_broke_off = false
+	while mode == Mode.TITLE and stack.find_screen("title") and stack.find_screen("title").data.get("intro", false):
+		await get_tree().process_frame
+	if mode != Mode.TITLE:
+		return
+	var save: Dictionary = _title_data().save
+	var driver := RenderingServer.get_current_rendering_driver_name()
+	if await stack.ask(LastRun.words(int(save.get("saved_at", 0)), driver)):
+		Settings.set_value("display", "driver", LastRun.other(driver))
+		Settings.save()
+		LastRun.use(get_tree(), LastRun.other(driver), true)
 
 ## The career that was open leaves the stage.
 func _clear() -> void:
@@ -265,6 +289,7 @@ func _title_data(intro := false) -> Dictionary:
 ## The garage behind the menu shows your own career: your cars where you left them. Without one, a tired Pico with its hood up.
 ## Blue hour, the shop lit and a hand lamp on the engine.
 func _title_light(on: bool) -> void:
+	weather.clear()
 	if garage.has_method("title_look"):
 		garage.call("title_look", on)
 	if town:
@@ -320,7 +345,7 @@ func _air() -> void:
 	var e := we.environment
 	if not we.has_meta("dust"):
 		we.set_meta("dust", e.volumetric_fog_density)
-	var s: Dictionary = town.call("sun_at", hour)
+	var s := Weather.veil(town.call("sun_at", hour), weather.now.cloud, weather.now.dark)
 	e.volumetric_fog_density = float(we.get_meta("dust")) * (1.0 - k)
 	e.fog_enabled = k > 0.0
 	e.fog_density = 0.0009 * k
@@ -334,6 +359,7 @@ func _air() -> void:
 	e.ambient_light_sky_contribution = lerpf(1.0, 0.7, k)
 	e.ambient_light_color = Color(0.92, 0.81, 0.66) * float(s.day)
 	e.ambient_light_energy = lerpf(1.0, lerpf(1.0, 1.3, s.day), k)
+	weather.air(e, k)
 
 func _process(dt: float) -> void:
 	_air()

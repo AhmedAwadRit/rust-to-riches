@@ -21,7 +21,7 @@ const KEYS = Object.keys(PALETTE);
 const TRIM = [
   [/^glass_(windshield|hatch|rear|door|quarter)/, { '*': 'glass' }, 6], [/^bumper_/, { chrome: 'metal', '*': 'plastic' }, 6], [/^roof_rack$/, { chrome: 'metal', '*': 'plastic' }, 6], [/^grille$/, { '*': 'plastic' }, 9], [/^cowl_grille$/, { plastic_black: 'plastic' }, 9],
   [/^top_up$/, { '*': 'dark' }, 6], [/^glass_top$/, { '*': 'glass' }, 6], [/^frame_windshield$/, { chrome: 'metal', '*': 'dark' }, 6],          // a soft top, raised
-  [/^(light_tail|light_brake)_/, { '*': 'red' }, 7], [/^light_indicator_/, { '*': 'amber' }, 7], [/^(glass_head|light_reverse)_/, { '*': 'lamp' }, 7], [/^mirror_[lr]$/, { chrome: 'metal', '*': 'plastic' }, 7], [/^mirror_glass_[lr]$/, { '*': 'mirror' }, 7],
+  [/^(light_tail|light_brake)_/, { '*': 'red' }, 7], [/^light_indicator_/, { '*': 'amber' }, 7], [/^(glass_head|light_reverse)_/, { '*': 'lamp' }, 7], [/^mirror_[lr]$/, { chrome: 'metal', '*': 'plastic' }, 3], [/^mirror_glass_[lr]$/, { '*': 'mirror' }, 7],
   [/^trim_(side|door)_/, { plastic_black: 'plastic', chrome: 'metal' }, 5], [/^plate_[fr]$/, { plate: 'plate' }, 5], 
   [/^body_floor$/, { '*': 'under' }, 30], [/^part_seal_windshield$/, { '*': 'dark' }, 6], [/^seal_(hatch_glass|rear_glass|quarter|door_glass)/, { '*': 'dark' }, 6], [/^part_exhaust_rear$/, { exhaust_steel: 'metal' }, 12], [/^body_trunk$/, { paint_under: 'dark' }, 25], [/^body_front$/, { paint_under: 'dark' }, 25],
 ];
@@ -51,10 +51,10 @@ function add(to, node, prim, mm, color, lift = 0) {
     const o = under ? [0, -1, 0] : wheel ? [Math.sign(c[0]) * 0.8, 0, 0] : [c[0], c[1] - 0.55, c[2] - Math.max(-1.3, Math.min(1.3, c[2]))];
     const l = Math.hypot(...o) || 1;
     const dot = (o[0] * d[0] + o[1] * d[1] + o[2] * d[2]) / l;
-    if (dot > (under ? 0.3 : wheel ? -0.1 : 0.22) || (BACK.test(node.getName()) && d[2] > 0.6)) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+    if (dot > (under ? 0.3 : wheel ? -0.1 : /^(fender_|body_ends|body_side)/.test(node.getName()) ? 0.12 : /^mirror_[lr]$/.test(node.getName()) ? -0.5 : 0.22) || (BACK.test(node.getName()) && d[2] > 0.6) || (node.getName() === 'body_bed' && d[1] > -0.5)) keep.push(ix[t], ix[t + 1], ix[t + 2]);
   }
   if (!keep.length) return;
-  if (PAINT.test(node.getName()) || color === 'glass') { const O = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const o = [P[i * 3], P[i * 3 + 1] - 0.55, P[i * 3 + 2] - Math.max(-1.3, Math.min(1.3, P[i * 3 + 2]))], l = Math.hypot(...o) || 1; O.set(o.map((v) => v / l), i * 3); } under_skin(P, O, keep); }
+  if ((PAINT.test(node.getName()) && node.getName() !== 'body_bed') || color === 'glass') { const O = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const o = [P[i * 3], P[i * 3 + 1] - 0.55, P[i * 3 + 2] - Math.max(-1.3, Math.min(1.3, P[i * 3 + 2]))], l = Math.hypot(...o) || 1; O.set(BACK.test(node.getName()) && N[i * 3 + 2] > 0.6 ? [0, 0, 1] : o.map((v) => v / l), i * 3); } under_skin(P, O, keep); }
   // one point where the normals or colors part would hold the mesh open, so shapes decide alone
   const map = new Map(), first = [], idx = new Uint32Array(keep.length);
   keep.forEach((k, j) => {
@@ -121,9 +121,9 @@ function wheel(to, c, R, r, w, side, house = true) {
   put(to, ix, q, 'under');
 }
 
-/** A dark skin 2.5 cm under the outside, closed over every gap: without it daylight shines through the seams of the thinned panels. */
+/** A dark skin 3.5 cm under the outside, closed over every gap: without it daylight shines through the seams of the thinned panels. */
 const hull = { p: [], i: [] };
-function under_skin(P, o3, tri) { const b = hull.p.length / 3; for (let i = 0; i < P.length; i++) hull.p.push(P[i] - o3[i] * 0.025); for (const k of tri) hull.i.push(b + k); }
+function under_skin(P, o3, tri) { const b = hull.p.length / 3; for (let i = 0; i < P.length; i++) hull.p.push(P[i] - o3[i] * 0.035); for (const k of tri) hull.i.push(b + k); }
 function core(to) {
   const C = 0.009, n = hull.p.length / 3, grid = new Map(), up = Array.from({ length: n }, (_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
   const cell = (i) => [0, 1, 2].map((r) => Math.floor(hull.p[i * 3 + r] / C)), used = new Set(hull.i);
@@ -131,7 +131,7 @@ function core(to) {
   for (const i of used) { const [x, y, z] = cell(i); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const j of grid.get([x + a, y + b, z + c].join()) ?? []) if (j < i && Math.hypot(hull.p[i * 3] - hull.p[j * 3], hull.p[i * 3 + 1] - hull.p[j * 3 + 1], hull.p[i * 3 + 2] - hull.p[j * 3 + 2]) < C) up[root(i)] = root(j); }
   const id = new Map(), q = [], ix = [], seen = new Set(); const at = (i) => { const r = root(i); if (!id.has(r)) { id.set(r, id.size); q.push(hull.p[r * 3], hull.p[r * 3 + 1], hull.p[r * 3 + 2]); } return id.get(r); };
   for (let t = 0; t < hull.i.length; t += 3) { const f = [at(hull.i[t]), at(hull.i[t + 1]), at(hull.i[t + 2])], k = [...f].sort().join(); if (new Set(f).size === 3 && !seen.has(k)) { seen.add(k); ix.push(...f); } }
-  const pts = new Float32Array(q), [out] = MeshoptSimplifier.simplify(new Uint32Array(ix), pts, 3, 0, 0.012, ['ErrorAbsolute']); put(to, out, pts, 'dark');          // it lies 25 mm under the paint; at 20 mm it came through creased hoods
+  const pts = new Float32Array(q), [out] = MeshoptSimplifier.simplify(new Uint32Array(ix), pts, 3, 0, 0.018, ['ErrorAbsolute']); put(to, out, pts, 'dark');          // it lies 35 mm under the paint; paint and skin together may move that far
 }
 
 const box = {};          // where the wheels are and how big
@@ -163,7 +163,7 @@ for (const node of doc.getRoot().listNodes()) {
     if (PAINT.test(name) && mat === 'paint_body') { add(sets.paint, node, prim, 5, null); continue; }
     const rule = TRIM.find(([re]) => re.test(name));
     const color = rule && (rule[1][mat] ?? rule[1]['*']);
-    if (color) { const keep = prim.getAttribute('TEXCOORD_1'); if (keep) prim.setAttribute('TEXCOORD_1', null); const strip = /^bumper_/.test(name) && color === 'plastic' && mesh.listPrimitives().some((p) => p.getMaterial()?.getName() === 'chrome'); add(sets.trim, node, prim, color === 'metal' || strip ? Math.min(rule[2], 2.5) : rule[2], color, strip ? 0.014 : 0); if (keep)          // the rubber strip of a chrome bumper must not sink into the thinned chrome
+    if (color) { const keep = prim.getAttribute('TEXCOORD_1'); if (keep) prim.setAttribute('TEXCOORD_1', null); const strip = /^bumper_/.test(name) && color === 'plastic' && mesh.listPrimitives().some((p) => p.getMaterial()?.getName() === 'chrome'); add(sets.trim, node, prim, color === 'metal' || strip ? Math.min(rule[2], 2.5) : rule[2], color, strip ? 0.014 : /^plate_/.test(name) ? 0.018 : 0); if (keep)          // the rubber strip of a chrome bumper must not sink into the thinned chrome
       prim.setAttribute('TEXCOORD_1', keep); }
   }
 }

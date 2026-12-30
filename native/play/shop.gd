@@ -658,10 +658,15 @@ func end_day() -> void:
 	await main.fade(true)
 	remember()
 	var g := Game.g
+	var undone: Array[Dictionary] = []
 	for c: Dictionary in g.cars:
 		var n: Car = cars.get(c.id)
 		if n and n.asm:
-			n.asm.come_undone(1)
+			var worked_loose := n.asm.night().filter(func(r: Dictionary) -> bool: return SimGame.came_loose(g, c, r.fault))
+			if worked_loose:
+				undone.append(c)
+				n.set_condition(n.signs(), int(c.get("seed", 1)))
+				n.remember(true)
 	var report: Dictionary = SimGame.end_day(g, func(car: Dictionary, chance: Variant) -> Variant:
 		var n: Car = cars.get(car.id)
 		if n == null:
@@ -684,6 +689,9 @@ func end_day() -> void:
 		return
 	for line: Array in Facts.morning(report):
 		Game.tell(line[0], line[1])
+	for c in undone:
+		if g.cars.has(c):
+			Game.tell("Something you put back on the %s has worked loose. Go over your own work." % Facts.short_name(c), "bad")
 	_guide()
 	if g.mail:
 		_letters = true

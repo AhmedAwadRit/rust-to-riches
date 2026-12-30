@@ -70,9 +70,9 @@ def small_speaker(y, r):
     """A paper cone the size of a hand, a tired amplifier, a station not quite on the dot."""
     m = y.mean(0); m = m / (m.std() + 1e-9) * .22; n = len(m); x = around(lambda v: bell(bell(bp(v, 190, 4600), 420, 1.2, 4), 1900, 1.4, 4), m); x = np.tanh(1.7 * x + .06) - np.tanh(.06); return x + .010 * shape(r.standard_normal(n), lambda f: band(f, 500, 4000)) * (1 + .4 * wander(n, r, .5))
 R = dict(bus="Music", group="music", loop=True)
-@snd("radio_1", db=-20, dur=(48, 56), cen=(250, 2500), near=2.2, far=22, about="Breakwater, on the shop radio.", **R)
+@snd("radio_1", db=-12, dur=(48, 56), cen=(250, 2500), near=2.2, far=22, about="Breakwater, on the shop radio.", **R)
 def _(r, i): return small_speaker(breakwater(r), r)
-@snd("radio_2", db=-20, dur=(38, 44), cen=(250, 2800), near=2.2, far=22, about="Last Bus, on the shop radio.", **R)
+@snd("radio_2", db=-12, dur=(38, 44), cen=(250, 2800), near=2.2, far=22, about="Last Bus, on the shop radio.", **R)
 def _(r, i): return small_speaker(last_bus(r), r)
 @snd("title_theme", db=-16, dur=(48, 56), cen=(150, 2500), near=0, far=0, stereo=True, about="Breakwater without the radio and the drums.", **R)
 def _(r, i):

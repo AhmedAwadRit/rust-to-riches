@@ -6,7 +6,7 @@ signal device_changed(pad: bool)
 
 const PATH := "user://settings.cfg"
 const DEFAULTS := {
-	"display": {"mode": "borderless", "width": 0, "height": 0, "screen": 0, "vsync": true, "max_fps": 0, "ui_scale": 1.0, "fov": 60.0},
+	"display": {"mode": "borderless", "width": 0, "height": 0, "screen": 0, "vsync": true, "max_fps": 0, "driver": "vulkan", "ui_scale": 1.0, "fov": 60.0},
 	"graphics": {"preset": "high", "render_scale": 1.0, "sharpness": 0.2, "aa": "msaa2", "shadows": 2, "gi": 1, "ssao": 1, "ssil": 0, "ssr": 0, "fog": 1, "glow": true,
 		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0},
 	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.9, "mute_unfocused": true},
@@ -21,6 +21,10 @@ const PRESETS := {
 	"high": {"render_scale": 1.0, "aa": "msaa2", "shadows": 2, "gi": 1, "ssao": 1, "ssil": 0, "ssr": 0, "fog": 1, "glow": true, "dof": true, "textures": 2, "detail": 2},
 	"ultra": {"render_scale": 1.0, "aa": "msaa4", "shadows": 3, "gi": 2, "ssao": 2, "ssil": 1, "ssr": 1, "fog": 2, "glow": true, "dof": true, "textures": 2, "detail": 3},
 }
+
+## How many pixels each preset draws in full, and how many it draws on a bigger monitor, where the picture is put together from several smaller ones
+## (FSR 2). A big monitor is what costs most. At half the size FSR 2 looks cleaner than single frames at 70 %, and takes about half the time.
+const PIXELS := {"low": [1.2e6, 1.2e6], "medium": [2.2e6, 1.5e6], "high": [2.2e6, 1.5e6], "ultra": [6.0e6, 3.0e6]}
 
 var values := {}
 var _picked := false  ## the game has looked at this PC once, or the player has chosen
@@ -41,12 +45,18 @@ func _init() -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if LastRun.counts() and not OS.has_feature("editor") and LastRun.use(get_tree(), values.display.driver):
+		return
 	if not _picked and DisplayServer.get_name() != "headless" and not OS.has_environment("RTR_DEV"):
 		var s := DisplayServer.screen_get_size(clampi(int(values.display.screen), 0, DisplayServer.get_screen_count() - 1))
 		values.graphics.merge(pick(RenderingServer.get_video_adapter_type(), s.x * s.y), true)
 		save()
 	apply_display()
+	_refit()
 	apply_graphics()
+	get_tree().root.size_changed.connect(func() -> void:
+		if _refit():
+			apply_graphics())
 	get_tree().node_added.connect(func(n: Node) -> void:
 		if n is WorldEnvironment:
 			_environment.call_deferred(n)
@@ -54,13 +64,39 @@ func _ready() -> void:
 			n.add_to_group("light_grid")
 			n.visible = values.graphics.gi > 0)
 
-## What suits a PC that starts the game for the first time. A big monitor is what costs most: the picture is drawn at about 1080p and scaled up.
+const FULL := 0.95  ## from this render scale on, edges are smoothed within one frame. Below it the picture is put together from several
+
+## What suits a PC that starts the game for the first time.
 static func pick(card: RenderingDevice.DeviceType, pixels: int) -> Dictionary:
-	var own := card == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU
-	var out: Dictionary = PRESETS["high" if own else "low"].duplicate()
-	out.preset = "high" if own else "low"
-	out.render_scale = clampf(snappedf(sqrt((2.2e6 if own else 1.2e6) / maxf(1.0, pixels)), 0.01), 0.5, 1.0)
+	return fit("high" if card == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU else "low", pixels)
+
+## A preset on a monitor of so many pixels.
+static func fit(preset: String, pixels: int) -> Dictionary:
+	var out: Dictionary = PRESETS[preset].duplicate()
+	out.preset = preset
+	out.render_scale = 1.0
+	if pixels > PIXELS[preset][0] / (FULL * FULL):
+		out.render_scale = clampf(snappedf(sqrt(PIXELS[preset][1] / pixels), 0.01), 0.5, 1.0)
+		if preset != "low": # that one stays with the cheapest way
+			out.aa = "fsr2"
 	return out
+
+## A preset follows the window: a small one is drawn in full, a big monitor is not. What the player has set by hand stays. True if that changed anything.
+func _refit() -> bool:
+	var g: Dictionary = values.graphics
+	if not PRESETS.has(g.preset) or DisplayServer.get_name() == "headless":
+		return false
+	var want := fit(g.preset, _pixels())
+	if want.render_scale == g.render_scale and want.aa == g.aa:
+		return false
+	g.render_scale = want.render_scale
+	g.aa = want.aa
+	return true
+
+## The pixels the game has to fill now.
+func _pixels() -> int:
+	var s := DisplayServer.window_get_size() if DisplayServer.get_name() != "headless" else Vector2i(1920, 1080)
+	return s.x * s.y
 
 func _input(e: InputEvent) -> void:
 	var was := pad
@@ -77,7 +113,7 @@ func get_value(section: String, key: String, fallback: Variant = null) -> Varian
 func set_value(section: String, key: String, v: Variant) -> void:
 	values[section][key] = v
 	if section == "graphics" and key == "preset" and PRESETS.has(v):
-		values.graphics.merge(PRESETS[v], true)
+		values.graphics.merge(fit(v, _pixels()), true)
 	elif section == "graphics" and key in PRESETS.high:
 		values.graphics.preset = "custom"
 	if section == "graphics":
@@ -99,8 +135,7 @@ func save() -> void:
 func reset(section: String) -> void:
 	values[section] = DEFAULTS[section].duplicate(true)
 	if section == "graphics" and DisplayServer.get_name() != "headless":
-		var s := DisplayServer.window_get_size()
-		values.graphics.merge(pick(RenderingServer.get_video_adapter_type(), s.x * s.y), true)
+		values.graphics.merge(pick(RenderingServer.get_video_adapter_type(), _pixels()), true)
 	if section == "controls":
 		Controls.install({})
 	apply_display()
@@ -137,11 +172,12 @@ func apply_graphics() -> void:
 		return
 	var g: Dictionary = values.graphics
 	var v := get_viewport()
+	var rebuilt: bool = g.aa == "fsr2" and g.render_scale <= 1.0
 	v.scaling_3d_scale = clampf(g.render_scale, 0.5, 1.5)
-	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if g.render_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if rebuilt else (Viewport.SCALING_3D_MODE_FSR if g.render_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR)
 	v.fsr_sharpness = clampf(1.0 - g.sharpness * 2.0, 0.0, 2.0)
 	v.msaa_3d = {"msaa2": Viewport.MSAA_2X, "msaa4": Viewport.MSAA_4X}.get(g.aa, Viewport.MSAA_DISABLED)
-	v.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA, "msaa2": Viewport.SCREEN_SPACE_AA_SMAA}.get(g.aa, Viewport.SCREEN_SPACE_AA_DISABLED)
+	v.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA, "msaa2": Viewport.SCREEN_SPACE_AA_SMAA, "fsr2": Viewport.SCREEN_SPACE_AA_DISABLED if rebuilt else Viewport.SCREEN_SPACE_AA_SMAA}.get(g.aa, Viewport.SCREEN_SPACE_AA_DISABLED)
 	v.use_taa = g.aa == "taa"
 	v.use_debanding = true
 	v.positional_shadow_atlas_size = [1024, 2048, 4096, 8192][g.shadows]

@@ -15,8 +15,8 @@ SKIN = .30          # mm taken off the moving part, so surfaces that only touch 
 # What is meant to touch: hoses on their nipples, teeth in their belt, shafts and bearings in their bores, plugs in their threads, and round things that both have flat facets.
 FIT = L.FIT if hasattr(L, 'FIT') else {('crank_pulley', 'crankshaft'), ('synchro_set', 'gearbox'), ('camshaft', 'cylinder_head'), ('drain_plug', 'oil_pan'), ('air_box', 'carburetor'), ('fuel_pump', 'carburetor'), ('vacuum_hose', 'distributor'), ('vacuum_hose', 'intake_manifold'), ('oil_cap', 'valve_cover'), ('belt_tensioner', 'timing_belt'),
        ('timing_belt', 'cam_pulley'), ('timing_belt', 'crank_sprocket'), ('fan_belt', 'water_pump'), ('fan_belt', 'crank_pulley'), ('fan_belt', 'alternator'), ('dipstick', 'block'),
-       ('crankshaft', 'block'), ('distributor', 'valve_cover_gasket'), ('distributor', 'cylinder_head'), ('crank_sprocket', 'crankshaft'), ('oil_pump', 'crankshaft'), ('clutch', 'flywheel'), ('valve_seals', 'cylinder_head')} | {('ignition_leads', f'spark_plug_{i}') for i in range(1, 5)} \
-    | {(f'{a}_{i}', b) for i in range(1, 5) for a, b in (('spark_plug', 'cylinder_head'), ('piston', 'block'))} \
+       ('crankshaft', 'block'), ('distributor', 'valve_cover_gasket'), ('distributor', 'cylinder_head'), ('crank_sprocket', 'crankshaft'), ('oil_pump', 'crankshaft'), ('clutch', 'flywheel'), ('valve_seals', 'cylinder_head'), ('valve_cover_gasket', 'camshaft'), ('cam_cap_2', 'cylinder_head')} | {('ignition_leads', f'spark_plug_{i}') for i in range(1, 5)} \
+    | {(f'{a}_{i}', b) for i in range(1, 5) for a, b in (('spark_plug', 'cylinder_head'), ('piston', 'block'), ('rod_cap', 'crankshaft'))} \
     | {(f'{a}_{i}', b) for i in range(1, 9) for a, b in (('tappet', 'cylinder_head'), ('valve', 'cylinder_head'), ('valve', 'valve_seals'))} | {(f'valve_spring_{i}', f'valve_{i}') for i in range(1, 9)} | {('valve_seals', f'valve_{i}') for i in range(1, 9)}
 J = json.load(open(os.path.join(store.HERE, f'../../mech/data/engines/{getattr(L, "DATA", store.ENGINE)}.json'), encoding='utf8'))
 PT = {p['id']: p for p in J['parts']}

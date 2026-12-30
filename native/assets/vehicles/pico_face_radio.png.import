@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rq2dt23ghdk6"
-path="res://.godot/imported/pico_face_radio.png-b3bf2748a7445d4b697b1f5fdb1cbdee.ctex"
+path.s3tc="res://.godot/imported/pico_face_radio.png-b3bf2748a7445d4b697b1f5fdb1cbdee.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/pico_face_radio.png"
-dest_files=["res://.godot/imported/pico_face_radio.png-b3bf2748a7445d4b697b1f5fdb1cbdee.ctex"]
+dest_files=["res://.godot/imported/pico_face_radio.png-b3bf2748a7445d4b697b1f5fdb1cbdee.s3tc.ctex"]
 
 [params]
 

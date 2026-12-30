@@ -271,7 +271,7 @@
     {"id": "alternator_strap_1", "type": "bolt", "head": "hex", "size": 13, "thread": 20, "pitch": 1.25, "torque": 22, "name": "Belt adjuster bolt"},
     {"id": "alternator_strap_2", "type": "bolt", "head": "hex", "size": 13, "thread": 28, "pitch": 1.25, "torque": 22, "name": "Strap bolt"}
    ]},
-  {"id": "alternator", "name": "Alternator", "about": "Turns gasoline into light.", "sys": "electric", "kg": 4.9, "price": 170, "consumable": false, "slide": [0.0, 0.2616, -0.9687], "travel": 0.11, "blocked_by": ["fan_belt", "alternator_strap"], "holds": [], "shows": ["alternator"], "cures": ["alternator"], "where": "bay", "loose": "belt",
+  {"id": "alternator", "name": "Alternator", "about": "Turns gasoline into light.", "sys": "electric", "kg": 4.9, "price": 170, "consumable": false, "slide": [0.0696, 0.2601, -0.9632], "travel": 0.11, "blocked_by": ["fan_belt", "alternator_strap"], "holds": [], "shows": ["alternator"], "cures": ["alternator"], "where": "bay", "loose": "belt",
    "fasteners": [
     {"id": "alternator_1", "type": "bolt", "head": "hex", "size": 17, "thread": 122, "pitch": 1.5, "torque": 45, "name": "Alternator pivot bolt"}
    ]},

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cu07shtc3tfwa"
-path="res://.godot/imported/pico_ao.png-433a980badbad994fcd9dfb4be1be292.ctex"
+path.bptc="res://.godot/imported/pico_ao.png-433a980badbad994fcd9dfb4be1be292.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/pico_ao.png"
-dest_files=["res://.godot/imported/pico_ao.png-433a980badbad994fcd9dfb4be1be292.ctex"]
+dest_files=["res://.godot/imported/pico_ao.png-433a980badbad994fcd9dfb4be1be292.bptc.ctex"]
 
 [params]
 

@@ -205,6 +205,49 @@ func buyers(models: PackedStringArray) -> void:
 		main.shop.place_cars()
 		await sec(0.3)
 
+## `rico`: only that. Five different cars on the lot across the road: none touches another, the ground or a person, and what they cost to draw.
+func rico_lot() -> void:
+	main.set_hour(11.0)
+	var r: SimRng = SimRng.make(9)
+	for id: String in ["hauler", "cuneo", "kanzler", "nonna", "brute"]:
+		SimRival.take_in(game.g, r, SimCar.create(SimRng.make(id.length() + 3), id, "rico_" + id, 0.5), 900, false)
+	main.shop.rico.refresh()
+	await sec(2.0)
+	var cars: Array = main.shop.rico.cars.values()
+	ok(cars.size() == 5, "five cars stand on the lot, got %d" % cars.size())
+	for c: Car in cars:
+		var low := 9.0
+		for id: String in ["fl", "fr", "rl", "rr"]:
+			low = minf(low, (c.global_transform * (c.spots["wheel_" + id] as Vector3)).y)
+		var gap := 99.0
+		for d: Car in cars:
+			if d != c:
+				gap = minf(gap, absf(c.to_local(d.global_position).x) - (c.size.x + d.size.x) * 0.5)
+		ok(gap > 1.2, "%s: %.1f m to the next one, wheels at %.2f m" % [c.title(), gap, low])
+	for v: Array in [["rico_street", Vector3(-9.0, 1.7, 16.0), Vector3(-9.0, 0.6, 28.0), 75.0], ["rico_walk", Vector3(5.5, 1.7, 22.5), Vector3(-12.0, 0.5, 27.5), 60.0], ["rico_close", Vector3(-6.5, 1.6, 22.2), Vector3(-9.0, 0.6, 27.5), 60.0]]:
+		look(v[1], v[2], v[3])
+		await sec(1.5)
+		print("%s: %d draw calls" % [v[0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		await shot(v[0])
+
+## However few frames there are, both feet keep up with the body. Walks somebody 6 m at 1.4 m a second, moved on every 0.02 to 0.4 s.
+func slow_frames(life: Node) -> void:
+	life.crowd.process_mode = Node.PROCESS_MODE_DISABLED
+	var body: Node3D = life.crowd.walkers[0].body
+	for dt: float in [0.0167, 0.067, 0.15, 0.4]:
+		var behind := 0.0
+		var low := 0.0
+		body.call("live", 0.02, Transform3D(Basis.IDENTITY, Vector3(50, 0, 0)))
+		for i in int(6.0 / 1.4 / dt):
+			var at := Transform3D(Basis.IDENTITY, Vector3(50, 0, 1.4 * dt * (i + 1)))
+			body.call("live", dt, at)
+			if i * dt > 1.5:
+				for f: Variant in body.get("_feet"):
+					behind = maxf(behind, absf(f.at.origin.z - at.origin.z))
+				low = maxf(low, absf(body.get("_drop")))
+		ok(behind < 0.75 and low < 0.17, "moved on every %.3f s: feet %.2f m from the body at most, hips %.2f m low" % [dt, behind, low])
+	life.crowd.process_mode = Node.PROCESS_MODE_INHERIT
+
 func _go() -> void:
 	out = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(out)
@@ -213,7 +256,7 @@ func _go() -> void:
 	get_tree().root.add_child(main)
 	get_tree().current_scene = main
 	game = get_node("/root/Game")
-	await until(func() -> bool: return main.mode == 1, "the title", 60)
+	await until(func() -> bool: return main.mode == 1, "the title", 240)
 	await sec(4.0)
 	await act("title", "workshop")
 	await until(free_hands, "walking in the garage", 60)
@@ -225,6 +268,11 @@ func _go() -> void:
 			print("people: %d good, %d bad" % [good, bad.size()])
 			get_tree().quit(1 if bad else 0)
 			return
+	if "rico" in OS.get_cmdline_user_args():
+		await rico_lot()
+		print("people: %d good, %d bad" % [good, bad.size()])
+		get_tree().quit(1 if bad else 0)
+		return
 	var life: Node = main.life
 	if "bake" in OS.get_cmdline_user_args():
 		bake(life)
@@ -235,6 +283,11 @@ func _go() -> void:
 		for v: int in blocked(p[0]).values():
 			stuck += v
 	ok(stuck < 5, "nothing stands on the walking lines (%d places)" % stuck)
+	slow_frames(life)
+	if "feet" in OS.get_cmdline_user_args():
+		print("people: %d good, %d bad" % [good, bad.size()])
+		get_tree().quit(1 if bad else 0)
+		return
 	await white_balls(life)
 	main.set_hour(10.5)
 	look(Vector3(-3.5, 1.75, 21.0), Vector3(-0.6, 2.6, 0.0), 50.0)

@@ -16,6 +16,8 @@ var _prompt_now := {}
 var _gauge := Gauge.new()
 var _tool := PanelContainer.new()
 var _tool_t := 0.0
+var _keys := PanelContainer.new()
+var _keys_t := 0.0
 var _status := VBoxContainer.new()
 var _status_t := 0.0
 var _status_held := false
@@ -61,6 +63,10 @@ func _ready() -> void:
 	_tool.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(EDGE))
 	_tool.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_tool.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_plate(_keys, 0.84, 7.0, 20.0, 14.0)
+	_keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(EDGE))
+	_keys.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_build_status()
 	_toasts.add_theme_constant_override("separation", 8)
 	_toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, int(EDGE))
@@ -85,7 +91,7 @@ func _ready() -> void:
 	_prog_text = Kit.text("", "Body")
 	_prog_bar = Bar.new()
 	_prog.add_child(Kit.col([_prog_text, _prog_bar], 10))
-	for p: Control in [_prompt, _tool, _sub, _prog, _part]:
+	for p: Control in [_prompt, _tool, _keys, _sub, _prog, _part]:
 		p.visible = false
 
 func _plate(p: PanelContainer, a: float, cut: float, h: float, v: float) -> void:
@@ -173,6 +179,20 @@ func tool(d := {}) -> void:
 	_tool.visible = true
 	_tool.modulate.a = 1.0
 	_tool_t = STAY
+
+## What the keys do here, for a while: [["horn", "Horn"], ...]. [] takes it away.
+func keys(list := [], seconds := 10.0) -> void:
+	_keys.visible = not list.is_empty()
+	_keys_t = seconds
+	for k in _keys.get_children():
+		_keys.remove_child(k)
+		k.queue_free()
+	if list.is_empty():
+		return
+	_keys.add_child(Kit.col(list.map(func(h: Array) -> Control: return Kit.hints([h])), 6))
+	_keys.reset_size()
+	_keys.modulate.a = 1.0
+	Kit.enter(_keys, Vector2(16, 0), 0.4)
 
 ## {size ("13 mm"), turn (0 out, 1 all the way in), tight (1 is right, above is too much), torque (Nm now), target (Nm), state, loosen, stop (0..1, how far this round goes), at (Vector2 on screen or Vector3 in the world)}. {} takes it away.
 ## Takes what WorkMode.turning sends as it is; size, target and place then come from the last work_hover. Goes away by itself when nothing turns.
@@ -462,6 +482,11 @@ func _process(dt: float) -> void:
 			_tool.modulate.a = move_toward(_tool.modulate.a, 0.0, dt / Look.NORMAL)
 			if _tool.modulate.a <= 0.0:
 				_tool.visible = false
+	if _keys.visible:
+		_keys_t -= dt
+		if _keys_t < 0.0:
+			_keys.modulate.a = move_toward(_keys.modulate.a, 0.0, dt / Look.NORMAL)
+			_keys.visible = _keys.modulate.a > 0.0
 	if _status.visible and not _status_held:
 		_status_t -= dt
 		if _status_t < 0.0:

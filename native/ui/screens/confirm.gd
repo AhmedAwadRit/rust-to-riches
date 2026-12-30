@@ -1,6 +1,6 @@
 extends Screen
 ## A question that has to be answered.
-## data: title, text, yes, no ("" for a message with one button), danger (the yes button is red), seconds (answers "no" by itself), wait_text ("Goes back in %d")
+## data: title, text, yes, no ("" for a message with one button), danger (the yes button is red), calm (no is the one you are on), seconds (answers "no" by itself), wait_text ("Goes back in %d")
 ## actions: yes, no
 
 var _left := 0.0
@@ -34,7 +34,7 @@ func build() -> void:
 		var no := Kit.button(data.get("no", "Cancel"), do.bind("no", {}), "Plain", "", "no")
 		r.add_child(no)
 		# The safe answer is lit when the other one cannot be undone.
-		(no if data.get("danger", false) else yes).set_meta("first", true)
+		(no if data.get("danger", false) or data.get("calm", false) else yes).set_meta("first", true)
 	Kit.add(c, [Look.S1, r])
 	p.reset_size.call_deferred()
 

@@ -6,6 +6,7 @@ extends Hinge
 var _up: Array[Node3D] = []        ## the roof itself first, then what only makes sense with it (raised door glasses)
 var _down: Array[Node3D] = []
 var _down_home := Transform3D.IDENTITY
+var _glass: Array[Transform3D] = [] ## where the raised door glasses stand
 var _rear := Vector3.ZERO          ## where the frame is bolted on, in the roof's own space
 var _floor := Vector3.ZERO         ## what the folded roof lies on
 var _cloth: Array[Array] = [[], []] ## collision shapes: raised, folded
@@ -22,6 +23,8 @@ static func build(up: Array[Node3D], down: Array[Node3D]) -> SoftTop:
 	t._down = down
 	t._home = up[0].transform
 	t._down_home = down[0].transform
+	for n: Node3D in up.slice(1):
+		t._glass.append(n.transform)
 	t.collision_layer = 0b10
 	t.collision_mask = 0
 	Interact.mark(t, "hinge", "soft top", "Fold down")
@@ -59,10 +62,16 @@ func _place() -> void:
 			n.visible = folded == (i == 1)
 		for c: CollisionShape3D in _cloth[i]:
 			c.disabled = folded != (i == 1)
+	# The glasses go down into the doors first, or they would stand alone in the air.
+	var low := smoothstep(0.0, 0.3, at)
+	for i in _glass.size():
+		_up[i + 1].visible = low < 1.0
+		_up[i + 1].transform = _glass[i].translated(Vector3.DOWN * 0.4 * low)
+	# Both roofs are 1.12 m high at the change, so nothing jumps.
 	var k := smoothstep(0.0, 1.0, at * 2.0)
-	node.transform = _home * _about(_rear, Basis(Vector3.RIGHT, deg_to_rad(28.0) * k) * Basis.from_scale(Vector3(1.0, 1.0 - 0.25 * k, 1.0 - 0.6 * k)))
+	node.transform = _home * _about(_rear, Basis(Vector3.RIGHT, deg_to_rad(28.0) * k) * Basis.from_scale(Vector3(1.0, 1.0 - 0.65 * k, 1.0 - 0.6 * k)))
 	var d := smoothstep(0.0, 1.0, at * 2.0 - 1.0)
-	_down[0].transform = _down_home * _about(_floor, Basis.from_scale(Vector3(1.0, 1.7 - 0.7 * d, 1.0)))
+	_down[0].transform = _down_home * _about(_floor, Basis.from_scale(Vector3(1.0, 2.5 - 1.5 * d, 1.0)))
 
 static func _about(p: Vector3, b: Basis) -> Transform3D:
 	return Transform3D(b, p - b * p)

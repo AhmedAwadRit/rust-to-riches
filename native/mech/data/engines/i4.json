@@ -240,7 +240,7 @@
     {"id": "exhaust_manifold_6", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24},
     {"id": "exhaust_manifold_7", "type": "bolt", "head": "hex", "size": 13, "thread": 30, "pitch": 1.25, "torque": 24}
    ]},
-  {"id": "dipstick", "name": "Dipstick", "about": "The cheapest instrument on the car, and the most honest.", "sys": "engine", "kg": 0.05, "price": 7, "consumable": false, "slide": [0.0142, 0.9934, 0.1135], "travel": 0.34, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "bay",
+  {"id": "dipstick", "name": "Dipstick", "about": "The cheapest instrument on the car, and the most honest.", "sys": "engine", "kg": 0.05, "price": 7, "consumable": false, "slide": [0.0331, 0.993, 0.1135], "travel": 0.34, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "bay",
    "fasteners": []},
   {"id": "oil_filter", "name": "Oil filter", "about": "Hand tight. Everybody says so, nobody believes it.", "sys": "engine", "kg": 0.4, "price": 8, "consumable": true, "slide": [0.0, 0.0, -1.0], "travel": 0.06, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "under", "wet": "oil",
    "fasteners": [

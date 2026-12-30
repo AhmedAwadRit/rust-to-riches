@@ -313,7 +313,7 @@ RIMS = ('cylinder_head_l', 'block', 'gearbox', 'gearbox_cover', 'intake_manifold
 HOLD = {'gearbox': ((lambda v: (np.abs(v[:, 0] + 252) < .06) & (np.hypot(v[:, 1], v[:, 2]) > 128), 15),),
         'alternator': tuple((lambda v, x=x: (np.abs(v[:, 0] - (VBX + x)) < 1.2) & (np.abs(np.hypot(v[:, 1] - ALT[0], v[:, 2] - ALT[1]) - 56) < .25), 10) for x in (-62, -37, -124, -102))}
 COLOR = {'cast_iron_painted': (.20, .030, .016), 'steel_painted': (.012, .012, .013)}      # brick red block, black tin
-TOTAL = 173800                                      # aimed at; collapsing stops a little short of it
+TOTAL = 173780                                      # aimed at; collapsing stops a little short of it
 
 # What is meant to touch when it comes off (see check.py): hoses on nipples, shafts in bores, threads, a chain on its wheels.
 FIT = {('crank_pulley', 'crankshaft'), ('crank_sprocket', 'crankshaft'), ('synchro_set', 'gearbox'), ('drain_plug', 'oil_pan'), ('air_box', 'carburetor'), ('vacuum_hose', 'distributor'), ('vacuum_hose', 'carburetor'),
@@ -322,8 +322,8 @@ FIT = {('crank_pulley', 'crankshaft'), ('crank_sprocket', 'crankshaft'), ('synch
     | {(f'{a}_{i}', f'{b}_{"l" if i < 5 else "r"}') for i in range(1, 9) for a, b in (('spark_plug', 'cylinder_head'), ('valve', 'cylinder_head'), ('valve', 'valve_seals'))} \
     | {('crankshaft', f'piston_{i}') for i in range(1, 9)} | {(a, b) for a in ('ignition_leads', 'ignition_leads_l') for b in ('distributor', 'ignition_coil')} \
     | {(f'{a}_{i}', 'block') for i in range(1, 9) for a in ('tappet', 'piston')} | {('ignition_leads_l' if i < 5 else 'ignition_leads', f'spark_plug_{i}') for i in range(1, 9)}
-# Collets and seals grip the stems, rockers lie on them, the clutch cover sits on the flywheel's pins.
-FIT |= {(f'valve_spring_{i}', f'valve_{i}') for i in range(1, 9)} | {(f'{a}_{"l" if i < 5 else "r"}', f'valve_{i}') for i in range(1, 9) for a in ('valve_seals', 'rocker_shaft')} | {('clutch', 'flywheel')}
+# Collets and seals grip the stems, rockers lie on them, the clutch cover sits on the flywheel's pins, gaskets lie on the deck, the intake on the heads, the front seal on the pulley's hub.
+FIT |= {('intake_manifold', 'cylinder_head_l'), ('intake_manifold', 'cylinder_head_r'), ('head_gasket_l', 'block'), ('head_gasket_r', 'block'), ('crank_pulley', 'timing_cover')} | {(f'valve_spring_{i}', f'valve_{i}') for i in range(1, 9)} | {(f'{a}_{"l" if i < 5 else "r"}', f'valve_{i}') for i in range(1, 9) for a in ('valve_seals', 'rocker_shaft')} | {('clutch', 'flywheel')}
 # Four of the eight rods lean at any place of a crank with its pins at right angles. A hand straightens them on the way out, the game pulls straight:
 # they pass through the wall of the bore, out of sight.
 LEANING = [c + 1 for c in range(8) if c not in STRAIGHT]

@@ -92,9 +92,9 @@ def gearbox():
     add.append(shade(sweep(spline([(-240, 42, 86), (-249, 42, 82), (-255, 41, 66), (-256.4, 37, 40), (-256, 30.5, 18)], 3), 1, section=rect(-3.4, -5, 3.4, 5, 1.6, 2), mat='steel_black', up=X), 40))
     # release lever with an open fork for the cable
     lv = round_poly([(-250, 32), (-230, 32), (-226, 62), (-228, 90), (-236, 90), (-238, 66)], [9, 9, 4, 2, 2, 4], 3)
-    add.append(extrude(lv, 'z', 124, 130, .8, mat='steel_black'))
-    add.append(extrude(round_poly([(68, 124), (88, 124), (88, 144), (82.6, 144), (82.6, 132), (78, 127.4), (73.4, 132), (73.4, 144), (68, 144)], [2, 2, 1.5, 1.5, 3, 4, 3, 1.5, 1.5], 2), 'x', -236, -228.1, .7, mat='steel_black'))
-    add.append(Fa.hexhead(13, 7, 9, 'steel_zinc', washer_seg=12).move((-240, 42, 130)))
+    add.append(extrude(lv, 'z', 121.4, 127.2, .8, mat='steel_black'))
+    add.append(extrude(round_poly([(68, 121.4), (88, 121.4), (88, 144), (84, 144), (84, 132), (80.4, 126.4), (75.6, 126.4), (72, 132), (72, 144), (68, 144)], [2, 2, 1, 1, 2, 2, 2, 2, 1, 1], 2), 'x', -236, -228.1, .7, mat='steel_black'))
+    add.append(Fa.hexhead(13, 7, 9, 'steel_zinc', washer_seg=12).move((-240, 42, 127.2)))
     # gear lever shaft with rubber boot, breather, plugs, reversing light switch
     add.append(lathe([(18.4, 90), (18.4, 95), (15, 97), (16, 100), (12.5, 102), (13.5, 105), (10, 107), (7, 109), (6, 109)], (-300, 22, 0), Z, 20, 'rubber'))
     add.append(lathe([(6, 88), (6, 124), (5, 125), (0, 125)], (-300, 22, 0), Z, 12, 'steel_bare'))

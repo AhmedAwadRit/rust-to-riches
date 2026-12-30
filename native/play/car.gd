@@ -9,6 +9,7 @@ const MODELS := "res://assets/vehicles/%s.glb"
 const DATA := "res://vehicles/data/%s.json"
 const ENGINES := "res://mech/data/engines/%s.json"
 const BURIED := "res://mech/data/buried/%s.json"
+const ENGINE_DRESS := "res://assets/engines/%s.glb"
 const STAND_IN := "pico"
 const SMALL := 2               ## render layer of what the bodywork shades anyway. Only the work light draws its shadows
 ## name: [axis, degrees, label]. Overruled by the car's data file.
@@ -31,6 +32,7 @@ var engine_model: Node3D
 var blankets: Array[Blanket] = []
 var working := false           ## your hands are on it: the blankets are out
 var from_below := false        ## somebody is looking at it from underneath
+var visible_signs := VisibleSigns.new(self) ## sludge under the oil cap, low coolant, fresh oil on the engine
 var ask := Callable()          ## (car, zone) -> Dictionary for the prompt. Set by whoever runs this place
 var act := Callable()          ## (car, zone): you pressed the key there
 var hinges := {}
@@ -88,6 +90,8 @@ func _build() -> void:
 	if stand_in:
 		id = STAND_IN
 	info = Assembly.load_data(DATA % id)
+	if info.get("size") is Array:
+		size = Vector3(info.size[0], info.size[1], info.size[2])
 	model = (load(MODELS % id) as PackedScene).instantiate() if ResourceLoader.exists(MODELS % id) else BenchMesh.car()
 	add_child(model)
 	CarMaterials.dress(model)
@@ -118,6 +122,10 @@ func title() -> String:
 
 func signs() -> Array:
 	return SimCar.active_symptoms(car) if car.has("signs") else []
+
+func set_condition(list: Array, seed_value: int) -> void:
+	super(list, seed_value)
+	visible_signs.follow()
 
 func _spec() -> Dictionary:
 	var s := {}
@@ -302,7 +310,13 @@ func _lamps() -> void:
 		var tint: Color = {"head": Color(1.0, 0.86, 0.62), "reverse": Color(1.0, 0.92, 0.8), "indicator": Color(1.0, 0.45, 0.05), "plate": Color(1.0, 0.9, 0.7)}.get(kind, Color(1.0, 0.06, 0.03))
 		if not _glow.has(kind):
 			_glow[kind] = []
-		_glow[kind].append_array(_glowing(m, tint))
+		var bulbs := _glowing(m, tint)
+		_glow[kind].append_array(bulbs)
+		if kind == "indicator":           # each side blinks for itself: "indicator_l", "indicator_r"
+			var side := "indicator_" + id.right(1)
+			if not _glow.has(side):
+				_glow[side] = []
+			_glow[side].append_array(bulbs)
 		if kind == "head":
 			var s := SpotLight3D.new()
 			s.light_color = tint
@@ -341,9 +355,15 @@ func _read_out(dt: float) -> void:
 		"brake": _bulb_check > 0.0 or (engine_on and handbrake > 0.05), "high_beam": lit}
 	for id: String in _warn:
 		var w: Array = _warn[id]
-		if w[1] != on.get(id, false):
+		if id != "indicator" and w[1] != on.get(id, false): # that one belongs to play/seat_controls.gd
 			w[1] = not w[1]
 			w[0].emission_energy_multiplier = 2.2 if w[1] else 0.0
+
+## One of them by hand, as bright as you like.
+func dash_lamp(id: String, energy: float) -> void:
+	if _warn.has(id):
+		_warn[id][0].emission_energy_multiplier = energy
+		_warn[id][1] = energy > 0.5
 
 ## Which of them burn: for tests, and for whoever sits there and reads them.
 func warnings() -> Array:
@@ -431,7 +451,12 @@ func add_engine() -> void:
 	d = Assembly.leave_out(d, without)
 	for p: Dictionary in d.parts:
 		_engine_ids[p.id] = true
-	d.buried = Assembly.load_data(BURIED % d.id)
+	var dress: String = info.get("engine_dress", "")
+	if dress != "" and ResourceLoader.exists(ENGINE_DRESS % dress):
+		_dress_engine(dress)
+		d.buried = Assembly.load_data(BURIED % dress)
+	else:
+		d.buried = Assembly.load_data(BURIED % d.id)
 	d = Assembly.merge([d, _chassis()])
 	asm = Assembly.restore(d, extra.mech) if extra.get("mech") is Dictionary and not extra.mech.is_empty() else Assembly.create(d, car)
 	asm.set_faults(car.get("signs", {}).keys())
@@ -454,6 +479,17 @@ func add_engine() -> void:
 	engine.bind(model, asm, lids)
 	_show_blankets()
 	_tidy()
+	visible_signs.follow()
+
+## The same engine with a few parts of another shape, as this maker built it. Same bolts, same places.
+func _dress_engine(dress: String) -> void:
+	var other: Node = (load(ENGINE_DRESS % dress) as PackedScene).instantiate()
+	for n: MeshInstance3D in other.find_children("part_*", "MeshInstance3D", true, false):
+		var old := engine_model.find_child(n.name, true, false) as MeshInstance3D
+		if old:
+			old.mesh = n.mesh
+			old.transform = n.transform
+	other.free()
 
 ## Two blankets on the floor, one at each front wheel, for what comes off. They stay where they are when the car goes up.
 func _lay_blankets() -> void:
@@ -588,13 +624,17 @@ func _light_body(id: String) -> void:
 	if bodies.is_empty():
 		far.free()
 		return
-	_only_near(model, FAR_FROM)
+	_only_near(model, FAR_FROM * 1.5) # the far body says when, this is only the end for what has moved out of the car
 	far.name = "far"
 	model.add_child(far)
 	for m: MeshInstance3D in bodies:
 		m.visibility_range_begin = FAR_FROM
 		m.visibility_range_begin_margin = 1.0
 		m.set_surface_override_material(0, surface.material)
+	# Each part goes by its own distance: at 14 m the rear of a car was gone while the front still stood there. Now all of them wait for the far body.
+	for n: Node in model.get_children():
+		if n is Node3D and n != far:
+			n.visibility_parent = n.get_path_to(bodies[0])
 
 ## `only_new`: leaves the paint out if nobody touched it. Reading it back from the graphics card takes a moment.
 func remember(only_new := false) -> Dictionary:

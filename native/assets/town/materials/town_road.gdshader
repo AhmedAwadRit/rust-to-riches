@@ -1,6 +1,7 @@
 // Roads. UV is meters across and along, UV2 finds the place in the road mask: patches, cracks, paint, dirt.
 shader_type spatial;
 #include "res://assets/town/materials/lamps.gdshaderinc"
+#include "res://assets/town/materials/rings.gdshaderinc"
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray detail_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
@@ -32,7 +33,8 @@ void fragment() {
 	// dirt washes to the edge and stays in the gutter
 	float edge = 1.0 - smoothstep(0.0, 0.26, COLOR.g + 0.10 * (g.r - 0.5)); float dirt = clamp(edge * 0.75 + (kind == 3 ? 0.35 * edge : 0.0), 0.0, 0.9); c = mix(c, vec3(0.095, 0.085, 0.068) * (0.7 + 0.6 * g.g), dirt * 0.7); rough = mix(rough, 0.95, dirt);
 	float stain = smoothstep(0.1, 0.9, m.a) * (0.6 + 0.5 * g.r); c *= 1.0 - 0.55 * stain; rough = mix(rough, 0.42, stain * 0.7);
-	float pud = wet * smoothstep(0.58, 0.70, g2.r * 0.6 + edge * 0.35 + 0.2 * m.a); c *= 1.0 - 0.38 * wet; rough = mix(rough, 0.35, wet * 0.7); rough = mix(rough, 0.03, pud); nn = mix(nn, vec2(0.5), pud);
+	float low = g2.r * 0.6 + edge * 0.35 + 0.2 * m.a; float damp = clamp(wet * 2.0 - 1.0 + (low * 0.7 + g.r * 0.4 - 0.45) * 2.2 * (1.0 - wet), 0.0, 1.0) * step(0.001, wet); // wheels and wind dry the high spots first
+	float pud = min(wet * 4.0, 1.0) * smoothstep(0.0, 0.12, low - 0.55 - 0.08 * (1.0 - wet)); c *= 1.0 - 0.38 * damp; rough = mix(rough, 0.27, damp * 0.8); rough = mix(rough, 0.03, pud); nn = mix(nn, vec2(0.5), pud);
 	ALBEDO = c; ROUGHNESS = rough; SPECULAR = 0.35; AO = ao; AO_LIGHT_AFFECT = 0.2; vec3 t = normalize(nn.xyy * 2.0 - 1.0);
-	vec2 b = (nn - 0.5) * 2.0 * depth; vec3 wn = normalize(NORMAL + (VIEW_MATRIX * vec4(b.x, 0.0, -b.y, 0.0)).xyz * 0.9); NORMAL = wn; EMISSION = c * town_night(v_world, CAMERA_POSITION_WORLD, 1.0);
+	vec2 b = (nn - 0.5) * 2.0 * depth; if (rain > 0.0 && pud > 0.02) b += rings(w, dx, dy) * pud; vec3 wn = normalize(NORMAL + (VIEW_MATRIX * vec4(b.x, 0.0, -b.y, 0.0)).xyz * 0.9); NORMAL = wn; EMISSION = c * town_night(v_world, CAMERA_POSITION_WORLD, 1.0);
 }

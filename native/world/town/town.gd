@@ -28,9 +28,13 @@ const DIR := "res://assets/town/materials/"
 @export_range(0.0, 24.0, 0.05) var time_of_day := 10.5: set = set_time
 ## 0 dry, 1 after rain: puddles in the low spots.
 @export_range(0.0, 1.0, 0.01) var wet := 0.0: set = set_wet
+## How hard it rains: rings in the puddles.
+var rain := 0.0: set = set_rain
 ## Off when somebody else brings the sun, the sky and the haze.
 @export var own_sky := true: set = set_own_sky
 
+## Clouds, as in garage.gd: x how much of the sky is shut, y how dark they are.
+var lid := Vector2.ZERO: set = set_lid
 var night := 0.0
 var _mats: Array[ShaderMaterial] = []
 var _hands: Array[Node3D] = []
@@ -55,10 +59,18 @@ func set_wet(v: float) -> void:
 	wet = v
 	for m in _mats: m.set_shader_parameter("wet", v)
 
+func set_rain(v: float) -> void:
+	rain = v
+	for m in _mats: m.set_shader_parameter("rain", v)
+
+func set_lid(v: Vector2) -> void:
+	if v == lid: return
+	lid = v; set_time(time_of_day)
+
 func set_time(v: float) -> void:
 	time_of_day = fposmod(v, 24.0)
 	if not is_inside_tree(): return
-	var s := sun_at(time_of_day); night = s.night
+	var s := Weather.veil(sun_at(time_of_day), lid.x, lid.y); night = s.night
 	for m in _mats: m.set_shader_parameter("night", night); m.set_shader_parameter("day", s.day)
 	var sun := get_node_or_null("sun") as DirectionalLight3D
 	if sun and own_sky: sun.visible = s.strength > 0.01; sun.light_energy = s.strength; sun.light_color = s.color; sun.basis = Basis.looking_at(-s.dir, Vector3.UP)

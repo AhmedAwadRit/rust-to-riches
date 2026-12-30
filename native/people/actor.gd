@@ -278,6 +278,7 @@ func live(dt: float, at: Transform3D) -> void:
 	var v := (at.origin - _last) / maxf(dt, 0.001)
 	v.y = 0.0
 	v = v.limit_length(4.0)   # being moved aside in one go is no running
+	var from := _last
 	_last = at.origin
 	_vel = _vel.lerp(v, 1.0 - exp(-dt * 14.0))
 	speed = _vel.length()
@@ -286,7 +287,10 @@ func live(dt: float, at: Transform3D) -> void:
 		_mix(_bt)
 	if _phone:
 		_phone.visible = (_bt > 0.45) if pose_now == "phone" else (_bt < 0.45)
-	_walk(dt, at)
+	# A foot lands only if somebody looks while it is in the air. With few frames a whole step would pass unseen and the foot stay behind.
+	var parts := clampi(ceili(dt / 0.05), 1, 12)
+	for i in parts:
+		_walk(dt / parts, Transform3D(at.basis, from.lerp(at.origin, (i + 1.0) / parts)))
 	_minds(dt, at)
 	_stand(dt, at)
 	if detail >= 0.5:

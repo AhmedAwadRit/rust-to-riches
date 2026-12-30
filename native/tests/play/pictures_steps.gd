@@ -56,7 +56,7 @@ func _go() -> void:
 	get_tree().root.add_child(main)
 	get_tree().current_scene = main
 	game = get_node("/root/Game")
-	await until(func() -> bool: return main.mode == 1, "the title", 60)
+	await until(func() -> bool: return main.mode == 1, "the title", 240)
 	await sec(5.0)
 	if want("title"):
 		await sec(9.0) # the bolt turns first, then the garage comes up

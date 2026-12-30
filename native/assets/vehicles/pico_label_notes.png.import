@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://berqcqf3y0slp"
-path="res://.godot/imported/pico_label_notes.png-868560e1bea02ac832726a95de7482b0.ctex"
+path.s3tc="res://.godot/imported/pico_label_notes.png-868560e1bea02ac832726a95de7482b0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/pico_label_notes.png"
-dest_files=["res://.godot/imported/pico_label_notes.png-868560e1bea02ac832726a95de7482b0.ctex"]
+dest_files=["res://.godot/imported/pico_label_notes.png-868560e1bea02ac832726a95de7482b0.s3tc.ctex"]
 
 [params]
 

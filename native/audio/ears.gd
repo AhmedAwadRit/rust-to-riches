@@ -112,12 +112,19 @@ static func through(b: Vector2, open: float) -> Vector2:
 static func in_room(p: Vector3) -> bool:
 	return is_instance_valid(_garage) and _garage.is_inside_tree() and _room.has_point(_garage.to_local(p))
 
+## A shutter hangs in the wall itself. It is as loud out here as in there, so it counts to whatever side you are on.
+static func _in_front_wall(p: Vector3) -> bool:
+	if not is_instance_valid(_garage) or not _garage.is_inside_tree():
+		return false
+	var l := _garage.to_local(p)
+	return absf(l.z - _room.end.z) < 0.35 and l.x > _room.position.x and l.x < _room.end.x and l.y < _room.end.y
+
 ## "street", "hall", or "" for what is in the car with you.
 static func side_of(p: Vector3) -> String:
 	var c := seat()
 	if c and p.distance_to(c.to_global(c.spots.eye)) < REACH:
 		return ""
-	return "hall" if in_room(p) else "street"
+	return "hall" if (inside if _in_front_wall(p) else in_room(p)) else "street"
 
 static func bus(base: String, side: String) -> String:
 	return "%s %s" % [base, side] if side and base in AudioBuses.SIDED else base

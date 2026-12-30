@@ -1034,6 +1034,12 @@ func _settle(part: String, events: Array) -> void:
 				_credit(f, events)
 		elif not now:
 			s.settled = false
+		if now and s.get("undone", []) and not risks().any(func(r: Dictionary) -> bool: return r.part == id):
+			var right: Array = s.undone
+			s.erase("undone")
+			for f: String in right:
+				state.faults.erase(f)
+			events.append({"type": "set_right", "part": id, "faults": right})
 
 func cure_parts(fault: String) -> Array[String]:
 	var out: Array[String] = []
@@ -1058,6 +1064,9 @@ func _credit(fault: String, events: Array) -> void:
 		ps(id)["credited"] = ps(id).get("credited", []) + [fault]
 	var was: bool = fault in state.faults
 	state.faults.erase(fault)
+	for id in part_ids:
+		if fault in ps(id).get("undone", []):
+			ps(id).undone.erase(fault)
 	events.append({"type": "cured" if was else "renewed", "faults": [fault], "parts": done, "care": care(done), "grade": "scrap" if "scrap" in grades else "new" if "new" in grades else "oem"})
 
 ## The rules decide what is really wrong (a junkyard part can be as bad as yours). Call it after they have.
@@ -1157,6 +1166,27 @@ func come_undone(days: int) -> Array[String]:
 	for r in risks():
 		if r.fault != "" and days >= r.days and roll(r.part + ":luck") < r.chance and not out.has(r.fault) and not r.fault in state.faults:
 			out.append(r.fault)
+	return out
+
+## A night over your own work. What was not done well enough holds for a while and then turns into a fault: [{part, fault, why}].
+## Do the work again properly and it is gone ("set_right"). No new part is needed for that, unless the old one was squashed.
+func night() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var doubtful := {}
+	for r in risks():
+		var s := ps(r.part)
+		doubtful[r.part] = true
+		s["nights"] = int(s.get("nights", 0)) + 1
+		if r.fault == "" or r.fault in state.faults or s.nights < r.days or roll(r.part + ":luck") >= r.chance:
+			continue
+		state.faults.append(r.fault)
+		s["undone"] = s.get("undone", []) + [r.fault]
+		for id in cure_parts(r.fault):
+			ps(id).erase("credited")
+		out.append(r)
+	for id in part_ids:
+		if not doubtful.has(id):
+			ps(id).erase("nights")
 	return out
 
 ## Which fault of the rules this part turns into when it is badly fitted.

@@ -62,7 +62,7 @@ func _go() -> void:
 			i += 1
 		await _shoot("lamps_" + l, Vector3(0.0, 0.85, 1.05), Vector3(0, 0.7, 0), 50)
 		lamps.free()
-		for name: String in ["i4"]:
+		for name: String in ["i4", "i2", "i6", "v8"]:
 			var file := "res://assets/engines/%s.glb" % name
 			if not ResourceLoader.exists(file) or not ["engine_", "engine_close_", "engine_clean_"].any(func(n: String) -> bool: return _wanted(n + l)):
 				continue

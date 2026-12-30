@@ -218,6 +218,8 @@ One bank: plain names (`valve_cover`). Two banks: the same names with `_l` and `
 What sits more than 10 cm off the middle of such an engine is looked at from its own side of the car. If the middle of a part is covered, `MeterJob.place` tries other spots of it.
 
 `Readings.UNDER` names for each place underneath what it may sit on; the first of these the car has is taken (`part_arm_fl`, or `part_axle_front` with a live axle in front).
+On the ramps everything of a place has to be in the picture, because your hand ends at its edge. Where it is not, you lie up to 0.9 m further back (`_find`); where that is not enough either
+(Goshawk, Kanzler and Nonna in front) the head turns to what you have not seen yet (`view`). The hand of the automatic mode has the same limits, so a test cannot reach what a player cannot.
 
 ## Adding an engine
 
@@ -280,7 +282,7 @@ What the car connects to. A size is the outside of the hose, or of the stub wher
 | coil, both terminals | (0.095, 0.32, 0.106) and (0.095, 0.32, 0.152), facing right | (0.136, 0.16, 0.210) and (0.136, 0.16, 0.242), facing up | (0.124, 0.225, -0.124) and (0.124, 0.225, -0.156), facing up |
 
 **`v8`**: starter low on the right, oil filter low on the left. The fan is 0.41 across, its middle 0.16 above the crank.
-**`v8` in the Cuneo** (engine in front of the rear axle): the same engine without the fan (the belt side then ends at z -0.41), with its own covers and air cleaner, and a gearbox with the final drive in it. Driveshaft flanges at (0.13, -0.04, 0.47) and (-0.13, -0.04, 0.47), looking outward, 0.10 across. The rest is as above.
+**`v8` in the Cuneo** (engine in front of the rear axle): the same engine without the fan (the belt side then ends at z -0.41), with its own covers and air cleaner, and a gearbox with the final drive in it. Driveshaft flanges at (0.13, -0.04, 0.47) and (-0.13, -0.04, 0.47), looking outward, 0.10 across; the gearbox ends at z +0.78. The rest is as above.
 **`i6`**: exhaust on the left, intake and fuel on the right. The fan is 0.38 across, its middle 0.155 above the crank; the top hose passes over it on the right. The air cleaner belongs to the engine and stands in front of the intake: x 0.13 to 0.31, y 0.28 to 0.46, z -0.44 to -0.26. Starter low on the right.
 **`i2`**: water-cooled, gearbox and final drive in front of the engine. The radiator, its two hoses and the electric fan belong to the car. Carburetor, starter and water pump on the left, exhaust, alternator, oil filter and coil on the right. The dipstick stands at (-0.09, 0.32, -0.08) and needs a free way straight up.
 

@@ -26,7 +26,7 @@ part('carburetor', 'Throttle and metering unit', 'Where a carburetor would sit o
      shows=['fuelling'], cures=['fuelling'], loose='vacuumLeak')
 part('intake_manifold', 'Intake manifold', 'Six long pipes, because somebody at the factory liked the sound.', 'fuel', 6.4, 210, unit(0, -.17, .985), 130, by=['air_box', 'vacuum_hose', 'ignition_leads', 'dipstick'], loose='vacuumLeak')
 # ---- ignition
-part('ignition_leads', 'Ignition leads', 'One, five, three, six, two, four. Say it out loud while you plug them in.', 'ignition', .6, 34, L.PLUG_D, 34, wear=True)
+part('ignition_leads', 'Ignition leads', 'One, five, three, six, two, four. Say it out loud while you plug them in.', 'ignition', .6, 34, L.PLUG_D, 30, wear=True)
 for c in range(1, 7):
     part(f'spark_plug_{c}', f'Spark plug {c}', 'You reach it past a runner, with two fingers and a prayer.', 'ignition', .05, 5, L.PLUG_D, 95, by=['ignition_leads'], on='cylinder_head', shows=['plugs'], cures=['plugs'], wear=True)
 part('distributor', 'Distributor', 'Leans out of the block like a neighbor out of a window, and knows everything about timing.', 'ignition', 1.7, 125, L.DIST_A, 75, by=['ignition_leads', 'vacuum_hose'], loose='plugs')
@@ -76,7 +76,7 @@ part('oil_pan', 'Oil pan', 'Deep at the front, flat at the back, dented where ev
 part('oil_pump', 'Oil pump', 'Sits on the nose of the crank with one long straw in the soup.', 'engine', 2.0, 92, BELT, 70, by=['crank_sprocket', 'timing_cover', 'oil_pan'], where='under', oily=True, loose='bigEnd')
 for c in range(1, 7):
     pin, wrist = L.rod(c - 1)
-    part(f'rod_cap_{c}', f'Rod cap {c} and bearing', 'Half a bearing and two nuts. If the oil glitters, start here.', 'engine', .26, 40, (pin - wrist) / L.ROD, 12, by=['oil_pan'], holds=[f'piston_{c}'], shows=['bigEnd'], cures=['bigEnd'], where='under',
+    part(f'rod_cap_{c}', f'Rod cap {c} and bearing', 'Half a bearing and two nuts. If the oil glitters, start here.', 'engine', .26, 40, (pin - wrist) / L.ROD, 10, by=['oil_pan'], holds=[f'piston_{c}'], shows=['bigEnd'], cures=['bigEnd'], where='under',
          oily=True, loose='bigEnd', wear=True)
 for c in range(1, 7):
     part(f'piston_{c}', f'Piston {c} and rod', 'Goes up and down three thousand times a minute and has never seen the view.', 'engine', 1.0, 98, UP, 300, by=['cylinder_head', 'head_gasket'], shows=['rings'], cures=['rings'], oily=True, loose='rings')

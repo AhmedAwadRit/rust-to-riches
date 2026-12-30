@@ -36,6 +36,8 @@ const INNER := [
 const SWING := {"building/office/hinge_door_office": 98.0, "building/door_personnel/hinge_door_personnel": -100.0, "office_things/fridge/hinge_fridge_door": 105.0, "workshop/tool_chest/hinge_chest_lid": -72.0}
 
 @export_range(0.0, 24.0, 0.05) var time_of_day := 10.5: set = set_time
+## Clouds: x how much of the sky is shut, y how dark they are. Zero is the clear day of the table. Comes from world/weather/weather.gd.
+var lid := Vector2.ZERO: set = set_lid
 ## 0 = everything off, 1 = ceiling tubes and bench lamp, 2 = only the bench lamp.
 @export_enum("Off", "On", "Bench only") var light_state := 1: set = set_lights
 ## How far each roller shutter is open, 0 to 1. Bays 2 and 3 are blocked at the start of the game.
@@ -81,6 +83,7 @@ func _ready() -> void:
 	if ears: ears.call("building", self, AABB(Vector3(-9.0, -1.0, -12.0), Vector3(18.0, 8.0, 12.0))) # the shutters muffle the street
 	set_outside(show_outside); set_junk_2(junk_bay_2); set_junk_3(junk_bay_3)
 	set_shutters(shutters); set_own_sky(own_sky); set_time(time_of_day); set_lights(light_state)
+	_sounds = preload("res://audio/garage_sounds.gd").new(); add_child(_sounds)
 
 ## From down the street nobody sees a wrench on the bench, but it cost as much to draw as the rest of the town together.
 func _only_from_near() -> void:
@@ -166,6 +169,7 @@ func use(node: Node) -> bool:
 var _before := []
 ## The title is half an hour after sunset. What is left of the sun then (0.08) changed nothing one could see, but its shadow was more than half of all draw calls.
 func title_look(on := true) -> void:
+	if _sounds: _sounds.call("hush", on) # a career ends or begins: radio, compressor and tap go off
 	if on and _before.is_empty(): _before = [time_of_day, light_state, shutters[0]]; set_time(18.1); set_lights(1); set_shutter(0, 1.0)
 	elif not on and not _before.is_empty(): var b := _before; _before = []; set_time(b[0]); set_lights(b[1]); set_shutter(0, b[2])
 	var l := get_node_or_null("lights/title_lamp") as Light3D
@@ -174,6 +178,7 @@ func title_look(on := true) -> void:
 func is_on(kind: String) -> bool: return _on.get(kind, false)
 
 var _on := {}
+var _sounds: Node ## what all this sounds like
 var _goal := {}
 var _roll := {}
 
@@ -194,6 +199,11 @@ func _swing(node: Node, path: String, what: String) -> void:
 
 func set_time(v: float) -> void:
 	time_of_day = fposmod(v, 24.0)
+	if is_inside_tree(): _apply_time()
+
+func set_lid(v: Vector2) -> void:
+	if v == lid: return
+	lid = v; _probe_time = -99.0
 	if is_inside_tree(): _apply_time()
 
 func set_lights(v: int) -> void:
@@ -303,6 +313,7 @@ func _apply_time() -> void:
 			if time_of_day >= SUN[i][0]: a = SUN[i]; b = SUN[i + 1]; f = clampf((time_of_day - a[0]) / (b[0] - a[0]), 0.0, 1.0)
 	var moon := time_of_day > 18.05 or time_of_day < 6.0; var dir: Vector3 = (a[1] as Vector3).slerp(b[1], f).normalized() if not moon else Vector3(0.4, 0.6, 0.7).normalized()
 	_day = lerpf(a[5], b[5], f); var sun_e := lerpf(a[4], b[4], f); var sky_c: Color = (a[3] as Color).lerp(b[3], f); var sun_c: Color = (a[2] as Color).lerp(b[2], f)
+	if lid.x > 0.0: sun_e *= Weather.sun_through(lid.x); sky_c = Weather.gray(sky_c, lid.x, _day); _day *= Weather.dim(lid.x, lid.y, _day); sun_c = sun_c.lerp(Color.WHITE, lid.x * 0.5)
 	var sun := get_node_or_null("lights/sun") as DirectionalLight3D
 	if sun:
 		sun.visible = own_sky and sun_e > 0.01 and _before.is_empty(); sun.light_energy = sun_e; sun.light_color = sun_c; sun.basis = Basis.looking_at(-dir, Vector3.UP)
@@ -313,7 +324,7 @@ func _apply_time() -> void:
 	if we and we.environment and we.environment.sky:
 		var m := we.environment.sky.sky_material as ShaderMaterial; var night := clampf(1.0 - _day * 3.0, 0.0, 1.0)
 		m.set_shader_parameter("horizon", sky_c.lerp(sun_c, 0.25 * (1.0 - clampf(dir.y * 2.0, 0.0, 1.0)) * (1.0 - night))); m.set_shader_parameter("zenith", sky_c * Color(0.42, 0.58, 0.80)); m.set_shader_parameter("ground", sky_c * Color(0.32, 0.33, 0.32))
-		m.set_shader_parameter("cloud_lit", sun_c.lerp(Color.WHITE, 0.4)); m.set_shader_parameter("energy", _day); m.set_shader_parameter("night", night)
+		m.set_shader_parameter("cloud_lit", sun_c.lerp(Color.WHITE, 0.4)); m.set_shader_parameter("energy", _day); m.set_shader_parameter("night", night); m.set_shader_parameter("lid", lid)
 	for n: Node in find_children("window_*", "", true, false) + [get_node_or_null("building/roof")]:
 		if n == null: continue
 		for g: Node in n.find_children("*", "MeshInstance3D", true, false): (g as MeshInstance3D).set_instance_shader_parameter("glow", Color(sky_c.r * _day, sky_c.g * _day, sky_c.b * _day) * 0.55)
@@ -348,4 +359,4 @@ func _apply_lights() -> void:
 	var d := get_node_or_null("lights/door_lamp") as Light3D # shines into an open engine bay in bay 1
 	if d: d.visible = light_state == 1
 	var db := _n("lamps/door_lamp/light_bench_bulb") as MeshInstance3D
-	if db: db.set_instance_shader_parameter("on", 1.0 if light_state == 1 else 0.0)
+	if db: db.set_instance_shader_parameter("on", 1.0 if light_state == 1 else

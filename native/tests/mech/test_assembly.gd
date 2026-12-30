@@ -390,6 +390,28 @@ func test_loose_bolts_come_back() -> void:
 	_off(a, "air_box") if a.is_on("air_box") else null
 	eq(a.can_fit("air_box").why, "The valve cover is not tight yet, and you will not reach it after this.", "warned")
 
+func test_a_loose_cover_is_a_fault_one_morning_and_right_again_when_tight() -> void:
+	var a := _new({"seed": 3})
+	_off(a, "valve_cover")
+	a.ps("valve_cover_gasket").erase("squashed")
+	a.fit("valve_cover", true)
+	for i in 6:
+		_run_down(a, "valve_cover_%d" % (i + 1), "ratchet", 10.0)
+	var list: Array[Dictionary] = []
+	var nights := 0
+	while list.is_empty() and nights < 14:
+		nights += 1
+		list = a.night()
+	ok(list.any(func(r: Dictionary) -> bool: return r.fault == "rockerGasket"), "it leaks within two weeks, got %s" % [list])
+	ok("rockerGasket" in a.state.faults, "the car has it")
+	ok(a.night().is_empty(), "and it happens once")
+	var types: Array = []
+	for i in 6:
+		types.append_array(_types(a.turn("valve_cover_%d" % (i + 1), "torque_wrench", 30000.0).get("events", [])))
+	ok("set_right" in types, "tight, it holds: %s" % [types])
+	ok(not "rockerGasket" in a.state.faults, "and the leak is gone")
+	ok(not a.night().any(func(r: Dictionary) -> bool: return r.part == "valve_cover"), "for good")
+
 func test_untouched_parts_are_not_your_fault() -> void:
 	var a := _new({"rust": 0.9, "seed": 5})
 	eq(a.risks(), [] as Array[Dictionary], "nothing touched, nothing to blame")

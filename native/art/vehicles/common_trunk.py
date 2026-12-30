@@ -63,8 +63,15 @@ def shelf():
     plate(m, np.vstack([[(-xw(ys), 0), (xw(ys), 0)], np.stack([x, v], 1)[::-1]]) * [1, sg], .010, (), M, .003, 'carpet'); x = np.linspace(-xw(ys) + .01, xw(ys) - .01, 9); sheet(m, rows(*[np.stack([x, 0 * x + ys + dy, 0 * x + z0 + dz], 1) for dy, dz in ((.001, .007), (-.004, .000), (-.028, -.075))]), V(0, 1, .2), 0, 'carpet')
     for s in (-1, 1): Q = M @ xf((s * .36, sg * L * .52, .010)); rbox(m, (0, 0, .003), (.20, .14, .007), .003, 1, Q, 'plastic_dash_dark'); [rbox(m, (0, -.054 + i * .018, .0072), (.180, .008, .003), .001, 1, Q, 'plastic_dash_dark') for i in range(7)]
     return m
+def frame_corner():
+    """Upper corner of that lining, y."""
+    b = back_window(.05)[:, 1].max() + .060; s = back_ab(SIDE(c_seam(.05)[2:])[0]); s = s[s[:, 1] > .01]; s = s[np.argsort(s[:, 1])]; return float(Rev(BACK, .0225)(np.array([[np.interp(b, s[:, 1], s[:, 0]) - .058, b]]))[0][0, 1])
 def window_frame():
     """Lining round the rear window, from the glass to headliner, pillar covers and shelf."""
     bw = ccw(back_window(.05)); cs, _ = SIDE(c_seam(.05)[2:]); s = back_ab(cs); s = s[s[:, 1] > .01]; s = s[np.argsort(s[:, 1])]; x = lambda t: np.interp(t, s[:, 1], s[:, 0]) - .058; a, b = bw[:, 1].min() - .030, bw[:, 1].max() + .060; t = np.linspace(a, b, 12); o = np.vstack([np.stack([x(t), t], 1), np.stack([-x(t), t], 1)[::-1]]); m = MB(); xs = np.linspace(-x(a), x(a), 14)[1:-1]; xt = np.linspace(x(b), -x(b), 14)[1:-1]
-    o = np.vstack([np.stack([xs, 0 * xs + a], 1), np.stack([x(t), t], 1), np.stack([xt, 0 * xt + b], 1), np.stack([-x(t), t], 1)[::-1]]); panel(m, Rev(BACK, .024), o, [(offset2(bw, .007), edge(gap=0, r=.004, fold=.013))], cell=.06, e=edge(gap=0, r=.004, fold=.010), mat='plastic_trim'); return m
+    o = np.vstack([np.stack([xs, 0 * xs + a], 1), np.stack([x(t), t], 1), np.stack([xt, 0 * xt + b], 1), np.stack([-x(t), t], 1)[::-1]]); panel(m, Rev(BACK, .024), o, [(offset2(bw, .007), edge(gap=0, r=.004, fold=.013))], cell=.06, e=edge(gap=0, r=.004, fold=.010), mat='plastic_trim')
+    if DOORS == 4:          # strip in the corner between this lining and the pillar cover, right and left
+        q = MB(); p = Rev(BACK, .0225)(np.stack([x(t) - .006, t], 1))[0]; z = np.linspace(RM.z(.905) + .012, p[:, 2].max() - .004, 11); p = np.stack([np.interp(z, p[:, 2], p[:, j]) for j in range(3)], 1); r = Rev(SIDE, .0625)(np.stack([BACK_IN()(z) + .010, z], 1))[0]; r = np.stack([np.interp(z, r[:, 2], r[:, j]) for j in range(3)], 1)
+        sheet(q, rows(r, lerp(r, p, .5) + V(.003, -.003, 0), p), V(-1, 1, 0), 0, 'plastic_trim', 60); m.join(q); m.join(q.mirrored())
+    return m
 BACK_IN = lambda: (lambda c: (lambda z: np.interp(z, c[:, 1], c[:, 0]) + .030))((lambda c: c[np.argsort(c[:, 1])])(c_seam(.03)))          # rear edge of the pillar cover, y at height z

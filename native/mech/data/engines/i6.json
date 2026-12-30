@@ -59,7 +59,7 @@
     {"id": "intake_manifold_6", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 22},
     {"id": "intake_manifold_7", "type": "bolt", "head": "hex", "size": 13, "thread": 32, "pitch": 1.25, "torque": 22}
    ]},
-  {"id": "ignition_leads", "name": "Ignition leads", "about": "One, five, three, six, two, four. Say it out loud while you plug them in.", "sys": "ignition", "kg": 0.6, "price": 34, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.038, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "bay",
+  {"id": "ignition_leads", "name": "Ignition leads", "about": "One, five, three, six, two, four. Say it out loud while you plug them in.", "sys": "ignition", "kg": 0.6, "price": 34, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.03, "blocked_by": [], "holds": [], "shows": [], "cures": [], "where": "bay",
    "fasteners": []},
   {"id": "spark_plug_1", "name": "Spark plug 1", "about": "You reach it past a runner, with two fingers and a prayer.", "sys": "ignition", "kg": 0.05, "price": 5, "consumable": true, "slide": [0.0, 0.8192, 0.5736], "travel": 0.095, "blocked_by": ["ignition_leads"], "holds": [], "shows": ["plugs"], "cures": ["plugs"], "where": "bay", "rides_on": "cylinder_head",
    "fasteners": [
@@ -306,32 +306,32 @@
     {"id": "oil_pump_5", "type": "bolt", "head": "hex", "size": 10, "thread": 28, "pitch": 1.0, "torque": 9},
     {"id": "oil_pump_6", "type": "bolt", "head": "hex", "size": 10, "thread": 28, "pitch": 1.0, "torque": 9}
    ]},
-  {"id": "rod_cap_1", "name": "Rod cap 1 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -1.0, 0.0], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_1"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+  {"id": "rod_cap_1", "name": "Rod cap 1 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -1.0, 0.0], "travel": 0.01, "blocked_by": ["oil_pan"], "holds": ["piston_1"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
    "fasteners": [
     {"id": "rod_cap_1_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
     {"id": "rod_cap_1_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
    ]},
-  {"id": "rod_cap_2", "name": "Rod cap 2 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, 0.2643], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_2"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+  {"id": "rod_cap_2", "name": "Rod cap 2 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, 0.2643], "travel": 0.01, "blocked_by": ["oil_pan"], "holds": ["piston_2"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
    "fasteners": [
     {"id": "rod_cap_2_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
     {"id": "rod_cap_2_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
    ]},
-  {"id": "rod_cap_3", "name": "Rod cap 3 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, -0.2643], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_3"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+  {"id": "rod_cap_3", "name": "Rod cap 3 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, -0.2643], "travel": 0.01, "blocked_by": ["oil_pan"], "holds": ["piston_3"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
    "fasteners": [
     {"id": "rod_cap_3_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
     {"id": "rod_cap_3_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
    ]},
-  {"id": "rod_cap_4", "name": "Rod cap 4 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, -0.2643], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_4"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+  {"id": "rod_cap_4", "name": "Rod cap 4 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, -0.2643], "travel": 0.01, "blocked_by": ["oil_pan"], "holds": ["piston_4"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
    "fasteners": [
     {"id": "rod_cap_4_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
     {"id": "rod_cap_4_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
    ]},
-  {"id": "rod_cap_5", "name": "Rod cap 5 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, 0.2643], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_5"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+  {"id": "rod_cap_5", "name": "Rod cap 5 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -0.9644, 0.2643], "travel": 0.01, "blocked_by": ["oil_pan"], "holds": ["piston_5"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
    "fasteners": [
     {"id": "rod_cap_5_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
     {"id": "rod_cap_5_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}
    ]},
-  {"id": "rod_cap_6", "name": "Rod cap 6 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -1.0, 0.0], "travel": 0.012, "blocked_by": ["oil_pan"], "holds": ["piston_6"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
+  {"id": "rod_cap_6", "name": "Rod cap 6 and bearing", "about": "Half a bearing and two nuts. If the oil glitters, start here.", "sys": "engine", "kg": 0.26, "price": 40, "consumable": true, "slide": [0.0, -1.0, 0.0], "travel": 0.01, "blocked_by": ["oil_pan"], "holds": ["piston_6"], "shows": ["bigEnd"], "cures": ["bigEnd"], "where": "under", "oily": true, "loose": "bigEnd",
    "fasteners": [
     {"id": "rod_cap_6_1", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50},
     {"id": "rod_cap_6_2", "type": "nut", "head": "hex", "size": 14, "thread": 9, "pitch": 1.0, "torque": 50}

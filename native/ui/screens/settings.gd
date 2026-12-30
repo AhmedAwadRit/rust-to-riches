@@ -107,6 +107,7 @@ func _display() -> void:
 	_row(r)
 	_onoff("display", "vsync", "Vertical sync", "Stops the picture from tearing. Turn it off for the shortest delay between your hand and the screen.")
 	_pick("display", "max_fps", "Frame limit", [["No limit", 0], ["30", 30], ["60", 60], ["90", 90], ["120", 120], ["144", 144], ["165", 165], ["240", 240]], "A lower limit keeps the computer cooler and quieter.")
+	_pick("display", "driver", "Graphics driver", [["Vulkan", "vulkan"], ["Direct3D 12", "d3d12"]], "If the game keeps crashing, try the other one. It counts from the next start, and the first start with it takes a few minutes. Direct3D 12 needs more video memory.")
 	_pick("display", "ui_scale", "Interface size", [["85%", 0.85], ["Normal", 1.0], ["115%", 1.15], ["130%", 1.3], ["140%", 1.4]], "Makes all words and controls larger or smaller.")
 	_row(OptionRow.slider("Field of view", 75, 110, 1, wide_angle(_val("display", "fov")), func(h: float) -> void: _s.set_value("display", "fov", tall_angle(h)),
 		"How much you see to the left and right, measured across a 16:9 screen. Wider can help against motion sickness.", func(v: float) -> String: return "%d°" % roundi(v)))
@@ -158,8 +159,8 @@ func _graphics() -> void:
 		_pick("graphics", key, title, l, about, own.call("graphics", key))
 	_row(OptionRow.slider("Render scale", 0.5, 1.5, 0.05, _val("graphics", "render_scale"), own.call("graphics", "render_scale"), "The size the world is drawn at before it is fitted to your screen. The first thing to lower on a weak graphics card. Words stay sharp."))
 	_row(OptionRow.slider("Sharpness", 0.0, 0.5, 0.05, _val("graphics", "sharpness"), _put("graphics", "sharpness"), "Crisper edges when the render scale is below 100%.", func(v: float) -> String: return "%d%%" % roundi(v * 200)))
-	_pick("graphics", "aa", "Smooth edges", [["Off", "none"], ["Fast", "fxaa"], ["Clean", "smaa"], ["Fine, 2 samples", "msaa2"], ["Fine, 4 samples", "msaa4"], ["Steady", "taa"]],
-		"Fine smooths the edges of parts best. Steady removes shimmer but softens moving things.", own.call("graphics", "aa"))
+	_pick("graphics", "aa", "Smooth edges", [["Off", "none"], ["Fast", "fxaa"], ["Clean", "smaa"], ["Fine, 2 samples", "msaa2"], ["Fine, 4 samples", "msaa4"], ["Steady", "taa"], ["Rebuilt", "fsr2"]],
+		"At 100% render scale, Fine smooths the edges of parts best. Below that, choose Rebuilt: it puts a full picture together from several smaller ones. Steady removes shimmer but softens moving things.", own.call("graphics", "aa"))
 	pick.call("shadows", "Shadows", ["Low", "Medium", "High", "Ultra"], "How sharp and soft shadows are.")
 	pick.call("gi", "Bounced light", ["Off", "Half", "Full"], "Light that comes back from walls and floors. Makes the garage look real, and costs a lot.")
 	pick.call("ssao", "Shading in corners", ["Off", "Normal", "High"], "The soft darkness where things meet.")

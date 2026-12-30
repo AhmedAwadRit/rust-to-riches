@@ -321,8 +321,8 @@ def valve_cover_gasket():
 
 def oil_pan():
     s = Sdf()
-    s.add(ext(rect(-172.4, -79, 173.4, 79, 12), 'z', -84, -40, r=11, draft=-4, ref=-56), k=0)
-    s.add(ext(rect(-169.4, -77, 4, 77, 16), 'z', -140, -40, r=13, draft=-5, ref=-56), k=16)
+    s.add(ext(rect(-173.6, -79, 174.4, 79, 12), 'z', -84, -40, r=11, draft=-4, ref=-56), k=0)
+    s.add(ext(rect(-170.6, -77, 4, 77, 16), 'z', -140, -40, r=13, draft=-5, ref=-56), k=16)
     for y in (-42, -14, 14, 42):        # pressed beads stiffen the bottom
         s.cut(tube([(-138, y, -143.4), (-28, y, -143.4)], 6), k=2.5)
     for y in (-40, 0, 40):
@@ -345,11 +345,11 @@ def oil_pan():
     p = shade(p, 40)
     outl = np.array([(-190, -58), (-180, -66), (-174, -95), (174, -95), (188, -66), (197, -58), (197, 38), (204, 46), (204, 84), (193, 95), (-174, 95), (-180, 66), (-190, 58)], float)
     outl = round_poly(outl, 6, 3)
-    inn = round_poly([(-170.2, -76.8), (171.2, -76.8), (171.2, 50), (194, 50), (194, 76.9), (-170.2, 76.8)], [10, 10, 4, 8, 8, 10], 4)
+    inn = round_poly([(-171.4, -76.8), (172.2, -76.8), (172.2, 50), (194, 50), (194, 76.9), (-171.4, 76.8)], [10, 10, 4, 8, 8, 10], 4)
     bh = [circle(q, 3.4, 10) for q in L.PAN_PTS]
     fl = extrude(outl, 'z', -55, -53, (.4, 0), holes=[inn] + bh, mat='steel_painted')
     lip = extrude(offset_poly(outl, -2.0), 'z', -60.5, -53, .4, holes=[outl], mat='steel_painted')
-    ga = extrude(offset_poly(outl, -.6), 'z', -53, -52, 0, holes=[offset_poly(inn, 1.5)] + bh, mat='gasket_paper')
+    ga = extrude(offset_poly(outl, -.6), 'z', -53, -52, 0, holes=[offset_poly(inn, .2)] + bh, mat='gasket_paper')
     nut = lathe([(7.05, -9), (12, -9), (12, -2.2), (7.05, -2.2)], f.seat, f.d, 16, 'steel_zinc', closed=True)
     baffle = extrude(rect(-150, -70, -12, 70, 8), 'z', -92, -90.6, .3, holes=[circle((-73, 27), 35, 22), circle((-34, -35), 9, 12), circle((-75, -38), 9, 12), circle((-135, 40), 8, 12), circle((-135, -40), 8, 12)], mat='steel_zinc')
     # dust plate in front of the flywheel, where the bell housing is open at the bottom

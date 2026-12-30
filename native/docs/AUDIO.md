@@ -10,12 +10,13 @@ Everything is original and synthesized. No recordings were used and nothing was 
 |---|---|
 | `audio/sfx.gd` | the autoload `Sfx`: one shots, loops, footsteps, places, music, volumes |
 | `audio/engine_voice.gd` | `EngineVoice`, a node for a car |
+| `audio/garage_sounds.gd` | what the garage sounds like when hands use it |
 | `audio/ears.gd` | what stands between you and a sound: shutters, car doors, hoods |
 | `audio/sound_bank.gd`, `audio/audio_buses.gd` | shared: the table and its variations; the mixer |
 | `audio/sounds.json`, `audio/engines.json` | written by the builder, do not edit by hand |
 | `assets/audio/` | the sounds. WAV, and Ogg Vorbis for beds and music |
 | `art/audio/` | the sources: `synth.py` (models), `foley_tools.py`, `foley_shop.py`, `ambience.py`, `music.py`, `engine.py`, `build.py`, `check.py`, `listen.py` |
-| `tests/audio/` | `test_audio.gd`, `test_walls.gd`, and `record_engine.gd` and `record_walls.gd`, which record through Godot's mixer for `listen.py` and `walls.py` |
+| `tests/audio/` | `test_audio.gd`, `test_walls.gd`, `test_garage.gd`, `garage_in_game.gd` (the real game: title, load, new career), and `record_engine.gd` and `record_walls.gd`, which record through Godot's mixer for `listen.py` and `walls.py` |
 
 `project.godot` needs `Sfx="*res://audio/sfx.gd"` under `[autoload]`, after `Settings`.
 
@@ -83,12 +84,39 @@ Each barrier takes something from everything and more from what lies above 600 H
 lets half the power through. Open takes nothing, and the sound is then the same as before there were walls. A change glides in about 0.4 s.
 
 - The mixer has two buses in front of Engines, Tools, Voices, Ambience and Music: `Tools street` and `Tools hall`, for sounds outside and inside the garage.
-  `play()` and `loop()` pick one by position. A sound without a position goes past them, and so does anything within 1.3 m of the driver's head.
+  `play()` and `loop()` pick one by position. A sound without a position goes past them, and so does anything within 1.3 m of the driver's head
+  or marked `cabin` in the table (turn signals, wipers, side windows: the far door of a wide car is more than 1.3 m away).
 - Up to four running engines have a pair of buses each: `Hood n` for the bay, the top, the belts and the starter, `Engine n` for the rest. The sump, the exhaust and
   the wheels are not under the hood. From underneath the car and with the stethoscope the hood does not count.
 - Your own engine is not muffled by your own doors. The body carries it into the cabin, and on a test drive you have to hear the faults.
 - `garage_day` was made with the door up. With the shutters down it is muffled like the street, and the room of `garage_night` comes in underneath (`room` in its recipe).
 - Garage: one shutter all the way up counts as open. Car: the doors, the hatch and the soft top count. Glovebox, trunk and hood do not.
+
+## What the driver operates
+| Id | What it is | Length |
+|---|---|---|
+| `signal_on`, `signal_off` | the relay behind the dash, off is lower and softer | 0.05 to 0.06 s |
+| `wiper_sweep` | one stroke in one direction: the lip flips over, then the glide. Start it at every turn-around, with pitch 1.35 on fast. Number four squeaks a little | 0.60 s |
+| `window_wind` | loop, cranked by hand at one turn a second. Ends with `window_stop` | 4 s |
+| `window_motor` | loop for electric windows. Begins with `window_motor_start`, ends with `window_motor_stop` | 4 s |
+
+`Sfx.stop(handle, fade, false)` ends a window without the sound of the glass arriving, for a hand that lets go halfway.
+
+## Things in the garage
+`garage_sounds.gd` is a child of the garage. It hears `thing_used` and then looks at the real thing, so it never plays a door that has not shut yet.
+
+| Thing | What you hear |
+|---|---|
+| Shutter | the button, then a loop for as long as the slats move. Turned round: it halts and starts again. Stopped on the way: `shutter_halt`. At the ends: floor or top. The same from the road as from inside |
+| Radio | two songs in turn, at the bench, on the Music bus |
+| Compressor | fills its tank in 28 s and cuts out. Old fittings leak, so it runs again for about 13 s every one to three minutes while it is on. Primer and spray gun draw from the tank |
+| Tap | spindle, a stream into the sink, the drain and three drops |
+| Fridge | seal and jars, a thud when it is really shut. It hums for one and a half to three minutes, then rests. An open door makes it start sooner |
+| Office door | latch and hinge, the hinge on the way back, wood on frame and the latch when it is shut |
+| Light switch | a click at the switch next to you. The bad tube ticks each time it catches, together with its light |
+
+A loop out of earshot is stopped and comes back when you do. `title_look()` in `garage.gd` is called when a career ends, is loaded or begins: everything stops then,
+and radio, compressor and tap are switched off. The sink is ceramic in the model, so the water falls into ceramic.
 
 ## Building
 `python native/art/audio/build.py` makes everything, `--new` only what is missing, or name ids and groups. `--check` measures the files. It needs numpy and scipy, and Blender for its Ogg encoder.
@@ -159,6 +187,6 @@ come out short (once a quarter of the real time), so judge timing only from a qu
 ## Still missing
 - Recordings. See "Real recordings" above. Candidates that a web search lists as CC0 on OpenGameArt: "68 Workshop Sounds" (bart), "Mechanical Sounds" (BMacZero), "100 CC0 metal and wood SFX" and
   "100 CC0 SFX #2" (rubberduck). The site refused automated reading, so **their license pages and sizes are not checked**. The owner of the project has to say yes before anything is downloaded.
-- Speech or mumbling for characters. Wipers, windows and turn signals have no sound because nobody can operate them yet.
+- Speech or mumbling for characters.
 - The office wall, the houses in the town and the closed doors of cars you do not sit in block nothing.
-- The shutter, the radio, the compressor, the tap, the fridge and the office door of the garage are silent: nothing listens to `thing_used`.
+- The pressure washer: `play/bodywork.gd` asks for `pressure_washer_loop`, the sound is called `washer_loop`.

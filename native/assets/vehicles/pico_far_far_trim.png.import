@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6xttm3sx2o8i"
-path="res://.godot/imported/pico_far_far_trim.png-5b2b29b59f10fa70c6c04796f6033254.ctex"
+path.s3tc="res://.godot/imported/pico_far_far_trim.png-5b2b29b59f10fa70c6c04796f6033254.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b4b0a0285c028b659aaa817c42c8874f"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/vehicles/pico_far_far_trim.png"
-dest_files=["res://.godot/imported/pico_far_far_trim.png-5b2b29b59f10fa70c6c04796f6033254.ctex"]
+dest_files=["res://.godot/imported/pico_far_far_trim.png-5b2b29b59f10fa70c6c04796f6033254.s3tc.ctex"]
 
 [params]
 

@@ -291,7 +291,7 @@ def timing_cover():
     s.add(cyl((284, 0, 0), (297, 0, 0), 43, 41, r=2), k=4)
     s.cut(rev([(30, 291.8), (34, 297), (34, 310)], (0, 0, L.CAMZ), X), k=2)                       # dished middle, deep enough inside for the bolts of the wheel
     for sy in (1, -1):                                  # room for the pump's legs
-        s.cut(tube([(268, sy * 108, 140), (292, sy * 98, 142), (312, sy * 66, 150), (320, sy * 26, 156)], [23.6, 25.6, 25.6, 24.6]), k=4)
+        s.cut(tube([(268, sy * 108, 140), (292, sy * 98, 142), (312, sy * 66, 150), (320, sy * 26, 156)], [26.5, 28.5, 28.5, 27.5]), k=4)
     for a in np.radians((60, 120, 180, 240, 300, 0)):
         u = V(0, np.cos(a), np.sin(a))
         s.cut(tube([V(294.8, 0, L.CAMZ) + u * 44, V(294.8, 0, L.CAMZ) + u * 58], 4.4), k=2)

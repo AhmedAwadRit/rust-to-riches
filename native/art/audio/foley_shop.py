@@ -92,7 +92,7 @@ def _(r, i): s = 4.0; return around(lambda x: hp(x, 60), piston(s, r, 13.5)) * .
 def _(r, i): s = .9; f = 13.5 * (1 - np.exp(-np.arange(n_(s)) / SR / .18)); return put(s, (SW(hits(.1, 0, 1, .0003)) * 1.2, 0, 1), (piston(s, r, 13.5, False, f) * swell(s, .05, .12), .02, 1))
 @snd("compressor_stop", n=1, db=-11, dur=(.6, 2.2), cen=(300, 6000), bus="Ambience", group="shop", near=4, far=50, about="Runs down, then the unloader valve sighs.")
 def _(r, i): s = .8; f = 13.5 * np.exp(-np.arange(n_(s)) / SR / .22); return put(1.8, (piston(s, r, 13.5, False, f) * ramp(s, (0, 1), (.4, .7), (s, 0)), 0, 1), (sweep(r.standard_normal(n_(1.2)), lambda q, t: band(q, 900, 8000 - 4500 * t)) * decay(1.2, .28, .008) * .5, .35, 1))
-@snd("fridge_loop", db=-25, loop=True, dur=(4, 9), cen=(90, 900), bus="Ambience", group="shop", near=1.5, far=12)
+@snd("fridge_loop", db=-21, loop=True, dur=(4, 9), cen=(90, 900), bus="Ambience", group="shop", near=1.5, far=12, start="fridge_start", stop="fridge_stop")
 def _(r, i): s = 6.0; n = n_(s); return motor(s, 29.5, r, ((2, .45), (4, .4), (6, .3), (8, .2), (12, .1)), .7) * (1 + .15 * wander(n, r, .6)) + .22 * shape(r.standard_normal(n), lambda f: band(f, 90, 700)) + .5 * around(TRAY.scale(.5, .1), grit(n, 40, r, width=.0005))
 @snd("kettle_loop", db=-15, loop=True, dur=(3, 8), cen=(300, 3500), bus="Ambience", group="shop", near=1.5, far=14, stop="kettle_off", about="Coming to the boil.")
 def _(r, i): s = 5.0; n = n_(s); return .5 * glug(r, s, 190, 1.6, 6.5, True, 3200) + .30 * shape(r.standard_normal(n), lambda f: band(f, 250, 1400)) * (1 + .3 * wander(n, r, 6)) + .10 * shape(r.standard_normal(n), lambda f: band(f, 1800, 7000)) * (1 + .3 * wander(n, r, 3))
@@ -102,6 +102,88 @@ def _(r, i): return put(.5, (SW(hits(.2, [0, .008], [1, .5], .0002)), 0, 1), (gl
 def _(r, i): s = 5.0; n = n_(s); return shape(r.standard_normal(n), lambda f: band(f, 350, 3600)) * (1 + .4 * wander(n, r, 2)) + .4 * around(lambda x: bp(x, 400, 3000), grit(n, 25, r, power=1.2, width=.0002)) * 3 + .1 * buzz(n, r)
 @snd("radio_switch", n=2, db=-16, dur=(.03, .6), cen=(600, 5500), bus="Tools", group="shop", near=1.5, far=12)
 def _(r, i): return put(.4, (SW.scale(1.3)(hits(.1, 0, 1, .0002)), 0, 1), (bp(r.standard_normal(n_(.3)), 400, 3500) * decay(.3, .06, .01), .012, .07))
+
+# ---------- things in the garage that hands use ----------
+
+@snd("shutter_button", n=4, db=-13, dur=(.03, .3), cen=(500, 5000), bus="Tools", group="shop", near=2, far=18, about="A sprung push button in a steel box, and the contactor behind it.")
+def _(r, i): return put(.22, (again(SW, r).scale(.75)(hits(.15, [0, .006], [.4, 1], [.0004, .0002])), 0, 1), (again(HUB, r).scale(1.6)(hits(.18, [0, .009], [1, .45], .0005)) * .8 + again(EDGE, r)(hits(.18, .001, .3, .0002)) * .4, r.uniform(.022, .032), 1))
+@snd("shutter_halt", n=3, db=-9, dur=(.3, 1.2), cen=(200, 4000), bus="Ambience", group="shop", near=5, far=70, about="Stopped on the way: the brake bites, the slats swing out.")
+def _(r, i):
+    ts = np.cumsum(np.r_[.03, r.uniform(.05, .11, 6)]); return room(put(.9, (HUB(hits(.4, [0, .012], [1, .5], .0012)) * 1.5 + IRON(hits(.4, 0, .6, .001)), 0, 1), (SHUT(hits(.8, ts, np.exp(-ts / .16), .0006)), 0, 1.1)), r, .12, tail=.25)
+
+LEAF = wood(75, 1500, 26, _r, .05, .8); KNOB = LATCH.scale(.85)
+def hinge(r, s, f0, f1): return creak(r, s, f0, f1, KNOB.scale(.5) + LEAF.scale(1.8, .7), .2, .3, .3, .0003) * np.sin(np.pi * np.linspace(0, 1, n_(s))) ** 1.3 * (.5 + .5 * wander(s, r, 6)).clip(0)
+@snd("office_door_open", n=3, db=-12, dur=(.4, 1.2), cen=(300, 4500), bus="Tools", group="shop", about="Handle down, latch out, the leaf lets go of the frame, a dry hinge.")
+def _(r, i): return put(.95, (again(KNOB, r)(hits(.2, [0, .022, .075], [.5, .35, 1], [.0004, .0003, .00025])), 0, 1), (again(LEAF, r)(hits(.3, 0, 1, .002)) * .7, .078, 1), (hinge(r, .66, 95, 70), .12, .5))
+@snd("office_door_swing", n=3, db=-20, dur=(.3, 1.0), cen=(250, 4500), bus="Tools", group="shop", about="Only the hinge, on its way back.")
+def _(r, i): return hinge(r, .66, 72, 105)
+@snd("office_door_shut", n=4, db=-8, dur=(.15, 1.0), cen=(130, 2500), bus="Tools", group="shop", about="A wooden leaf with a pane in it meets its frame, the latch falls in.")
+def _(r, i):
+    f = hits(.5, [0, r.uniform(.014, .02)], [1, .3], [.0024, .0018]); return room(put(.7, (again(LEAF, r)(f) * 1.6 + FRAME(f) * .7 + again(GLASS, r)(grit(.5, 90, r, decay(.5, .06), .0002)) * .35, 0, 1), (again(KNOB, r)(hits(.2, [0, .013], [.6, 1], .0002)), .004, .8)), r, .12, tail=.25)
+
+CASE = panel(1.25, .56, .010, _r, .09, 40, 1500, tilt=.4); JARS = lump(1500, 6200, 16, _r, .006, .12, .1, .06)
+def jars(r, s, k, tau): ts = np.sort(r.exponential(tau, k)); ts = ts[ts < s * .8]; return again(JARS, r)(hits(s, ts, np.exp(-ts / tau / 2) * r.uniform(.3, 1, len(ts)), .00012))
+@snd("fridge_open", n=3, db=-15, dur=(.15, 1.0), cen=(200, 4500), bus="Tools", group="shop", near=2, far=18, about="The rubber seal lets go, jars in the door shift.")
+def _(r, i): return put(.7, (lp(r.standard_normal(n_(.16)), 1300) * swell(.16, .035, .1) * .16 + CASE(hits(.16, .035, .5, .004)), 0, 1), (jars(r, .5, 5, .09), .07, .22))
+@snd("fridge_shut", n=4, db=-12, dur=(.15, 1.0), cen=(90, 3500), bus="Tools", group="shop", near=2, far=18, about="Enamel on rubber: a soft thud, a puff, then the jars.")
+def _(r, i): return put(.8, (CASE(hits(.4, 0, 1, .005)) * 1.6 + FRAME(hits(.4, 0, 1, .006)) * .9 + lp(r.standard_normal(n_(.4)), 700) * decay(.4, .03, .004) * .22, 0, 1), (jars(r, .6, 7, .08), .012, .28))
+@snd("fridge_start", n=1, db=-21, dur=(.5, 2.0), cen=(80, 2000), bus="Ambience", group="shop", near=1.5, far=12, about="The thermostat clicks, the motor leans on its springs.")
+def _(r, i): s = 1.2; return put(s, (SW(hits(.1, 0, 1, .0003)) * .5, 0, 1), (motor(s - .05, 29.5, r, ((2, .45), (4, .4), (6, .3), (8, .2))) * swell(s - .05, .3, .35), .03, 1), (FRAME(hits(.6, [0, .09, .17], [1, .5, .25], .006)), .05, .5))
+@snd("fridge_stop", n=1, db=-18, dur=(.4, 2.0), cen=(60, 1500), bus="Ambience", group="shop", near=1.5, far=12, about="It shudders to rest, as old ones do.")
+def _(r, i): ts = np.arange(7) * .085 + .02; return put(1.2, (motor(.4, 27.5, r, ((2, .45), (4, .4), (6, .3))) * ramp(.4, (0, 1), (.12, .6), (.4, 0)), 0, 1), (FRAME(hits(1.1, ts, np.exp(-ts / .2), .007)) + TRAY.scale(.5, .1)(hits(1.1, ts, np.exp(-ts / .15), .0008)) * .15, 0, 1.2))
+
+BASIN = lump(190, 2400, 18, _r, .07, .05, .4, .3)                                          # ceramic, as the model shows it: hard, thick and quickly quiet
+def water(s, r, loop=True, k=1.0):
+    n = n_(s); jet = shape(r.standard_normal(n), lambda f: band(f, 1100, 7500, .5) + .5 * band(f, 300, 1100)) * (1 + .22 * wander(n, r, 9) + .10 * wander(n, r, 33)); g = glug(r, s, 120, .9, 3.6, loop, 6500)[:n]; b = (lambda x: around(BASIN, x)) if loop else BASIN
+    parts = (jet, 1.0), (g, .75), (b(grit(n, 900, r, width=.00018)), .45), (glug(r, s, 16, 4, 9, loop, 1500)[:n], .35)      # by level: the stream leads
+    return k * sum(x * g_ / (x.std() + 1e-9) for x, g_ in parts) * .1
+@snd("tap_loop", db=-17, loop=True, dur=(3, 8), cen=(900, 5000), bus="Ambience", group="shop", near=1.5, far=16, start="tap_open", stop="tap_close", about="A stream into a deep ceramic sink, the drain swallowing.")
+def _(r, i): return water(5.0, r)
+@snd("tap_open", n=2, db=-17, dur=(.4, 1.5), cen=(700, 5500), bus="Ambience", group="shop", near=1.5, far=16, about="The spindle squeaks, the pipe coughs, water.")
+def _(r, i): s = .9; return put(s, (creak(r, .22, 260, 380, KNOB, .3, .8, .2, .0002) * swell(.22, .04, .08), 0, .35), (water(s - .1, r, False) * ramp(s - .1, (0, 0), (.06, .9), (.10, .3), (.2, .8), (.6, 1), (s - .1, 0)), .10, 1))
+@snd("tap_close", n=2, db=-17, dur=(.6, 2.6), cen=(400, 5000), bus="Ambience", group="shop", near=1.5, far=16, about="Shut off, the drain drinks the rest, a few last drops.")
+def _(r, i):
+    drops = [(bubble(r.uniform(2.0, 3.2), r, .15) + BASIN(hits(.15, 0, .4, .0004)), t, g) for t, g in zip((.62, .93, 1.45 + r.uniform(0, .2)), (.5, .35, .25))]
+    return put(1.9, (water(.5, r, False) * ramp(.5, (0, 1), (.16, .7), (.32, .12), (.5, 0)), 0, 1), (creak(r, .2, 380, 250, KNOB, .8, .3, .2, .0002) * swell(.2, .05, .06), .10, .3), (glug(r, .9, 26, 4, 11, env=[.6, 1, .6, .2, 0])[:n_(1.1)], .25, .5), *drops)
+
+@snd("lamp_tick", n=5, db=-19, dur=(.03, .3), cen=(300, 7500), bus="Ambience", group="shop", near=1.5, far=14, about="A tired tube catches: a tick in the glass, a breath of hum.")
+def _(r, i): s = .16; return again(GLASS.scale(2.4, .6), r)(hits(s, [0, r.uniform(.004, .012)], [1, .4], .0001)) + buzz(n_(s), r) * ramp(s, (0, 0), (.006, .8), (.05, .5), (s, 0)) * .6
+
+# ---------- what the driver operates. cabin: heard inside the car wherever it sits, no door is in the way ----------
+
+C_ = dict(bus="Tools", group="car", near=2.0, far=12, cabin=True)
+RELAY = lump(2100, 9000, 12, _r, .018, .02, .05, .05); CAN = plastic(800, 2600, 7, _r); DASH = lump(260, 900, 8, _r, .10, .02, .3, .4)
+def relay(r, k, w, second): f = hits(.06, [0, r.uniform(.0016, .0024)], [1, second], [w, w * .8]); return (again(RELAY, r).scale(k)(f) + again(CAN, r).scale(k)(f) * .30 + DASH(f) * .14) * swell(.06, .0002, .03)
+@snd("signal_on", n=4, db=-20, dur=(.01, .08), cen=(1500, 7000), about="The relay behind the dash pulls in.", **{**C_, "pitch": .008})
+def _(r, i): return relay(r, 1.0, .00012, .45)
+@snd("signal_off", n=4, db=-23, dur=(.01, .08), cen=(1000, 6000), about="It lets go again: lower, softer.", **{**C_, "pitch": .008})
+def _(r, i): return relay(r, .80, .00019, .25)
+
+LIP = lump(85, 620, 9, _r, .16, .03, .5, .4)
+@snd("wiper_sweep", n=5, db=-20, dur=(.5, .62), cen=(250, 3000), about="One stroke: the lip flips over, then rubber on glass, the motor behind it. Number four squeaks a little.", **{**C_, "pitch": .015})
+def _(r, i):
+    s = .60; n = n_(s); u = np.linspace(0, 1, n); v = np.sin(np.pi * np.clip((u - .05) / .93, 0, 1)) ** .8
+    lip = LIP(hits(.2, [.006, .020], [1, .45], [.0045, .003])) + lp(r.standard_normal(n_(.2)), 1500) * decay(.2, .012, .004) * .10
+    glide = rub(s, v[::200], r, 520, 3300, .35, 45); m = motor(s, 36, r, ((1, .5), (2, .6), (4, .35), (9, .22), (18, .10))) * (.35 + .65 * v) * swell(s, .05, .09)
+    sq = squeal(s, 1500 + 260 * np.sin(np.pi * u) + r.uniform(-60, 60), r, .5) * np.clip(np.sin(np.pi * (u - .52) / .22), 0, 1) ** 2 * (u > .52) * (u < .74) if i == 3 else 0
+    return put(s, (lip, 0, 1), (glide / (glide.std() + 1e-9) * .055 + m / (m.std() + 1e-9) * .040 + sq * .022, 0, 1))
+
+SEAL = lump(170, 1150, 9, _r, .09, .02, .5, .4); FELT = lambda f: band(f, 260, 2400, .5); GEAR = LATCH.scale(.62) + FRAME.scale(3.2, .5)
+@snd("window_wind", db=-18, loop=True, dur=(3, 6), cen=(350, 3500), stop="window_stop", about="Cranked by hand, one turn a second: small teeth, glass in felt.", **C_)
+def _(r, i):
+    s = 4.0; n = n_(s); t = np.arange(n) / SR; hand = 1 + .38 * np.cos(TAU * t) + .12 * np.cos(TAU * 2 * t + 1); k = 11 * 4; th = np.arange(k) / 11; ts = (th - .38 / TAU * np.sin(TAU * th) + r.uniform(-.004, .004, k)) % s      # the wrist is quicker on the way down
+    teeth = around(GEAR, hits(n, np.sort(ts), r.uniform(.45, 1, k), .0006)); felt = shape(r.standard_normal(n), FELT) * hand ** 1.4 * (1 + .18 * wander(n, r, 11)); slack = around(again(DOOR, r), hits(n, np.arange(4) + .52 + r.uniform(-.03, .03, 4), r.uniform(.5, 1, 4), .003))
+    return felt / felt.std() * .05 + teeth / teeth.std() * .045 + slack / slack.std() * .012
+@snd("window_stop", n=3, db=-17, dur=(.06, .45), cen=(110, 1800), about="The glass meets its rubber, softly.", **C_)
+def _(r, i): return again(SEAL, r)(hits(.3, [0, r.uniform(.012, .018)], [1, .3], [.0028, .002])) + again(GLASS, r)(hits(.3, .002, 1, .0010)) * .35 + lp(r.standard_normal(n_(.3)), 1800) * decay(.3, .010, .003) * .12
+def lifter(s, r, base=52):
+    n = n_(s); m = motor(s, base, r, ((1, .35), (2, .5), (3, .3), (8, .55), (9, .25), (16, .3), (24, .12))) * (1 + .16 * wander(n, r, 2.5)); w = shape(r.standard_normal(n), FELT) * (1 + .2 * wander(n, r, 8)); return m / m.std() * .055 + w / w.std() * .030
+@snd("window_motor", db=-16, loop=True, dur=(3, 6), cen=(200, 2200), start="window_motor_start", stop="window_motor_stop", about="A small, tired motor in the door.", **C_)
+def _(r, i): return lifter(4.0, r) + around(GEAR, hits(4.0, (np.arange(52) + r.uniform(-.1, .1, 52) + .5) / 13, r.uniform(.3, 1, 52), .0008)) * .02
+@snd("window_motor_start", n=2, db=-16, dur=(.1, .4), cen=(250, 4500), about="The rocker clicks, the motor leans into it.", **C_)
+def _(r, i): return put(.32, (again(SW, r).scale(1.2)(hits(.08, 0, 1, .0002)), 0, .5), (lifter(.30, r) * swell(.30, .10, .09), .012, 1))
+@snd("window_motor_stop", n=2, db=-15, dur=(.1, .6), cen=(110, 1800), about="The glass is home, the motor strains for a moment and is let go.", **C_)
+def _(r, i): return put(.42, (again(SEAL, r)(hits(.3, [0, .015], [1, .3], [.0028, .002])), 0, 1), (lifter(.2, r, 40) * ramp(.2, (0, 1), (.07, .8), (.2, 0)), 0, 1.2))
 
 # ---------- footsteps ----------
 

@@ -406,15 +406,32 @@ static func fit_part(g: Dictionary, car: Dictionary, id: String, source: String,
 	if not dud:
 		car.signs.erase(id)
 	# Whatever you just changed, you have to look again to know if it worked.
-	var k: Dictionary = car.known
-	k.proven = SimMath.without(k.proven, id)
-	k.cleared = SimMath.without(k.cleared, id)
-	k.seen = k.seen.filter(func(s: String) -> bool: return not f.signs.has(s))
-	k.checks = k.checks.filter(func(c: String) -> bool: return not SimMath.overlap(SimFaults.CHECKS[c].shows, f.signs.keys()))
-	k.fitted[id] = {"source": source, "day": g.day}
+	_look_again(car, id)
+	car.known.fitted[id] = {"source": source, "day": g.day}
 	if not f.benign:
 		car.receipts.append({"id": id, "part": f.part, "source": source, "bonus": receipt_for(car, id, source, cost)})
 	return {"ok": true, "cost": cost, "hours": hours, "over": maxf(0.0, g.used - DAY_HOURS)}
+
+## A fault your own hands have made: something you put back has worked loose. The notes on it are worth nothing any more. False if it had it already.
+static func came_loose(g: Dictionary, car: Dictionary, id: String) -> bool:
+	if car.signs.has(id) or not SimFaults.FAULTS.has(id):
+		return false
+	car.signs[id] = with_rng(g, func(r: SimRng) -> Array: return SimCar._show(r, SimFaults.FAULTS[id]))
+	_look_again(car, id)
+	return true
+
+## And put right again by doing the work properly. No part, no receipt.
+static func set_right(car: Dictionary, id: String) -> void:
+	car.signs.erase(id)
+	_look_again(car, id)
+
+static func _look_again(car: Dictionary, id: String) -> void:
+	var shows: Dictionary = SimFaults.FAULTS[id].signs
+	var k: Dictionary = car.known
+	k.proven = SimMath.without(k.proven, id)
+	k.cleared = SimMath.without(k.cleared, id)
+	k.seen = k.seen.filter(func(s: String) -> bool: return not shows.has(s))
+	k.checks = k.checks.filter(func(c: String) -> bool: return not SimMath.overlap(SimFaults.CHECKS[c].shows, shows.keys()))
 
 ## Pay for body work. `pct` is the percentage of the body the stroke actually changed.
 static func body_work(g: Dictionary, car: Dictionary, tool: String, pct: float) -> Dictionary:

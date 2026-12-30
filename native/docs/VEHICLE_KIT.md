@@ -26,7 +26,7 @@ Copy the Pico's, rename them to `<id>_*.py`, change the imports, then work from 
 ## Which chassis
 `LAYOUT` in the numbers file picks `common_<LAYOUT>.py` (the pieces) and `parts_<LAYOUT>.py` (their entries in the data file). Without it the car gets `fwd`: engine across, front-wheel drive.
 - **`rwd`**, engine lengthwise in front, rear-wheel drive: `RWD = dict(rear='arms', brake='drum')`. `rear` is `arms` (trailing arms, separate differential) or `axle` (live axle on links with a Panhard rod). `brake` is `drum` or `disc`. `engine=(x, y, z)` moves the engine, `kind` is the engine: `i4`, `v8` or `i6`. The last two stand on feet of the front crossmember, `cross=y` moves it. Bulkhead to radiator needs about 1.05 m.
-- **`TUNNEL = dict(h=((y, height), ...), w=(half width at the top, at the bottom))`** makes room for gearbox and shaft, in the places of the Pico. The test car used `h=((-.66, .150), (.10, .155), (.50, .215), (.80, .250)), w=(.115, .155)`. Gear lever, handbrake and floor mats of the shared cabin stand on it by themselves.
+- **`TUNNEL = dict(h=((y, height), ...), w=(half width at the top, at the bottom))`** makes room for gearbox and shaft, in the places of the Pico. The test car used `h=((-.66, .150), (.10, .155), (.50, .215), (.80, .250)), w=(.115, .155)`. Gear lever, handbrake and floor mats of the shared cabin stand on it by themselves. The exhaust runs through it at `common_rwd.XP = -.087` and its silencer reaches .128 from the middle. With a half width under about .135 at the bottom it comes through the carpet: set `XP` closer to the middle, as `magpie_stages.py` does, and check the distance to the shaft.
 - **`WELL = (x, y)`** is the middle of the spare wheel well, in your car. On `rwd` the tank sits ahead of it and the silencer to its left.
 - **A layout of your own** starts with `from common_fwd import *` and has to define `chassis(s, opt, build)`, `bolts(s, screw, un)`, `bay_parts(s)` (hoses and brackets), `cables()`, `shock_ends()`, `TIE`, `STEER`, `LOW` and `BRAKE_R`. `common_rwd.py` shows each of them.
 
@@ -80,18 +80,19 @@ The same part has the same id on every chassis. If you need a new one, ask the V
 - **Cabin:** `seat_l seat_r heater_core seal_windshield`.
 
 ## Budgets
-| | Limit | Pico | Sedan |
-|---|---|---|---|
-| Triangles with hood and hatch shut | 120,000 | 119,301 in 454 surfaces | 118,554 in 541 |
-| Triangles, everything visible | 200,000 | 137,936 in 541 surfaces | 136,665 in 633 |
-| Far version, from 14 m | 6,000, at most 3 surfaces | 5,620 in 2 | 5,674 in 2 |
-| Textures | masks and shade 2048, cabin 2048, trim 1024 | 14 pictures, `.glb` 12 MB | the same |
+| | Limit | Pico | Sedan | Wagon | Kanzler |
+|---|---|---|---|---|---|
+| Triangles with hood and hatch shut | 120,000 | 118,091 in 454 surfaces | 118,489 in 541 | 117,811 in 539 | 118,043 in 543 |
+| Triangles, everything visible | 200,000 | 136,559 in 541 surfaces | 136,241 in 633 | 134,451 in 628 | 136,993 in 636 |
+| Far version, from 14 m | 6,000, at most 3 surfaces | 5,716 in 2 | 5,991 in 2 | 5,911 in 2 | 5,836 in 2 |
+| Textures | masks and shade 2048, cabin 2048, trim 1024 | 14 pictures, `.glb` 12 MB | the same, 14 MB | the same, 14 MB | the same, 14 MB |
 
 ## Before you call it done
 1. `ship.sh` ends with 0 validator errors. The only OVER may be the count for everything visible, which it measures against 120,000. Pixels used twice in UV2 stay near 1,000.
 2. `bash tools/gd_copy.sh <mirror> --import`, then `python tools/check_import.py <mirror>` says "0 wrong".
 3. A test like `tests/mech/test_pico.gd` for your data file passes.
-4. Pictures from the game: `bash tools/gd_copy.sh <mirror> -s res://tests/play/pictures.gd -- <folder> car open bay`. Look with everything shut, with everything open, with only the hood open, from below, from the driver's seat, and with rust.
+4. Pictures from the game: `bash tools/gd_copy.sh <mirror> -s res://tests/play/pictures.gd -- <folder> car open bay`. Look with everything shut, with everything open, with only the hood open, from below, from the driver's seat, and with rust. Look back from the driver's seat and out of the rear seat as well.
+5. `python leak.py $TEMP/<car>_cache/<car>_full.glb` finds places in the cabin where a cover is missing. The back of the outer skin is not drawn, so there one looks out through the body. A few rays at the waist line of the doors are hairlines, dozens at `body_side`, `body_back` or `body_roof` are a hole.
 
 ## The four mistakes that cost the most time
 1. **Believing a picture after a failed import.** Godot goes on showing the old car. One piece without triangles is enough to make it refuse the whole file. Run check 2 before you look.

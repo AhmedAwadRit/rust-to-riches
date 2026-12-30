@@ -40,9 +40,10 @@ def moldings(back=None):
     m = MB(); pillar_a(m); kick(m); header(m); Z = DR.z
     z = np.linspace(.300, top_(YE) - .020, 14); x = smooth_side(YE, z) - .074; w = .0235; pr = ((-w - .001, .010), (-w, 0), (-w + .004, -.011), (0, -.014), (w - .004, -.011), (w, 0), (w + .001, .010)); G = [np.stack([x + d, YE + 0 * z + e, z], 1) for e, d in pr]; sheet(m, rows(*G), V(-1, 0, 0), 0, 'plastic_trim', 50)
     with rear():
-        header(m, YE - .012, YR2 + .085); zt = top_(YR2 + .10) - .022
-        if back is None: rear_molding(m, lambda z: _edge(np.minimum(z, zt), .0145), z6=.80)
-        else: rear_molding(m, lambda z: _edge(np.minimum(z, zt), .0145), back, .80, [(float(_edge(zt)) - .010, zt + .006), (float(_edge(zt)) - .035, zt + .004)])
+        header(m, YE - .012, YR2 + .085 if LID != 'trunk' else min(YR2 + .085, __import__('common_trunk').frame_corner() - .015)); zt = top_(YR2 + .10) - .022
+        if back is None: rear_molding(m, lambda z: _edge(np.minimum(z, zt), .0145), z6=.72)
+        else: rear_molding(m, lambda z: _edge(np.minimum(z, zt), .0145), back, .72, [(float(_edge(zt)) - .010, zt + .006), (float(_edge(zt)) - .035, zt + .004)])
+        z = np.linspace(.300, zt + .004, 14); y = _edge(z, .0180); q = np.where(z < RM.z(.86), .0735, .0630); sheet(m, rows(*[np.stack([smooth_side(y, z) - d, y, z], 1) for d in (q, .030)]), V(0, 1, 0), 0, 'plastic_trim', 50)          # return behind the frame of the door: one looked past it to the outside
     return m
 UPD = RM.z(.905) - .905                    # how much higher the window line is than on the Pico
 def bolster():

@@ -2,6 +2,7 @@
 // Lots have a painted mask (UV2.y = 1, UV finds the place in it): newer asphalt, cracks, bay lines, wheel tracks, oil, standing water. See art/town/lotmap.py.
 shader_type spatial;
 #include "res://assets/town/materials/lamps.gdshaderinc"
+#include "res://assets/town/materials/rings.gdshaderinc"
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray detail_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
@@ -39,7 +40,8 @@ void fragment() {
 		float stain = smoothstep(0.06, 0.86, m.a) * (0.55 + 0.6 * g.r); c *= 1.0 - 0.62 * stain; rough = mix(rough, 0.45, stain * 0.6 * solid_here); still = smoothstep(0.90, 0.97, m.a);
 	}
 	float level = smoothstep(0.9970, 0.9992, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y); // water runs off everything that is not flat, and what stays is a puddle, not a lake
-	float pud = max(wet * level * smoothstep(0.69, 0.75, g2.r * 0.50 + g.r * 0.34 + g3.r * 0.16) * step(0.5, hard + q.g), still); c *= 1.0 - 0.35 * wet; c *= 1.0 - 0.45 * still; rough = mix(rough, 0.5, wet * 0.5); rough = mix(rough, 0.03, pud); vec2 b = (nd - 0.5) * 2.0 * mix(1.2, 0.0, pud);
-	ALBEDO = c; ROUGHNESS = clamp(rough, 0.03, 1.0); SPECULAR = mix(mix(0.14, 0.4, max(wet, hard * 0.5)), 0.5, pud); AO = d.a; AO_LIGHT_AFFECT = 0.3; NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(b.x, 0.0, -b.y, 0.0)).xyz);
-	EMISSION = c * town_night(v_world, CAMERA_POSITION_WORLD, 1.0);
-}
+	float low = g2.r * 0.50 + g.r * 0.34 + g3.r * 0.16; // it dries from the high spots down, and the puddles shrink last
+	float damp = clamp(wet * 2.0 - 1.0 + (low - 0.40) * 2.2 * (1.0 - wet), 0.0, 1.0) * step(0.001, wet), full = min(wet * 4.0, 1.0);
+	float pud = max(full * level * smoothstep(0.0, 0.06, low - 0.65 - 0.06 * (1.0 - wet)) * step(0.5, hard + q.g), still); c *= 1.0 - 0.35 * damp; c *= 1.0 - 0.45 * still; rough = mix(rough, 0.30, damp * mix(0.4, 0.85, hard)); rough = mix(rough, 0.03, pud); vec2 b = (nd - 0.5) * 2.0 * mix(1.2, 0.0, pud); if (rain > 0.0 && pud > 0.02) b += rings(w, dx, dy) * pud;
+	ALBEDO = c; ROUGHNESS = clamp(rough, 0.03, 1.0); SPECULAR = mix(mix(0.14, 0.4, max(damp, hard * 0.5)), 0.5, pud); AO = d.a; AO_LIGHT_AFFECT = 0.3; NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(b.x, 0.0, -b.y, 0.0)).xyz);
+	EMISSION = c * town_night(v_world, CAMERA_POSITI

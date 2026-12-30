@@ -82,8 +82,26 @@ three**: every file is a task, and all sixteen threads wait for each other. The 
 
 ## What the first start chooses
 
-`Settings.pick`: a card of its own gets "high", graphics inside the processor get "low". The picture is drawn with about 2.2 (or 1.2) million pixels and
-scaled up with FSR, so a 3072 x 1920 monitor gets a render scale of 0.61. The player can change all of it.
+`Settings.pick`: a card of its own gets "high", graphics inside the processor get "low". Up to about 1920 x 1200 the picture is drawn in full. On a bigger
+monitor "medium" and "high" draw 1.5 million pixels and put the picture together from several frames (FSR 2). A 3072 x 1920 monitor gets a render scale of
+0.5. The scale follows the window, so a small window is drawn in full. What the player sets by hand stays.
+
+Until 2026-12-31 it was FSR 1 at 0.61 with MSAA 2x and SMAA. That one scales up single frames, and every thin seam on a car became a dotted line. Measured at
+3072 x 1920, a Magpie in the garage, each against FSR 1 at 0.61 right before and after it (`tests/play/gpu_cost.gd`). Test runs without a picture used the
+processor meanwhile, and the card slowed down while the battery charged, so take these as directions:
+
+| Way | Time on the card | Seams |
+|---|---|---|
+| FSR 1 at 0.50 | -20 % | dotted |
+| FSR 1 at 0.70 | +43 % | dotted |
+| **FSR 2 at 0.50** | **-49 %** | solid |
+| FSR 2 at 0.59 | -8 % | solid |
+| FSR 2 at 0.67 | -13 % | solid |
+
+The two last ones cannot both be right; FSR 2 costs about as much as before at the same scale, and clearly less at half. Share of the parts in the same
+picture: lamps 25 %, ambient occlusion 21 %, haze 19 %, SMAA 17 %, shadows of the lamps 11 %, sun's shadow 4 %, glow 4 %, light volume 3 %, MSAA nothing.
+
+The first switch to FSR 2 stops the picture for five seconds, once. Later ones take a tenth of a second.
 
 ## Paint
 

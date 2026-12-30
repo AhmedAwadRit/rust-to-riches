@@ -45,6 +45,6 @@ def skins():
     # strip under the lamps, and the panel under the hatch
     m = MB(); xe, _ = SIDE(np.array([[yl, .53]])); xs = np.linspace(-1, 1, 41); g = np.array([[1.58 + Q + .40, z] for z in (.548, .50)])
     w = np.linspace(yl, 1.58 + Q + float(S(1.58, .53)) - .17, 22); G = np.stack([np.stack([w, np.full(22, z)], 1) for z in (.500, .515, .530, .545)], 1); Pf, Nf = SIDE(G.reshape(-1, 2)); Pf, Nf = Pf.reshape(22, 4, 3), Nf.reshape(22, 4, 3)
-    grid(m, Pf, mat='paint_body', N=Nf, flip=orient_flip(Pf, Nf)); f = MB(); f.p = m.p; m.join(f.mirrored()); out['nose'] = m
+    Pf[-1, :, 0] = 0; Nf[-1] = unit(Nf[-1] * [0, 1, 1]); grid(m, Pf, mat='paint_body', N=Nf, flip=orient_flip(Pf, Nf)); f = MB(); f.p = m.p; m.join(f.mirrored()); out['nose'] = m
     m = MB(); w = np.linspace(-.585, .585, 16); panel(m, TAIL, [(-.585, .26), *[(x, .26) for x in w[1:-1]], (.585, .26), (.585, .40), (.585, HZ0), *[(x, HZ0) for x in w[1:-1][::-1]], (-.585, HZ0), (-.585, .40)], us=W(-.55, .55, 14), vs=W(.28, .52, 6), e=e); out['tail'] = m
     return out

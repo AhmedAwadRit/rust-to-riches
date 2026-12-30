@@ -26,6 +26,7 @@ func _ready() -> void:
 	magnet.fell.connect(func(_c: Car, n: int) -> void: Game.tell("It fell off. There is no steel there." if n == 1 else "Off again. Somebody filled this and painted over it.", "warn" if n == 1 else "bad"))
 	magnet.done.connect(_magnet_done)
 	driver.did.connect(_driven)
+	driver.prompt.connect(func(d: Dictionary) -> void: main.hud_call("prompt", [d]))
 	Game.used_thing.connect(_used)
 
 func _exit_tree() -> void:
@@ -187,10 +188,13 @@ func sit(car: Car) -> void:
 	main.player.hands.steer(car.find("part_steering_wheel"), driver.wheel_axis(), driver.camera.global_position)
 	await main.rehearse()
 	main.fade(false, 0.3)
+	if driver.active and Settings.get_value("gameplay", "hints", true):
+		main.hud_call("keys", [SeatControls.keys(car)])
 	busy = false
 	if driver.active: # or somebody was out again before the picture came back
 		await driver.left
 	busy = true
+	main.hud_call("keys", [])
 	main.hud_call("checklist", [[], ""])
 	car.park(true)
 	car.stop_engine()

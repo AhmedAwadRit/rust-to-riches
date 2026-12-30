@@ -200,7 +200,7 @@ func _process(dt: float) -> void:
 		var every := 1 if away < NEAR else (2 if away < 30.0 else 4)
 		w.owed += dt
 		w.skip += 1
-		if w.skip >= every:
+		if w.skip >= every or w.owed > 0.08:   # with few frames a second nobody waits four of them
 			w.body.detail = 1.0 if away < 6.0 else 0.0
 			w.body.shadow_from(away)
 			w.body.live(w.owed, w.body.global_transform)

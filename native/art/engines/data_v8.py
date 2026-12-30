@@ -88,7 +88,7 @@ part('crank_sprocket', 'Crank sprocket', 'Twenty-one teeth. Half of forty-two, a
 part('thermostat_housing', 'Thermostat housing', 'The bend where the top hose lives.', 'cooling', .5, 28, UP, 32, holds=['thermostat'], shows=['thermostat'], wet='coolant', loose='radiator', on='intake_manifold')
 part('thermostat', 'Thermostat', 'Decides when the engine is warm enough. Holds grudges.', 'cooling', .08, 24, UP, 60, on='intake_manifold', shows=['thermostat'], cures=['thermostat'], wear=True)
 part('alternator_strap', 'Alternator strap', 'A piece of flat steel that sets the belt tension.', 'electric', .2, 9, BELT, 30, by=['cooling_fan'], loose='belt')
-part('alternator', 'Alternator', 'Turns gasoline into light.', 'electric', 4.9, 170, L.way((0, .5, .87)), 110, by=['fan_belt', 'alternator_strap'], shows=['alternator'], cures=['alternator'], loose='belt')
+part('alternator', 'Alternator', 'Turns gasoline into light.', 'electric', 4.9, 170, L.way((.0696, .4972, .865)), 110, by=['fan_belt', 'alternator_strap'], shows=['alternator'], cures=['alternator'], loose='belt')
 part('starter', 'Starter motor', 'Has to turn five and a half liters from a standstill, and lets you hear it.', 'electric', 6.8, 160, BELT, 70, shows=['starter'], cures=['starter'], where='under', loose='starter')
 # ---- exhaust
 part('heat_shield', 'Heat shield', 'Keeps the manifold from cooking the wires. Rattles for attention.', 'exhaust', .5, 21, out_(-1), 70, shows=['heatShield', 'manifold'], cures=['heatShield'], optional=True, loose='heatShield')

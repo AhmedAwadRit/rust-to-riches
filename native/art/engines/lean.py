@@ -92,6 +92,11 @@ def thin(p, goal, fix, rimmed=False, name=''):
     me = G.evaluated(ob)
     q = G.from_mesh(me)
     bpy.data.meshes.remove(me); G.drop(ob)
+    old = BVHTree.FromPolygons(rest.v.tolist(), rest.t.tolist())      # collapsing throws a point off the surface now and then: back with it
+    for i, x in enumerate(q.v):
+        at, _, _, far = old.find_nearest(Vector(x))
+        if far > .4:
+            q.v[i] = at
     c = q.v[q.t]
     ok = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1) > 1e-5
     q = Piece(q.v, q.t[ok], q.m[ok])

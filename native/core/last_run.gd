@@ -1,0 +1,53 @@
+class_name LastRun
+## Knows whether the game ended properly the last time, and starts it with the other graphics driver interface if the player wants that.
+## When a graphics driver fails, the game is gone at once and can say nothing. So it says it the next time.
+
+const MARK := "user://still_running"
+const TRIED := "--driver-tried"   ## this start already asked for the other one: whatever came out of it stays
+const NAMES := {"vulkan": "Vulkan", "d3d12": "Direct3D 12"}
+
+static var mark := MARK
+
+## Tests, helpers and the game's own check leave no trace.
+static func counts() -> bool:
+	return DisplayServer.get_name() != "headless" and not OS.has_environment("RTR_DEV") and not "--check" in OS.get_cmdline_user_args()
+
+## Call once at the start. True if the game before this one never came to its end.
+static func begin() -> bool:
+	var broke := FileAccess.file_exists(mark)
+	var f := FileAccess.open(mark, FileAccess.WRITE)
+	if f:
+		f.store_string(Time.get_datetime_string_from_system())
+	return broke
+
+static func end() -> void:
+	if FileAccess.file_exists(mark):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(mark))
+
+static func other(driver: String) -> String:
+	return "vulkan" if driver == "d3d12" else "d3d12"
+
+## What has to be added to the start for this driver. Empty: it runs already, or it was tried.
+static func start_with(driver: String, running: String, args: PackedStringArray, user: PackedStringArray) -> PackedStringArray:
+	if driver == running or not NAMES.has(driver) or TRIED in user or "--rendering-driver" in args:
+		return PackedStringArray()
+	return PackedStringArray(["--rendering-driver", driver, "--"]) + user + PackedStringArray([TRIED])
+
+## The engine picks its driver before any script runs. So the game ends and starts again by itself. True if it does.
+static func use(tree: SceneTree, driver: String, again := false) -> bool:
+	var with := start_with(driver, RenderingServer.get_current_rendering_driver_name(), PackedStringArray() if again else OS.get_cmdline_args(), PackedStringArray() if again else OS.get_cmdline_user_args())
+	if with.is_empty():
+		return false
+	end()
+	OS.set_restart_on_exit(true, with)
+	tree.quit()
+	return true
+
+## The words for the title, when the game before this one broke off. `saved`: when the newest career was written, or 0.
+static func words(saved: int, driver: String) -> Dictionary:
+	var when := ""
+	if saved > 0:
+		var t := Time.get_datetime_dict_from_unix_time(saved + int(Time.get_time_zone_from_system().bias) * 60)
+		when = "Your career is there as it was saved at %d:%02d. " % [t.hour, t.minute]
+	return {"title": "The game crashed last time", "text": when + "If it keeps happening, the graphics driver may be the reason. %s uses it in another way and may run better. The first start with it takes a few minutes." % NAMES[other(driver)],
+		"yes": "Use %s" % NAMES[other(driver)], "no": "Carry on", "calm": true}

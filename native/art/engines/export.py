@@ -125,6 +125,33 @@ def engine():
     simple(M)
     os.makedirs(DEST, exist_ok=True)
     glb(os.path.join(DEST, E + '.glb'), M)
+    if only is not None:
+        borrow(os.path.join(DEST, E + '.glb'), L.DATA)
+
+
+def borrow(path, base):
+    """Pictures that <base> has already lie next to it as <base>_<name>.jpg (tools/unpack_glb.py). The file points there, so the game loads them once."""
+    b = open(path, 'rb').read()
+    n = struct.unpack('<I', b[12:16])[0]
+    j, body = json.loads(b[20:20 + n]), b[20 + n + 8:]
+    cut = lambda v: body[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]
+    gone = set()
+    for im in j['images']:
+        f = f"{base}_{im['name']}.jpg"
+        if os.path.exists(os.path.join(DEST, f)) and open(os.path.join(DEST, f), 'rb').read() == cut(j['bufferViews'][im['bufferView']]):
+            gone.add(im.pop('bufferView')); im.pop('mimeType'); im['uri'] = f
+    keep, out, new = {}, [], b''
+    for i, v in enumerate(j['bufferViews']):
+        if i not in gone:
+            keep[i] = len(out)
+            d = cut(v)
+            out.append({**v, 'byteOffset': len(new)}); new += d + bytes(-len(d) % 4)
+    for x in j['accessors'] + [im for im in j['images'] if 'bufferView' in im]:
+        x['bufferView'] = keep[x['bufferView']]
+    j['bufferViews'], j['buffers'][0]['byteLength'] = out, len(new)
+    t = json.dumps(j, separators=(',', ':')).encode(); t += b' ' * (-len(t) % 4)
+    open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(t) + len(new)) + struct.pack('<I4s', len(t), b'JSON') + t + struct.pack('<I4s', len(new), b'BIN\0') + new)
+    print(f'{path}: {len(new) / 1e6:.1f} MB, {len(gone)} pictures shared with {base}')
 
 
 def recolor(M):

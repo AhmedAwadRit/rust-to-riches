@@ -77,7 +77,8 @@ CW = CF                                                         # front wheel ce
 def arm_lower():
     x, d, z = F['lower']; bj = CW + LB; m = arm_front(bj + V(0, 0, -.018), V(x, YF + d, z), V(x, YF - d, z)); sx, z0, _ = F['spring']; knob(m, (sx, YF, z0 - .012), Z_, [(.012, 0), (.060, 0), (.066, .006), (.066, .018), (.062, .018), (.060, .009), (.012, .009)], 22, BL); return m
 def arm_upper():
-    x, d, z = F['upper']; bj = CW + UB + V(0, 0, .016); m = MB(); bar(m, [(x, YF + d, z), (x + .055, YF + d * .92, z + .002), (bj[0] - .055, YF + .030, bj[2] + .008), (bj[0] - .012, YF, bj[2] + .006), (bj[0] - .055, YF - .030, bj[2] + .008), (x + .055, YF - d * .92, z + .002), (x, YF - d, z)], .034, .020, n=17, mat=BL)
+    x, d, z = F['upper']; bj = CW + UB + V(0, 0, .016); m = MB(); sx = F['spring'][0]; h = [(x, d, z), (x + .050, d * .96, z + .002), (sx + .066, .070, lerp(z, bj[2] + .008, .75)), (bj[0] - .024, .028, bj[2] + .008)]          # the two legs go round the spring tower
+    bar(m, [(p, YF + q, r) for p, q, r in h] + [(bj[0] - .010, YF, bj[2] + .006)] + [(p, YF - q, r) for p, q, r in h[::-1]], .034, .020, n=23, mat=BL)
     for s in (-1, 1): bush(m, xf((x, YF + s * d, z), Y_), .0175, .044)
     rod(m, [(x, YF - d - .012, z), (x, YF + d + .012, z)], .0095); joint(m, bj, -1); return m
 def front_beam():
@@ -86,7 +87,7 @@ def front_beam():
     for s in (-1, 1):
         for q in (-1, 1): rbox(m, (s * xl, YF + q * (dl - .034), zl + .004), (.060, .010, .066), .003, 1, None, BL); rbox(m, (s * (xl - .010), YF + q * .085, zl + .016), (.090, .080, .030), .004, 1, None, BL)
         lathe(m, [(.018, zt + .010), (.055, zt + .010), (.068, zt + .002), (.070, zt - .050), (.067, zt - .050), (.065, zt - .001), (.018, zt + .004)], 22, xf((s * sx, YF, 0)), BL); rbox(m, (s * (x + .045), YF, zt - .022), (.060, .150, .050), .006, 1, None, BL); bar(m, [(s * xu, YF - du + .036, zu - .018), (s * xu, YF + du - .036, zu - .018)], .044, .032)
-        rbox(m, (s * (xu - .012), YF, zu - .045), (.030, .150, .050), .004, 1, None, BL)
+        zb = zu - .070; rt = float(zr(YF) + hr(YF) / 2) - .004; zb = min(zb, rt) if xu - .027 < x + .030 else zb; rbox(m, (s * (xu - .012), YF, (zu - .020 + zb) / 2), (.030, .150, zu - .020 - zb), .004, 1, None, BL)          # stands on the rail where the bolts are above it
     return m
 def spring_front(): sx, z0, z1 = F['spring']; return coil(xf((sx, YF, z0)), .054, 0, z1 - z0, 5.4, .0076)
 def shock_front():

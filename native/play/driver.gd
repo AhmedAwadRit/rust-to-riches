@@ -6,12 +6,14 @@ extends Node3D
 signal left(car: Car)
 signal did(check: String)        ## floorIt, gears, brakeHard, handsOff, potholes
 signal key_turned(on: bool)
+signal prompt(info: Dictionary)   ## what the thing you look at does. {}: nothing
 
 const EFFORT := {"floorIt": 3.0, "handsOff": 2.4}
 
 var car: Car
 var camera := Camera3D.new()
 var mirrors := Mirrors.new()
+var controls: SeatControls       ## turn signals, wipers, window. It belongs to the car
 var active := false
 var may_drive := true            ## false: only sitting in it
 var may_leave := Callable()      ## () -> String: why you cannot get out here
@@ -70,6 +72,9 @@ func enter(c: Car) -> void:
 	_find_wheel()
 	car._warn_lamps()
 	car.from_seat(true)
+	controls = SeatControls.on(car)
+	controls.enter(self)
+	controls.prompt.connect(prompt.emit)
 	if Mirrors.wanted():
 		mirrors.open(car)
 	set_process(true)
@@ -90,6 +95,8 @@ func leave() -> void:
 	car.steer = 0.0
 	car.handbrake = 1.0
 	car.from_seat(false)
+	controls.leave()
+	controls.prompt.disconnect(prompt.emit)
 	mirrors.shut()
 	if _wheel:
 		_wheel.transform = _wheel_home

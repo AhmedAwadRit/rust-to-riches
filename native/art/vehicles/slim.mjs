@@ -38,6 +38,7 @@ const RULES = [
 ];
 
 const PAINTED = { mm: 0.25, n: 4, fixed: 1 };          // a bumper in the color of the car shines like a fender
+const LETTERS = { mm: 0.4, n: 2.5, fixed: 1, open: 1 };      // straight strokes of a name are thin: with the tolerance of the car they vanish
 const BRIGHT = { mm: 0.3, n: 2.5, fixed: 1, open: 1 };        // a thin chrome strip along the roof or a window shows every kink from ten meters
 const CAST = { mm: 0.6, n: 2.2, fixed: 1, open: 1 };        // the face of a cast wheel is what one looks at from the side
 
@@ -90,7 +91,7 @@ for (const [mesh, name] of names) {
   const named = RULES.find(([re]) => re.test(name))[1];
   let a = 0, b = 0;
   for (const p of mesh.listPrimitives()) {
-    const mat = p.getMaterial()?.getName(), rule = /^bumper/.test(name) && mat === 'paint_body' ? PAINTED : /^part_wheel_(?!spare)/.test(name) && mat === 'alloy_cast' ? CAST : /^(drip|seal_)/.test(name) && mat === 'chrome' ? BRIGHT : named;
+    const mat = p.getMaterial()?.getName(), rule = /^bumper/.test(name) && mat === 'paint_body' ? PAINTED : /^part_wheel_(?!spare)/.test(name) && mat === 'alloy_cast' ? CAST : /^(drip|seal_)/.test(name) && mat === 'chrome' ? BRIGHT : /^badge_/.test(name) ? LETTERS : named;
     const idx = new Uint32Array(p.getIndices().getArray());
     a += idx.length / 3;
     if (!rule || idx.length < 60) { b += idx.length / 3; continue; }
