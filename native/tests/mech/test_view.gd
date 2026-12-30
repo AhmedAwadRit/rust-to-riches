@@ -1,0 +1,374 @@
+extends "res://tests/mech/base.gd"
+## The 3D layer without a picture: do bolts turn, do parts travel, does the mouse do what a hand would?
+
+var view: AssemblyView
+var work: WorkMode
+var box: MechTools
+var heard := []
+var said := []
+var hovers := []
+
+func _set_up(car := {}, everything := true) -> void:
+	var c := {"seed": 11, "rust": 0.0, "dirt": 0.3, "signs": []}
+	c.merge(car, true)
+	view = AssemblyView.new()
+	tree().root.add_child(view)
+	view.bind(FixtureEngine.build(), Assembly.create(Assembly.load_data("res://tests/mech/fixture.json"), c))
+	var bench := Node3D.new()
+	view.add_child(bench)
+	bench.position = Vector3(1.2, 0.0, 0)
+	view.add_bench(bench, Vector2(1.4, 0.6))
+	view.tray = Node3D.new()
+	bench.add_child(view.tray)
+	box = MechTools.fresh(everything)
+	work = WorkMode.new()
+	tree().root.add_child(work)
+	heard = []
+	said = []
+	hovers = []
+	work.events.connect(func(l: Array) -> void: heard.append_array(l))
+	work.message.connect(func(t: String, k: String) -> void: said.append([k, t]))
+	work.hover_changed.connect(func(i: Dictionary) -> void: hovers.append(i))
+	work.enter(view, box)
+	work.set_process(false) # the test is the clock
+	await tree().physics_frame
+	await tree().physics_frame
+
+func _tear_down() -> void:
+	work.free()
+	view.free()
+	_mode("manual")
+
+func _mode(wrench: String) -> void:
+	var s := tree().root.get_node_or_null("Settings")
+	if s:
+		s.values.gameplay.wrench = wrench
+	elif wrench == "assisted":
+		s = load("res://tests/mech/fake_settings.gd").new()
+		s.name = "Settings"
+		s.values = {"gameplay": {"wrench": wrench}}
+		tree().root.add_child(s)
+	if s and wrench == "manual" and s.get_script().resource_path.contains("fake"):
+		s.free()
+
+func _wait(seconds: float) -> void:
+	var until := Time.get_ticks_usec() + int(seconds * 1e6)
+	while Time.get_ticks_usec() < until: # real time, because things in flight run on it
+		await tree().process_frame
+		work.tick(work.get_process_delta_time())
+
+func _bolt(fid: String, tool := "", socket := 0.0) -> void:
+	work.aim("fastener", fid)
+	if tool != "":
+		work.choose_tool(tool)
+	if socket > 0.0:
+		work.choose_socket(socket)
+
+## Undoes a part in the logic only, for tests about something else.
+func _quick_off(part: String) -> void:
+	for p in view.asm.path_to(part):
+		for f in view.asm.bolts_in(p):
+			MechDataCheck.undo(view.asm, box, f)
+		view.asm.remove(p)
+	view.refresh()
+
+func test_everything_is_found() -> void:
+	await _set_up()
+	eq(view.part_nodes.size(), view.asm.parts.size(), "parts")
+	eq(view.bolt_nodes.size(), view.asm.fasteners.size() - 5, "bolts: the plugs and the filter turn themselves")
+	eq(view.part_nodes.spark_plug_1.get_parent(), view.part_nodes.cylinder_head, "plugs hang on the head")
+	_tear_down()
+
+func test_a_bolt_turns_the_right_way_and_rises() -> void:
+	await _set_up()
+	_quick_off("air_box")
+	var n: Node3D = view.bolt_nodes.valve_cover_1
+	var y := n.position.y
+	var x := n.basis.x
+	view.turn("valve_cover_1", "ratchet", -20.0)
+	eq(n.position.y > y - 1e-6, true, "cracked, hardly moved")
+	view.turn("valve_cover_1", "ratchet", -30.0)
+	ok(x.cross(n.basis.x).y > 0.0, "undoing goes counterclockwise, seen from its head")
+	view.turn("valve_cover_1", "ratchet", -360.0 * 11)
+	ok(absf(n.position.y - y - 0.011) < 0.001, "half of 22 mm: %.4f" % (n.position.y - y))
+	_tear_down()
+
+func test_real_strokes_with_the_mouse() -> void:
+	await _set_up()
+	_quick_off("air_box")
+	_bolt("valve_cover_1", "ratchet", 10)
+	work.press()
+	eq(work.doing, WorkMode.Doing.TURNING, "tool on")
+	var strokes := 0
+	var reach := 0.0
+	while view.asm.fs("valve_cover_1").turn > 0.0 and strokes < 60:
+		strokes += 1
+		for i in 12: # the hand follows the end of the handle round the bolt
+			_along(14.0)
+			work.tick(1.0 / 60.0)
+			reach += 14.0
+		for i in 12:
+			_along(-14.0)
+			work.tick(1.0 / 60.0)
+		if work._bolt != "valve_cover_1":
+			break
+	eq(view.asm.fs("valve_cover_1").turn, 0.0, "out")
+	ok(strokes >= 3 and strokes <= 16, "in %d strokes" % strokes)
+	ok(work._bolt != "valve_cover_1" and work._bolt.begins_with("valve_cover_"), "and on to the next: %s" % work._bolt)
+	var second: String = work._bolt
+	var more := 0
+	while view.asm.fs(second).turn > 0.0 and more < 60 and work._bolt == second:
+		more += 1
+		for i in 12:
+			_along(14.0)
+			work.tick(1.0 / 60.0)
+		for i in 12:
+			_along(-14.0)
+			work.tick(1.0 / 60.0)
+	ok(more < strokes, "the second goes faster: %d, then %d" % [strokes, more])
+	print("       strokes: %d for the first bolt, %d for the second" % [strokes, more])
+	work.release()
+	_tear_down()
+
+## Moves the mouse along the way the handle wants to go (or back).
+func _along(px: float) -> void:
+	var seat := work._seat()
+	var a := work.tool_view.handle_end()
+	var c := work.camera.unproject_position(a)
+	var way := 1.0 if work.loosen else -1.0
+	var b := work.camera.unproject_position(seat.origin + Basis(seat.basis.y, 0.05 * way) * (a - seat.origin))
+	work.drag((b - c).normalized() * px, Vector2.ZERO)
+
+func test_backwards_does_nothing_but_click() -> void:
+	await _set_up()
+	_quick_off("air_box")
+	_bolt("valve_cover_1", "ratchet", 10)
+	work.press()
+	work.tick(0.02)
+	for i in 30:
+		_along(-20.0)
+		work.tick(0.02)
+	eq(view.asm.fs("valve_cover_1").turn, 1.0, "still in")
+	ok(view.asm.fs("valve_cover_1").tight > 0.8, "still tight")
+	work.release()
+	_tear_down()
+
+func test_assisted_empties_a_part_while_you_hold() -> void:
+	await _set_up()
+	_mode("assisted")
+	_quick_off("air_box")
+	box.owned.erase("impact_wrench")
+	work.choose_tool("pliers")
+	work.aim("fastener", "valve_cover_1")
+	eq(work.tool, "ratchet", "takes the right tool")
+	eq(work.socket, 10.0, "and socket")
+	work.press()
+	var t := 0.0
+	while not view.asm.bolts_in("valve_cover").is_empty() and t < 20.0:
+		work.tick(1.0 / 60.0)
+		t += 1.0 / 60.0
+	ok(view.asm.bolts_in("valve_cover").is_empty(), "all six out")
+	ok(t < 7.0, "in %.1f s" % t)
+	var slow := t
+	work.release()
+	ok(said.any(func(m: Array) -> bool: return m[1] == "The valve cover is loose. Pull it out."), "says so")
+	box.own("impact_wrench")
+	_quick_off("cylinder_head")
+	view.fit("cylinder_head", true)
+	await _wait(0.7)
+	work.aim("fastener", "head_4")
+	work.reverse() if work.loosen else null
+	work.aim("fastener", "head_4", false)
+	work.press()
+	t = 0.0
+	while not view.asm.next_to_tighten("cylinder_head").is_empty() and t < 30.0:
+		work.tick(1.0 / 60.0)
+		t += 1.0 / 60.0
+	eq(work.tool, "torque_wrench", "torque wrench for the way back")
+	eq(view.asm.order_quality("cylinder_head"), 1.0, "in order, in two stages")
+	ok(view.asm.quality("cylinder_head") > 0.99, "to the click")
+	print("       assisted: six cover bolts out in %.1f s, eight head bolts down in %.1f s" % [slow, t])
+	work.release()
+	_tear_down()
+
+func test_the_impact_wrench_is_a_burst() -> void:
+	await _set_up()
+	_quick_off("air_box")
+	_bolt("valve_cover_1", "impact_wrench", 10)
+	work.press()
+	var t := 0.0
+	while not view.asm.bolts_in("valve_cover").is_empty() and t < 20.0:
+		work.tick(1.0 / 60.0)
+		t += 1.0 / 60.0
+	ok(t < 3.5, "six bolts in %.1f s, in manual mode too" % t)
+	work.release()
+	_tear_down()
+
+func test_assisted_will_not_snap_a_rusted_nut() -> void:
+	await _set_up()
+	_mode("assisted")
+	box.owned.erase("impact_wrench")
+	view.asm.fs("exhaust_nut_1").merge({"rust": 0.75, "tight": 1.0, "state": "seized"}, true)
+	work.aim("fastener", "exhaust_nut_1")
+	eq(work.tool, "penetrating_oil", "reaches for the oil")
+	work.press()
+	await _wait(0.6)
+	work.release()
+	ok(view.asm.fs("exhaust_nut_1").has("oil"), "oiled")
+	eq(box.uses.penetrating_oil, 39.0, "one dose used")
+	await _wait(0.1)
+	view.asm.advance(10.0)
+	work.aim("fastener", "exhaust_nut_1")
+	ok(work.tool in ["ratchet", "breaker_bar"], "now a wrench: %s" % work.tool)
+	work.press()
+	await _wait(2.0)
+	work.release()
+	eq(view.asm.fs("exhaust_nut_1").turn, 0.0, "out in one piece")
+	_tear_down()
+
+func test_pull_hold_and_put_back() -> void:
+	await _set_up({"signs": ["airFilter"]})
+	var home: Vector3 = view.part_nodes.air_box.position
+	work.aim("part", "air_box")
+	work.press()
+	eq(work.doing, WorkMode.Doing.NOTHING, "it is still clipped on")
+	ok(said[-1][1].contains("still in"), "and says so: %s" % said[-1][1])
+	for f in view.asm.bolts_in("air_box"):
+		view.turn(f, "hand", -9999.0)
+	work.aim("part", "air_box")
+	work.press()
+	await _wait(0.2)
+	ok(view.part_nodes.air_box.position.y > home.y, "sliding")
+	work.release()
+	ok(absf(view.part_nodes.air_box.position.y - home.y) < 1e-5, "let go too soon and it drops back")
+	work.press()
+	await _wait(1.0)
+	work.release()
+	eq(view.held, "air_box", "in your hand")
+	eq(view.part_nodes.air_box.get_parent(), work.hand, "really")
+	ok(heard.any(func(e: Dictionary) -> bool: return e.type == "proved" and e.faults == ["airFilter"]), "and you see it is blocked")
+	work.inspect(true)
+	ok(work._seen_marks.size() == 1, "one mark to find")
+	var found := []
+	work.damage_found.connect(func(m: Dictionary) -> void: found.append(m))
+	for i in 160:
+		work.press()
+		work.drag(Vector2(18, 6 if i % 40 < 20 else -6), Vector2.ZERO)
+		await _wait(0.04)
+	eq(found.size(), 1, "turning it over finds it")
+	work.release()
+	work.inspect(false)
+	work.put_down()
+	await _wait(0.7)
+	eq(view.held, "", "down")
+	ok(view.part_nodes.air_box.global_position.x > 0.4, "on the bench")
+	work.aim("part", "air_box")
+	work.press()
+	work.release()
+	await _wait(0.5)
+	work.new_part("air_box", "new")
+	work.press()
+	work.release()
+	await _wait(1.0)
+	ok(view.asm.is_on("air_box"), "back on")
+	ok(view.part_nodes.air_box.position.distance_to(home) < 1e-4, "where it was")
+	for f in ["air_box_clip_1", "air_box_clip_2", "air_box_nut"]:
+		view.turn(f, "hand", 9999.0, {"stop": 1.0})
+	ok(heard.any(func(e: Dictionary) -> bool: return e.type == "cured" and e.faults == ["airFilter"]), "cured")
+	_tear_down()
+
+func test_a_warning_first_then_your_way() -> void:
+	await _set_up()
+	_quick_off("valve_cover_gasket")
+	view.to_hand("valve_cover")
+	await _wait(0.5)
+	work.press()
+	ok(not view.asm.is_on("valve_cover"), "the gasket goes in first")
+	work.release()
+	work.press()
+	work.release()
+	ok(view.asm.is_on("valve_cover"), "unless you insist")
+	_tear_down()
+
+func test_the_head_takes_its_plugs_along() -> void:
+	await _set_up()
+	_quick_off("cylinder_head")
+	await _wait(0.1)
+	var head: Node3D = view.part_nodes.cylinder_head
+	ok(head.global_position.x > 0.4, "on the bench")
+	ok(view.part_nodes.spark_plug_2.global_position.distance_to(head.global_position) < 0.3, "plugs too")
+	view.turn("spark_plug_2_thread", "ratchet", -99999.0, {"socket": 16})
+	view.turn("spark_plug_2_thread", "ratchet", -99999.0, {"socket": 16})
+	ok(view.take_off("spark_plug_2").ok, "out on the bench")
+	view.put_down()
+	await _wait(0.6)
+	view.to_hand("cylinder_head")
+	await _wait(0.5)
+	eq(view.part_nodes.spark_plug_1.get_parent(), head, "the others stay in")
+	ok(view.part_nodes.spark_plug_2.get_parent() != head, "that one does not")
+	_tear_down()
+
+func test_pointing() -> void:
+	await _set_up()
+	_quick_off("air_box")
+	work.orbit(0.4, 1.0, 0.9)
+	await _wait(1.2)
+	await tree().physics_frame
+	var p := work.camera.unproject_position(view.seat_of("valve_cover_4").origin)
+	work.cursor = p + Vector2(8, -6)
+	work.tick(0.01)
+	eq(work.target.id, "valve_cover_4", "close is close enough")
+	ok(not view._sees(work.camera, view.seat_of("valve_cover_3").origin), "the one behind the hump is out of sight")
+	eq(hovers[-1].name, "Valve cover bolt", "name")
+	eq(hovers[-1].size, "10 mm", "size")
+	eq(hovers[-1].verb, "Undo", "verb")
+	work.cursor = work.camera.unproject_position(view.part_center("valve_cover"))
+	work.tick(0.01)
+	eq(work.target, {"kind": "part", "id": "valve_cover"}, "the part itself")
+	eq(hovers[-1].why, "6 bolts still in.", "what stops it")
+	var hidden := work.camera.unproject_position(view.seat_of("oil_filter_thread").origin)
+	work.cursor = hidden
+	work.tick(0.01)
+	ok(work.target.id != "oil_filter_thread" or not work.camera.is_position_in_frustum(view.part_center("oil_filter")), "not through the block")
+	_tear_down()
+
+func test_snapped_stud_shows_and_drills_out() -> void:
+	await _set_up()
+	view.asm.fs("exhaust_nut_1").merge({"rust": 0.8, "tight": 1.0, "state": "seized"}, true)
+	_bolt("exhaust_nut_1", "breaker_bar", 13)
+	work.press()
+	for i in 80:
+		work._work(0.05)
+	eq(view.asm.fs("exhaust_nut_1").state, "snapped", "that was one too many")
+	eq(said[-1][0], "bad", "told")
+	work.release()
+	_quick_off("exhaust_manifold")
+	ok(view._stubs.exhaust_nut_1.visible, "the stud looks at you")
+	_bolt("exhaust_nut_1", "extractor_set")
+	ok(work.loosen, "out, not in")
+	work.press()
+	for i in 200:
+		work._work(0.05)
+		work.tick(0.01)
+	eq(view.asm.fs("exhaust_nut_1").state, "missing", "drilled out")
+	ok(not view._stubs.exhaust_nut_1.visible, "gone")
+	work.release()
+	_tear_down()
+
+func test_leaving_and_loading_in_the_middle() -> void:
+	await _set_up()
+	_quick_off("valve_cover")
+	view.fit("valve_cover", true)
+	await _wait(1.2)
+	view.turn("valve_cover_1", "ratchet", 2000.0)
+	var saved := view.asm.to_dict()
+	var at: Vector3 = view.bolt_nodes.valve_cover_1.position
+	work.leave()
+	ok(not work.active, "left")
+	var again := AssemblyView.new()
+	tree().root.add_child(again)
+	again.bind(FixtureEngine.build(), Assembly.restore(view.asm.data, saved))
+	ok(again.bolt_nodes.valve_cover_1.position.distance_to(at) < 1e-5, "the bolt is where it was")
+	ok(not again.part_nodes.air_box.visible, "no bench, so the air box is in the crate")
+	again.free()
+	_tear_down()

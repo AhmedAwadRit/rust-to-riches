@@ -1,0 +1,605 @@
+{
+ "id": "fixture",
+ "name": "Test engine",
+ "model": "",
+ "parts": [
+  {
+   "id": "air_box",
+   "name": "Air box",
+   "about": "Where the engine breathes, and where mice live.",
+   "sys": "fuel",
+   "kg": 1.4,
+   "price": 32,
+   "consumable": true,
+   "slide": [
+    0,
+    1,
+    0
+   ],
+   "travel": 0.14,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [
+    {
+     "id": "air_box_clip_1",
+     "type": "clip",
+     "head": "hand",
+     "size": 0,
+     "thread": 8,
+     "pitch": 1,
+     "torque": 1
+    },
+    {
+     "id": "air_box_clip_2",
+     "type": "clip",
+     "head": "hand",
+     "size": 0,
+     "thread": 8,
+     "pitch": 1,
+     "torque": 1
+    },
+    {
+     "id": "air_box_nut",
+     "type": "nut",
+     "head": "hand",
+     "size": 6,
+     "thread": 12,
+     "pitch": 1,
+     "torque": 3
+    }
+   ],
+   "shows": [
+    "airFilter"
+   ],
+   "cures": [
+    "airFilter"
+   ],
+   "where": "bay"
+  },
+  {
+   "id": "valve_cover",
+   "name": "Valve cover",
+   "about": "Keeps the oil in and your fingers out.",
+   "sys": "engine",
+   "kg": 2.1,
+   "price": 48,
+   "consumable": false,
+   "slide": [
+    0,
+    1,
+    0
+   ],
+   "travel": 0.16,
+   "blocked_by": [
+    "air_box"
+   ],
+   "holds": [
+    "valve_cover_gasket"
+   ],
+   "fasteners": [
+    {
+     "id": "valve_cover_1",
+     "type": "bolt",
+     "head": "hex",
+     "size": 10,
+     "thread": 22,
+     "pitch": 1.0,
+     "torque": 9
+    },
+    {
+     "id": "valve_cover_2",
+     "type": "bolt",
+     "head": "hex",
+     "size": 10,
+     "thread": 22,
+     "pitch": 1.0,
+     "torque": 9
+    },
+    {
+     "id": "valve_cover_3",
+     "type": "bolt",
+     "head": "hex",
+     "size": 10,
+     "thread": 22,
+     "pitch": 1.0,
+     "torque": 9
+    },
+    {
+     "id": "valve_cover_4",
+     "type": "bolt",
+     "head": "hex",
+     "size": 10,
+     "thread": 22,
+     "pitch": 1.0,
+     "torque": 9
+    },
+    {
+     "id": "valve_cover_5",
+     "type": "bolt",
+     "head": "hex",
+     "size": 10,
+     "thread": 22,
+     "pitch": 1.0,
+     "torque": 9
+    },
+    {
+     "id": "valve_cover_6",
+     "type": "bolt",
+     "head": "hex",
+     "size": 10,
+     "thread": 22,
+     "pitch": 1.0,
+     "torque": 9
+    }
+   ],
+   "shows": [
+    "tappets"
+   ],
+   "cures": [],
+   "where": "bay"
+  },
+  {
+   "id": "valve_cover_gasket",
+   "name": "Valve cover gasket",
+   "about": "A strip of cork with one job.",
+   "sys": "engine",
+   "kg": 0.05,
+   "price": 9,
+   "consumable": true,
+   "slide": [
+    0,
+    1,
+    0
+   ],
+   "travel": 0.05,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [],
+   "shows": [
+    "rockerGasket"
+   ],
+   "cures": [
+    "rockerGasket"
+   ],
+   "where": "bay",
+   "rides_on": "cylinder_head"
+  },
+  {
+   "id": "spark_plug_1",
+   "name": "Spark plug 1",
+   "about": "A small lightning factory.",
+   "sys": "ignition",
+   "kg": 0.05,
+   "price": 4,
+   "consumable": true,
+   "slide": [
+    -1,
+    0,
+    0
+   ],
+   "travel": 0.09,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [
+    {
+     "id": "spark_plug_1_thread",
+     "type": "plug",
+     "head": "hex",
+     "size": 16,
+     "thread": 19,
+     "pitch": 1.25,
+     "torque": 25
+    }
+   ],
+   "shows": [
+    "plugs"
+   ],
+   "cures": [
+    "plugs"
+   ],
+   "where": "bay",
+   "rides_on": "cylinder_head"
+  },
+  {
+   "id": "spark_plug_2",
+   "name": "Spark plug 2",
+   "about": "A small lightning factory.",
+   "sys": "ignition",
+   "kg": 0.05,
+   "price": 4,
+   "consumable": true,
+   "slide": [
+    -1,
+    0,
+    0
+   ],
+   "travel": 0.09,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [
+    {
+     "id": "spark_plug_2_thread",
+     "type": "plug",
+     "head": "hex",
+     "size": 16,
+     "thread": 19,
+     "pitch": 1.25,
+     "torque": 25
+    }
+   ],
+   "shows": [
+    "plugs"
+   ],
+   "cures": [
+    "plugs"
+   ],
+   "where": "bay",
+   "rides_on": "cylinder_head"
+  },
+  {
+   "id": "spark_plug_3",
+   "name": "Spark plug 3",
+   "about": "A small lightning factory.",
+   "sys": "ignition",
+   "kg": 0.05,
+   "price": 4,
+   "consumable": true,
+   "slide": [
+    -1,
+    0,
+    0
+   ],
+   "travel": 0.09,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [
+    {
+     "id": "spark_plug_3_thread",
+     "type": "plug",
+     "head": "hex",
+     "size": 16,
+     "thread": 19,
+     "pitch": 1.25,
+     "torque": 25
+    }
+   ],
+   "shows": [
+    "plugs"
+   ],
+   "cures": [
+    "plugs"
+   ],
+   "where": "bay",
+   "rides_on": "cylinder_head"
+  },
+  {
+   "id": "spark_plug_4",
+   "name": "Spark plug 4",
+   "about": "A small lightning factory.",
+   "sys": "ignition",
+   "kg": 0.05,
+   "price": 4,
+   "consumable": true,
+   "slide": [
+    -1,
+    0,
+    0
+   ],
+   "travel": 0.09,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [
+    {
+     "id": "spark_plug_4_thread",
+     "type": "plug",
+     "head": "hex",
+     "size": 16,
+     "thread": 19,
+     "pitch": 1.25,
+     "torque": 25
+    }
+   ],
+   "shows": [
+    "plugs"
+   ],
+   "cures": [
+    "plugs"
+   ],
+   "where": "bay",
+   "rides_on": "cylinder_head"
+  },
+  {
+   "id": "thermostat_housing",
+   "name": "Thermostat housing",
+   "about": "A valve that decides when the engine is warm. Not always correctly.",
+   "sys": "cooling",
+   "kg": 0.6,
+   "price": 24,
+   "consumable": false,
+   "slide": [
+    0,
+    0,
+    -1
+   ],
+   "travel": 0.1,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [
+    {
+     "id": "thermostat_1",
+     "type": "bolt",
+     "head": "hex",
+     "size": 12,
+     "thread": 25,
+     "pitch": 1.25,
+     "torque": 20
+    },
+    {
+     "id": "thermostat_2",
+     "type": "bolt",
+     "head": "hex",
+     "size": 12,
+     "thread": 25,
+     "pitch": 1.25,
+     "torque": 20
+    },
+    {
+     "id": "thermostat_clamp",
+     "type": "clamp",
+     "head": "slotted",
+     "size": 7,
+     "thread": 12,
+     "pitch": 1,
+     "torque": 3
+    }
+   ],
+   "shows": [
+    "thermostat"
+   ],
+   "cures": [
+    "thermostat"
+   ],
+   "where": "bay"
+  },
+  {
+   "id": "exhaust_manifold",
+   "name": "Exhaust manifold",
+   "about": "Red hot, then cold and wet, for twenty years.",
+   "sys": "exhaust",
+   "kg": 6.5,
+   "price": 120,
+   "consumable": false,
+   "slide": [
+    1,
+    0,
+    0
+   ],
+   "travel": 0.14,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [
+    {
+     "id": "exhaust_nut_1",
+     "type": "nut",
+     "head": "hex",
+     "size": 13,
+     "thread": 16,
+     "pitch": 1.25,
+     "torque": 24
+    },
+    {
+     "id": "exhaust_nut_2",
+     "type": "nut",
+     "head": "hex",
+     "size": 13,
+     "thread": 16,
+     "pitch": 1.25,
+     "torque": 24
+    },
+    {
+     "id": "exhaust_nut_3",
+     "type": "nut",
+     "head": "hex",
+     "size": 13,
+     "thread": 16,
+     "pitch": 1.25,
+     "torque": 24
+    },
+    {
+     "id": "exhaust_nut_4",
+     "type": "nut",
+     "head": "hex",
+     "size": 13,
+     "thread": 16,
+     "pitch": 1.25,
+     "torque": 24
+    }
+   ],
+   "shows": [
+    "manifold"
+   ],
+   "cures": [
+    "manifold"
+   ],
+   "where": "bay"
+  },
+  {
+   "id": "cylinder_head",
+   "name": "Cylinder head",
+   "about": "Valves, ports, and the bill you were hoping to avoid.",
+   "sys": "engine",
+   "kg": 12,
+   "price": 310,
+   "consumable": false,
+   "slide": [
+    0,
+    1,
+    0
+   ],
+   "travel": 0.18,
+   "blocked_by": [
+    "valve_cover",
+    "valve_cover_gasket",
+    "exhaust_manifold",
+    "thermostat_housing"
+   ],
+   "holds": [
+    "head_gasket"
+   ],
+   "fasteners": [
+    {
+     "id": "head_1",
+     "type": "bolt",
+     "head": "hex",
+     "size": 17,
+     "thread": 90,
+     "pitch": 1.5,
+     "torque": 85
+    },
+    {
+     "id": "head_2",
+     "type": "bolt",
+     "head": "hex",
+     "size": 17,
+     "thread": 90,
+     "pitch": 1.5,
+     "torque": 85
+    },
+    {
+     "id": "head_3",
+     "type": "bolt",
+     "head": "hex",
+     "size": 17,
+     "thread": 90,
+     "pitch": 1.5,
+     "torque": 85
+    },
+    {
+     "id": "head_4",
+     "type": "bolt",
+     "head": "hex",
+     "size": 17,
+     "thread": 90,
+     "pitch": 1.5,
+     "torque": 85
+    },
+    {
+     "id": "head_5",
+     "type": "bolt",
+     "head": "hex",
+     "size": 17,
+     "thread": 90,
+     "pitch": 1.5,
+     "torque": 85
+    },
+    {
+     "id": "head_6",
+     "type": "bolt",
+     "head": "hex",
+     "size": 17,
+     "thread": 90,
+     "pitch": 1.5,
+     "torque": 85
+    },
+    {
+     "id": "head_7",
+     "type": "bolt",
+     "head": "hex",
+     "size": 17,
+     "thread": 90,
+     "pitch": 1.5,
+     "torque": 85
+    },
+    {
+     "id": "head_8",
+     "type": "bolt",
+     "head": "hex",
+     "size": 17,
+     "thread": 90,
+     "pitch": 1.5,
+     "torque": 85
+    }
+   ],
+   "shows": [
+    "burntValve",
+    "headGasket"
+   ],
+   "cures": [
+    "burntValve"
+   ],
+   "where": "bay",
+   "oily": true,
+   "order": [
+    "head_4",
+    "head_5",
+    "head_3",
+    "head_6",
+    "head_2",
+    "head_7",
+    "head_1",
+    "head_8"
+   ],
+   "stages": [
+    0.5,
+    1.0
+   ]
+  },
+  {
+   "id": "head_gasket",
+   "name": "Head gasket",
+   "about": "Four fires on one side, water on the other.",
+   "sys": "engine",
+   "kg": 0.2,
+   "price": 42,
+   "consumable": true,
+   "slide": [
+    0,
+    1,
+    0
+   ],
+   "travel": 0.06,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [],
+   "shows": [
+    "headGasket"
+   ],
+   "cures": [
+    "headGasket"
+   ],
+   "where": "bay"
+  },
+  {
+   "id": "oil_filter",
+   "name": "Oil filter",
+   "about": "Collects the evidence.",
+   "sys": "engine",
+   "kg": 0.5,
+   "price": 7,
+   "consumable": true,
+   "slide": [
+    -1,
+    0,
+    0
+   ],
+   "travel": 0.09,
+   "blocked_by": [],
+   "holds": [],
+   "fasteners": [
+    {
+     "id": "oil_filter_thread",
+     "type": "filter",
+     "head": "hand",
+     "size": 76,
+     "thread": 14,
+     "pitch": 1.5,
+     "torque": 14
+    }
+   ],
+   "shows": [],
+   "cures": [],
+   "where": "bay",
+   "wet": "oil"
+  }
+ ]
+}

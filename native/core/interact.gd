@@ -4,7 +4,7 @@ class_name Interact
 ## Without a script, the `Game` autoload hears about it by `kind`.
 
 const REACH := 2.1
-const MASK := 0b0101011 # world, interact, props, parts
+const MASK := 0b0111011 # world, interact, props, vehicle, parts
 
 ## The usable node that owns this collider, or null.
 static func owner_of(hit: Node) -> Node:

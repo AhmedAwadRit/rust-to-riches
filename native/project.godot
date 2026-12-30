@@ -15,6 +15,7 @@ boot_splash/show_image=false
 [autoload]
 Settings="*res://core/settings.gd"
 Saves="*res://core/saves.gd"
+Game="*res://play/game.gd"
 
 [audio]
 driver/mix_rate=44100
@@ -31,6 +32,12 @@ window/size/window_height_override=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/vsync/vsync_mode=1
+
+[importer_defaults]
+; Godot would turn part_steering_wheel into a physics wheel called part_steering. Our names mean something else.
+scene={
+"nodes/use_name_suffixes": false
+}
 
 [layer_names]
 3d_physics/layer_1="world"

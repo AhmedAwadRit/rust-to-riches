@@ -1,0 +1,26 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/worn.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/wood_ply_albedo.jpg" id="1"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/wood_ply_normal.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/wood_ply_orm.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/grunge.png" id="4"]
+
+[resource]
+resource_name = "wood_ply"
+shader = ExtResource("s")
+shader_parameter/albedo_tex = ExtResource("1")
+shader_parameter/normal_tex = ExtResource("2")
+shader_parameter/orm_tex = ExtResource("3")
+shader_parameter/grunge_tex = ExtResource("4")
+shader_parameter/size_m = 1.0
+shader_parameter/albedo = Color(0.851, 0.8235, 0.7686, 1)
+shader_parameter/rough_mul = 1.0
+shader_parameter/edge_wear = 0.35
+shader_parameter/face_wear = 0.05
+shader_parameter/scratches = 0.2
+shader_parameter/grime = 0.65
+shader_parameter/dust = 0.25
+shader_parameter/under_albedo = Color(0.4902, 0.4157, 0.3137, 1)
+shader_parameter/under_metallic = 0.0
+shader_parameter/under_rough = 0.9

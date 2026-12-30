@@ -44,10 +44,10 @@ func _ready() -> void:
 	add_to_group("player")
 	floor_snap_length = 0.3
 	floor_max_angle = deg_to_rad(48)
-	cam.fov = Settings.get_value("display", "fov", 72.0)
+	cam.fov = Settings.get_value("display", "fov", 60.0)
 	Settings.changed.connect(func(s: String, k: String) -> void:
 		if s == "display" and (k == "fov" or k == ""):
-			cam.fov = Settings.get_value("display", "fov", 72.0))
+			cam.fov = Settings.get_value("display", "fov", 60.0))
 	ray.target_position = Vector3(0, 0, -Interact.REACH)
 	ray.collision_mask = Interact.MASK
 	ray.add_exception(self)

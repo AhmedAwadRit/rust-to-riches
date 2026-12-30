@@ -1,0 +1,41 @@
+// Shared by every pass that works on the state maps of a painted body. body_cpu.gd is the same thing in GDScript: change both.
+//
+// state_a  R corrosion depth        G body filler      B primer          A old paint (1 = film intact)
+// state_b  R new paint (0.5 covers) G gloss of the top B dirt            A scratches (1 = grinder, 0.35 = sandpaper)
+// state_c  RGB color of the paint on top, sRGB          A water, minus what has dried since
+
+const float SHOW = 46.0 / 255.0;    // corrosion deeper than this is rust you would call rust
+const float FAINT = 8.0 / 255.0;    // less than this is clean metal
+const int TILE = 32;                // the maps are worked on in squares this wide
+
+struct State { float rust, filler, primer, old, coat, gloss, dirt, scratch; vec3 color; float wet; };
+
+State unpack(vec4 a, vec4 b, vec4 c) { return State(a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a, c.rgb, c.a); }
+vec4 pack_a(State s) { return vec4(s.rust, s.filler, s.primer, s.old); }
+vec4 pack_b(State s) { return vec4(s.coat, s.gloss, s.dirt, s.scratch); }
+vec4 pack_c(State s) { return vec4(s.color, s.wet); }
+
+// What the rules of the prototype call the texel.
+bool painted(State s) { return s.old > 0.5 || s.coat > 0.5; }
+bool covered(State s) { return painted(s) || s.filler > 0.5; }
+bool is_primer(State s) { return !painted(s) && s.primer > 0.5; }
+bool is_bare(State s) { return !painted(s) && s.primer <= 0.5; }
+// New paint with nothing between it and the metal: rust starts again under it.
+bool unsealed(State s) { return s.coat > 0.5 && s.old <= 0.5 && s.primer <= 0.5; }
+
+uint umul(uint a, uint b) { return a * b; }
+float hash3(ivec3 p, int s) {
+	uint h = umul(uint(p.x), 374761393u) ^ umul(uint(p.y), 668265263u) ^ umul(uint(p.z), 2147483647u) ^ umul(uint(s), 1274126177u);
+	h = (h ^ (h >> 13)) * 1274126177u;
+	return float((h ^ (h >> 16)) >> 8) / 16777216.0;
+}
+float noise3(vec3 p, int s) {
+	ivec3 i = ivec3(floor(p));
+	vec3 f = p - vec3(i), u = f * f * (3.0 - 2.0 * f);
+	vec4 a = vec4(hash3(i, s), hash3(i + ivec3(1, 0, 0), s), hash3(i + ivec3(0, 1, 0), s), hash3(i + ivec3(1, 1, 0), s));
+	vec4 b = vec4(hash3(i + ivec3(0, 0, 1), s), hash3(i + ivec3(1, 0, 1), s), hash3(i + ivec3(0, 1, 1), s), hash3(i + ivec3(1, 1, 1), s));
+	vec4 m = mix(a, b, u.z);
+	vec2 n = mix(m.xz, m.yw, u.x);
+	return mix(n.x, n.y, u.y);
+}
+float bump(float d, float w) { return exp(-(d * d) / (w * w)); }

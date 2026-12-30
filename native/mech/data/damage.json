@@ -1,0 +1,53 @@
+{
+  "faults": {
+    "headGasket": { "mark": "burn", "text": "Blown between two cylinders. You could post a letter through it." },
+    "rings": { "mark": "score", "text": "The rings are worn thin and the skirt is scored." },
+    "valveSeals": { "mark": "burn", "text": "The seals have gone as hard as biscuits." },
+    "burntValve": { "mark": "burn", "text": "One exhaust valve has a bite out of its edge." },
+    "bigEnd": { "mark": "score", "text": "The bearing shells are down to the copper." },
+    "tappets": { "mark": "score", "text": "The lifters are worn hollow. That is the ticking." },
+    "rockerGasket": { "mark": "wet", "text": "The gasket is flat and cracked, and oil has been walking past it." },
+    "rearMain": { "mark": "wet", "text": "The lip of the seal is torn. Oil everywhere it should not be." },
+    "radiator": { "mark": "rust", "text": "The fins crumble when you touch them, and one corner is green and wet." },
+    "waterPump": { "mark": "wet", "text": "The shaft wobbles and there is a green trail under it." },
+    "thermostat": { "mark": "rust", "text": "Stuck shut. It stays shut in hot water too." },
+    "belt": { "mark": "crack", "text": "Shiny on the inside, cracked on the outside." },
+    "plugs": { "mark": "burn", "text": "Black and wet. This one stopped sparking weeks ago." },
+    "vacuumLeak": { "mark": "crack", "text": "A split you can put a fingernail in." },
+    "fuelling": { "mark": "burn", "text": "Worn jets, and varnish where the fuel should be." },
+    "airFilter": { "mark": "sludge", "text": "Solid with dust. Something has been living in it." },
+    "battery": { "mark": "rust", "text": "Furry terminals, and a date from another era." },
+    "starter": { "mark": "burn", "text": "The brushes are down to the springs." },
+    "alternator": { "mark": "burn", "text": "It smells of burnt varnish and turns like gravel." },
+    "fuse": { "mark": "burn", "text": "The wire inside is gone." },
+    "loom": { "mark": "crack", "text": "Bare copper where it rubbed on the bulkhead." },
+    "clutch": { "mark": "burn", "text": "Down to the rivets, and blue with heat." },
+    "synchro": { "mark": "score", "text": "The teeth on second are rounded off." },
+    "clutchCable": { "mark": "crack", "text": "Half the strands have let go." },
+    "discs": { "mark": "score", "text": "Grooved like a record, and thinner than it should be." },
+    "caliper": { "mark": "rust", "text": "The piston has rusted into its bore." },
+    "bearing": { "mark": "score", "text": "It grinds when you turn it by hand." },
+    "tires": { "mark": "score", "text": "You can see the cords." },
+    "shocks": { "mark": "wet", "text": "Oil down the side, and it falls shut on its own." },
+    "bushes": { "mark": "crack", "text": "The rubber has torn away from the metal." },
+    "exhaust": { "mark": "rust", "text": "More hole than pipe." },
+    "manifold": { "mark": "crack", "text": "A crack from the second port to the flange, black with soot." },
+    "screenSeal": { "mark": "crack", "text": "The rubber has shrunk and split at the corner." },
+    "heaterCore": { "mark": "wet", "text": "Sweet-smelling and dripping." },
+    "seats": { "mark": "crack", "text": "Split along the seam, with the foam looking out." },
+    "frameRot": { "mark": "rust", "text": "A screwdriver goes straight through." },
+    "bentFrame": { "mark": "crack", "text": "There are ripples in the metal that no factory made." },
+    "heatShield": { "mark": "rust", "text": "The clamp has rusted away and the shield rattles. That was all it was." }
+  },
+  "conditions": [
+    { "from": 0.0, "word": "Finished", "text": "It is done. Nobody honest would put this back." },
+    { "from": 0.2, "word": "Poor", "text": "It might last until the buyer is home." },
+    { "from": 0.45, "word": "Worn", "text": "It has worked for its money, and has some left in it." },
+    { "from": 0.7, "word": "Good", "text": "Nothing wrong with it that a rag will not fix." },
+    { "from": 0.92, "word": "Like new", "text": "Clean edges, clean metal." }
+  ],
+  "loose": {
+    "engine": "rockerGasket", "cooling": "radiator", "ignition": "plugs", "fuel": "vacuumLeak", "electric": "loom", "drivetrain": "clutchCable",
+    "brakes": "caliper", "chassis": "bushes", "exhaust": "exhaust", "cabin": "screenSeal", "structure": "frameRot"
+  }
+}

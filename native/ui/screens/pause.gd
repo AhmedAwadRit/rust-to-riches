@@ -1,0 +1,36 @@
+extends Screen
+## The game stands still.
+## data: name, day, cash, hours_left, day_hours (10), can_save (false while you are at a seller's or in an auction), why_not, saved_ago (seconds since the last save, below zero when unknown), free (free workshop: no career)
+## actions: resume, save, load_career, settings, notebook, finances, title, exit
+
+func build() -> void:
+	var strip := PanelContainer.new()
+	strip.add_theme_stylebox_override("panel", Look.flat(Color(Look.CARBON, 0.93)))
+	strip.anchor_bottom = 1.0
+	strip.offset_right = minf(712, _width() * 0.47)
+	strip.set_meta("from", Vector2(-32, 0))
+	add_child(strip)
+	var free: bool = data.get("free", false)
+	var edge := Look.S7 if not tight() else Look.S6
+	var k := clampf((size.y - 330) / 750.0, 0.7, 1.0)
+	var top := Kit.col([Kit.text("Paused" if free else data.get("name", ""), "Title", null, true)], 0)
+	if free:
+		top.add_child(Kit.text("Free workshop. Nothing here is saved.", "Body", Look.SILVER, true))
+	else:
+		top.add_child(Kit.text("Day %d, %s left" % [data.get("day", 1), Look.hours(data.get("hours_left", 0))], "Body", Look.SILVER, true))
+		top.add_child(Kit.text(Look.money(data.get("cash", 0)), "FigureLead"))
+	var no: bool = not data.get("can_save", true)
+	var items := [{"id": "resume", "text": "Continue"}]
+	if not free:
+		items += [{"id": "notebook", "text": "Notebook"}, {"id": "finances", "text": "Money"},
+			{"id": "save", "text": "Save", "note": data.get("why_not", "You cannot save here.") if no else _ago(), "disabled": no, "gap": true}, {"id": "load_career", "text": "Load career"}]
+	items += [{"id": "settings", "text": "Settings", "gap": free}, {"id": "title", "text": "Main menu" if free else "Save and go to the main menu", "gap": true}, {"id": "exit", "text": "Exit game" if free else "Save and exit"}]
+	if no and not free:
+		items[-2].text = "Main menu"
+		items[-1].text = "Exit game"
+	var m := GaugeMenu.make(items, "Menu", k * 0.92)
+	m.chosen.connect(func(id: String) -> void: do(id))
+	strip.add_child(Kit.pad(Kit.col([top, Look.S5 * k, m]), edge, int(80 * k), Look.S3, Look.S4))
+
+func _ago() -> String:
+	var s: 

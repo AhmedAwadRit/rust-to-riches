@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/worn_double.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/vinyl_albedo.jpg" id="1"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/vinyl_normal.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/vinyl_orm.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/grunge.png" id="4"]
+
+[resource]
+resource_name = "vinyl"
+shader = ExtResource("s")
+shader_parameter/albedo_tex = ExtResource("1")
+shader_parameter/normal_tex = ExtResource("2")
+shader_parameter/orm_tex = ExtResource("3")
+shader_parameter/grunge_tex = ExtResource("4")
+shader_parameter/size_m = 0.5
+shader_parameter/rough_mul = 0.9
+shader_parameter/edge_wear = 0.35
+shader_parameter/scratches = 0.1
+shader_parameter/grime = 0.7
+shader_parameter/dust = 0.12
+shader_parameter/under_albedo = Color(0.5412, 0.4784, 0.4, 1)
+shader_parameter/under_metallic = 0.0
+shader_parameter/under_rough = 0.9

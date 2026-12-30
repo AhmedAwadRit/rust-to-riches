@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dslcqmwofvl71"
+path="res://.godot/imported/surface.glsl-59d65ba2725829992688485000bf90a6.res"
+
+[deps]
+
+source_file="res://shaders/body/surface.glsl"
+dest_files=["res://.godot/imported/surface.glsl-59d65ba2725829992688485000bf90a6.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/glass_dirty.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/grunge.png" id="1"]
+
+[resource]
+resource_name = "skylight"
+shader = ExtResource("s")
+shader_parameter/grunge_tex = ExtResource("1")
+shader_parameter/dirt = 0.85
+shader_parameter/clear_alpha = 0.6
+shader_parameter/tint = Color(0.7843, 0.7961, 0.6902, 1)
+shader_parameter/dirt_color = Color(0.5529, 0.5608, 0.4392, 1)
+shader_parameter/rough = 0.5

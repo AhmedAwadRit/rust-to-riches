@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" load_steps=9 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/floor_masked.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/concrete_floor_albedo.jpg" id="1"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/concrete_floor_normal.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/concrete_floor_orm.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/grunge.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/concrete_out_albedo.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/garage/floor_mask_a.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/garage/floor_mask_b.png" id="7"]
+
+[resource]
+resource_name = "concrete_floor"
+shader = ExtResource("s")
+shader_parameter/albedo_tex = ExtResource("1")
+shader_parameter/normal_tex = ExtResource("2")
+shader_parameter/orm_tex = ExtResource("3")
+shader_parameter/grunge_tex = ExtResource("4")
+shader_parameter/size_m = 1.9
+shader_parameter/albedo = Color(0.8941, 0.8863, 0.8706, 1)
+shader_parameter/patch_tex = ExtResource("5")
+shader_parameter/mask_a = ExtResource("6")
+shader_parameter/mask_b = ExtResource("7")

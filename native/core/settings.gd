@@ -6,7 +6,7 @@ signal device_changed(pad: bool)
 
 const PATH := "user://settings.cfg"
 const DEFAULTS := {
-	"display": {"mode": "borderless", "width": 0, "height": 0, "screen": 0, "vsync": true, "max_fps": 0, "ui_scale": 1.0, "fov": 72.0},
+	"display": {"mode": "borderless", "width": 0, "height": 0, "screen": 0, "vsync": true, "max_fps": 0, "ui_scale": 1.0, "fov": 60.0},
 	"graphics": {"preset": "high", "render_scale": 1.0, "sharpness": 0.2, "aa": "msaa2", "shadows": 2, "gi": 1, "ssao": 1, "ssil": 0, "ssr": 0, "fog": 1, "glow": true,
 		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0},
 	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.9, "mute_unfocused": true},

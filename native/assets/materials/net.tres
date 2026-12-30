@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/materials/textures/net_albedo.png" id="1"]
+
+[resource]
+resource_name = "net"
+transparency = 2
+alpha_scissor_threshold = 0.4
+cull_mode = 2
+roughness = 0.95
+vertex_color_use_as_albedo = false
+albedo_texture = ExtResource("1")
+uv1_scale = Vector3(2.8, 2.8, 2.8)

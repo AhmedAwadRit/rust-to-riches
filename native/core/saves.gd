@@ -56,7 +56,7 @@ func write(id: String, meta: Dictionary, g: Dictionary, native: Dictionary) -> b
 	if f == null:
 		push_warning("Could not save: %s" % error_string(FileAccess.get_open_error()))
 		return false
-	var ok := f.store_string(JSON.stringify({"meta": meta, "g": g, "native": native}, "", true, true))
+	var ok := f.store_string(JSON.stringify({"meta": meta, "g": g, "native": native}, "", false, true))
 	f.close()
 	if not ok:
 		return false

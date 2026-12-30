@@ -37,6 +37,8 @@ Only the lead commits. Nobody switches branches, pushes, or touches files outsid
 - Blender: Z up, **front faces +Y**, right is +X. The glTF exporter turns that into Godot's Y up, **front faces -Z**, right is +X.
 - Apply scale and rotation. An object's origin is where it turns or is held: a hood's origin is on its hinge line, a wheel's at its center,
   a bolt's at the seat under its head with local +Z (Blender) pointing out of the hole.
+- The town's origin is the garage floor at the middle of the shutter line. Shutters face +Z, toward Harbor Road and the sea. Positions: `docs/WORLD_DESIGN.md`.
+- Camera: 60 degrees vertical for walking, 40 to 45 for close work.
 - File and node names: `snake_case`. Prefixes carry meaning and code relies on them:
 
 | Prefix | Meaning |
@@ -90,6 +92,8 @@ Stylized semi-realism: true proportions, true materials, edited detail. A coasta
   burnt orange `#E87832`, workshop green `#73AE89`, muted red `#D35F5F`. Cars and nature have their own colors.
 - Nothing copied: no real brands, logos, model names or recognizable copies of real cars or of other games' assets.
 
+Details, reference values and the review checklist: `docs/ART_DIRECTION.md`. Red text is `#E68484`; text on orange is carbon.
+
 ## Budgets (High, 1080p)
 | | Triangles | Textures |
 |---|---|---|
@@ -97,6 +101,8 @@ Stylized semi-realism: true proportions, true materials, edited detail. A coasta
 | Engine, everything visible | 160k | 2k |
 | Garage, all of it | 900k | shared 1k and 2k tiling sets, 2k trim sheets |
 | Hero prop / small prop | 12k / 2k | 1k / shared |
+| Town from the garage door | 900k, 900 draw calls | 600 MB |
+| Town from the top road | 1.4M | same |
 | Whole frame | 2.5M drawn, 2,500 draw calls | 1.8 GB video memory |
 
 Repeat things with shared meshes. Export `.glb` with embedded or adjacent `.jpg`/`.png` at the size it is used.
@@ -113,6 +119,9 @@ author, license, date. No line, no file. No accounts, no purchases, no API credi
 - `bash native/tools/gd.sh -s res://tools/shot.gd -- <scene> <out.png> [x,y,z x,y,z] [WxH]` takes a picture of a scene in the real renderer: camera position, look-at point.
 - A script started with `-s` compiles before the autoloads exist. In it, never name a class that uses `Settings`, `Sfx` or `Game`: `load()` it inside
   the first function instead. A script that fails to compile hangs until the timeout and keeps everyone waiting, so set `GD_TIMEOUT=60` for quick runs.
+- `node native/tools/gltf/check.mjs <file.glb> [--kind car|engine|garage|hero|small]` checks a model before Godot gets it (run `npm ci --ignore-scripts` in that folder once).
+- Godot 4.8 refuses Draco, meshopt and quantized files. Never import with static lightmaps: it overwrites UV2, where rust and paint live.
+- EEVEE crashes without a window on this PC. Preview with Cycles or Workbench, judge in Godot. More tested advice: `docs/CRAFT_NOTES.md`, `docs/TOOLS.md`.
 - Blender: `"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" --background --python <script>`. Previews go to the scratchpad, not the repo.
 
 ## Done means

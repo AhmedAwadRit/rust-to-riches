@@ -1,0 +1,22 @@
+{
+  "name": "rtr-gltf-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Checks and optimizes the game's .glb files. Not shipped with the game.",
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/cli": "4.5.1",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "gltfpack": "1.3.0",
+    "meshoptimizer": "1.3.0"
+  },
+  "overrides": {
+    "glob": "15.0.20"
+  }
+}

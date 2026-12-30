@@ -21,7 +21,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.67, 0)
 
 [node name="Camera" type="Camera3D" parent="Head"]
 current = true
-fov = 72.0
+fov = 60.0
 near = 0.03
 far = 900.0
 
