@@ -29,6 +29,15 @@ static func tool_data(id: String) -> Dictionary:
 	_load()
 	return _all.get(id, {})
 
+## A set of sockets or bits: {id, name, about, price, sizes or heads}
+static func set_data(id: String) -> Dictionary:
+	_load()
+	return _sets.get(id, {})
+
+static func set_ids() -> Array:
+	_load()
+	return _sets.keys()
+
 static func ids() -> Array[String]:
 	_load()
 	return _order

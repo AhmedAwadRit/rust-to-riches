@@ -154,7 +154,7 @@ class Tape {
   constructor(name) { this.name = name; this.c = { g: null, h: null, a: null }; this.was = {}; this.steps = []; }
   get g() { return this.c.g; }
   do(op, args = {}) {
-    const r = STEPS[op](this.c, args), res = brief(r), { g, h, a } = this.c, now = clone({ g, h, a: a && { ...a, lot: a.lot.id } });
+    args = clone(args); const r = STEPS[op](this.c, clone(args)), res = brief(r), { g, h, a } = this.c, now = clone({ g, h, a: a && { ...a, lot: a.lot.id } });
     // The browser says "undefined" when a seller admits to something harmless. The native game has a sentence there.
     if (now.h?.line?.includes('undefined')) { now.h.line = '@mended'; count('mended line'); }
     const p = []; for (const k of Object.keys(now)) diff(this.was[k] ?? null, now[k], [k], p); this.was = now;

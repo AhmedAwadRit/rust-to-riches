@@ -6,7 +6,7 @@ import bpy
 HEAD_H = {8: 5, 10: 6, 12: 7.5, 13: 8, 14: 8.5, 17: 10, 19: 11, 21: 12, 22: 13}
 
 
-def hexhead(af, h, flange=0, mat='steel_zinc', hole=0, th=1.8, z0=0.0, washer_seg=16):
+def hexhead(af, h, flange=0, mat='steel_zinc', hole=0, th=1.8, z0=0.0, washer_seg=12):
     """Hex with chamfered corners on a washer flange. af: across flats. hole > 0 makes it a nut."""
     a = np.arange(12) * np.pi / 6
     R = np.where(np.arange(12) % 2 == 0, af / 2 / np.cos(np.pi / 6), af / 2)
@@ -38,12 +38,12 @@ def hexhead(af, h, flange=0, mat='steel_zinc', hole=0, th=1.8, z0=0.0, washer_se
     return join(*p)
 
 
-def shank(M, Lt, plain=0.0, mat='steel_thread', pitch=1.25, segs=10):
+def shank(M, Lt, plain=0.0, mat='steel_thread', pitch=1.25, segs=8, end='steel_zinc'):
     """Threaded rod below the head: the thread texture runs along it at the true pitch."""
     r = M / 2
     c = min(1.0, r * .3)
     pr = [(0, -Lt), (r - c, -Lt), (r, -Lt + c)] + ([(r, -plain), (r * .97, -plain + .3)] if plain else []) + [(r, .5)]
-    p = lathe(pr, segs=segs, mat=mat, mats=None if not plain else [mat] * (len(pr) - 2) + ['steel_zinc'])
+    p = lathe(pr, segs=segs, mat=mat, mats=[end] + [mat] * (len(pr) - 3 if plain else len(pr) - 2) + ([end] if plain else []))
     p = shade(p)
     v = p.v[p.t]
     a = np.arctan2(v[..., 1], v[..., 0]) / (2 * np.pi)
@@ -54,7 +54,7 @@ def shank(M, Lt, plain=0.0, mat='steel_thread', pitch=1.25, segs=10):
 
 def bolt(M, hx, Lt, pitch, mat='steel_zinc'):
     fl = {8: 5.6, 10: 7.1, 12: 8.3, 13: 9.1, 14: 9.4, 17: 11.2, 19: 12.6, 22: 15.0}[hx]
-    return join(hexhead(hx, HEAD_H[hx] + 1.5, fl, mat, th=1.6 if hx < 13 else 2.2), shank(M, Lt, Lt * .4 if Lt > 55 else 0, pitch=pitch))
+    return join(hexhead(hx, HEAD_H[hx] + 1.5, fl, mat, th=1.6 if hx < 13 else 2.2), shank(M, Lt, Lt * .4 if Lt > 55 else 0, pitch=pitch, end=mat))
 
 
 def nut(M, hx, h, pitch, mat='steel_zinc'):
@@ -85,7 +85,7 @@ def clip():
     """Spring clip on the air cleaner lid. +Z points away from the housing."""
     pts = spline([(0, -16, 1), (0, -8, 2.5), (0, 0, 1.4), (0, 9, 3), (0, 14, 1), (0, 15, -4)], 3)
     s = sweep([(x, 0, z) for _, z, x in [(0, p[1], p[2]) for p in pts]], 1, section=np.array([(-.45, -6), (.45, -6), (.45, 6), (-.45, 6)]), mat='spring_steel', up=(1, 0, 0))
-    return s.turn(Z, Y, X) if False else s.turn((0, 0, 1), (0, 1, 0), (-1, 0, 0)) if False else s
+    return s
 
 
 def meshes():
@@ -113,7 +113,7 @@ def basis(f):
     if f.kind == 'clip':
         return Z, np.cross(f.d, Z), f.d
     if f.kind == 'clamp':
-        return np.cross(Z, f.d), Z, f.d
+        return np.cross(Y, f.d), Y, f.d
     u, v, d = S.frame(f.d)
     return u, v, d
 
@@ -142,4 +142,5 @@ def place(M, parts=None):
     return out
 
 
-if __na
+if __name__ == '__main__':
+    store.run({'fasteners': build})

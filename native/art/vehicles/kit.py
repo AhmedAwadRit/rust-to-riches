@@ -7,6 +7,7 @@ The rest  sweeps, tubes, lathes, plates, rounded boxes, bolts
 
 Blender axes: front +Y, right +X, up +Z, meters.
 """
+import os
 import bpy, bmesh, math
 import numpy as np
 from mathutils import Matrix, Vector
@@ -255,6 +256,18 @@ def hexhead(mb, M, af, h=None, mat='steel_zinc', flange=True, n=6, hole=0):
     return grid(mb, G, cu=True, mat=mat, ang=35)
 
 # ---------------------------------------------------------------- charts and panels
+def fastener(af, d, L, nut=False, mat='steel_zinc'):
+    """Bolt, nut or (af = 0) cross-head screw of about 100 triangles. Seat at z = 0, thread below, head above."""
+    m = MB(); r = d / 2
+    if af == 0:
+        lathe(m, [(r * 1.95, 0), (r * 1.8, r * .6), (r * 1.1, r * 1.0), (0, r * 1.05)], 9, None, mat)
+        for a in (0, math.pi / 2): c, s_ = math.cos(a), math.sin(a); rbox(m, (0, 0, r * 1.03), (r * 2.2, r * .42, r * .14), 0, 0, np.array([[c, -s_, 0, 0], [s_, c, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1.]]), mat)
+    else:
+        h = max(af * .60, .0045); R = af / math.sqrt(3); lathe(m, [(af * .84, h * .05), (af * .56, h * .30)], 10, None, mat); t = np.arange(6) / 6 * 2 * np.pi
+        rows_ = [(R, h * .16), (R, h * .90), (R * .86, h), (r * 1.02 if nut else 1e-9, h)] + ([(r * .98, h * .55)] if nut else []); G = np.stack([np.stack([np.cos(t) * q, np.sin(t) * q, 0 * t + z], 1) for q, z in rows_], 1); grid(m, G, cu=True, mat=mat, ang=35)
+        if nut: lathe(m, [(r * .97, h * .5), (r * .97, h * 1.45), (0, h * 1.5)], 7, None, mat)
+    if L > 0 and not nut: lathe(m, [(0, -L), (r * .9, -L), (r * .97, 0)], 7, None, mat)
+    return m
 def rmax(a, b, r, p=2.4):
     """Greater of two distances with a soft fillet of about radius r where both are near zero."""
     x, y = np.maximum(a + r, 0), np.maximum(b + r, 0); m = np.maximum(a, b)
@@ -299,12 +312,13 @@ class Func(Chart):
 
 def edge(gap=.002, r=.0025, fold=.012, hem=0, seg=2): return dict(gap=gap, r=r, fold=fold, hem=hem, seg=seg)
 BUTT = dict(gap=0, r=0, fold=0, hem=0, seg=0)              # meets another patch of the same skin, no visible edge
-def panel(mb, ch, outer, holes=(), us=None, vs=None, cell=.045, e=None, he=None, layers=(), mat='paint_body', back=None, clear=.4, ring=None, backmat=None):
+def panel(mb, ch, outer, holes=(), us=None, vs=None, cell=.045, e=None, he=None, layers=(), mat='paint_body', back=None, clear=.4, warp=None, backmat=None):
     """Cuts a panel out of a chart.
     outer: one loop, or a list of (open polyline, edge()) pieces that together make the loop, counter-clockwise or not.
     holes: list of loops, or (loop, edge()).   us, vs: grid lines; vs may be functions of u.
     layers: [(first, last, [d1, d2, ...])] rows of quads that follow part of the outer loop (wheel arches), indices into the loop
     back: distance of a second, reversed skin behind this one, or None
+    warp: fn(points) that bends the grid lines, for instance along a leaning pillar
     """
     e = e or edge(); he = he or e
     def loop(l, dflt, hole):
@@ -339,7 +353,7 @@ def panel(mb, ch, outer, holes=(), us=None, vs=None, cell=.045, e=None, he=None,
     B = np.vstack(bounds); lo, hi = B.min(0), B.max(0)
     us = np.arange(lo[0] + cell / 2, hi[0], cell) if us is None else A(us, float)
     if vs is None: vs = np.arange(lo[1] + cell / 2, hi[1], cell)
-    G = np.stack([np.stack([us, np.broadcast_to(v(us) if callable(v) else v, us.shape)], 1) for v in vs], 1); nu, nv = G.shape[:2]; Q = G.reshape(-1, 2)
+    G = np.stack([np.stack([us, np.broadcast_to(v(us) if callable(v) else v, us.shape)], 1) for v in vs], 1); nu, nv = G.shape[:2]; G = warp(G.reshape(-1, 2)).reshape(G.shape) if warp else G; Q = G.reshape(-1, 2)
     ok = inside(region, Q)
     for h in bounds[1:]: ok &= ~inside(h, Q)
     du = np.median(np.diff(us)) if nu > 1 else cell; clr = clear * min(du, cell) * .6; dm = np.full(len(Q), 9.)
@@ -441,6 +455,11 @@ class Scene:
             b.inputs['Base Color'].default_value = (*d['c'], 1); b.inputs['Metallic'].default_value = d.get('m', 0); b.inputs['Roughness'].default_value = d.get('r', .5)
             if 'a' in d: b.inputs['Alpha'].default_value = d['a']; m.surface_render_method = 'BLENDED'
             if 'e' in d: b.inputs['Emission Color'].default_value = (*d['e'], 1); b.inputs['Emission Strength'].default_value = d.get('es', 1)
+            for key, sock in (('tex', 'Base Color'), ('ntex', 'Normal')):
+                if key in d:
+                    p = os.path.join(TEXDIR, d[key] + '.png'); im = bpy.data.images.load(p, check_existing=True); t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = im; u = m.node_tree.nodes.new('ShaderNodeUVMap'); u.uv_map = 'UV1'; m.node_tree.links.new(u.outputs[0], t.inputs[0])
+                    if key == 'tex': m.node_tree.links.new(t.outputs[0], b.inputs[sock])
+                    else: im.colorspace_settings.name = 'Non-Color'; nm = m.node_tree.nodes.new('ShaderNodeNormalMap'); nm.uv_map = 'UV1'; nm.inputs['Strength'].default_value = d.get('ns', 1); m.node_tree.links.new(t.outputs[0], nm.inputs['Color']); m.node_tree.links.new(nm.outputs[0], b.inputs[sock])
             m.diffuse_color = (*d['c'], d.get('a', 1)); m.metallic = d.get('m', 0); m.roughness = d.get('r', .5); m.use_backface_culling = True
         return m
     def _place(s, o, M, parent):
@@ -457,6 +476,9 @@ class Scene:
         s._place(o, m, parent); return o
     def inst(s, name, me, M, parent=None):
         o = bpy.data.objects.new(name, me); assert o.name == name, 'double name ' + name; s._place(o, A(M, float), parent); return o
+TEXDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'textures')
+GRAIN = .055
+UVSCALE = {'fabric_seat': .16, 'carpet': .09, 'headliner': .06, **{k: GRAIN for k in ('plastic_dash_top', 'plastic_dash', 'plastic_dash_dark', 'plastic_vent', 'vinyl', 'plastic_trim')}}   # meters per texture repeat, for materials that bring their own picture
 def tomesh(name, mb, sc, inv=np.eye(4)):
     P = []; loops = []; ls = []; mi = []; UV = []; N = []; o = 0; mats = []; groups = {}; ps = []
     for q in mb.p: groups.setdefault(q.get('grp') or id(q), []).append(q)
@@ -468,7 +490,7 @@ def tomesh(name, mb, sc, inv=np.eye(4)):
     for q in ps:
         F = q['F']; k = F.shape[1]; p = q['P']; u, iv = np.unique(F, return_inverse=True); n = q['N'] if q['N'] is not None else corner_normals(p, F, q['ang'])
         if q['mat'] not in mats: mats.append(q['mat'])
-        P.append(app(inv, p[u])); loops.append(iv.reshape(-1) + o); ls.append(np.full(len(F), k)); mi.append(np.full(len(F), mats.index(q['mat']))); UV.append(q['UV'].reshape(-1, 2)); N.append(n.reshape(-1, 3) @ inv[:3, :3].T); o += len(u)
+        P.append(app(inv, p[u])); loops.append(iv.reshape(-1) + o); ls.append(np.full(len(F), k)); mi.append(np.full(len(F), mats.index(q['mat']))); UV.append(q['UV'].reshape(-1, 2) / UVSCALE.get(q['mat'], 1)); N.append(n.reshape(-1, 3) @ inv[:3, :3].T); o += len(u)
     me = bpy.data.meshes.new(name); P = np.vstack(P); L = np.concatenate(loops); ls = np.concatenate(ls); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.ravel())
     me.loops.add(len(L)); me.loops.foreach_set('vertex_index', L.astype(np.int32)); me.polygons.add(len(ls)); me.polygons.foreach_set('loop_start', (np.cumsum(ls) - ls).astype(np.int32))
     for m in mats: me.materials.append(sc.mat(m))

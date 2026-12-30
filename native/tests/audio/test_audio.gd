@@ -69,6 +69,33 @@ func test_every_sound_can_be_heard() -> void:
 				if s.get_length() < 3.0:
 					T.check(h.z < 0.03, "%s ends in a click (%.3f)" % [f, h.z])
 
+## Plays the long beds and songs across their loop point, as the game will decode them. An encoder can spoil the last samples, and then they tick.
+func test_long_loops_close_without_a_tick() -> void:
+	var t := SoundBank.table()
+	for id: String in t:
+		for f: String in t[id].files:
+			if not f.ends_with(".ogg"):
+				continue
+			var s := SoundBank.stream(f) as AudioStreamOggVorbis
+			if not T.check(s != null, "%s loads" % f):
+				continue
+			var p := s.instantiate_playback()
+			p.start(s.get_length() - 0.5)
+			var x := p.mix_audio(1.0, 44100) # half a second on each side
+			T.check(p.get_loop_count() == 1, "%s came round %d times" % [f, p.get_loop_count()])
+			var steps := PackedFloat32Array()
+			for i in range(1, x.size()):
+				steps.append(absf(x[i].x + x[i].y - x[i - 1].x - x[i - 1].y))
+			var at := roundi(0.5 * AudioServer.get_mix_rate())
+			var worst := 0.0
+			for i in range(maxi(at - 200, 0), mini(at + 200, steps.size())):
+				worst = maxf(worst, steps[i])
+			steps.sort()
+			var usual := steps[int(steps.size() * 0.99)]
+			T.check(worst < usual * 3.0, "%s ticks where it loops: a step %.1f times the usual" % [f, worst / maxf(usual, 1e-6)])
+			if OS.has_environment("RTR_SEAMS"):
+				print("seam %s %.2f" % [f, worst / maxf(usual, 1e-6)])
+
 func test_engine_loops_are_whole_cycles() -> void:
 	var info := EngineVoice.info()
 	for kind: String in info.kinds:
@@ -104,6 +131,7 @@ func test_players() -> void:
 		T.check(AudioServer.get_bus_index(bus) > 0, "bus %s" % bus)
 	T.check(s.play("bolt_crack", Vector3(1, 0, 0)) > 0.1, "a known sound plays")
 	T.check(s.play("no_such_sound") == 0.0, "an unknown one does not")
+	OS.delay_msec(40) # a slow frame is still one frame
 	T.check(s.play("bolt_crack", Vector3(1, 0, 0)) == 0.0, "twice in one frame is once")
 	for i in 80:
 		s.play(["bolt_drop", "clip", "cash", "coins", "paper", "stamp", "pen"][i % 7], Vector3(i, 0, 0))
@@ -160,6 +188,51 @@ func test_engine_starts_runs_and_stops() -> void:
 		for i in 40:
 			v._process(0.02)
 		T.check(v.state == EngineVoice.State.OFF and heard[1] == 1, "%s stops" % kind)
+		v.queue_free()
+	await _tree().process_frame
+
+## Loudest thing that can be heard from an engine right now, starter included.
+func _loudest(v: EngineVoice) -> float:
+	var best := -99.0
+	for id: String in v._steady:
+		if v._steady[id].playing:
+			best = maxf(best, v._steady[id].volume_db)
+	for g: Dictionary in v._groups.values():
+		if g.player.playing:
+			for l: Dictionary in g.layers:
+				for db: float in l.now:
+					best = maxf(best, g.player.volume_db + db)
+	return best
+
+## From the starter to idle, and while a fault is repaired with the engine on, there is never a hole.
+func test_engine_never_drops_out() -> void:
+	for faults: Array in [[], ["battery"], ["bigEnd", "belt"]]:
+		var v := EngineVoice.new()
+		v.set_faults_from(faults)
+		_tree().root.add_child(v)
+		v.start()
+		var quietest := 0.0
+		var both := false
+		for i in 260:
+			v._process(0.02)
+			if i > 5:
+				quietest = minf(quietest, _loudest(v))
+			for id: String in v._steady:
+				both = both or (v.running() and "_crank" in id and v._steady[id].playing)
+		T.check(v.state == EngineVoice.State.RUNNING, "%s runs" % [faults])
+		T.check(quietest > -30.0, "%s drops to %.0f dB between key and idle" % [faults, quietest])
+		T.check(both, "%s: the starter overlaps the engine" % [faults])
+		var old: Array = v._groups.values().map(func(g: Dictionary) -> AudioStreamPlayer3D: return g.player)
+		v.set_faults_from(["tappets"])
+		T.check(old.all(func(p: AudioStreamPlayer3D) -> bool: return p.playing and not p.is_queued_for_deletion()), "%s: the old sound waits for the new" % [faults])
+		T.check(_loudest(v) > -30.0, "%s: still there after a repair" % [faults])
+		v.turn_off()
+		for i in 60:
+			v._process(0.02)
+		v.start()
+		v._process(0.02)
+		v.turn_off()
+		T.check(v._groups.values().all(func(g: Dictionary) -> bool: return not g.player.playing), "%s: nothing goes on after the key is let go" % [faults])
 		v.queue_free()
 	await _tree().process_frame
 

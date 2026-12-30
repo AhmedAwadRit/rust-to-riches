@@ -59,8 +59,10 @@ def lamps_front():
         k = lerp(6., 2., 1 - d); r = .016 + (1 - .016 / .09) * .09 * d ** .55; e = 2 / k; x = np.sign(np.cos(t)) * np.abs(np.cos(t)) ** e * min(r / .09, 1) * hx; z = np.sign(np.sin(t)) * np.abs(np.sin(t)) ** e * min(r / .09, 1) * hz
         G.append(np.stack([c[0] + x, np.full(n, c[1] + .056 * d) - .040 * np.maximum(x, 0) ** 2 / hx ** 2 * d, c[2] + z], 1))
     m = MB(); G = np.stack(G, 1); grid(m, G, cu=True, mat='reflector', flip=False)
+    e = 2 / 14; lx, lz = .0995, .0735; ox = c[0] + np.sign(np.cos(t)) * np.abs(np.cos(t)) ** e * lx; oz = c[2] + .0 + np.sign(np.sin(t)) * np.abs(np.sin(t)) ** e * lz; oy = np.array([float(FACE(np.array([[a, b]]))[0][0, 1]) for a, b in zip(ox, oz)]) - .007
     f = m.p[0]; x = f['P'][f['F'][0]]; 
     if np.cross(x[1] - x[0], x[2] - x[0])[1] < 0: m.flip()
+    bz = MB(); grid(bz, np.stack([G[:, -1], np.stack([ox, oy, oz], 1)]), cv=True, mat='reflector'); fixf(bz.p[0], V(0, 1, 0)); m.join(bz)            # rim out to the lens, so nothing shows past the bowl
     B = xf(c + V(0, .004, 0), V(0, 1, 0)); lathe(m, [(.016, 0), (.016, .004), (.006, .006)], 16, B, 'steel_zinc'); bulb(m, B, .006, .034); lathe(m, [(.0075, .030), (.0075, .041), (0, .043)], 10, B, 'steel_zinc'); o['light_head_r'] = m
     # black housing: walls behind the lenses and the divider
     m = MB(); lp = rpoly([(YL + .001, zb - .001, .008), (wi + .003, zb - .001, .008), (wi + .003, zt + .001, .008), (YL + .001, zt + .001, .008)], .022); P0, N0 = SIDE(lp, -.004); P1 = P0 * 1; P1[:, 0] = np.minimum(P0[:, 0], .66) - .012 * (P0[:, 0] > .6); P1[:, 1] = np.minimum(P0[:, 1] - .03, 1.70); P1[:, 1] = np.maximum(P1[:, 1], 1.655)
@@ -79,7 +81,7 @@ def fixf(q, d):
 def lamps_rear():
     o = {}; wo = -1.5905; zz = [.5605, .604, .655, .744, .7995]; g = .0007
     wi = lambda z: float(w_tail(.6025, z)[0, 0])
-    for k, (nm, mat, ax, p) in enumerate((('light_fog_r', 'lens_red', V(0, 0, 1), .0075), ('light_reverse_r', 'lens_clear', V(0, 0, 1), .0075), ('light_tail_r', 'lens_red', V(0, 0, 1), .0075), ('light_indicator_rr', 'lens_amber', V(0, 0, 1), .0075))):
+    for k, (nm, mat, ax, p) in enumerate((('light_brake_r', 'lens_red', V(0, 0, 1), .0075), ('light_reverse_r', 'lens_clear', V(0, 0, 1), .0075), ('light_tail_r', 'lens_red', V(0, 0, 1), .0075), ('light_indicator_rr', 'lens_amber', V(0, 0, 1), .0075))):
         a, b = zz[k] + g, zz[k+1] - g; rb, rt = (.012, .001) if k == 0 else ((.001, .012) if k == 3 else (.001, .001)); m = MB(); L = rpoly([(wo, a, rb), (wo, b, rt), (wi(b), b, rt), (wi(a), a, rb)], .018)
         lens(m, SIDE, L, np.linspace(wo - .008, wi(.6) + .008, 15), np.linspace(a + .004, b - .004, int((b - a) / .0028)), mat, .0015, amp=.30, pitch=p, ax=ax, along=1, thick=.007); o[nm] = m
     m = MB(); L = tail_loop(g=.0005); P0, N0 = SIDE(L, -.002); P1 = P0 * 1; P1[:, 1] = np.maximum(P0[:, 1] + .045, -1.60); P1[:, 0] = np.minimum(P0[:, 0], .675); f = MB(); grid(f, np.stack([P0, P1]), cv=True, mat='plastic_black'); m.join(f); m.join(copy(f).flip())
@@ -167,7 +169,8 @@ def cowl():
     m = MB(); x = np.linspace(-.700, .700, 29); yb = HOOD_BACK(x) - .0045; yf = WS(x, .9135) - .002; o = [(np.stack([x, yf], 1), edge(gap=0, r=.002, fold=.006)), (np.stack([x[::-1], yb[::-1]], 1), edge(gap=0, r=.003, fold=.022))]; H_ = []
     for c in np.r_[np.arange(-.555, -.20, .044), np.arange(.20, .57, .044)]:
         a = (HOOD_BACK(c) - .0045 + WS(c, .9135)) / 2; H_.append(rpoly([(c - .017, a - .010, .003), (c + .017, a - .010, .003), (c + .017, a + .012, .003), (c - .017, a + .012, .003)], .1, arc=2))
-    panel(m, HOOD.shifted(-.004), [(A([*map(tuple, o[0][0]), ]), o[0][1]), (o[1][0], o[1][1])], [(h, edge(gap=0, r=.001, fold=.006, seg=1)) for h in H_], us=x[1:-1], cell=.03, mat=PB); return m
+    panel(m, HOOD.shifted(-.004), [(A([*map(tuple, o[0][0]), ]), o[0][1]), (o[1][0], o[1][1])], [(h, edge(gap=0, r=.001, fold=.006, seg=1)) for h in H_], us=x[1:-1], cell=.03, mat=PB)
+    q = np.stack([[HOOD(np.array([[a, lerp(HOOD_BACK(a) - .006, WS(a, .9135), k)]]), -.017)[0][0] for k in (0, 1)] for a in np.linspace(-.60, .60, 15)]); grid(m, q, mat='black_void'); fixf(m.p[-1], V(0, 0, 1)); return m
 def wiper(pivot, tip, blade, M_=None, ch=SCREEN, left=1):
     """Arm from the pivot to the middle of the blade; blade ends given in chart coordinates."""
     m = MB(); Pb, Nb = ch(np.linspace(blade[0], blade[1], 13), .0095); P0, N0 = ch(np.array([pivot]), 0); mid = Pb[6]; Nm = Nb[6]; base = P0[0] + N0[0] * .002

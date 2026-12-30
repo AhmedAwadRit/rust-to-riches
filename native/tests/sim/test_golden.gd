@@ -197,7 +197,7 @@ class Replay:
 			"start_lot":
 				a = SimPlay.start_lot(g, g.auction.lots[x.i])
 			"bid":
-				return SimPlay.bid(g, a, x.far)
+				return SimPlay.bid(g, a, x.get("far", false))
 			"tell":
 				return SimAuction.tell(a, SimPlay.cards(g, a.lot.car)[x.i])
 			"beat":
@@ -207,7 +207,7 @@ class Replay:
 				a = null
 				return res
 			"night":
-				return SimGame.end_day(g, bubble) if x.bubble else SimGame.end_day(g)
+				return SimGame.end_day(g, bubble) if x.get("bubble", false) else SimGame.end_day(g)
 			"facts":
 				return facts(car_of(x.car))
 			"state":
@@ -261,6 +261,21 @@ static func _brief(r: Variant) -> Variant:
 			out[k] = r[k]
 	return out
 
+## One change as make_golden.mjs wrote it: ["s", path, value] set, ["d", path] delete, ["x", path, at, how many, new ones] splice.
+static func _edit(state: Dictionary, e: Array) -> void:
+	var path: Array = e[1]
+	match e[0]:
+		"s":
+			_reach(state, path.slice(0, -1))[path[-1]] = e[2]
+		"d":
+			_reach(state, path.slice(0, -1)).erase(path[-1])
+		"x":
+			var list: Array = _reach(state, path)
+			var tail := list.slice(e[2] + e[3])
+			list.resize(e[2])
+			list.append_array(e[4])
+			list.append_array(tail)
+
 func _play(tape: Dictionary) -> int:
 	var p := Replay.new()
 	var want := {"g": null, "h": null, "a": null}
@@ -274,30 +289,18 @@ func _play(tape: Dictionary) -> int:
 			now.a = p.a.duplicate()
 			now.a.lot = p.a.lot.id
 		var wrong := differ(step[2] if step.size() > 2 else null, got, false, "answer")
-		for e: Array in step[3] if step.size() > 3 else []:
-			var path: Array = e[1]
-			var strict: bool = path[0] == "g"
-			match e[0]:
-				"s":
-					if path.size() == 1:
-						want[path[0]] = e[2]
-					else:
-						_reach(want, path.slice(0, -1))[path[-1]] = e[2]
-				"d":
-					_reach(want, path.slice(0, -1)).erase(path[-1])
-				"x":
-					var list: Array = _reach(want, path)
-					var tail := list.slice(int(e[2]) + int(e[3]))
-					list.resize(e[2])
-					list.append_array(e[4])
-					list.append_array(tail)
+		# First everything the step changed, then compare those places. In between the two would not match.
+		var edits: Array = step[3] if step.size() > 3 else []
+		for e: Array in edits:
+			_edit(want, e)
+		if want.h and want.h.get("line") == "@mended":
+			T.check(p.h.line.length() > 10 and not "undefined" in p.h.line and not "null" in p.h.line, where + ": the mended line reads " + p.h.line)
+			want.h.line = p.h.line
+		for e: Array in edits:
 			if wrong:
 				break
-			if want.h and want.h.get("line") == "@mended":
-				T.check(p.h.line.length() > 10 and not "undefined" in p.h.line and not "null" in p.h.line, where + ": the mended line reads " + p.h.line)
-				want.h.line = p.h.line
-			var parent := path.slice(0, -1) if e[0] == "d" else path
-			wrong = differ(_reach(want, parent), _reach(now, parent), strict, ".".join(parent.map(str)))
+			var path: Array = e[1].slice(0, -1) if e[0] == "d" else e[1]
+			wrong = differ(_reach(want, path), _reach(now, path), path[0] == "g", ".".join(path.map(str)))
 		if not wrong and (op in ["night", "new", "load"] or i == tape.steps.size() - 1):
 			wrong = differ(want, now, true)
 		if not T.check(not wrong, "%s: %s" % [where, wrong]):

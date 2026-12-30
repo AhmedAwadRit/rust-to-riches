@@ -1,0 +1,105 @@
+class_name MeterJob
+extends RefCounted
+## One instrument at work. Meters owns the camera, the hand and the keys; a job owns the thing itself and knows what comes next.
+
+var m: Meters
+var car: Car
+var r: Readings
+var ready := false
+var made: Array[Node] = [] ## nodes to clear away
+
+func begin() -> void:
+	ready = true
+
+## What to do now: {id, at (world), hold: {action: true or 0..1} for the assist, prompt: {action, verb, name, detail}}. {} when nothing is left.
+func next() -> Dictionary:
+	return {}
+
+func tick(_dt: float) -> void:
+	pass
+
+## [{text, done, now, how}] for the list at the side.
+func items() -> Array:
+	return []
+
+func tags() -> Array:
+	return []
+
+func done() -> bool:
+	return false
+
+func end() -> void:
+	pass
+
+## A camera of its own, or IDENTITY for the usual look over the engine.
+func view() -> Transform3D:
+	return Transform3D.IDENTITY
+
+func turns() -> bool:
+	return true
+
+func sway() -> float:
+	return 1.0
+
+func add(n: Node, to: Node = null) -> Node:
+	(to if to else m).add_child(n)
+	made.append(n)
+	return n
+
+func clear() -> void:
+	for n in made:
+		if is_instance_valid(n):
+			n.queue_free()
+	made.clear()
+
+# ---------- things most of them need ----------
+
+## Hood up, engine there, two physics frames so that rays find it.
+func open_up() -> void:
+	car.add_engine()
+	car.set_open("hood", true)
+	for i in 2:
+		await m.get_tree().physics_frame
+
+## The spot on a part of the engine where you can put something, and how to look at it.
+func place(part: String, yaw := 0.0, pitch := 52.0, d := 0.8, up := 0.0) -> Dictionary:
+	var at := car.to_global(car.spots.engine + Vector3(0, 0.3, 0))
+	var on := car.engine != null and car.engine.part_nodes.has(part) and car.asm.is_on(part)
+	if on:
+		at = car.engine.part_center(part) + Vector3.UP * up
+	var s := m.sight(at, part if on else "", yaw, pitch, d)
+	return {"at": s.at, "yaw": s.yaw, "pitch": s.pitch, "dist": d, "clear": s.clear}
+
+## A node of the car itself, seen from above.
+func node_place(name: String, fallback: Vector3, yaw := 0.0, pitch := 52.0, d := 0.8) -> Dictionary:
+	var n := car.find(name)
+	return {"at": n.global_position if n else car.to_global(fallback), "yaw": yaw, "pitch": pitch, "dist": d, "clear": true}
+
+func look(p: Dictionary) -> void:
+	if m.following():
+		m.focus = car.to_local(p.at).lerp(m._middle(), 0.3)
+		m.yaw = p.yaw
+		m.pitch = p.pitch
+		m.dist = p.dist
+
+func voice() -> Node:
+	car._make_voice()
+	return car.voice
+
+static func mat(color: String, metal := 0.0, rough := 0.5) -> StandardMaterial3D:
+	var m := MechShapes.material(Color(color), metal, rough)
+	if metal < 0.05: # plastic, held right under the lamp: no glare
+		m.metallic_specular = 0.22
+	return m
+
+static func shape(to: Node3D, s: MechShapes, material: Material) -> MeshInstance3D:
+	var i := MechShapes.instance(s.commit(material))
+	to.add_child(i)
+	return i
+
+## A stick you hold: its tip at `tip`, coming from the lower right of the screen like a hand does.
+func hold_stick(n: Node3D, tip: Vector3, side := 1.0, steep := 0.75) -> void:
+	var c := m.camera.global_basis
+	var back := (c.z * steep + c.x * 0.42 * side + c.y * 0.32).normalized()
+	var x := back.cross(c.y).normalized()
+	n.global_transform = Transform3D(Basis(x, back, x.cross(back)), tip)

@@ -42,14 +42,13 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	root.resized.connect(_resized)
 	for c: Control in [_tag_layer, _aim, _gauge]:
 		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(c)
 	_tag_layer.hud = self
 	_plate(_prompt, 0.88, 7.0, 16.0, 10.0)
-	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_prompt.position = Vector2(52, 30)
 	_plate(_part, 0.9, 7.0, 16.0, 10.0)
 	_plate(_tool, 0.88, 7.0, 18.0, 12.0)
 	_tool.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(EDGE))
@@ -124,6 +123,7 @@ func prompt(d := {}) -> void:
 	_prompt.add_child(r)
 	_prompt_key.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if c.get_child_count() > 1 else Control.SIZE_SHRINK_CENTER
 	_prompt.reset_size()
+	_prompt.position = root.size * 0.5 + Vector2(52, 30)
 	_prompt.visible = true
 	_aim.line = true
 	crosshair("open")
@@ -293,11 +293,14 @@ func _set_cash(v: float) -> void:
 	_money.text = Look.money(v)
 	_money.add_theme_color_override("font_color", Look.RED_TEXT if v < 0 else Look.IVORY)
 
-## {day, hours_left, day_hours (10)}
+## {day, clock ("2:30 pm"), hours_left, day_hours (10), free (a workshop without days: nothing about time is shown)}
 func day(d := {}) -> void:
 	var changed: bool = d.get("day") != _day.day or absf(float(d.get("hours_left", 0)) - _day.left) >= 0.25
 	var first := _day.day < 0
 	_day.day = d.get("day", 1)
+	_day.clock = d.get("clock", "")
+	_day.visible = not d.get("free", false)
+	changed = changed and _day.visible
 	_day.left = d.get("hours_left", 0.0)
 	_day.hours = d.get("day_hours", 10.0)
 	_day.queue_redraw()
@@ -366,7 +369,7 @@ func say(who: String, text := "", seconds := -1.0) -> void:
 	var n := Kit.text(who, "Sub", Look.SILVER)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.add_theme_font_size_override("font_size", 24)
-	_sub.add_child(Kit.col([n, l] if who else [l], 2))
+	_sub.add_child(Kit.col([n, l] if who else [l], 6))
 	_sub.reset_size()
 	_sub.visible = true
 	_sub_t = INF if seconds == 0.0 else (seconds if seconds > 0.0 else 1.6 + text.length() * 0.055)
@@ -415,6 +418,9 @@ func tags(list: Array) -> void:
 ## Hides everything, for photos and for conversations.
 func quiet(on: bool) -> void:
 	root.visible = not on
+
+func _resized() -> void:
+	_prompt.position = root.size * 0.5 + Vector2(52, 30)
 
 func _process(dt: float) -> void:
 	if _part_now or _aim.tie:
@@ -515,4 +521,101 @@ class Gauge extends Control:
 		var turn := float(info.get("turn", 1.0))
 		var p := PackedVector2Array()
 		for i in 7:
-			p.appen
+			p.append(c + Vector2.from_angle(deg_to_rad(60 * i) + turn * TAU * 3.0) * 30)
+		draw_colored_polygon(p.slice(0, 6), Look.GUNMETAL)
+		draw_polyline(p, Look.tone(state) if state in WORDS and state not in ["done", "tight", "loose", "out"] else Look.IVORY, 2.0, true)
+		var f := Look.font("figure_strong")
+		var s := str(info.get("size", "")).replace(" mm", "")
+		var fs := 24 if s.length() <= 2 else 17
+		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(f, c + Vector2(-w * 0.5, fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Look.IVORY)
+		# the number, and a word when something is the matter
+		var lines: Array = []
+		if info.has("torque"):
+			var q := "%d Nm" % roundi(info.torque)
+			if info.has("target"):
+				q = "%d of %d Nm" % [roundi(info.torque), roundi(info.target)]
+			lines.append([q, Look.font("figure"), Look.T_SMALL, Look.IVORY])
+		if WORDS.has(state):
+			lines.append([WORDS[state], Look.font("strong"), Look.T_SMALL, Look.tone({"done": "good", "tight": "", "loose": "", "out": ""}.get(state, "bad"))])
+		if lines.is_empty():
+			return
+		var tall := 26.0 * lines.size() + 12
+		var wide := 0.0
+		for l: Array in lines:
+			wide = maxf(wide, l[1].get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[2]).x)
+		var box := Rect2(c.x - wide * 0.5 - 12, c.y + R + 20, wide + 24, tall)
+		draw_rect(box, Color(Look.CARBON, 0.88))
+		for i in lines.size():
+			var l: Array = lines[i]
+			var lw: float = l[1].get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[2]).x
+			draw_string(l[1], Vector2(c.x - lw * 0.5, box.position.y + 25 + 26 * i), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[2], l[3])
+
+class DayScale extends Control:
+	var day := -1
+	var left := 0.0
+	var hours := 10.0
+	var clock := ""
+	func _init() -> void:
+		custom_minimum_size = Vector2(330, 44)
+	func _draw() -> void:
+		var f := Look.font("strong")
+		draw_string(f, Vector2(0, 18), "Day %d%s" % [day, ", " + clock if clock else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL, Look.IVORY)
+		var s := Look.hours(left) + " left" if left > 0.05 else "Closing time"
+		var t := Look.font("text")
+		draw_string(t, Vector2(size.x - t.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL).x, 18), s, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL, Look.SILVER if left > 1.0 else Look.IVORY)
+		# one mark for each hour, burning down from the right
+		var w := (size.x - (hours - 1) * 4) / hours
+		for i in int(hours):
+			var k := clampf(left - i, 0, 1)
+			draw_rect(Rect2(i * (w + 4), 32, w, 6), Look.STEEL)
+			draw_rect(Rect2(i * (w + 4), 32, w * k, 6), Look.IVORY)
+
+class Bar extends Control:
+	var k := 0.0
+	func _init() -> void:
+		custom_minimum_size = Vector2(420, 18)
+	func _draw() -> void:
+		draw_rect(Rect2(0, 4, size.x, 6), Look.STEEL)
+		draw_rect(Rect2(0, 4, size.x * k, 6), Look.IVORY)
+		for i in 11:
+			draw_rect(Rect2(roundf((size.x - 1) * i / 10.0), 13, 1, 5), Look.SILVER)
+
+class Tags extends Control:
+	var hud: Hud
+	func _draw() -> void:
+		if hud == null or hud._tags.is_empty():
+			return
+		var cam := get_viewport().get_camera_3d()
+		var f := Look.font("strong")
+		var used: Array[Rect2] = []
+		for t: Dictionary in hud._tags:
+			var at: Vector2
+			if t.has("screen"):
+				at = t.screen
+			elif cam and not cam.is_position_behind(t.world):
+				at = cam.unproject_position(t.world)
+			else:
+				continue
+			var w := f.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL).x
+			var right := at.x < size.x * 0.7
+			var box := Rect2(at + Vector2(56 if right else -56 - w - 56, -58), Vector2(w + 56, 38))
+			for n in 6:
+				var hit := false
+				for u in used:
+					if u.intersects(box.grow(3)):
+						box.position.y = u.end.y + 6
+						hit = true
+				if not hit:
+					break
+			used.append(box)
+			var col := Look.tone(t.get("state", ""))
+			var elbow := Vector2(box.position.x - 12 if right else box.end.x + 12, box.position.y + 19)
+			var end := Vector2(box.position.x if right else box.end.x, elbow.y)
+			for pass_i in 2:
+				draw_polyline(PackedVector2Array([at, elbow, end]), Color(Look.CARBON, 0.6) if pass_i == 0 else Look.IVORY, 4.0 if pass_i == 0 else 1.6, true)
+			draw_circle(at, 4.5, Look.CARBON, true, -1.0, true)
+			draw_circle(at, 3, Look.IVORY, true, -1.0, true)
+			draw_rect(box, Color(Look.CARBON, 0.9))
+			draw_texture_rect(Look.icon(Look.state_icon(t.get("state", ""))), Rect2(box.position + Vector2(10, 8), Vector2(22, 22)), false, col)
+			draw_string(f, box.position + Vector2(42, 26), t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL, Look.IVORY)

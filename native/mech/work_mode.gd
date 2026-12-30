@@ -6,6 +6,8 @@ extends Node3D
 ##   Hold `use` on a fastener and turn the mouse round it: real strokes, forward turns, back clicks. Rolling the wheel while you hold does the same.
 ##   Hold `use` on a loose part to pull it out. `use` on the engine puts the part in your hand back.
 ##   `alt` drag looks round, `alt` + wheel moves closer, wheel changes the tool, `sprint` + wheel changes the socket.
+##   With the brush or the scraper in your hand, hold `use` and rub: dirt and old gasket come off where the tool goes.
+##   With the engine on its stand and nothing in your hands, hold `inspect` and move: the engine turns.
 ##   `rotate_part` reverses the ratchet. `inspect` looks at the part in your hand. `interact` puts it down. `cancel` goes one step back.
 ##
 ## The setting gameplay/wrench is "manual" or "assisted". Assisted: hold, and it runs out by itself with the right tool and socket, if you own them.
@@ -18,15 +20,18 @@ signal events(list: Array)
 signal turning(info: Dictionary) ## while you work: {id, resist, tight, turn, torque, loosen, done}
 signal inspecting(info: Dictionary) ## Assembly.describe() of the part in your hand, or {} when you stop
 signal damage_found(mark: Dictionary) ## {text, fault} when you turn it to where you can see it
+signal cleaning(info: Dictionary) ## while you rub: {kind: "dirt"|"face", part, name, left 0..1, done}
 signal left()
 
-enum Doing { NOTHING, TURNING, PULLING, TREATING, LOOKING }
+enum Doing { NOTHING, TURNING, PULLING, TREATING, LOOKING, CLEANING }
 
 const CRACK_FEEL := 0.42 ## how much of your hand's movement goes into a stuck bolt
 const FIRST_SPIN := 300.0 ## degrees of hand movement to run the first bolt of a part all the way
 const LATER_SPIN := 110.0 ## and the ones after it
 const MINUTES := 1.0 ## of game time per second here, for oil and heat
 const HOP := 0.13 ## seconds to move the tool to the next bolt
+const RUB := 3.2 ## how many times across a part it takes to get it clean
+const SCRAPE := 6.0 ## and to get an old gasket off, which sits tighter
 
 var view: AssemblyView
 var asm: Assembly
@@ -56,6 +61,7 @@ var _kick := Vector2.ZERO
 var _look := false
 var _bolt := "" ## the fastener under the tool
 var _lead := Vector3.RIGHT ## zero angle of the handle, square to the bolt
+var _arc := 360.0 ## degrees the handle has room for
 var _stroke := 0.0 ## where in its sweep the handle is, radians
 var _clicked := 0.0
 var _hop := 0.0
@@ -73,6 +79,12 @@ var _zoom := 1.0
 var _seen_marks: Array[Dictionary] = []
 var _mouse_was := Input.MOUSE_MODE_VISIBLE
 var _veil := MeshInstance3D.new() ## dims the garage behind a part you inspect
+var _rub_at := Vector3.INF ## where the brush touches
+var _rub_out := Vector3.UP
+var _rub_way := Vector3.RIGHT
+var _rub_sound := 0.0
+var _last_tool := "" ## goes back into the hand after scraping
+var _roll := false ## turning the engine on its stand
 var _halt := false ## the click, the snap: nothing moves until you let go
 
 func _init() -> void:
@@ -112,6 +124,7 @@ func enter(v: AssemblyView, box: MechTools, from: Camera3D = null, part := "") -
 	asm = v.asm
 	tools = box
 	view.hand = hand
+	view.feel = part
 	active = true
 	lamp.visible = true
 	loosen = true
@@ -198,7 +211,12 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("rotate_part") and not inspect_open:
 		reverse()
 	elif e.is_action_pressed("inspect"):
-		inspect(not inspect_open)
+		if can_roll():
+			_roll = true
+		else:
+			inspect(not inspect_open)
+	elif e.is_action_released("inspect"):
+		_roll = false
 	elif e.is_action_pressed("interact"):
 		put_down()
 	elif e.is_action_pressed("cancel"):
@@ -209,16 +227,24 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _process(dt: float) -> void:
+	if _roll and not Input.is_action_pressed("inspect"):
+		_roll = false
 	var p := Vector2.ZERO
 	if InputMap.has_action("look_left"):
 		p = Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if p.length() > 0.05: # the right stick is the mouse of a controller
 		var s: float = _setting("controls", "pad_sensitivity", 1.0)
-		drag(p * dt * 900.0 * s, cursor if doing == Doing.TURNING or _look else (cursor + p * dt * 900.0 * s).clamp(Vector2.ZERO, get_viewport().get_visible_rect().size))
+		drag(p * dt * 900.0 * s, cursor if doing == Doing.TURNING or _look or _roll else (cursor + p * dt * 900.0 * s).clamp(Vector2.ZERO, get_viewport().get_visible_rect().size))
 	tick(dt)
 
 ## The mouse moved by `by` pixels and is now at `to`.
 func drag(by: Vector2, to: Vector2) -> void:
+	if _roll:
+		roll((by.x - by.y) * 0.25)
+		return
+	if inspect_open and doing == Doing.CLEANING:
+		_rub(by.length(), to)
+		return
 	if inspect_open:
 		if doing == Doing.LOOKING or _look or (InputMap.has_action("rotate_part") and Input.is_action_pressed("rotate_part")):
 			_turn_basis = Basis(Vector3.UP, by.x * 0.007) * Basis(Vector3.RIGHT, by.y * 0.007) * _turn_basis
@@ -234,6 +260,16 @@ func drag(by: Vector2, to: Vector2) -> void:
 			_push(by)
 		return
 	cursor = to
+	if doing == Doing.CLEANING:
+		_rub(by.length(), to)
+
+## The engine is on the stand and your hands are empty: `inspect` turns it.
+func can_roll() -> bool:
+	return asm.state.engine_out and view.turner.is_valid() and view.held == "" and not inspect_open and not (target.kind == "part" and not asm.is_on(target.id))
+
+func roll(degrees: float) -> void:
+	if view.turner.is_valid():
+		view.turner.call(degrees)
 
 func scroll(steps: int) -> void:
 	if inspect_open:
@@ -283,9 +319,9 @@ func useful_tools() -> Array[String]:
 	var bolt: String = target.id if target.kind == "fastener" else ""
 	for id in tools.owned:
 		var t := MechTools.tool_data(id)
-		if not t.kind in ["driver", "treat"] or (t.has("uses") and tools.uses.get(id, 0) <= 0):
+		if not t.kind in ["driver", "treat", "clean"] or (t.has("uses") and tools.uses.get(id, 0) <= 0):
 			continue
-		if bolt == "" or t.kind == "treat" or MechTools.accepts(t, asm.fasteners[bolt], asm.fs(bolt), loosen).ok:
+		if bolt == "" or t.kind == "treat" or t.kind != "clean" and MechTools.accepts(t, asm.fasteners[bolt], asm.fs(bolt), loosen).ok:
 			out.append(id)
 	return out
 
@@ -348,6 +384,8 @@ func _point() -> void:
 		return
 	var was := target
 	target = view.pick(camera, cursor)
+	if target.kind == "fastener" and _brush() == "dirt": # a brush does not care about bolts
+		target = {"kind": "part", "id": asm.fasteners[target.id].part}
 	aim(target.kind, target.id, was != target)
 
 ## Points at something, as if the mouse was on it.
@@ -378,10 +416,20 @@ func aim(kind: String, id: String, fresh := true) -> void:
 		if a.ok and t.get("group", "") == "socket" and f.head == "hex" and not asm.fs(id).state in ["rounded", "snapped"]:
 			why = "" if absf(socket - float(f.size)) < 0.3 else "The %s mm socket is too small." % MechTools.num(socket) if socket < float(f.size) else "A %s mm socket is loose on it." % MechTools.num(socket)
 		extra = {"verb": "Treat" if t.kind == "treat" else "Undo" if loosen else "Do up", "tool": tool, "tool_ok": a.ok, "tool_why": why}
+	elif kind == "part" and _brush() == "dirt":
+		extra = {"verb": "Clean", "can": true, "why": "", "tool": tool, "tool_ok": true, "tool_why": "", "size": _dirt_words(id)}
 	view.hover(kind, id, extra)
 	if view.hovered.hash() != _said.to_int():
 		_said = str(view.hovered.hash())
 		hover_changed.emit(view.hovered)
+
+## "dirt" with the brush in your hand, "face" with the scraper, else nothing.
+func _brush() -> String:
+	return MechTools.tool_data(tool).get("cleans", "")
+
+func _dirt_words(part: String) -> String:
+	var d := float(asm.ps(part).dirt)
+	return "clean" if d < 0.03 else "%d%% dirt" % ceili(d * 100.0)
 
 func _over_ghost() -> bool:
 	var at := view.ghost_center()
@@ -410,10 +458,16 @@ func press() -> void:
 	_clock = 0.0
 	_progress = 0.0
 	if inspect_open:
-		doing = Doing.LOOKING
+		if _brush() == "dirt" and view.touch(camera, cursor).id == view.held:
+			_start_rub("part", view.held)
+		else:
+			doing = Doing.LOOKING
 		return
 	if view.held != "":
 		_try_fit()
+		return
+	if target.kind == "face" or (target.kind == "part" and _brush() == "dirt"):
+		_start_rub(target.kind, target.id)
 		return
 	match target.kind:
 		"fastener":
@@ -427,9 +481,16 @@ func release() -> void:
 	elif doing == Doing.PULLING and view.part_nodes.has(target.id) and asm.is_on(target.id):
 		view.pull(target.id, 0.0)
 	tool_view.blast = 0.0
+	if doing == Doing.CLEANING:
+		tool_view.visible = false
 	doing = Doing.NOTHING
 	_bolt = ""
 	_halt = false
+	_rub_at = Vector3.INF
+	if _last_tool != "":
+		tool = _last_tool
+		_last_tool = ""
+		_tell_tool()
 
 func _refuse(why: String) -> void:
 	_say(why, "warn")
@@ -466,6 +527,7 @@ func _start_part(part: String) -> void:
 		view.to_hand(host)
 		return
 	var c := asm.can_remove(part)
+	view.feel = part
 	if not c.ok:
 		_refuse(c.why)
 		return
@@ -500,6 +562,84 @@ func _start_bolt(fid: String) -> void:
 	asm.ps(asm.fasteners[fid].part)["job"] = "off" if loosen else "up"
 	_put_tool(fid)
 
+# ---------- brush and scraper ----------
+
+func _start_rub(kind: String, id: String) -> void:
+	if kind == "face":
+		var c := asm.can_scrape(id)
+		if not c.ok:
+			_refuse(c.why)
+			return
+		if _brush() != "face": # only one tool does this, so it is in your hand
+			if not tools.owns("gasket_scraper"):
+				_refuse("That wants a gasket scraper.")
+				return
+			_last_tool = tool
+			tool = "gasket_scraper"
+			_tell_tool()
+	elif float(asm.ps(id).dirt) <= 0.0:
+		_say("The %s is clean." % asm.name_of(id), "info")
+		return
+	doing = Doing.CLEANING
+	target = {"kind": kind, "id": id}
+	_clock = 0.0
+	_rub_sound = 0.0
+	tool_view.hold(tool)
+	_rub(0.0, cursor)
+
+## The tool moved this many pixels and is at `to` now. What counts is how far that is on the metal, against the size of the part.
+func _rub(px: float, to: Vector2) -> void:
+	cursor = to
+	if _halt:
+		return
+	var hit := view.touch(camera, to)
+	var face: bool = target.kind == "face"
+	var on: bool = hit.id == target.id and hit.kind == ("face" if face else "part")
+	if face and not on and hit.has("at"): # between two islands of it is still the same face
+		on = view.face_bounds(target.id).grow(0.006).has_point(hit.at)
+	if not on and not face and hit.kind == "part" and view.held == "" and float(asm.ps(hit.id).dirt) > 0.0:
+		target = {"kind": "part", "id": hit.id} # the brush goes over whatever it meets
+		on = true
+	if not hit.has("at"):
+		_rub_at = Vector3.INF
+		return
+	var was := _rub_at
+	_rub_at = hit.at
+	_rub_out = _rub_out.slerp(hit.normal, 0.35).normalized() if _rub_out.dot(hit.normal) > -0.9 else hit.normal
+	if not on:
+		return
+	var move := px * camera.global_position.distance_to(hit.at) * 2.0 * tan(deg_to_rad(camera.fov * 0.5)) / get_viewport().get_visible_rect().size.y
+	if was != Vector3.INF and was.distance_to(hit.at) > 0.0005:
+		_rub_way = (hit.at - was).normalized()
+	_rub_sound += move
+	var id: String = target.id
+	var left := 0.0
+	if face:
+		left = view.scrape(id, move / (view.face_bounds(id).size.length() * SCRAPE)).left
+		if _rub_sound > 0.05:
+			_rub_sound = 0.0
+			_sound("gasket_scrape", -5.0)
+	else:
+		view.clean(id, move / (view.part_radius(id) * 2.0 * RUB))
+		left = float(asm.ps(id).dirt)
+		if _rub_sound > 0.22:
+			_rub_sound = 0.0
+			_sound(MechTools.tool_data(tool).get("sounds", {}).get("turn", ""), -9.0)
+	cleaning.emit({"kind": "face" if face else "dirt", "part": id, "name": asm.name_of(id), "left": left, "done": left <= 0.0})
+	if left <= 0.0:
+		_halt = true
+		_say("Bare metal. A new gasket will hold on that." if face else "The %s is clean." % asm.name_of(id), "good")
+	elif not inspect_open:
+		aim(target.kind, id, false)
+
+## Assisted: the hand goes back and forth by itself, over the whole of it.
+func _rub_by_itself(dt: float) -> void:
+	var box := view.face_bounds(target.id) if target.kind == "face" else AABB(view.part_center(target.id) - Vector3.ONE * view.part_radius(target.id) * 0.5, Vector3.ONE * view.part_radius(target.id))
+	var mid := camera.unproject_position(box.get_center())
+	var wide := camera.unproject_position(box.get_center() + camera.global_basis.x * box.size.length() * 0.42).distance_to(mid)
+	var to := mid + Vector2(sin(_clock * 2.1) * wide, sin(_clock * 13.0) * wide * 0.16 + cos(_clock * 1.3) * wide * 0.35)
+	_rub(maxf(cursor.distance_to(to), dt * wide * 5.0), to)
+
 # ---------- the tool on the bolt ----------
 
 func _put_tool(fid: String) -> void:
@@ -510,8 +650,7 @@ func _put_tool(fid: String) -> void:
 	_clock = 0.0
 	_spun = 0.0
 	var f: Dictionary = asm.fasteners[fid]
-	tool_view.hold(tool, socket if f.head == "hex" and MechTools.tool_data(tool).get("group", "") == "socket" else float(f.get("size", 0)), f.head)
-	tool_view.visible = true
+	var t := MechTools.tool_data(tool)
 	if had == "":
 		_lift = 1.0
 		_stroke = 0.0
@@ -519,7 +658,7 @@ func _put_tool(fid: String) -> void:
 	var seat := view.seat_of(fid)
 	var out := seat.basis.y
 	var want := (seat.origin - view.bounds().get_center()) + (camera.global_basis.x * 0.6 - camera.global_basis.y * 0.5) * 0.3
-	if tool_view.data.get("hammer", false): # the pistol grip and its hose out of your line of sight
+	if t.get("hammer", false): # the pistol grip and its hose out of your line of sight
 		want = camera.global_basis.x * 0.9 - camera.global_basis.z * 0.5
 	want -= out * want.dot(out)
 	if want.length() < 0.02:
@@ -528,6 +667,17 @@ func _put_tool(fid: String) -> void:
 		_lead = want.normalized()
 	else:
 		_lead = (_lead - out * _lead.dot(out)).normalized()
+	_arc = 360.0
+	var reach := HandTool.REACH
+	if t.get("grip", "") == "swing":
+		var r := view.room(fid, float(t.get("length", 0.2)), _lead)
+		if t.get("group", "") == "socket" or tool == "extractor_set":
+			reach = r.ext
+		if r.arc > 0.0:
+			_lead = r.lead
+			_arc = r.arc
+	tool_view.hold(tool, socket if f.head == "hex" and t.get("group", "") == "socket" else float(f.get("size", 0)), f.head, reach)
+	tool_view.visible = true
 
 func _seat() -> Transform3D:
 	var s := view.seat_of(_bolt)
@@ -539,15 +689,7 @@ func _seat() -> Transform3D:
 func _push(by: Vector2) -> void:
 	if _bolt == "" or _halt or _hop > 0.0:
 		return
-	var seat := _seat()
-	var arm := float(MechTools.tool_data(tool).get("length", 0.2)) if tool_view.data.get("grip", "") == "swing" else 0.09
-	var lever := Basis(seat.basis.y, tool_view.spin) * seat.basis.x
-	if tool_view.data.get("grip", "") != "swing": # a screwdriver has no handle to push round, so sideways on the screen will do
-		lever = -camera.global_basis.y - seat.basis.y * (-camera.global_basis.y).dot(seat.basis.y)
-		lever = lever.normalized() if lever.length() > 0.2 else camera.global_basis.x
-	var a := camera.unproject_position(seat.origin + lever * arm)
-	var b := camera.unproject_position(seat.origin + Basis(seat.basis.y, 0.05) * lever * arm)
-	var along := (b - a) / 0.05 # pixels per radian
+	var along := _round()
 	var per := maxf(along.length(), 170.0)
 	var angle := by.dot(along.normalized()) / per * float(_setting("controls", "sensitivity", 1.0))
 	var ahead := angle if loosen else -angle
@@ -555,6 +697,23 @@ func _push(by: Vector2) -> void:
 		_work(ahead)
 	else:
 		_swing(ahead)
+
+## Which way on the screen the handle goes when it turns counterclockwise, in pixels per radian.
+func _round() -> Vector2:
+	var seat := _seat()
+	var out := seat.basis.y
+	var arm := float(MechTools.tool_data(tool).get("length", 0.2)) if tool_view.data.get("grip", "") == "swing" else 0.09
+	var lever := Basis(out, tool_view.spin) * seat.basis.x
+	var eye := (camera.global_position - seat.origin).normalized()
+	if tool_view.data.get("grip", "") != "swing": # a screwdriver has no handle to push round, so sideways on the screen will do
+		lever = -camera.global_basis.y - out * (-camera.global_basis.y).dot(out)
+		lever = lever.normalized() if lever.length() > 0.2 else camera.global_basis.x
+	elif absf(eye.dot(out)) < 0.35: # seen from the side a handle only comes and goes: then the near half of the circle counts
+		lever = (eye - out * eye.dot(out)).normalized()
+		arm = minf(arm, 0.15)
+	var a := camera.unproject_position(seat.origin + lever * arm)
+	var b := camera.unproject_position(seat.origin + Basis(out, 0.05) * lever * arm)
+	return (b - a) / 0.05
 
 ## The way back: the ratchet clicks, the bolt stays.
 func _swing(by: float) -> void:
@@ -715,6 +874,9 @@ func tick(dt: float) -> void:
 			_pull(dt)
 		Doing.TREATING:
 			_treat(dt)
+		Doing.CLEANING:
+			if not manual() and not _halt:
+				_rub_by_itself(dt)
 		_:
 			_point()
 	_place_tool(dt)
@@ -790,6 +952,14 @@ func _shake(amount: float, buzz: float) -> void:
 		Input.start_joy_vibration(Input.get_connected_joypads()[0], buzz * 0.5, buzz, 0.09)
 
 func _place_tool(dt: float) -> void:
+	if doing == Doing.CLEANING:
+		tool_view.visible = _rub_at != Vector3.INF
+		_lift = 0.0
+		if tool_view.visible: # it leans to your side of the surface, and turns a little with the stroke
+			var x := camera.global_basis.x * 0.7 - camera.global_basis.y * 0.55 + camera.global_basis.z * 0.45 + _rub_way * 0.12
+			x = (x - _rub_out * x.dot(_rub_out)).normalized()
+			tool_view.place(Transform3D(Basis(x, _rub_out, x.cross(_rub_out)), _rub_at))
+		return
 	var on := _bolt != "" and doing in [Doing.TURNING, Doing.TREATING] and view.can_point(_bolt)
 	_lift = move_toward(_lift, 0.0 if on else 1.0, dt * 9.0)
 	if _bolt == "":
@@ -804,7 +974,7 @@ func _place_tool(dt: float) -> void:
 		var from := _hop_from
 		seat.origin = from.origin.lerp(seat.origin, smoothstep(0.0, 1.0, k)) + seat.basis.y * sin(k * PI) * 0.035
 	var way := 1.0 if loosen else -1.0
-	tool_view.spin = _stroke * way
+	tool_view.spin = clampf(_stroke * way, -deg_to_rad(_arc) * 0.5, deg_to_rad(_arc) * 0.5)
 	tool_view.socket_spin = way * _stroke
 	tool_view.place(seat, _lift)
 
@@ -905,6 +1075,7 @@ func new_part(part: String, grade: String) -> Dictionary:
 
 ## Looks at one part from its open side.
 func focus_part(part: String) -> void:
+	view.feel = part
 	_focus = view.part_center(part)
 	_dist = clampf(view.part_radius(part) * 3.4, 0.35, 1.5)
 	var s: Array = asm.parts[part].get("slide", [0, 1, 0])

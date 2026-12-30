@@ -43,11 +43,28 @@ func _ready() -> void:
 func set_tool(id: String) -> void:
 	_stop()
 	tool = id
+	_left = 0.0
 	_ring.visible = false
 	state_changed.emit(info())
+	_ask_left()
+
+var _left := 0.0
+var _asking := false
 
 func info() -> Dictionary:
-	return {"tool": tool, "name": NAMES.get(tool, ""), "left": car.surface.left(tool) if car and tool in BodySurface.TOOLS else 0.0, "hours": _spent.hours, "cost": _spent.cost}
+	return {"tool": tool, "name": NAMES.get(tool, ""), "left": _left, "hours": _spent.hours, "cost": _spent.cost}
+
+## Asks how much is left to do and tells the screen when the answer is there.
+func _ask_left() -> void:
+	if car == null or not is_instance_valid(car) or car.surface == null or not tool in BodySurface.TOOLS or _asking:
+		return
+	_asking = true
+	var t := tool
+	car.surface.left_later(t, func(pct: float) -> void:
+		_asking = false
+		if t == tool:
+			_left = pct
+			state_changed.emit(info()))
 
 func _process(dt: float) -> void:
 	if tool == "" or player == null or not player.enabled:
@@ -84,6 +101,7 @@ func _take(c: Car) -> void:
 	if not _watched.has(c):
 		_watched[c] = true
 		c.surface.worked.connect(_worked.bind(c))
+	_ask_left()
 
 func _work(hit: Dictionary, dt: float) -> void:
 	if Game.hours_left() <= 0.0:
@@ -96,10 +114,8 @@ func _work(hit: Dictionary, dt: float) -> void:
 		if i >= 0:
 			_begin()
 			if car.surface.pull_dent(i, dt * 0.45):
-				_sound("dent_pop", hit.position)
-				var h := 0.4
-				Game.spend_minutes(h * 60.0)
-				car.car.hours += h
+				_sound("dent_pull", hit.position)
+				SimPlay.pop_dent(Game.g, car.car, i)
 				Game.soon()
 		return
 	_begin()
@@ -123,14 +139,17 @@ func _stop() -> void:
 func _worked(t: String, pct: float, _under: Dictionary, c: Car) -> void:
 	if not RULE.has(t) or pct <= 0.0:
 		return
-	var r: Dictionary = SimGame.body_work(Game.g, c.car, RULE[t], pct * SHARE.get(t, 1.0))
+	var r: Dictionary = SimPlay.stroke(Game.g, c.car, RULE[t], pct * SHARE.get(t, 1.0))
+	if r.dry:
+		Game.tell("That was the last of your money.", "bad")
+		_stop.call_deferred()
 	if Game.free:
 		Game.g.used = 0
 	_spent.hours += r.hours
 	_spent.cost += r.cost
 	used.emit(t, pct)
 	Game.changed.emit()
-	state_changed.emit(info())
+	_ask_left()
 
 var _loop: Variant
 

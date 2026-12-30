@@ -55,10 +55,10 @@ def skins():
     o = [(dp, e), (np.array([[YD, .262], [YD, .175]]), under), (np.stack([W(YD, a[0, 0], 14), np.full(14, .175)], 1), under), (a, edge(gap=0, r=.0035, fold=.020, hem=.010)), (np.stack([w1[::-1], np.full(8, .26)], 1), under), (low[::-1], under), (gs, e), (seam[::-1], BUTT), (r[::-1], under), (np.array([r[0], [.75, .884], [.797, .880], [.797, .83], [.797, float(zs(.797))]]), under), (np.array([[.797, float(zs(.797))], [.72, float(zs(.72))], dp[0]]), under)]
     holes = [(qw, edge(gap=0, r=.002, fold=.014)), (tail_loop(), edge(gap=0, r=.002, fold=.03))]
     if True: holes.append((flap_loop(), edge(gap=.0015, r=.0015, fold=.016)))
-    us = np.r_[W(wb + .015, -1.26, 28), W(-1.22, .78, 46)]
-    panel(m, SIDE, o, holes, us=us, vs=zlevels(.29, 1.31, True), layers=layers_for(o, 3, L[0][2]), e=e); P, N = pillar(); grid(m, P[:, ::-1], mat='paint_body', N=N[:, ::-1], uv=puv(P, 3.0)); out['side_r'] = m
+    lean = lambda g: g + np.stack([(YB(g[:, 1]) - YB(.60)) * sstep((-1.02 - g[:, 0]) / .30), 0 * g[:, 0]], 1); us = np.r_[W(-1.775, -1.40, 25), W(-1.375, -1.06, 10), W(-1.02, .78, 41)]
+    panel(m, SIDE, o, holes, us=us, vs=zlevels(.29, 1.31, True), layers=layers_for(o, 3, L[0][2]), e=e, warp=lean); P, N = pillar(); grid(m, P[:, ::-1], mat='paint_body', N=N[:, ::-1], uv=puv(P, 3.0)); out['side_r'] = m
     # the left side has no fuel flap
-    m = MB(); panel(m, SIDE, o, holes[:2], us=us, vs=zlevels(.29, 1.31, True), layers=layers_for(o, 3, L[0][2]), e=e); grid(m, P[:, ::-1], mat='paint_body', N=N[:, ::-1], uv=puv(P, 3.0)); out['side_l'] = m
+    m = MB(); panel(m, SIDE, o, holes[:2], us=us, vs=zlevels(.29, 1.31, True), layers=layers_for(o, 3, L[0][2]), e=e, warp=lean); grid(m, P[:, ::-1], mat='paint_body', N=N[:, ::-1], uv=puv(P, 3.0)); out['side_l'] = m
     m = MB(); panel(m, SIDE, flap_loop(), e=edge(gap=.0015, r=.0015, fold=.006, hem=.006), back=.002); out['flap'] = m
     # roof
     m = MB(); inv = lambda P: ROOFC.inv(P, np.stack([P[:, 0], np.clip(P[:, 1], -1.45, .36)], 1)); C, _ = SIDE(r[r[:, 0] < PE + .001]); C = np.vstack([P[-1, :1], C[1:]]) ; hs, _ = SIDE(seam); top = hatch_top()

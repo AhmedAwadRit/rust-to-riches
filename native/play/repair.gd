@@ -31,6 +31,7 @@ func begin(c: Car, player: Player, part := "") -> bool:
 	_paid = Game.extra_of(car.car).get("paid", {})
 	_minutes = 0.0
 	player.enabled = false
+	car.at_work(true)
 	work.enter(car.engine, tools, player.cam, part)
 	return true
 
@@ -46,8 +47,7 @@ static func toolbox() -> MechTools:
 			if not t.sets.has(id):
 				t.sets.append(id)
 		t.uses.merge(saved.get("uses", {}), true)
-	if Game.g.get("tools", []).has("airTools") and not t.owned.has("impact_wrench"):
-		t.owned.append("impact_wrench")
+	t.from_sim(Game.g.get("tools", []))
 	return t
 
 static func keep(t: MechTools) -> void:
@@ -77,6 +77,9 @@ func _events(list: Array) -> void:
 				if int(e.price) > 0:
 					SimGame.spend(g, e.price, "Bolts and seals")
 					c.spent += int(e.price)
+			"part_off":
+				if _unpack(car, e.part):
+					Game.tell("Your new %s is on the bench. Put it in." % car.asm.name_of(e.part), "good")
 			"spill":
 				Game.tell("That is all over the floor now. Next time, put the pan under it.", "warn")
 	Game.soon()
@@ -105,26 +108,52 @@ func _credit(f: String, e: Dictionary) -> void:
 	if e.type == "cured" or before:
 		cured.emit(f, e.parts[0])
 
-## Buy a part for this car. It lies on the bench until you fit it.
-func buy(part: String, grade: String) -> Dictionary:
-	var price := price_of(part, grade)
+## Buy a part you fit by hand. If the old one is off already, the new one is in its place on the bench. If not, it waits on the shelf.
+func buy(c: Car, part: String, grade: String) -> Dictionary:
+	c.add_engine()
+	var price := Assembly.price_of(c.asm.parts[part], grade, SimModels.MODELS[c.car.model].parts)
 	if price > Game.g.cash:
 		return {"ok": false, "why": "It costs %s. You have %s." % [SimHaggle.money(price), SimHaggle.money(Game.g.cash)]}
-	var r := work.new_part(part, grade)
-	if not r.ok:
-		return r
-	SimGame.spend(Game.g, price, "%s for the %s" % [car.asm.name_of(part), SimModels.MODELS[car.car.model].name])
-	car.car.spent += price
-	_paid[part] = price
-	Game.extra_of(car.car).paid = _paid
+	SimGame.spend(Game.g, price, "%s for the %s" % [Facts.up(c.asm.name_of(part)), SimModels.MODELS[c.car.model].name])
+	c.car.spent += price
+	var x := Game.extra_of(c.car)
+	var paid: Dictionary = x.get("paid", {})
+	paid[part] = int(paid.get(part, 0)) + price
+	x.paid = paid
+	if work.active and car == c:
+		_paid = paid
+	var shelf: Array = x.get("shelf", [])
+	shelf.append({"part": part, "grade": grade})
+	x.shelf = shelf
+	var there := not c.asm.is_on(part) and _unpack(c, part)
 	Game.soon()
-	return {"ok": true, "price": price}
+	return {"ok": true, "price": price, "waiting": not there}
 
-func price_of(part: String, grade: String) -> int:
-	return Assembly.price_of(car.asm.parts[part], grade, SimModels.MODELS[car.car.model].parts)
+## The new part goes where the old one lay.
+func _unpack(c: Car, part: String) -> bool:
+	var shelf: Array = Game.extra_of(c.car).get("shelf", [])
+	for x: Dictionary in shelf:
+		if x.part == part:
+			var r: Dictionary = c.engine.swap(part, x.grade) if c.engine else c.asm.swap(part, x.grade)
+			if r.ok:
+				shelf.erase(x)
+				return true
+	return false
+
+## A job that has no parts to touch yet: fitted in one go, with the time and money of the rules.
+func job(c: Car, fault: String, grade: String) -> Dictionary:
+	var g := Game.g
+	var r: Dictionary = SimGame.fit_part(g, c.car, fault, grade, 0.65)
+	if r.ok:
+		c.set_condition(c.signs(), int(c.car.get("seed", 1)))
+		if c.asm:
+			c.asm.set_faults(c.car.signs.keys())
+		Game.soon()
+	return r
 
 func _left() -> void:
 	keep(tools)
+	car.at_work(false)
 	car.remember()
 	Game.save()
 	finished.emit()

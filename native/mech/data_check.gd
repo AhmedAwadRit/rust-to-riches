@@ -149,8 +149,10 @@ static func _apart_and_back(d: Dictionary, r: Dictionary) -> void:
 		r.errors.append("going round in circles: %s" % ", ".join(stuck))
 		return
 	order.reverse()
-	for id in order:
+	for id in order: # all of them first: a new head comes without its valves
 		a.swap(id, "oem")
+		a.scrape(id, 1.0)
+	for id in order:
 		var back := a.fit(id)
 		if not back.ok:
 			r.errors.append("%s does not go back: %s" % [id, back.why])

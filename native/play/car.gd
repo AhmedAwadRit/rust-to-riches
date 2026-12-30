@@ -8,7 +8,9 @@ signal lid_moved(id: String, open: bool)
 const MODELS := "res://assets/vehicles/%s.glb"
 const DATA := "res://vehicles/data/%s.json"
 const ENGINES := "res://mech/data/engines/%s.json"
+const BURIED := "res://mech/data/buried/%s.json"
 const STAND_IN := "pico"
+const SMALL := 2               ## render layer of what the bodywork shades anyway. Only the work light draws its shadows
 ## name: [axis, degrees, label]. Overruled by the car's data file.
 const LIDS := {
 	"hood": [Vector3.RIGHT, 58.0, "hood"], "hatch": [Vector3.RIGHT, -82.0, "hatch"], "trunk": [Vector3.RIGHT, -70.0, "trunk"], "door_l": [Vector3.UP, -66.0, "driver's door"],
@@ -23,7 +25,11 @@ var stand_in := false          ## this model has no body of its own yet and borr
 var model: Node3D
 var surface: BodySurface
 var asm: Assembly
-var engine: AssemblyView
+var engine: AssemblyView       ## every part you can take off, engine and chassis
+var engine_model: Node3D
+var blankets: Array[Blanket] = []
+var working := false           ## your hands are on it: the blankets are out
+var from_below := false        ## somebody is looking at it from underneath
 var ask := Callable()          ## (car, zone) -> Dictionary for the prompt. Set by whoever runs this place
 var act := Callable()          ## (car, zone): you pressed the key there
 var hinges := {}
@@ -39,6 +45,9 @@ var _needles := {}
 var _shiver := 0.0
 var _engine_home := Vector3.ZERO
 var _clockwork := 0.0
+var _veiled := {}
+var _engine_ids := {}
+var _seen_now: Array = []
 var _turning := {}             ## wheel id: [[node, its basis at rest]]
 
 static func make(car_: Dictionary, extra_ := {}) -> Car:
@@ -55,14 +64,17 @@ func _build() -> void:
 	if stand_in:
 		id = STAND_IN
 	info = Assembly.load_data(DATA % id)
-	model = (load(MODELS % id) as PackedScene).instantiate()
+	model = (load(MODELS % id) as PackedScene).instantiate() if ResourceLoader.exists(MODELS % id) else BenchMesh.car()
 	add_child(model)
+	CarMaterials.dress(model)
 	_shapes()
 	_find_wheels()
 	_find_spots()
 	_lids()
 	_lamps()
 	_needle_nodes()
+	_far()
+	_tidy()
 	setup(_spec())
 	set_condition(signs(), int(car.get("seed", 1)))
 	var o := {"key": id}
@@ -208,17 +220,10 @@ func _lamps() -> void:
 				kind = k
 		if kind == "":
 			continue
-		var mat := StandardMaterial3D.new()
 		var tint: Color = {"head": Color(1.0, 0.86, 0.62), "reverse": Color(1.0, 0.92, 0.8), "indicator": Color(1.0, 0.45, 0.05), "plate": Color(1.0, 0.9, 0.7)}.get(kind, Color(1.0, 0.06, 0.03))
-		mat.albedo_color = tint * 0.6
-		mat.roughness = 0.2
-		mat.emission_enabled = true
-		mat.emission = tint
-		mat.emission_energy_multiplier = 0.0
-		m.material_override = mat
 		if not _glow.has(kind):
 			_glow[kind] = []
-		_glow[kind].append(mat)
+		_glow[kind].append_array(_glowing(m, tint))
 		if kind == "head":
 			var s := SpotLight3D.new()
 			s.light_color = tint
@@ -234,9 +239,28 @@ func _lamps() -> void:
 			add_child(s)
 			_beams.append(s)
 
+## Every surface keeps its own look and only learns to glow: the bulb most, the reflector round it a little. Lenses have a shader that does it.
+func _glowing(m: MeshInstance3D, tint: Color) -> Array:
+	var out: Array = []
+	for i in m.mesh.get_surface_count():
+		var was := m.get_active_material(i)
+		if was is ShaderMaterial:
+			out.append([m, 1.0])
+		elif was is BaseMaterial3D:
+			var mat: BaseMaterial3D = was.duplicate()
+			mat.emission_enabled = true
+			mat.emission = tint
+			mat.emission_energy_multiplier = 0.0
+			m.set_surface_override_material(i, mat)
+			out.append([mat, 1.0 if "bulb" in was.resource_name or "lens" in was.resource_name else 0.12])
+	return out
+
 func lamp(kind: String, energy: float) -> void:
-	for m: StandardMaterial3D in _glow.get(kind, []):
-		m.emission_energy_multiplier = energy
+	for g: Array in _glow.get(kind, []):
+		if g[0] is MeshInstance3D:
+			CarMaterials.tell(g[0], {"lit": energy * 0.5})
+		else:
+			g[0].emission_energy_multiplier = energy * g[1]
 
 func set_lights(on: bool) -> void:
 	lit = on
@@ -270,17 +294,110 @@ func add_engine() -> void:
 		d = Assembly.load_data(ENGINES % "i4")
 	if d.is_empty():
 		return
+	engine_model = AssemblyView.load_model(d)
+	if engine_model == null:
+		return
+	for p: Dictionary in d.parts:
+		_engine_ids[p.id] = true
+	d.buried = Assembly.load_data(BURIED % d.id)
+	d = Assembly.merge([d, _chassis()])
 	asm = Assembly.restore(d, extra.mech) if extra.get("mech") is Dictionary and not extra.mech.is_empty() else Assembly.create(d, car)
 	asm.set_faults(car.get("signs", {}).keys())
-	var m := AssemblyView.load_model(d)
-	if m == null:
-		return
+	model.add_child(engine_model)
+	engine_model.position = spots.engine - here(model)
+	_engine_home = engine_model.position
+	CarMaterials.dress(engine_model)
 	engine = AssemblyView.new()
-	engine.name = "Engine"
+	engine.name = "Works"
 	add_child(engine)
-	engine.position = spots.engine
-	_engine_home = spots.engine
-	engine.bind(m, asm)
+	var lids: Array = []
+	for h: String in hinges:
+		lids.append(hinges[h].node)
+	engine.zone = "bay"
+	for p: String in asm.part_ids:
+		if asm.parts[p].get("where", "bay") != "wheel":
+			engine.drawn_on[p] = SMALL
+	_lay_blankets()
+	engine.bind(model, asm, lids)
+	_show_blankets()
+	_tidy()
+
+## Two blankets on the floor, one at each front wheel, for what comes off. They stay where they are when the car goes up.
+func _lay_blankets() -> void:
+	for side: float in [1.0, -1.0]:
+		var b := Blanket.new()
+		add_child(b)
+		b.position = Vector3(side * (size.x * 0.5 + 0.78), 0.012, -size.z * 0.5 + 0.55)
+		b.visible = false
+		engine.add_bench(b, Blanket.SIZE)
+		blankets.append(b)
+		if engine.tray == null:
+			engine.tray = b.tray
+	engine.part_moved.connect(func(_id: String, _to: String) -> void: _show_blankets())
+
+func _show_blankets() -> void:
+	for b in blankets:
+		b.visible = working or b.get_children().any(func(n: Node) -> bool: return String(n.name).begins_with("part_"))
+
+func at_work(on: bool) -> void:
+	working = on
+	if on and String(asm.state.get("raised", "")) == "":
+		for i in blankets.size():
+			var side := 1.0 - 2.0 * i
+			blankets[i].top_level = true
+			blankets[i].global_transform = global_transform * Transform3D(Basis.IDENTITY, Vector3(side * (size.x * 0.5 + 0.78), 0.012, -size.z * 0.5 + 0.55))
+	_show_blankets()
+
+## Wheels, brakes, springs, seats: the parts the car itself is made of. A bolt nobody modeled is a bolt nobody has to turn.
+func _chassis() -> Dictionary:
+	var out := {"parts": [], "cure_any": info.get("cure_any", [])}
+	if stand_in and info.get("id", STAND_IN) != STAND_IN:
+		return out
+	for p: Dictionary in info.get("parts", []):
+		if find("part_" + p.id) == null:
+			continue
+		var mine := p.duplicate(true)
+		mine.fasteners = p.get("fasteners", []).filter(func(f: Dictionary) -> bool: return find("bolt_" + f.id) != null)
+		out.parts.append(mine)
+	return out
+
+# ---------- what nobody can see ----------
+
+## Things behind closed metal are not drawn: under the hood, in the trunk, behind the wheels. Raised on stands or looked at from below, they are.
+func _tidy() -> void:
+	var lists: Dictionary = info.get("hide_when", {})
+	var below: bool = from_below or (asm != null and (String(asm.state.get("raised", "")) != "" or asm.state.get("engine_out", false)))
+	var now := [_ajar("hood") or below, _ajar("hatch"), engine_model != null]
+	if now == _seen_now:
+		return
+	_seen_now = now
+	_veil(lists.get("hood_shut", []), not now[0])
+	_veil(lists.get("hatch_shut", []), not now[1])
+	if engine:
+		engine.veil(not now[0], _engine_ids)
+
+func _ajar(id: String) -> bool:
+	return not hinges.has(id) or hinges[id].open or hinges[id].at > 0.01
+
+func _veil(names: Array, hidden: bool) -> void:
+	for n: String in names:
+		if not _veiled.has(n):
+			_veiled[n] = model.find_children(n, "Node3D", true, false)
+		for x: Variant in _veiled[n]:
+			if not is_instance_valid(x):
+				continue
+			for m: Node in [x] + (x as Node).find_children("*", "GeometryInstance3D", true, false):
+				if m is GeometryInstance3D:
+					m.layers = 0 if hidden else SMALL if String(n).begins_with("part_") else 1
+
+## Small things stop being drawn a few steps away.
+func _far() -> void:
+	for n: String in info.get("hide_when", {}).get("far", []):
+		for x: Node in model.find_children(n, "Node3D", true, false):
+			for m: Node in [x] + x.find_children("*", "GeometryInstance3D", true, false):
+				if m is GeometryInstance3D:
+					m.visibility_range_end = 9.0
+					m.visibility_range_end_margin = 1.0
 
 func remember() -> Dictionary:
 	if asm:
@@ -304,20 +421,34 @@ func stop_engine() -> void:
 	_shiver = 0.0
 	_voice(false)
 
-func _voice(on: bool) -> void:
+## Turns the key. The starter runs, and after this many seconds the engine fires, if it is going to.
+func crank(catches := true) -> float:
+	_make_voice()
+	if voice:
+		return voice.start(catches)
+	return 1.9 if "slowCrank" in signs() else 0.75
+
+func _make_voice() -> void:
 	const PATH := "res://audio/engine_voice.gd"
 	if voice == null:
-		if not on or not ResourceLoader.exists(PATH):
+		if not ResourceLoader.exists(PATH):
 			return
 		voice = (load(PATH) as GDScript).new()
-		voice.set("layout", SimModels.MODELS.get(car.get("model", STAND_IN), {}).get("engine", "i4"))
+		voice.layout = SimModels.MODELS.get(car.get("model", STAND_IN), {}).get("engine", "i4")
+		voice.places = {"exhaust": spots.exhaust, "bay": spots.engine + Vector3(0, 0.3, 0), "top": spots.engine + Vector3(0, 0.4, 0), "bottom": spots.engine + Vector3(0, -0.15, 0), "belt": spots.belt,
+			"under": spots.under, "starter": spots.engine + Vector3(0.2, -0.05, 0.1), "wheel": spots.wheel_rl, "brake": spots.wheel_fl}
 		add_child(voice)
-		(voice as Node3D).position = spots.engine
-	voice.set("faults", signs())
-	if on and voice.has_method("start"):
-		voice.call("start")
-	elif not on and voice.has_method("stop"):
-		voice.call("stop")
+	var all: Array[String] = []
+	all.assign(car.get("signs", {}).keys() + signs())
+	voice.faults = all
+
+func _voice(on: bool) -> void:
+	if on:
+		_make_voice()
+		if voice and voice.state == 0:
+			voice.start()
+	elif voice:
+		voice.turn_off()
 
 const SMOKE := {"white": Color(0.93, 0.95, 0.96, 0.5), "blue": Color(0.62, 0.68, 0.8, 0.5), "black": Color(0.09, 0.09, 0.09, 0.6)}
 
@@ -393,10 +524,11 @@ static func _puff() -> Texture2D:
 
 func _process(dt: float) -> void:
 	_clockwork += dt
+	_tidy()
 	if engine_on or rpm > 5.0:
-		if engine and _shiver > 0.0:
+		if engine_model and _shiver > 0.0:
 			var a := _shiver * 0.0016 * clampf(1.6 - rpm / 3000.0, 0.25, 1.4)
-			engine.position = _engine_home + Vector3(sin(_clockwork * 61.0), sin(_clockwork * 47.0) * 0.6, 0) * a
+			engine_model.position = _engine_home + Vector3(sin(_clockwork * 61.0), sin(_clockwork * 47.0) * 0.6, 0) * a
 		if _smoke:
 			_smoke.speed_scale = clampf(0.7 + rpm / 3500.0, 0.7, 2.0)
 			_smoke.amount_ratio = clampf(0.35 + rpm / 4500.0, 0.3, 1.0)
@@ -405,8 +537,10 @@ func _process(dt: float) -> void:
 	_needle("temp", temp)
 	_needle("fuel", 0.4 if engine_on else 0.0)
 	if voice:
-		voice.set("rpm", rpm)
-		voice.set("load", effort)
+		voice.rpm = rpm if engine_on else 0.0
+		voice.load = effort
+		voice.wheel_speed = absf(speed)
+		voice.brake = brake
 	lamp("brake", 5.0 if brake > 0.05 else 0.0)
 	lamp("reverse", 3.0 if gear < 0 else 0.0)
 

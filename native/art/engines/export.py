@@ -1,0 +1,142 @@
+"""Puts the engine together: i4.glb for the game and i4.blend to edit. blender -b --python export.py -- [engine] [tools]
+Objects: part_<id> and bolt_<fastener id>, origins where a part is held or turns, meters, scale and rotation applied (bolts keep their placement).
+"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import *
+from lib import mats
+import bpy, json, struct
+import fasteners as Fa
+
+DEST = os.path.normpath(os.path.join(store.HERE, '../../assets/engines'))
+
+
+def simple(M):
+    """The exporter wants plain texture links; the factors are written into the file afterwards."""
+    for m in M.values():
+        nt = m.node_tree; N, K = nt.nodes, nt.links
+        b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
+        tex = {n.image.name.rsplit('_', 1)[1]: n for n in N if n.type == 'TEX_IMAGE'}
+        sep = next(n for n in N if n.type == 'SEPARATE_COLOR')
+        K.new(tex['color'].outputs['Color'], b.inputs['Base Color'])
+        K.new(sep.outputs[1], b.inputs['Roughness']); K.new(sep.outputs[2], b.inputs['Metallic'])
+
+
+def patch(path, M, generator='Rust to Riches engine shop'):
+    d = open(path, 'rb').read()
+    n = struct.unpack('<I', d[12:16])[0]
+    j = json.loads(d[20:20 + n]); rest = d[20 + n:]
+    for m in j['materials']:
+        col, met, rgh, ns = M[m['name']]['pbr'][:3], *M[m['name']]['pbr'][3:]
+        p = m.setdefault('pbrMetallicRoughness', {})
+        p['baseColorFactor'] = [round(float(c), 4) for c in col] + [1.0]
+        p['metallicFactor'], p['roughnessFactor'] = met, rgh
+        if 'normalTexture' in m:
+            m['normalTexture']['scale'] = ns
+        m.pop('doubleSided', None)
+        m.pop('extensions', None)
+    j['asset']['generator'] = generator
+    j.pop('extensionsUsed', None)
+    s = json.dumps(j, separators=(',', ':')).encode()
+    s += b' ' * (-len(s) % 4)
+    open(path, 'wb').write(d[:8] + struct.pack('<I', 20 + len(s) + len(rest)) + struct.pack('<I', len(s)) + b'JSON' + s + rest)
+    return j
+
+
+def glb(path, M):
+    for me in bpy.data.meshes:
+        if 'grime' in me.color_attributes:
+            me.color_attributes.active_color = me.color_attributes['grime']
+            me.color_attributes.render_color_index = me.color_attributes.find('grime')
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_image_format='JPEG', export_image_quality=88, export_jpeg_quality=88, export_normals=True, export_tangents=False,
+                              export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_apply=False, export_animations=False, export_yup=True, export_materials='EXPORT',
+                              export_cameras=False, export_lights=False, export_extras=False)
+    j = patch(path, M)
+    tri = {}
+    for i, me in enumerate(j['meshes']):
+        tri[i] = sum(j['accessors'][p['indices']]['count'] // 3 for p in me['primitives'])
+    tot = sum(tri[n['mesh']] for n in j['nodes'] if 'mesh' in n)
+    print(f"{path}: {os.path.getsize(path) / 1e6:.1f} MB, {len(j['nodes'])} nodes, {len(j['meshes'])} meshes, {tot} triangles drawn, {len(j['materials'])} materials, {len(j.get('images', []))} images")
+
+
+def blend(path):
+    for im in bpy.data.images:
+        if im.source == 'FILE' and not im.packed_file:
+            im.pack()
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
+
+
+def jpegs():
+    """Textures as JPEG, so the .blend stays small."""
+    for im in list(bpy.data.images):
+        if im.source == 'FILE' and im.filepath.endswith('.png'):
+            f = im.filepath[:-4] + '.jpg'
+            if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(im.filepath):
+                s = bpy.context.scene.render.image_settings
+                s.file_format = 'JPEG'; s.quality = 90; s.color_mode = 'RGB'
+                sv = bpy.context.scene.view_settings.view_transform
+                bpy.context.scene.view_settings.view_transform = 'Raw' if 'Raw' in [e.identifier for e in bpy.context.scene.view_settings.bl_rna.properties['view_transform'].enum_items] else sv
+                im.file_format = 'JPEG'
+                im.save(filepath=f, quality=90)
+            cs = im.colorspace_settings.name
+            im.filepath = f; im.reload(); im.colorspace_settings.name = cs
+
+
+def engine():
+    store.clean_scene()
+    al = [n for n in store.names() if not n.startswith(('m_', 'tool_', 'socket_', 'fault_'))]
+    ps = {n: store.load(n, True) for n in al}
+    used = {G.MATS[i] for p in ps.values() for i in set(p.m.tolist())} | {'steel_zinc', 'steel_black', 'steel_thread', 'spring_steel'}
+    M = mats.build(store.TEX, sorted(used))
+    col = {}
+    for n, p in ps.items():
+        store.obj('part_' + n, p, M)
+    Fa.place(M)
+    jpegs()
+    bpy.context.view_layer.update()
+    blend(os.path.join(store.HERE, 'i4.blend'))
+    simple(M)
+    os.makedirs(DEST, exist_ok=True)
+    glb(os.path.join(DEST, 'i4.glb'), M)
+
+
+def hold(ob, name, o, x, up):
+    """An empty where a hand closes. x: along the handle, away from the working end; up: its upper side, which is +Y in the game.
+    A glTF file wants every name once, so it is called grip__<tool>; assets/engines/tools_import.gd shortens it to `grip`."""
+    from mathutils import Matrix
+    e = bpy.data.objects.new(name, None)
+    e.empty_display_type = 'ARROWS'; e.empty_display_size = .03
+    x = unit(np.asarray(x, float)); z = unit(np.asarray(up, float) - x * np.dot(up, x)); y = np.cross(z, x)
+    m = np.eye(4); m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = x, y, z, np.asarray(o, float) * .001
+    e.parent = ob
+    e.matrix_local = Matrix(m.tolist())
+    bpy.context.scene.collection.objects.link(e)
+
+
+def tools():
+    store.clean_scene()
+    al = [n for n in store.names() if n.startswith(('tool_', 'socket_'))]
+    ps = {n: store.load(n) for n in al}
+    M = mats.build(store.TEX, sorted({G.MATS[i] for p in ps.values() for i in set(p.m.tolist())}))
+    f = os.path.join(store.CACHE, 'hand_tools.json')      # written by tools_hand.py
+    more = json.load(open(f)) if os.path.exists(f) else {'grips': {}, 'tint': {}}
+    for n, p in ps.items():
+        tint = more['tint'].get(n)
+        if tint:
+            c = np.ones((len(p.t), 3, 4))
+            for mat, rgb in tint.items():
+                c[p.m == G.MI[mat], :, :3] = rgb
+            p.c = c
+        ob = store.obj(n, p, M)
+        for k, (o, x, up) in more['grips'].get(n, {}).items():
+            hold(ob, f'{k}__{n}', o, x, up)
+    jpegs()
+    blend(os.path.join(store.HERE, 'tools.blend'))
+    simple(M)
+    glb(os.path.join(DEST, 'tools.glb'), M)
+
+
+if __name__ == '__main__':
+    want = store.args() or ['engine', 'tools']
+    for w in want:
+        dict(engine=engine, tools=tools)[w]()

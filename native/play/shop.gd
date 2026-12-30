@@ -1,55 +1,138 @@
 class_name Shop
-extends Node
-## A day at the garage: your cars in their bays and on the row outside, and what happens when you touch things.
+extends Viewing
+## A day at the garage: your cars in their bays and on the row outside, what happens when you touch things, and what every screen here does.
 
-const ROW := [Vector3(12.0, 0, 4.0), Vector3(15.0, 0, 4.0), Vector3(18.0, 0, 4.0), Vector3(21.0, 0, 4.0)]
+signal go(where: String, d: Dictionary)      ## visit {id}, auction {}
 
-var main: Node
+const PAINTS := {"The color it has": "", "Signal red": "#b3322a", "Harbor blue": "#2f6f9f", "Cream": "#e8e2d2", "Bottle green": "#2f5a43", "Mustard": "#d9a531", "Graphite": "#2b3036", "Silver": "#a9aeb2", "White": "#edece8"}
+const BODY_TOOLS := {"wash": ["Pressure washer", "pressure_washer", "Dirt hides rust. Start here."], "grind": ["Grinder", "grinder", "Takes rust and paint down to clean metal."], "sand": ["Sanding block", "sanding_block", "Flattens filler and primer. The paint goes on smoother."],
+	"fill": ["Filler", "filler", "Fills what the grinder left. A magnet will know."], "prime": ["Primer", "primer", "Seals bare metal. Skip it and rust comes back."], "spray": ["Spray gun", "spray_gun", "Covers anything. Anything at all."],
+	"polish": ["Polish", "polish", "Shine. It is not a repair, but it sells like one."], "dent": ["Dent puller", "dent_puller", "Hold it on a dent until it pops."]}
+## What the kid can finish for you, in the rules' words.
+const KID := {"wash": "washer", "grind": "grinder", "prime": "primer", "spray": "paint"}
+
 var cars := {}                 ## id: Car
-var eyes := LookOver.new()
 var repair := Repair.new()
 var bodywork := Bodywork.new()
-var driver := Driver.new()
-var busy := false
-var focus: Car                 ## the car a screen is about
+var lifting := Lifting.new()
+var people := Customers.new()
+var _letters := false
+var _spray := ""
 
 func open() -> void:
-	add_child(eyes)
 	add_child(repair)
 	add_child(bodywork)
+	add_child(lifting)
+	lifting.hud.connect(main.hud_call)
+	lifting.garage = main.garage
+	people.main = main
+	people.shop = self
+	add_child(people)
 	bodywork.player = main.player
-	bodywork.cars = func() -> Array: return cars.values()
-	Game.used_thing.connect(_used)
-	repair.finished.connect(_back_to_hands)
+	bodywork.cars = func() -> Array: return cars.values().filter(func(c: Car) -> bool: return c.car.get("status", "bay") == "bay")
+	bodywork.state_changed.connect(_body_note)
+	repair.finished.connect(_repaired)
 	repair.found.connect(findings)
 	repair.cured.connect(func(f: String, _p: String) -> void: Game.tell("%s: done. Check it again to be sure." % SimFaults.FAULTS[f].part, "good"))
 	repair.work.hover_changed.connect(func(i: Dictionary) -> void: main.hud_call("work_hover", [i]))
 	repair.work.tool_changed.connect(func(i: Dictionary) -> void: main.hud_call("tool", [i]))
 	repair.work.turning.connect(func(i: Dictionary) -> void: main.hud_call("fastener", [i]))
+	people.sold.connect(func(s: Dictionary) -> void:
+		main.hands(false)
+		main.stack.show_screen("sale_summary", s))
 	place_cars()
+	_light()
+	_guide()
+	Game.changed.connect(_light)
+	if Game.g.over == "broke":
+		_broke.call_deferred()
+	else:
+		hints.call_deferred()
+
+func _exit_tree() -> void:
+	super()
+	for c: Car in cars.values():
+		if is_instance_valid(c):
+			c.queue_free()
+	for p: Variant in people.people.values():
+		if is_instance_valid(p):
+			p.queue_free()
 
 func may_pause() -> bool:
-	return driver.active
+	return super() or repair.work.active
 
 func remember() -> void:
 	for c: Car in cars.values():
 		c.remember()
 
+func _light() -> void:
+	if main.garage and Game.active():
+		main.set_hour(Facts.clock(Game.g))
+
+## One thing worth knowing, once.
+func hints() -> void:
+	var g := Game.g
+	if g.rival.eye:
+		tip("rival", "Someone opened a lot across the road. Rico Valdane buys from the same paper as you. The car Rico wants is marked, and it is gone tomorrow unless you buy it today.")
+	elif g.orders:
+		tip("orders", "Somebody wants a particular car. Look at the car orders on the computer: they say what has to be right, and they do not mind the rest.")
+	elif g.stats.sold and g.notes.values().any(func(n: Dictionary) -> bool: return not n.habits.is_empty()):
+		tip("notebook", "Every kind of car has its own usual faults. The ones you have proven are in your notebook, and you will see them again.")
+	elif g.stats.sold == 1:
+		tip("tools", "That was your first flip. Look at the tool catalog next: a tool finds the expensive faults before you have paid for them.")
+	elif g.cars:
+		tip("toolbox", "Your tools are always with you: %s opens the toolbox. Washing comes first, because dirt hides rust." % key("tool_wheel"))
+
+func _guide() -> void:
+	main.hud_call("checklist", [[] if Game.free or repair.work.active else Facts.first_day(Game.g), "Your first flip"])
+
 # ---------- cars ----------
 
-func slot() -> int:
-	var used: Array = Game.g.cars.map(func(c: Dictionary) -> int: return int(c.get("slot", -1)))
-	var i := 0
-	while i in used:
-		i += 1
-	return i
+func row_place(slot_: int) -> Transform3D:
+	var id := "sale_%d" % (slot_ % 4 + 1)
+	return Where.grounded(main.get_world_3d(), Where.spot(id) if Where.has(id) else Transform3D(Basis(Vector3.UP, PI), Vector3(13.5 + (slot_ % 4) * 5.0, 0, 4)))
 
 func home_of(c: Dictionary) -> Transform3D:
 	if c.get("slot") == null:
-		c.slot = slot()
+		SimPlay.take_slot(Game.g, c)
 	if c.get("status", "bay") == "sale":
-		return Transform3D(Basis(Vector3.UP, PI), ROW[int(c.slot) % ROW.size()])
-	return main.spot("bay_%d" % (int(c.slot) % 3 + 1), Transform3D(Basis(Vector3.UP, PI), Vector3(-4.4 + (int(c.slot) % 3) * 4.4, 0, -4.6)))
+		return row_place(int(c.slot))
+	var i := int(c.slot) % 4 + 1
+	return main.spot("bay_%d" % i, Transform3D(Basis(Vector3.UP, PI), Vector3(-10.9 if i == 4 else -4.4 + (i - 1) * 4.4, 0, -4.6)))
+
+## Jack, stands and hoist. `what` as in Lifting: up, down, out, in.
+func lift(what: String) -> void:
+	var c := nearest()
+	if c == null:
+		Game.tell("Stand next to a car first.", "warn")
+		return
+	lifting.tools = Repair.toolbox()
+	var why := "It is outside. Bring it in first." if c.car.get("status") == "sale" else lifting.refusal(what, c)
+	if why:
+		Game.tell(why, "warn")
+		return
+	busy = true
+	focus = c
+	main.hands(false)
+	match what:
+		"up": await lifting.up(c, main.player.cam)
+		"down": await lifting.down(c, main.player.cam)
+		"out": await lifting.engine_out(c, main.player.cam)
+		"in": await lifting.engine_in(c, main.player.cam)
+	await lifting.done(main.player.cam)
+	c.remember()
+	busy = false
+	main.hands(true)
+
+## Not on its wheels, or not all there: why it cannot drive or be sold, or "".
+func grounded_by(c: Car) -> String:
+	if c.asm == null:
+		return ""
+	if c.asm.state.get("engine_out", false):
+		return "The engine is not in it"
+	if c.asm.state.get("raised", "") != "":
+		return "It is up on stands"
+	return "It is missing a wheel" if Lifting.missing(c) else ""
 
 func place_cars() -> void:
 	var g := Game.g
@@ -60,12 +143,28 @@ func place_cars() -> void:
 			cars[c.id] = _bring(c)
 		var n: Car = cars[c.id]
 		n.park(true)
-		n.global_transform = home_of(c)
+		n.stop_engine()
+		var home := home_of(c)
+		if not n.global_transform.is_equal_approx(home):
+			n.global_transform = home
+			if c.get("status", "bay") != "sale":
+				if n.extra.get("mech", {}).get("lift", {}):
+					n.add_engine()
+				lifting.restore(n)
+			else:
+				n.set_meta("ground", home)
 		n.reset_physics_interpolation()
 	for id: String in cars.keys():
 		if not have.has(id):
 			cars[id].queue_free()
 			cars.erase(id)
+	# Forget the bolts and the paint of cars that are gone for good. One that Rico bought may come back.
+	for l: Dictionary in g.rival.lot:
+		have[l.car.id] = true
+	for id: String in Game.extra.cars.keys():
+		if not have.has(id):
+			Game.extra.cars.erase(id)
+	people.arrive()
 
 func _bring(c: Dictionary) -> Car:
 	var n := Car.make(c, Game.extra_of(c))
@@ -78,133 +177,477 @@ func _bring(c: Dictionary) -> Car:
 		c.body.map = "native"
 	return n
 
+func all_cars() -> Array:
+	return cars.values()
+
+func ask_rules(car: Car, id: String) -> Dictionary:
+	return SimGame.check_own(Game.g, car.car, id)
+
+func cost(_car: Car, _id: String) -> String:
+	return "" if Game.free else "Takes %s" % Facts.hours(SimGame.SHOP_CHECK_HOURS)
+
+func refusal(_car: Car, _id: String) -> String:
+	return "The day is over" if Game.hours_left() < SimGame.SHOP_CHECK_HOURS else ""
+
+func may_test_drive(car: Car) -> bool:
+	return main.has_town() and grounded_by(car) == ""
+
+func clipboard_options(_car: Car) -> Dictionary:
+	return {"mine": true}
+
 func _car_prompt(car: Car, zone: String) -> Dictionary:
-	match zone:
-		"engine":
-			return {"verb": "Work on", "name": "the engine"}
-		"under":
-			return {"verb": "Look", "name": "underneath"}
-		"cabin":
-			return {"verb": "Get in", "name": "the %s" % SimModels.MODELS[car.car.model].name}
-	if zone.begins_with("wheel_"):
-		return {"verb": "Check", "name": "the wheels"}
-	return {"verb": "What you know about", "name": "the %s" % SimModels.MODELS[car.car.model].name}
+	if car.car.get("status") == "sale":
+		var n: int = Game.g.visits.filter(func(v: Dictionary) -> bool: return v.carId == car.car.id).size()
+		return {"verb": "Change the sign on", "name": "the %s" % Facts.short_name(car.car), "detail": "Up for %s. %s" % [Facts.money(car.car.price), "Somebody is here about it" if n else "Buyers come overnight"]}
+	if zone == "engine" and car.car.known.checks.has("hood"):
+		return {"verb": "Work on", "name": "the engine"}
+	return super(car, zone)
 
 func _car_use(car: Car, zone: String) -> void:
-	if busy:
+	if busy or talking():
 		return
 	focus = car
-	match zone:
-		"engine":
-			main.hands(false)
-			repair.begin(car, main.player)
-		"under":
-			await check(car, "ramps" if Game.g.tools.has("ramps") else "under")
-		"cabin":
-			sit(car)
-		_:
-			if zone.begins_with("wheel_"):
-				await check(car, "wheels")
-			else:
-				main.stack.show_screen("clipboard", Facts.clipboard(car.car, {"mine": true}))
-				main.hands(false)
-
-func check(car: Car, id: String) -> void:
-	busy = true
-	main.hands(false)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	await eyes.run(car, id, main.player.cam)
-	var r: Dictionary = SimGame.check_own(Game.g, car.car, id)
-	if Game.free:
-		Game.g.used = 0
-	if r.ok:
-		await findings(r)
+	if car.car.get("status") == "sale":
+		_show("sell", Facts.sell(car.car))
+	elif zone == "engine" and car.car.known.checks.has("hood"):
+		work_on(car)
 	else:
-		Game.tell(r.why, "warn")
-	await eyes.done(main.player.cam)
-	if car.engine_on and id != "start":
-		car.stop_engine()
-	Game.soon()
-	busy = false
-	main.hands(true)
+		await super(car, zone)
 
-## Say what was found, one thing at a time.
-func findings(r: Dictionary) -> void:
-	for line: Array in Facts.findings(r):
-		Game.tell(line[0], line[1])
-		await get_tree().create_timer(0.55).timeout
+func talking() -> bool:
+	return people.talk.active
 
-func sit(car: Car) -> void:
+func work_on(car: Car, part := "") -> void:
+	focus = car
+	_hands_empty()
 	main.hands(false)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	car.set_open("door_l", false)
-	main.player.visible = false
-	driver.may_drive = false
-	driver.enter(car)
-	await driver.left
-	car.set_open("door_l", true)
-	main.player.place(driver.beside())
-	main.player.visible = true
-	main.player.cam.make_current()
-	main.hands(true)
+	if not repair.begin(car, main.player, part):
+		main.hands(true)
+	_guide()
 
-func _back_to_hands() -> void:
+func _repaired() -> void:
 	main.player.cam.make_current()
 	main.hud_call("tool", [{}])
 	main.hud_call("fastener", [{}])
+	main.hud_call("work_hover", [{}])
 	main.hands(true)
+	_guide()
+
+func _hands_empty() -> void:
+	magnet.on = false
+	bodywork.tool = ""
+	main.hud_call("tool", [{}])
+
+# ---------- tools ----------
+
+func tools() -> Array:
+	var out := super()
+	for id: String in BODY_TOOLS:
+		var t: Array = BODY_TOOLS[id]
+		var d := {"id": "body:" + id, "name": t[0], "icon": t[1], "about": t[2], "group": "Body"}
+		if id == "spray":
+			d.sizes = PAINTS.keys()
+			d.swatches = PAINTS.values()
+		out.append(d)
+	var c0 := nearest()
+	if c0 and c0.car.get("status") != "sale":
+		var up: bool = c0.asm != null and c0.asm.state.get("raised", "") != ""
+		var gone: bool = c0.asm != null and c0.asm.state.get("engine_out", false)
+		var name_ := Facts.short_name(c0.car)
+		out.append({"id": "lift:down" if up else "lift:up", "name": "Let the car down" if up else "Jack and stands", "icon": "jack", "group": "Lifting", "about": "Put the %s back on its wheels." % name_ if up else "Get the %s off the ground, one corner at a time." % name_})
+		if gone or not up:
+			out.append({"id": "lift:in" if gone else "lift:out", "name": "Engine back in" if gone else "Engine hoist", "icon": "engine_hoist", "group": "Lifting", "about": "Hang it on the hoist and lower it into the %s." % name_ if gone else "Everything that ties the engine to the car comes off first."})
+	if bodywork.tool and KID.has(bodywork.tool) and nearest():
+		var c := nearest()
+		var left := c.surface.left(bodywork.tool)
+		if left > 1.0:
+			var q := SimGame.helper_quote(Game.g, c.car, KID[bodywork.tool], left)
+			out.append({"id": "kid", "name": "Pay the kid to finish", "icon": "person", "about": "%s and %s for the rest of it." % [Facts.money(q.cost), Facts.hours(q.hours)]})
+	return out
+
+func in_hand() -> String:
+	return bodywork.tool if bodywork.tool else super()
+
+func open_tools() -> void:
+	main.hands(false)
+	main.stack.show_screen("toolbox", {"title": "Toolbox", "tools": tools(), "current": "magnet" if magnet.on else "body:" + bodywork.tool if bodywork.tool else "hand"})
+
+func pick(id: String, size := "") -> void:
+	if id == "kid":
+		await _kid()
+		return
+	bodywork.tool = ""
+	if id.begins_with("lift:"):
+		await lift(id.trim_prefix("lift:"))
+		return
+	if id.begins_with("body:"):
+		magnet.on = false
+		var t := id.trim_prefix("body:")
+		_spray = PAINTS.get(size, "")
+		var c := nearest()
+		if t == "spray":
+			var hex: String = _spray if _spray else String(c.car.body.get("paint", c.car.color)) if c else "#b3322a"
+			bodywork.color = Color(hex)
+			if c:
+				c.car.body.paint = hex
+		bodywork.tool = t
+	else:
+		await super(id)
+
+func _body_note(i: Dictionary) -> void:
+	if i.tool == "":
+		main.hud_call("tool", [{}])
+		return
+	var t: Array = BODY_TOOLS[i.tool]
+	var note: String = t[2]
+	if i.left > 0.0:
+		note = "%d%% of the body still needs it" % ceili(i.left)
+	if i.hours > 0.05 or i.cost > 0.5:
+		note += ". %s%s so far" % [Facts.hours(i.hours), " and %s" % Facts.money(i.cost) if i.cost > 0.5 else ""]
+	main.hud_call("tool", [{"id": t[1], "name": t[0], "note": note}])
+
+func _kid() -> void:
+	var c := nearest()
+	var t := bodywork.tool
+	if c == null or t == "":
+		return
+	var r: Dictionary = SimPlay.hire(Game.g, c.car, KID[t], c.surface.left(t))
+	if not r.ok:
+		Game.tell(r.why, "warn")
+		return
+	busy = true
+	main.hands(false)
+	await main.fade(true)
+	c.surface.finish(t, c.surface.left(t) * r.share)
+	c.car.body.metrics = c.surface.measure()
+	Game.soon()
+	await get_tree().create_timer(0.3).timeout
+	await main.fade(false)
+	busy = false
+	main.hands(true)
+	Game.tell("The kid did %s for %s." % ["the rest" if r.share > 0.99 else "what they could before closing", Facts.money(r.cost)], "good")
 
 # ---------- things in the garage ----------
 
 func _used(n: Node, _player: Node) -> void:
-	if busy:
+	if busy or talking():
 		return
 	var kind: String = n.get_meta("kind", "")
 	match kind:
 		"computer":
 			_show("computer", Facts.computer())
+		"phone":
+			if Game.g.orders:
+				_show("orders", Facts.orders())
+			else:
+				Game.tell("Nobody has called. People who want a certain car leave a message here.", "info")
 		"notebook", "key_board":
 			_show("notebook", Facts.notebook())
 		"calendar":
 			Game.tell("Day %d. %s" % [Game.g.day, Facts.rent_line()], "info")
-		"personnel_door", "bed":
-			await end_day()
+		"tool_chest", "workbench":
+			open_tools()
+		"shelf", "parts_shelf":
+			_show("parts_shelf", _shelf())
+		"catalog", "tool_catalog", "filing_cabinet":
+			_show("upgrades", Facts.upgrades())
+		"ledger", "safe", "desk":
+			_show("finances", Facts.finances())
+		"personnel_door", "bed", "sofa":
+			await ask_end_day()
 		_:
-			if garage_can(n):
-				return
-			Game.tell(String(n.get_meta("label", "Nothing to do here.")), "info")
+			if not garage_can(n):
+				Game.tell(String(n.get_meta("label", "Nothing to do here.")), "info")
 
 func garage_can(n: Node) -> bool:
-	if main.garage.has_method("use"):
-		return main.garage.call("use", n) != false
-	return false
+	return main.garage.has_method("use") and main.garage.call("use", n) != false
 
-func _show(screen: String, data: Dictionary) -> void:
+func _shelf() -> Dictionary:
+	var near := nearest()
+	var out: Array = []
+	for c: Dictionary in Game.g.cars:
+		var node: Car = cars[c.id]
+		for x: Dictionary in Game.extra_of(c).get("shelf", []):
+			node.add_engine()
+			out.append({"id": "%s|%s" % [c.id, x.part], "name": Facts.up(node.asm.name_of(x.part)), "grade": Facts.GRADES[x.grade][0], "for": SimModels.label(c), "fits": near != null and near.car == c, "why": "" if near and near.car == c else "Stand next to the %s" % Facts.short_name(c)})
+	return {"parts": out, "car": SimModels.label(near.car) if near else ""}
+
+# ---------- what every screen here does ----------
+
+func on_screen(screen: String, id: String, d: Dictionary) -> void:
+	var g := Game.g
+	match [screen, id]:
+		["negotiation", _]:
+			await people.talk.act(id, d)
+		["toolbox", "pick"]:
+			back_to_hands()
+			await pick(d.id, d.get("size", ""))
+		["clipboard", "sell"]:
+			main.stack.show_screen("sell", Facts.sell(focus.car), true)
+		["clipboard", "work"]:
+			main.stack.close_top()
+			work_on(focus)
+		["clipboard", "parts"], ["parts_shelf", "catalog"]:
+			if focus == null or not cars.values().has(focus):
+				focus = nearest()
+			if focus:
+				main.stack.show_screen("parts_catalog", Facts.parts(focus.car, focus), true)
+			else:
+				Game.tell("Stand next to the car it is for.", "warn")
+		["parts_catalog", "buy"]:
+			_order(d.part, d.grade)
+		["parts_shelf", "take"]:
+			var p: PackedStringArray = d.id.split("|")
+			main.stack.close_top()
+			work_on(cars[p[0]], p[1])
+		["computer", "visit"]:
+			main.stack.close_top()
+			go.emit("visit", {"id": d.id})
+		["computer", "auction"]:
+			main.stack.close_top()
+			go.emit("auction", {})
+		["computer", "refund"], ["computer", "refuse"]:
+			_answer(d.id, id == "refund")
+			if main.stack.find_screen("computer"):
+				main.stack.refresh("computer", Facts.computer("mail" if g.mail else "ads"))
+		["computer", "orders"]:
+			main.stack.show_screen("orders", Facts.orders())
+		["computer", "parts"]:
+			focus = nearest() if nearest() else cars.values()[0] if cars else null
+			if focus:
+				main.stack.show_screen("parts_catalog", Facts.parts(focus.car, focus))
+			else:
+				Game.tell("Parts are for a car. You have none yet.", "warn")
+		["computer", "upgrades"]:
+			main.stack.show_screen("upgrades", Facts.upgrades())
+		["orders", "take"]:
+			var r: Dictionary = SimGame.take_order(g, d.id)
+			_said(r, "%s is counting on you. Cars that fit are marked in the paper." % Facts.first(r.order.name) if r.ok else "", "cash")
+			_orders()
+		["orders", "more"]:
+			var r: Dictionary = SimGame.ask_more(g, d.id)
+			if r.ok:
+				var who := Facts.first(r.order.name)
+				_said(r, {"more": "%s will pay %s." % [who, Facts.money(r.order.pay)], "same": "%s said what it is worth to them, and meant it." % who, "gone": "%s hung up." % who}[r.result], "cash" if r.result == "more" else "phone_down", {"more": "good", "same": "warn", "gone": "bad"}[r.result])
+			else:
+				_said(r, "")
+			_orders()
+		["orders", "drop"]:
+			var o: Variant = SimMath.by_id(g.orders, d.id)
+			if o and await main.stack.ask({"title": "Tell %s you cannot do it?" % Facts.first(o.name), "text": "The %s deposit goes back, and they will remember." % Facts.money(o.deposit), "yes": "Tell them", "no": "Keep the order", "danger": true}):
+				SimGame.drop_order(g, d.id)
+				Game.tell("%s has the deposit back." % Facts.first(o.name), "warn")
+			_orders()
+		["orders", "deliver"]:
+			await _deliver(d.id, d.car)
+		["sell", "list"]:
+			if grounded_by(focus):
+				Game.tell("%s. Nobody buys that." % grounded_by(focus), "warn")
+				return
+			SimGame.list_for_sale(g, focus.car, d.price, d.told)
+			back_to_hands()
+			await _move_cars("Out on the row for %s. Buyers come in the morning." % Facts.money(d.price))
+		["sell", "unlist"]:
+			SimGame.unlist(g, focus.car)
+			back_to_hands()
+			await _move_cars("Back inside.")
+		["sell", "scrap"]:
+			var c := focus.car
+			if await main.stack.ask({"title": "Scrap the %s?" % Facts.short_name(c), "text": "The yard pays %s. It comes back as cubes." % Facts.money(SimGame.scrap_quote(c)), "yes": "Scrap it", "no": "Keep it", "danger": true}):
+				var v: int = SimGame.scrap_car(g, c)
+				Sfx.play("cash")
+				back_to_hands()
+				await _move_cars("The yard paid %s." % Facts.money(v))
+		["sell", "meet"]:
+			back_to_hands()
+			await people.meet(d.id)
+		["upgrades", "buy"] when String(d.id).begins_with("hand:"):
+			var id_: String = String(d.id).trim_prefix("hand:")
+			var box := Repair.toolbox()
+			var q := box.quote(id_)
+			var called: String = MechTools.set_data(id_).get("name", MechTools.tool_data(id_).get("name", ""))
+			if q.ok and q.price > g.cash:
+				q = {"ok": false, "why": "It costs %s. You have %s." % [Facts.money(q.price), Facts.money(g.cash)]}
+			if q.ok:
+				SimGame.spend(g, q.price, called)
+				box.own(id_)
+				Repair.keep(box)
+				Game.soon()
+			_said(q, "%s: yours." % called, "cash")
+			main.stack.refresh("upgrades", Facts.upgrades("tools"))
+		["upgrades", "buy"]:
+			var r: Dictionary = SimGame.buy_tool(g, d.id)
+			_said(r, "%s: yours." % SimFaults.TOOLS[d.id].name, "cash")
+			main.stack.refresh("upgrades", Facts.upgrades("tools"))
+		["upgrades", "bay"]:
+			var r: Dictionary = SimGame.upgrade_bay(g)
+			_said(r, "%s. More room for more trouble." % SimGame.bay_info(g).name, "cash")
+			main.stack.refresh("upgrades", Facts.upgrades("garage"))
+		["upgrades", "buy_lot"]:
+			var r: Dictionary = SimGame.buy_lot(g)
+			_said(r, "", "cash")
+			if r.ok:
+				main.stack.close_all()
+				main.stack.show_screen("game_over", Facts.over("yours"))
+		["letter", _]:
+			_letter(id, d)
+		["sale_summary", _], ["receipt", _], ["repair_result", _]:
+			back_to_hands()
+			_guide()
+			if g.over == "broke":
+				_broke()
+		["game_over", "go_on"]:
+			back_to_hands()
+		_:
+			if id in ["back", "close"]:
+				back_to_hands()
+	Game.soon()
+
+func _said(r: Dictionary, text: String, sound := "", kind := "good") -> void:
+	if r.ok:
+		Game.tell(text, kind)
+		if sound:
+			Sfx.play(sound)
+	else:
+		Game.tell(r.why, "warn")
+		Sfx.play("ui_refuse")
+
+func _orders() -> void:
+	if main.stack.find_screen("orders"):
+		if Game.g.orders:
+			main.stack.refresh("orders", Facts.orders())
+		else:
+			main.stack.close_top()
+			back_to_hands()
+
+func _order(part: String, grade: String) -> void:
+	var node := focus
+	var r: Dictionary
+	if part.begins_with("part:"):
+		var p := part.trim_prefix("part:")
+		r = repair.buy(node, p, grade)
+		_said(r, "The %s is on the shelf. Take the old one off first." % node.asm.name_of(p) if r.get("waiting", false) else "On the bench, next to the engine." , "cash")
+	else:
+		var f := part.trim_prefix("job:")
+		r = repair.job(node, f, grade)
+		_said(r, "%s fitted: %s and %s. Check it again to be sure." % [SimFaults.FAULTS[f].part, Facts.money(r.cost), Facts.hours(r.hours)] if r.ok else "", "register")
+	main.stack.refresh("parts_catalog", Facts.parts(node.car, node, part))
+
+func _deliver(order: String, car_id: String) -> void:
+	var g := Game.g
+	var o: Dictionary = SimMath.by_id(g.orders, order)
+	var car: Dictionary = SimMath.by_id(g.cars, car_id)
+	if Game.hours_left() < SimOrders.ORDER_HOURS:
+		Game.tell("Too late in the day. Try them in the morning.", "warn")
+		return
+	var rows := SimOrders.needs(o, car)
+	var names := func(a: Array) -> String: return Facts.listed(a.map(func(n: Dictionary) -> String: return n.name.to_lower()))
+	var bad := rows.filter(func(n: Dictionary) -> bool: return n.state == "bad")
+	var unsure := rows.filter(func(n: Dictionary) -> bool: return n.state in ["unknown", "doubt"])
+	if bad or unsure:
+		var text: String = "You know this is not what they asked for: %s. They will probably notice. If they do not, they will later." % names.call(bad) if bad else "You have not settled everything on the list: %s. If it is wrong, they will probably find it." % names.call(unsure)
+		if o.tries:
+			text += "\nThey have sent it back once already. There is no third time."
+		if not await main.stack.ask({"title": "Is it ready for %s?" % Facts.first(o.name), "text": text, "yes": "Hand it over anyway", "no": "Not yet", "danger": not bad.is_empty()}):
+			return
+	main.stack.close_all()
+	await people.hand_over(o, car)
+
+## A short fade while the cars are moved around.
+func _move_cars(text: String) -> void:
+	busy = true
 	main.hands(false)
-	main.stack.show_screen(screen, data)
+	await main.fade(true, 0.35)
+	place_cars()
+	Game.save()
+	await main.fade(false, 0.45)
+	busy = false
+	main.hands(true)
+	_guide()
+	Game.tell(text, "good")
 
-func on_screen(_screen: String, id: String, _d: Dictionary) -> void:
-	if id in ["back", "close"]:
-		main.stack.close_top()
-		if main.stack.top() == null:
+# ---------- letters ----------
+
+func _answer(id: String, pay: bool) -> void:
+	var c: Dictionary = SimMath.by_id(Game.g.mail, id)
+	var r: Dictionary = SimGame.answer_comeback(Game.g, id, pay)
+	if r.has("court"):
+		main.stack.show_screen("letter", Facts.court(c.name, r.court))
+		Sfx.play("stamp")
+	elif pay:
+		Game.tell("%s has the money back." % Facts.first(c.name), "good")
+	else:
+		Game.tell("Sold as seen. %s will tell people." % Facts.first(c.name), "warn")
+
+func _letter(id: String, d: Dictionary) -> void:
+	main.stack.close_top()
+	match id:
+		"pay", "refuse":
+			_answer(d.id, id == "pay")
+			if main.stack.top():
+				return
+		"later":
+			_letters = false
+	if _letters and Game.g.mail:
+		main.stack.show_screen("letter", Facts.letter(Game.g))
+	else:
+		_letters = false
+		back_to_hands()
+
+# ---------- closing up ----------
+
+func ask_end_day() -> void:
+	var left := Game.hours_left()
+	if left > 1.0 and not Game.free:
+		main.hands(false)
+		var yes: bool = await main.stack.ask({"title": "Close up for the night?", "text": "There are %s left in the day. Buyers and news come in the morning." % Facts.hours(left), "yes": "Go home", "no": "Stay"})
+		if not yes:
 			main.hands(true)
+			return
+	await end_day()
 
 func end_day() -> void:
 	busy = true
+	_hands_empty()
 	main.hands(false)
 	await main.fade(true)
 	remember()
-	var report: Dictionary = SimGame.end_day(Game.g, func(car: Dictionary, chance: Variant) -> Variant:
+	var g := Game.g
+	for c: Dictionary in g.cars:
+		var n: Car = cars.get(c.id)
+		if n and n.asm:
+			n.asm.come_undone(1)
+	var report: Dictionary = SimGame.end_day(g, func(car: Dictionary, chance: Variant) -> Variant:
 		var n: Car = cars.get(car.id)
 		if n == null:
 			return null
-		n.surface.night(Game.g.day, chance)
+		n.surface.night(g.day, chance)
 		return n.surface.measure())
+	Game.changed.emit()
+	main.stack.show_screen("loading", {"title": "Day %d" % g.day, "text": g.news.text})
+	await main.fade(false, 0.3)
 	place_cars()
 	Game.save()
-	for line: Array in Facts.morning(report):
-		Game.tell(line[0], line[1])
+	await get_tree().create_timer(1.7).timeout
+	await main.fade(true, 0.3)
+	main.stack.close_all()
 	main.player.place(main.spot("spawn_player", main.player.global_transform))
 	await main.fade(false)
 	busy = false
-	main.hands(true)
+	if report.over:
+		_broke()
+		return
+	for line: Array in Facts.morning(report):
+		Game.tell(line[0], line[1])
+	_guide()
+	if g.mail:
+		_letters = true
+		main.hands(false)
+		main.stack.show_screen("letter", Facts.letter(g))
+	else:
+		main.hands(true)
+		hints()
+
+func _broke() -> void:
+	main.hands(false)
+	main.stack.show_screen("game_over", Facts.over("broke"))

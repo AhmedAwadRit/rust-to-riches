@@ -3,7 +3,7 @@ import bpy, math, numpy as np
 from mathutils import Vector
 
 
-def studio(res=(1280, 960), bg=.32, samples=40):
+def studio(res=(960, 720), bg=.32, samples=32):
     s = bpy.context.scene
     s.render.engine = 'CYCLES'        # Eevee crashes in background mode on this machine's driver
     s.cycles.device = 'CPU'; s.cycles.samples = samples; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = .04

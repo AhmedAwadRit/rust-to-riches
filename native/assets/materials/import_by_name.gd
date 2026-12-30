@@ -8,7 +8,21 @@ var _seen := {}
 
 func _post_import(scene: Node) -> Object:
 	_walk(scene, scene)
+	if get_source_file().begins_with("res://assets/garage/"): _flatten(scene)
 	return scene
+
+## A model's own root would sit one level below the scene root. Lift its children up, so paths are short: shutter_1/slat_00.
+func _flatten(scene: Node) -> void:
+	if scene.get_child_count() != 1 or scene.get_child(0).get_class() != "Node3D": return
+	var r := scene.get_child(0) as Node3D
+	if not r.transform.is_equal_approx(Transform3D.IDENTITY): return
+	for c: Node in r.get_children():
+		_own(c, null); r.remove_child(c); scene.add_child(c); _own(c, scene)
+	scene.remove_child(r); r.free()
+
+func _own(n: Node, o: Node) -> void:
+	n.owner = o
+	for c: Node in n.get_children(): _own(c, o)
 
 func _walk(n: Node, root: Node) -> void:
 	for c in n.get_children(): _walk(c, root)

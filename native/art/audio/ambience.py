@@ -36,28 +36,28 @@ def waves(s, r, period=5.5):
     """Small harbor water against stone and hulls: slaps and drains, no surf."""
     n = n_(s); k = max(2, round(s / period * 2)); y = np.zeros(n)
     for j in range(k):
-        t0 = (j + r.uniform(-.3, .3)) * s / k; d = r.uniform(1.6, 3.2); w = sweep(r.standard_normal(n_(d)), lambda f, t: band(f, 180, 700 + 2600 * np.exp(-((t - d * .3) / (d * .22)) ** 2))) * swell(d, d * .28, d * .6) * r.uniform(.4, 1); idx = (int(t0 * SR) + np.arange(len(w))) % n; y[idx] += w
-    return y + .06 * glug(r, s, 14, 2.5, 9, True, 1500)[:n]
+        t0 = (j + r.uniform(-.3, .3)) * s / k; d = r.uniform(1.6, 3.2); w = sweep(r.standard_normal(n_(d)), lambda f, t: band(f, 180, 900 + 2600 * np.exp(-((t - d * .3) / (d * .22)) ** 2))) * swell(d, d * .28, d * .6) * r.uniform(.4, 1); idx = (int(t0 * SR) + np.arange(len(w))) % n; y[idx] += w
+    return y + .05 * y.std() * norm(shape(r.standard_normal(n), lambda f: band(f, 200, 2600)), 6) + .06 * glug(r, s, 14, 2.5, 9, True, 1500)[:n]
 @snd("harbor", db=-22, about="Water on stone, a halyard on a mast, the port far off. Gulls come from the event list.", **A)
 def _(r, i):
     s = 30.0; b = wide(lambda q: norm(waves(s, q), 1), r, .25) + wide(lambda q: norm(bed(s, 30, 260, -1.5)(q), .55), r, .7); ting = CHAIN.scale(.62, 1, 2.5); ev = []
     for t in np.cumsum(r.uniform(.7, 4.5, 14)):
         if t < s: ev.append((far(ting(hits(.5, [0, r.uniform(.05, .2)], [1, .4], .0002)), r, 5000, .35), t, r.uniform(.15, .5), r.uniform(.2, .8)))
-    ev += [(far(creak(r, .9, 26, 40, HUB.scale(.7), .4, .5, .4, .001), r, 900, .6), t, .5, -.6) for t in (6.0, 17.5, 24.0)]; return b + at(s, *ev)
+    ev += [(far(creak(r, .9, 26, 40, HUB.scale(.7), .4, .5, .4, .001), r, 900, .6), t, .5, -.6) for t in (6.0, 17.5, 24.0)]; return b + 4 * at(s, *ev)
 
 @snd("wind", db=-24, about="Around the corner of a steel building.", **A)
 def _(r, i):
     s = 24.0; n = n_(s)
     def one(q):
-        g = (1 + .75 * wander(n, q, .16) + .25 * wander(n, q, .9)).clip(.08); low = norm(shape(q.standard_normal(n), lambda f: np.maximum(f, 30) ** -.75 * band(f, 40, 700)) * g, 1); tt = np.arange(n) / SR
-        wh = sweep(np.tile(q.standard_normal(n), 1), lambda f, t: np.exp(-(np.log2(np.maximum(f, 1) / (420 + 260 * np.interp(t, tt, g))) / .22) ** 2)) * g ** 2; x = low + .30 * norm(wh, 1); m = n_(.5); x[:m] = x[:m] * np.linspace(0, 1, m) + x[-m:] * np.linspace(1, 0, m) if False else x[:m]; return x
+        g = (1 + .75 * wander(n, q, .16) + .25 * wander(n, q, .9)).clip(.08); low = norm(shape(q.standard_normal(n), lambda f: np.maximum(f, 30) ** -.75 * band(f, 40, 1500)) * g, 1); tt = np.arange(n) / SR
+        wh = sweep(np.tile(q.standard_normal(n), 1), lambda f, t: np.exp(-(np.log2(np.maximum(f, 1) / (420 + 260 * np.interp(t, tt, g))) / .22) ** 2)) * g ** 2; return low + .45 * norm(wh, 1)
     return wide(one, r, .45)
 
 @snd("rain_roof", db=-19, about="Rain on a corrugated steel roof, heard from inside.", **{**A, "cen": (400, 6000)})
 def _(r, i):
     s = 24.0; n = n_(s); roof = SHUT.scale(.8, 1, .55)
     def one(q): e = (1 + .25 * wander(n, q, .3)).clip(.2); return norm(around(roof, grit(n, 420, q, e, .00025, 3.0)), .8) + norm(shape(q.standard_normal(n), lambda f: np.maximum(f, 200) ** -.35 * band(f, 260, 6500)) * e, .75) + norm(bed(s, 60, 260, -1)(q), .25)
-    drip = [(unit(TRAY(hits(.3, 0, 1, .0003)) + 1.2 * put(.3, (bubble(r.uniform(1.6, 3), r, .1), .012, .3))), t, r.uniform(.7, 1.3), .55) for t in np.arange(.4, s, 1.09) + r.uniform(-.06, .06, len(np.arange(.4, s, 1.09)))]; return wide(one, r, .3) + at(s, *drip) * .9
+    drip = [(unit(TRAY(hits(.3, 0, 1, .0003)) + 1.2 * put(.3, (bubble(r.uniform(1.6, 3), r, .1), .012, .3))), t, r.uniform(.7, 1.3), .55) for t in np.arange(.4, s, 1.09) + r.uniform(-.06, .06, len(np.arange(.4, s, 1.09)))]; return wide(one, r, .3) + at(s, *drip) * 3.5
 @snd("rain_street", db=-19, about="The same rain, outside.", **{**A, "cen": (900, 8000)})
 def _(r, i):
     s = 24.0; n = n_(s); return wide(lambda q: norm(shape(q.standard_normal(n), lambda f: np.maximum(f, 300) ** -.45 * band(f, 450, 12000)) * (1 + .15 * wander(n, q, .4)), .9) + .5 * norm(hp(np.tile(grit(n, 900, q, width=.00012), 2), 900)[-n:], 1) + .25 * norm(glug(q, s, 40, .8, 2.6, True, 7000)[:n], 1), r, .25)
@@ -80,17 +80,17 @@ def _(r, i): s = 30.0; return wide(lambda q: norm(bed(s, 40, 420, -1.2, .3, .12)
 @snd("garage_day", db=-24, about="The shop with the door up: air, the street, a tin roof warming.", **{**A, "cen": (60, 2500)})
 def _(r, i):
     s = 32.0; b = wide(lambda q: norm(bed(s, 35, 300, -1.3, .2, .15)(q), .8) + norm(bed(s, 250, 2400, -1.2, .25, .2)(q), .28), r, .4) + .22 * cars(s, r, 5); ev = [(far(SHUT(hits(.5, [0, r.uniform(.01, .05)], [1, .5], .0004)), r, 3500, .5), t, r.uniform(.12, .35), r.uniform(-.9, .9)) for t in r.uniform(0, s, 7)]
-    ev += [(far(IRON.scale(1.3)(hits(.6, [0, .31, .60, .92][:int(r.integers(2, 5))], 1, .0003)), r, 1600, .9, 1.4), t, .16, -.7) for t in (7.3, 21.8)]; return b + at(s, *ev)
+    ev += [(far(IRON.scale(1.3)(hits(.6, [0, .31, .60, .92][:int(r.integers(2, 5))], 1, .0003)), r, 1600, .9, 1.4), t, .16, -.7) for t in (7.3, 21.8)]; return b + 14 * at(s, *ev)
 @snd("garage_night", db=-27, about="Door down: a deeper room, the roof ticking, one tap that drips.", **{**A, "cen": (50, 2000)})
 def _(r, i):
     s = 32.0; n = n_(s); b = wide(lambda q: norm(bed(s, 30, 170, -1.4, .25, .1)(q), .9) + norm(bed(s, 200, 900, -1.4, .35, .12)(q), .18), r, .5) + .05 * buzz(n, r)
-    ev = [(far(SHUT(hits(.5, 0, 1, .0005)), r, 2500, .8, 1.6), t, r.uniform(.08, .25), r.uniform(-.9, .9)) for t in r.uniform(0, s, 6)]; ev += [(far(put(.4, (TRAY(hits(.2, 0, 1, .0004)), 0, .4), (bubble(3.1, r, .15), .014, .5)), r, 5000, .5, 1.5), t, .22, .65) for t in np.arange(1.5, s, 4.55)]; return b + at(s, *ev)
+    ev = [(far(SHUT(hits(.5, 0, 1, .0005)), r, 2500, .8, 1.6), t, r.uniform(.08, .25), r.uniform(-.9, .9)) for t in r.uniform(0, s, 6)]; ev += [(far(put(.4, (TRAY(hits(.2, 0, 1, .0004)), 0, .4), (bubble(3.1, r, .15), .014, .5)), r, 5000, .5, 1.5), t, .22, .65) for t in np.arange(1.5, s, 4.55)]; return b + 7 * at(s, *ev)
 @snd("town_day", db=-24, about="Main street: air, people at work, cars.", **{**A, "cen": (60, 3500)})
-def _(r, i): s = 30.0; return wide(lambda q: norm(bed(s, 40, 380, -1.2, .25, .15)(q), .8) + norm(bed(s, 350, 3800, -1.3, .3, .2)(q), .32), r, .35) + .45 * cars(s, r, 6, (18, 60), 2200) + at(s, *[(far(IRON.scale(.9)(hits(.5, [0, .02], [1, .5], .0004)), r, 1800, .9), t, .14, r.uniform(-1, 1)) for t in r.uniform(0, s, 4)])
+def _(r, i): s = 30.0; return wide(lambda q: norm(bed(s, 40, 380, -1.2, .25, .15)(q), .8) + norm(bed(s, 350, 3800, -1.3, .3, .2)(q), .32), r, .35) + .45 * cars(s, r, 6, (18, 60), 2200) + 6 * at(s, *[(far(IRON.scale(.9)(hits(.5, [0, .02], [1, .5], .0004)), r, 1800, .9), t, .14, r.uniform(-1, 1)) for t in r.uniform(0, s, 4)])
 @snd("town_night", db=-27, about="Crickets in the weeds by the fence, a transformer, the sea.", **{**A, "cen": (60, 5000)})
 def _(r, i):
     s = 28.0; n = n_(s); t = np.arange(n) / SR; out = wide(lambda q: norm(bed(s, 35, 260, -1.4, .3, .1)(q), .8) + norm(waves(s, q, 7), .22), r, .4) + .05 * buzz(n, r)
-    for f, rate, p, g, ph in ((4310, 2.0, -.8, .16, 0), (4720, 2.5, .5, .12, .3), (3980, 1.5, .1, .07, .7)): c = np.sin(TAU * f * t + 3 * np.sin(TAU * 7 * t)) * np.clip(np.sin(TAU * 32 * t), 0, 1) ** 2 * (np.mod(t * rate + ph, 1) < .30) * (1 + .4 * wander(n, r, .2)).clip(0); c = around(lambda x: lp(x, 6500), c); out += np.stack([c * np.cos((p + 1) * np.pi / 4), c * np.sin((p + 1) * np.pi / 4)]) * g * 3
+    for f, rate, p, g, ph in ((4310, 2.0, -.8, .16, 0), (4720, 2.5, .5, .12, .3), (3980, 1.5, .1, .07, .7)): c = np.sin(TAU * f * t + 3 * np.sin(TAU * 7 * t)) * np.clip(np.sin(TAU * 32 * t), 0, 1) ** 2 * (np.mod(t * rate + ph, 1) < .30) * (1 + .4 * wander(n, r, .2)).clip(0); c = around(lambda x: lp(x, 6500), c); out += np.stack([c * np.cos((p + 1) * np.pi / 4), c * np.sin((p + 1) * np.pi / 4)]) * g * 9
     return out
 
 # ---------- people ----------

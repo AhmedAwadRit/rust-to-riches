@@ -228,6 +228,8 @@ func test_a_snapped_stud() -> void:
 func test_head_bolts_in_order() -> void:
 	var a := _new()
 	_off(a, "head_gasket")
+	a.scrape("head_gasket", 1.0)
+	a.clean("cylinder_head", 1.0)
 	a.swap("head_gasket", "new")
 	_on(a, "head_gasket")
 	_on(a, "cylinder_head")
@@ -261,6 +263,8 @@ func test_off_proves_and_clears() -> void:
 func test_new_gasket_cures_when_the_head_is_down() -> void:
 	var a := _new({"signs": {"headGasket": ["whiteSmoke"]}})
 	_off(a, "head_gasket")
+	a.scrape("head_gasket", 1.0)
+	a.clean("cylinder_head", 1.0)
 	a.swap("head_gasket", "oem")
 	var ev := _on(a, "head_gasket")
 	ok(not "cured" in _types(ev), "not yet")
@@ -271,9 +275,56 @@ func test_new_gasket_cures_when_the_head_is_down() -> void:
 	ok(c.get("care", 0.0) > 0.98, "by the book: %s" % c.get("care", 0))
 	eq(a.state.faults, [], "gone")
 
+func test_a_new_gasket_wants_a_clean_face() -> void:
+	var good := 0.0
+	var chance := {}
+	for scraped: bool in [true, false]:
+		var a := _new({"signs": {"headGasket": ["whiteSmoke"]}, "dirt": 0.0})
+		_off(a, "head_gasket")
+		ok(a.ps("head_gasket").face > 0.5, "the old one stays behind in pieces")
+		eq(a.faces(), ["valve_cover_gasket", "head_gasket"] as Array[String], "two faces to scrape")
+		a.scrape("valve_cover_gasket", 1.0)
+		a.swap("head_gasket", "new")
+		ok("Scrape it" in a.can_fit("head_gasket").why and a.can_fit("head_gasket").soft, "you are told: %s" % a.can_fit("head_gasket").why)
+		if scraped:
+			var n := 0
+			while a.scrape("head_gasket", 0.1).left > 0.0 and n < 20:
+				n += 1
+			ok(n >= 5 and n < 12, "%d strokes" % n)
+			ok(a.can_fit("head_gasket").ok, "now it can go in")
+			eq(a.faces(), [] as Array[String], "nothing left to scrape")
+		ok(a.fit("head_gasket", true).ok, "in it goes")
+		var c := _find(_on(a, "cylinder_head"), "cured")
+		var r := a.risks().filter(func(x: Dictionary) -> bool: return x.part == "head_gasket")
+		chance[scraped] = 0.0 if r.is_empty() else r[0].chance
+		if scraped:
+			good = c.care
+		else:
+			ok(c.care < good - 0.2, "worse work: %.2f against %.2f" % [c.care, good])
+			eq(r[0].fault, "headGasket", "and it will blow again")
+			ok("dirty face" in r[0].why, r[0].why)
+	eq(chance[true], 0.0, "no risk on bare metal")
+	ok(chance[false] > 0.3, "%.2f on the old one" % chance[false])
+
+func test_dirt_under_the_cover() -> void:
+	var a := _new({"dirt": 1.0})
+	_off(a, "valve_cover_gasket")
+	a.scrape("valve_cover_gasket", 1.0)
+	a.swap("valve_cover_gasket", "new")
+	a.fit("valve_cover_gasket")
+	var b := Assembly.restore(data, a.to_dict())
+	a.ps("valve_cover").dirt = 0.9
+	b.clean("valve_cover", 1.0)
+	a.fit("valve_cover")
+	b.fit("valve_cover")
+	ok(a.ps("valve_cover_gasket").get("soil", 0.0) > 0.3, "grit under the gasket")
+	ok(not b.ps("valve_cover_gasket").has("soil"), "not after brushing it")
+	ok(b.state.minutes > a.state.minutes, "which took a while")
+
 func test_the_old_gasket_does_not_cure() -> void:
 	var a := _new({"signs": ["headGasket"]})
 	_off(a, "head_gasket")
+	a.scrape("head_gasket", 1.0)
 	eq(a.can_fit("head_gasket").why, "This head gasket has been squashed once already. A new one is the right way.", "warned")
 	ok(a.can_fit("head_gasket").soft, "but it is your garage")
 	a.fit("head_gasket", true)

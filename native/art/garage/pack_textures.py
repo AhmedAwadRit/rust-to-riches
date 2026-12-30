@@ -34,18 +34,30 @@ def noise(size, s, seed=0):
     a = blur(np.random.default_rng(seed).standard_normal((size, size)).astype(np.float32), s); a -= a.min(); return a / a.max()
 
 pack('garage_floor', 'concrete_floor', 2048, dict(sat=.45, gain=1.12, tint=(1.0, .99, .97)))
-pack('dirty_concrete', 'concrete_out', 2048, dict(sat=.6, gain=.92))
+pack('dirty_concrete', 'concrete_out', 2048, dict(sat=.6, gain=.80, contrast=.62))
 pack('red_brick', 'brick', 2048, dict(sat=.8, gain=.92))
 pack('asphalt_02', 'asphalt', 2048, dict(sat=.6, gain=.85))
 pack('wood_table_worn', 'wood_bench', 1024, dict(sat=.62, gain=1.5, contrast=1.25))
-pack('plywood', 'wood_ply', 1024, dict(sat=.8, gain=1.12))
-pack('weathered_planks', 'wood_planks', 1024, dict(sat=.8, gain=1.5))
+pack('plywood', 'wood_ply', 1024, dict(sat=.62, gain=1.42))
+def boards():
+    """One board without gaps and nail rows: the insides of single planks laid side by side, grain along u."""
+    s = 1024; seams = [30, 84, 139, 195, 250, 305, 361, 417, 472]; k = s / 496; keep = [1, 2, 3, 6]; w = s // len(keep)
+    def cut(a):
+        cols = []
+        for i in keep: x0, x1 = int((seams[i] + 7) * k), int((seams[i + 1] - 7) * k); c = a[:, x0:x1]; c = np.repeat(c, 3, 2) if c.shape[2] == 1 else c; cols.append(np.asarray(Image.fromarray((c.clip(0, 1) * 255).astype(np.uint8)).resize((w + 48, s), Image.LANCZOS), np.float32) / 255)
+        o = np.zeros((s, s, cols[0].shape[2]), np.float32); t = np.linspace(0, 1, 48)[None, :, None]
+        for i, c in enumerate(cols): o[:, i * w:(i + 1) * w] = c[:, 48:]; p = cols[i - 1][:, -48:]; o[:, i * w:i * w + 48] = p * (1 - t) + c[:, 48:96] * t
+        return np.rot90(o).copy()
+    a = grade(load(have('weathered_planks', 'color'), s), sat=.7, gain=1.45); n = load(have('weathered_planks', 'normal'), s); r = load(have('weathered_planks', 'rough'), s, 'L')[..., None]
+    a = cut(a); m = a.mean((0, 1)); col_ = nd.gaussian_filter(a, (60, 60, 0), mode='wrap'); a = np.clip(a - col_ * .7 + m * .7, 0, 1); save(a, 'wood_planks_albedo.jpg', 90)
+    n = cut(n); n = np.stack([1 - n[..., 1], n[..., 0], n[..., 2]], -1); save(n, 'wood_planks_normal.jpg'); r = cut(r)[..., 0]; save(np.stack([r * 0 + 1, r, r * 0], -1), 'wood_planks_orm.jpg', 90)
+boards()
 pack('Metal055A', 'steel', 1024, dict(sat=.3, gain=.72), metal=1.)
 pack('Metal046B', 'cast_iron', 1024, dict(sat=.6, gain=1.35), metal=.9)
 pack('Rust004', 'rust', 1024, dict(sat=.85, gain=1.25), metal=0.)
 pack('Cardboard004', 'cardboard', 1024, dict(sat=.62, gain=.78))
 pack('Foil001', 'foil', 1024, dict(gain=1.3), metal=1.)
-pack('PaintedPlaster015', 'plaster', 1024, dict(sat=.8, gain=1.25))
+pack('PaintedPlaster015', 'plaster', 1024, dict(sat=.5, gain=1.2, contrast=.3, tint=(1., .98, .92)))
 pack('Fabric030', 'fabric', 1024, dict(sat=0., gain=1.9))
 pack('Fabric045', 'canvas', 1024, dict(sat=.5, gain=1.05))
 pack('Leather026', 'vinyl', 1024, dict(sat=0., gain=5.5))

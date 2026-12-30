@@ -202,7 +202,7 @@ static func stroke(g: Dictionary, car: Dictionary, tool: String, pct: float) -> 
 		g.cash = 0
 	return c
 
-## Remember when it was sprayed: rust underneath starts coming back three days after this. In the booth it is worth more.
+## Remember when it was sprayed. For a car without a surface, rust underneath starts coming back three days after this. In the booth it is worth more.
 static func painted(g: Dictionary, car: Dictionary) -> void:
 	car.body.covered = g.day
 	if car.body.get("paint") == null:

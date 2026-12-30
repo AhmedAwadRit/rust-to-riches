@@ -22,7 +22,8 @@ static func make(low: float, high: float, at: float, others: Array, step_by := 2
 	p._shown = at
 	p.marks = others
 	p.step = step_by
-	p.custom_minimum_size = Vector2(320, 132)
+	# room under the line for a number you should not pass
+	p.custom_minimum_size = Vector2(320, 156 if others.any(func(k: Dictionary) -> bool: return k.get("kind", "") == "limit") else 120)
 	p.size_flags_horizontal = SIZE_EXPAND_FILL
 	p.set_meta("key", "price")
 	p.set_meta("first", true)
@@ -53,6 +54,9 @@ func set_to(v: float) -> void:
 
 func _x(v: float) -> float:
 	return lerpf(14, size.x - 14, clampf(inverse_lerp(lo, hi, v), 0, 1))
+
+func _on(v: float) -> bool:
+	return v >= lo and v <= hi
 
 func _gui_input(e: InputEvent) -> void:
 	if locked:
@@ -98,7 +102,9 @@ func _draw() -> void:
 		if long:
 			var s := Look.money(v)
 			var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL).x
-			draw_string(f, Vector2(clampf(_x(v) - w * 0.5, 0, size.x - w), y + 36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL, Look.SILVER)
+			var at := clampf(_x(v) - w * 0.5, 0, size.x - w)
+			if not marks.any(func(k: Dictionary) -> bool: return k.get("kind", "") == "limit" and _on(k.at) and _x(k.at) > at - 8 and _x(k.at) < at + w + 8):
+				draw_string(f, Vector2(at, y + 36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL, Look.SILVER)
 		v += m
 	# numbers that only inform
 	for k: Dictionary in marks:
@@ -120,7 +126,14 @@ func _draw() -> void:
 		var tx := clampf(x - w * 0.5, 0, size.x - w)
 		if k.get("kind", "") == "limit":
 			# what you must not pass hangs under the line
-			draw_rect(Rect2(x - 1, y + 2, 2, 44), c)
+			if _on(k.at):
+				draw_rect(Rect2(x - 1, y + 2, 2, 44), c)
+			else:
+				# off the end of the line: an arrow points to where it would be
+				var side := -1.0 if k.at < lo else 1.0
+				var ax := 8.0 if side < 0 else size.x - 8.0
+				draw_polyline(PackedVector2Array([Vector2(ax - side * 6, y + 51), Vector2(ax, y + 58), Vector2(ax - side * 6, y + 65)]), c, 2.0, true)
+				x = 22.0 + w * 0.5 if side < 0 else size.x - 22.0 - w * 0.5
 			draw_string(fh, Vector2(clampf(x - w * 0.5, 0, size.x - w), y + 66), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, c)
 		else:
 			# step aside for your own number

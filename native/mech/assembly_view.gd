@@ -40,7 +40,19 @@ var _clean := {} ## MeshInstance3D: its materials as they came
 var _rusty := {}
 var _ghost: Node3D
 var _marks: Node3D
+var drawn_on := {} ## part: render layers, where it is not 1. Lamps can leave a layer out of their shadows
+var feel := ""  ## the part you are working on, see pick()
+var _veil := {} ## parts behind closed metal
+var _inside := {} ## part: the covers that hide it
+var _gone := {}
+var zone := "" ## which part of a whole car you are at
+var _lids: Array = []
+var _set_apart := {} ## nodes that are not part of whatever they hang under
 var _flex := {} ## fastener: degrees it gives while you lean on it
+var _up := {} ## part: the node it hangs on when it is fitted
+var _faces := {} ## gasket: what is left of the old one, stuck where it was
+var engine_root: Node3D ## the engine on its stand, or null while it is in the car
+var turner := Callable() ## (degrees) turns that stand
 
 func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -52,9 +64,11 @@ static func load_model(data: Dictionary) -> Node3D:
 	var path: String = data.get("model", "")
 	return load(path).instantiate() if path != "" and ResourceLoader.exists(path) else null
 
-func bind(m: Node3D, a: Assembly) -> void:
+## `lids` are nodes that swing on their own (hood, doors): what hangs on them blocks your view where they are now, not where they were.
+func bind(m: Node3D, a: Assembly, lids: Array = []) -> void:
 	asm = a
 	model = m
+	_lids = lids
 	if model.get_parent() == null:
 		add_child(model)
 	var found := {}
@@ -71,7 +85,7 @@ func bind(m: Node3D, a: Assembly) -> void:
 	# What rides on the head hangs under the head, whatever the file says. Bolts stay behind when their part slides away; clips do not.
 	for id: String in part_nodes:
 		var host: String = asm.parts[id].get("rides_on", "")
-		var up: Node3D = part_nodes.get(host, model)
+		var up: Node3D = part_nodes.get(host) if part_nodes.has(host) else _stays_on(part_nodes[id])
 		if part_nodes[id].get_parent() != up:
 			part_nodes[id].reparent(up)
 	for fid: String in bolt_nodes:
@@ -86,6 +100,7 @@ func bind(m: Node3D, a: Assembly) -> void:
 	for id: String in part_nodes:
 		var n: Node3D = part_nodes[id]
 		_home[id] = n.transform
+		_up[id] = n.get_parent()
 		var s: Array = asm.parts[id].get("slide", [0, 1, 0])
 		_slide[id] = ((n.get_parent() as Node3D).global_basis.inverse() * global_basis * Vector3(s[0], s[1], s[2])).normalized()
 		_own[id] = _meshes(n)
@@ -94,10 +109,28 @@ func bind(m: Node3D, a: Assembly) -> void:
 			_clean[i] = range(i.mesh.get_surface_count()).map(func(k: int) -> Material: return i.get_active_material(k))
 		_solid(n, _own[id], found.get("col_" + id), id)
 	_solid(model, _meshes(model), null, "")
+	for l: Node3D in _lids:
+		_solid(l, _meshes(l), null, "")
 	for id in asm.part_ids:
 		_need_order(id)
+	for fid: String in bolt_nodes:
+		for i in _meshes(bolt_nodes[fid]):
+			i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # nobody misses it, and there are hundreds
 	MechMarks.prepare()
 	refresh()
+	if not part_moved.is_connected(_moved_part):
+		part_moved.connect(_moved_part)
+	_dig()
+
+## What a part hangs on when its data names nothing: where the model has it (a wheel on the knuckle that steers and springs), but never under another part.
+func _stays_on(n: Node3D) -> Node3D:
+	var out: Node3D = n.get_parent()
+	var up: Node = out
+	while up and up != model:
+		if part_nodes.values().has(up):
+			out = up.get_parent()
+		up = up.get_parent()
+	return out
 
 ## Puts everything where the assembly says it is, at once. For loading a save.
 func refresh() -> void:
@@ -112,6 +145,35 @@ func refresh() -> void:
 			_put_down(id, false)
 	for fid: String in asm.fasteners:
 		place_bolt(fid)
+	for id: String in part_nodes:
+		show_face(id)
+
+func _moved_part(_id: String, _to: String) -> void:
+	_dig()
+
+# ---------- what is drawn at all ----------
+
+## Not drawn: these parts while `hide` is on (the hood is shut), and parts deep inside while all their covers are on.
+## They are only left out of the picture; they are still there to be touched.
+func veil(hide: bool, ids: Dictionary) -> void:
+	_veil = ids if hide else {}
+	_dig()
+
+func _dig() -> void:
+	for id: String in part_nodes:
+		if not _inside.has(id):
+			_inside[id] = asm.data.get("buried", {}).get(id, [])
+		var covers: Array = _inside[id]
+		var gone := (_veil.has(id) and asm.is_on(id)) or (asm.is_on(id) and not covers.is_empty() and covers.all(func(c: String) -> bool: return not asm.parts.has(c) or asm.is_on(c)))
+		if _gone.get(id, false) == gone and _gone.has(id):
+			continue
+		_gone[id] = gone
+		for m: MeshInstance3D in _own.get(id, []):
+			m.layers = 0 if gone else drawn_on.get(id, 1)
+		for fid: String in asm.ps(id).fasteners:
+			if bolt_nodes.has(fid):
+				for m in _meshes(bolt_nodes[fid]):
+					m.layers = 0 if gone else drawn_on.get(id, 1)
 
 func _collect(n: Node, out: Dictionary) -> void:
 	if n is Node3D:
@@ -121,11 +183,15 @@ func _collect(n: Node, out: Dictionary) -> void:
 
 ## The meshes of a part, without those of the parts and bolts that hang under it.
 func _meshes(n: Node) -> Array[MeshInstance3D]:
+	if _set_apart.size() != part_nodes.size() + bolt_nodes.size() + _lids.size():
+		_set_apart.clear()
+		for x: Node in part_nodes.values() + bolt_nodes.values() + _lids:
+			_set_apart[x] = true
 	var out: Array[MeshInstance3D] = []
 	if n is MeshInstance3D and n.mesh:
 		out.append(n)
 	for c in n.get_children():
-		if not (part_nodes.values().has(c) or bolt_nodes.values().has(c) or String(c.name).begins_with("col_")):
+		if not (_set_apart.has(c) or String(c.name).begins_with("col_")):
 			out.append_array(_meshes(c))
 	return out
 
@@ -453,6 +519,7 @@ func take_off(part: String) -> Dictionary:
 	_sound("hose_pull" if hose else "part_off", part_nodes[part].global_position)
 	place_bolts(part)
 	to_hand(part)
+	show_face(part)
 	events.emit(r.events)
 	for e: Dictionary in r.events:
 		match e.type:
@@ -500,7 +567,7 @@ func fit(part: String, anyway := false) -> Dictionary:
 	show_ghost("")
 	var n: Node3D = part_nodes[part]
 	n.visible = true
-	var up: Node3D = part_nodes.get(asm.parts[part].get("rides_on", ""), model)
+	var up: Node3D = _up[part]
 	var home: Transform3D = _home[part]
 	var travel := float(asm.parts[part].get("travel", 0.1))
 	for fid: String in asm.ps(part).fasteners:
@@ -511,6 +578,10 @@ func fit(part: String, anyway := false) -> Dictionary:
 			_sound("part_seat", n.global_position)
 			_bolts_return(part)
 			part_moved.emit(part, "engine")))
+	show_face(part)
+	for e: Dictionary in r.events:
+		if e.type == "soiled" and e.soil > 0.12:
+			message.emit("There is dirt under the %s now. It will not seal for long." % asm.name_of(e.part), "warn")
 	events.emit(r.events)
 	return r
 
@@ -528,7 +599,72 @@ func swap(part: String, grade: String) -> Dictionary:
 			_put_down(part, false)
 	return r
 
+## Brush on a part. True when it got cleaner.
+func clean(part: String, amount: float) -> bool:
+	var was := float(asm.ps(part).dirt)
+	asm.clean(part, amount)
+	var now := float(asm.ps(part).dirt)
+	if now < 0.03:
+		asm.ps(part).dirt = 0.0
+	if floorf(was * 24.0) != floorf(now * 24.0) or now < 0.03:
+		wear(part)
+	return now < was
+
+func scrape(part: String, amount: float) -> Dictionary:
+	var r := asm.scrape(part, amount)
+	if r.ok:
+		show_face(part)
+	return r
+
 # ---------- looks ----------
+
+## What an old gasket left on its face. Gone when there is nothing, or when the new one covers it.
+func show_face(part: String) -> void:
+	var left := float(asm.ps(part).get("face", 0.0))
+	if left <= 0.0 or asm.is_on(part):
+		if _faces.has(part):
+			_faces[part].queue_free()
+			_faces.erase(part)
+		return
+	if not _faces.has(part):
+		var n := Node3D.new()
+		n.name = "face_" + part
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://mech/remains.gdshader")
+		n.set_meta("look", m)
+		var b := StaticBody3D.new()
+		b.collision_layer = LAYER
+		b.collision_mask = 0
+		b.set_meta("part", "")
+		b.set_meta("face", part)
+		n.add_child(b)
+		var inv: Transform3D = (part_nodes[part] as Node3D).global_transform.affine_inverse()
+		for i: MeshInstance3D in _own[part]:
+			var g := MechShapes.instance(i.mesh)
+			g.material_override = m
+			n.add_child(g)
+			g.transform = inv * i.global_transform
+			var c := CollisionShape3D.new()
+			c.shape = i.mesh.create_trimesh_shape()
+			b.add_child(c)
+			c.transform = g.transform
+		(_up[part] as Node3D).add_child(n)
+		n.transform = _home[part]
+		_faces[part] = n
+	(_faces[part].get_meta("look") as ShaderMaterial).set_shader_parameter("left", left)
+
+## Where a gasket sits, in world space: middle and size.
+func face_bounds(part: String) -> AABB:
+	return ((_up[part] as Node3D).global_transform * (_home[part] as Transform3D)) * (_box[part] as AABB)
+
+## The surface under this point of the screen: {kind: "part"|"face"|"", id, at, normal}
+func touch(cam: Camera3D, at: Vector2) -> Dictionary:
+	var from := cam.project_ray_origin(at)
+	var hit := _ray(from, from + cam.project_ray_normal(at) * 6.0)
+	if hit.is_empty():
+		return {"kind": "", "id": ""}
+	var face: String = hit.collider.get_meta("face", "")
+	return {"kind": "face" if face else "part" if hit.collider.get_meta("part", "") else "", "id": face if face else hit.collider.get_meta("part", ""), "at": hit.position, "normal": hit.normal}
 
 ## Dirt and age on a part. A new one is clean. A shader with a `wear` uniform gets the numbers instead.
 func wear(part: String) -> void:
@@ -636,8 +772,7 @@ func show_ghost(part: String, kind := "ready") -> void:
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_ghost.add_child(g)
 		g.transform = inv * i.global_transform
-	var up: Node3D = part_nodes.get(asm.parts[part].get("rides_on", ""), model)
-	up.add_child(_ghost)
+	(_up[part] as Node3D).add_child(_ghost)
 	_ghost.transform = _home[part]
 
 func ghost_center() -> Vector3:
@@ -675,6 +810,7 @@ func show_marks(part: String) -> Array[Dictionary]:
 		decal.upper_fade = 0.1
 		decal.lower_fade = 0.1
 		decal.normal_fade = 0.2
+		decal.modulate.a = 1.0 - 0.7 * float(asm.ps(part).dirt) # brush it, and you see more
 		spot.add_child(decal)
 		var ring := MeshInstance3D.new()
 		var t := TorusMesh.new()
@@ -750,6 +886,7 @@ func _surface_point(part: String, seed_value: int, taken: Array[Vector3], apart:
 # ---------- pointing ----------
 
 ## What is under this point of the screen: {kind: "fastener"|"part"|"", id}
+## `feel`: a part whose bolts your fingers find even where you cannot see them. A visible one comes first.
 func pick(cam: Camera3D, at: Vector2, reach_px := 26.0) -> Dictionary:
 	var scale := cam.get_viewport().get_visible_rect().size.y / 1080.0
 	var best := ""
@@ -765,16 +902,20 @@ func pick(cam: Camera3D, at: Vector2, reach_px := 26.0) -> Dictionary:
 		d = maxf(0.0, d - wide)
 		if not asm.can_turn(fid).ok:
 			d += 9.0 * scale
-		if d < score and _sees(cam, seat.origin + seat.basis.y * 0.003, asm.fasteners[fid].part if not bolt_nodes.has(fid) else ""):
-			score = d
-			best = fid
+		if d >= score:
+			continue
+		if not _sees(cam, seat.origin + seat.basis.y * 0.003, asm.fasteners[fid].part if not bolt_nodes.has(fid) else ""):
+			if asm.fasteners[fid].part != feel or not asm.can_turn(fid).ok:
+				continue
+			d += 12.0 * scale
+			if d >= score:
+				continue
+		score = d
+		best = fid
 	if best != "":
 		return {"kind": "fastener", "id": best}
-	var from := cam.project_ray_origin(at)
-	var hit := _ray(from, from + cam.project_ray_normal(at) * 6.0)
-	if hit and hit.collider.get_meta("part", "") != "":
-		return {"kind": "part", "id": hit.collider.get_meta("part")}
-	return {"kind": "", "id": ""}
+	var hit := touch(cam, at)
+	return {"kind": hit.kind, "id": hit.id}
 
 ## Is there a fastener here to put a tool on?
 func can_point(fid: String) -> bool:
@@ -785,6 +926,63 @@ func can_point(fid: String) -> bool:
 	if not asm.is_on(part):
 		return s.state in ["snapped", "stripped"] and bolt_nodes.has(fid)
 	return s.turn > 0.0 and not s.state in ["snapped", "missing"]
+
+## What goes between the socket and the handle, in meters, in the order you would try them. The last one is no socket at all but a ring spanner.
+const EXTENSIONS := [0.032, 0.002, 0.10, 0.20, 0.32, -1.0]
+const ARC := 70.0 ## degrees a handle wants to swing
+
+## Where a handle of this length can swing on a fastener: {ext, lead (middle of the free arc, world), arc (degrees)}. `ext` -1: only a ring spanner
+## goes on. The first extension that gives it room, or the one that gives it most. `like` is where you would want the handle.
+func room(fid: String, length: float, like: Vector3) -> Dictionary:
+	var seat := seat_of(fid)
+	var up := seat.basis.y
+	var best := {"ext": EXTENSIONS[0], "lead": like, "arc": 0.0}
+	var x := (like - up * like.dot(up)).normalized()
+	for ext: float in EXTENSIONS:
+		var a := seat.origin + up * (ext + 0.026) # the near end of the handle
+		var b := a
+		var long := length
+		if ext < 0.0:
+			a = seat.origin + up * 0.007
+			b = seat.origin + up * HandTool.CRANK
+			long = minf(length, HandTool.SPANNER)
+		elif not _ray(seat.origin + up * 0.012, a + up * 0.012).is_empty():
+			continue
+		var free := []
+		for k in 48:
+			var d := Basis(up, TAU * k / 48.0) * x
+			free.append(_ray(a + (d * 0.012 if ext < 0.0 else Vector3.ZERO), b + d * long).is_empty())
+		var got := _widest(free)
+		if got.arc > best.arc:
+			best = {"ext": ext, "lead": Basis(up, deg_to_rad(got.mid)) * x, "arc": got.arc}
+		if best.arc >= ARC:
+			break
+	return best
+
+## The widest free arc of a circle in 48 steps, or of several wide ones the one nearest to step 0: {arc, mid} in degrees.
+static func _widest(free: Array) -> Dictionary:
+	if not free.has(false):
+		return {"arc": 360.0, "mid": 0.0}
+	var out := {"arc": 0.0, "mid": 0.0}
+	var best := -INF
+	var k := free.find(false)
+	var run := 0
+	for i in 48:
+		k = (k + 1) % 48
+		if not free[k]:
+			run = 0
+			continue
+		run += 1
+		if free[(k + 1) % 48]:
+			continue
+		var mid := (k - (run - 1) * 0.5) * 7.5
+		var worth := minf(run * 7.5, ARC * 1.3) - absf(wrapf(mid, -180.0, 180.0)) * 0.2
+		if run * 7.5 < ARC * 0.6:
+			worth -= 100.0
+		if worth > best:
+			best = worth
+			out = {"arc": run * 7.5, "mid": mid}
+	return out
 
 func _sees(cam: Camera3D, p: Vector3, own := "") -> bool:
 	var from := cam.global_position
@@ -811,7 +1009,11 @@ func info(kind: String, id: String) -> Dictionary:
 		var s := asm.ps(id)
 		return {"kind": kind, "id": id, "part": id, "name": p.get("name", id), "about": p.get("about", ""), "size": "%s kg" % MechTools.num(p.get("kg", 0)), "on": on, "can": c.ok, "why": c.why,
 			"blockers": c.blockers, "bolts": c.bolts, "verb": "Take off" if on else "Pick up", "state": "on" if on else "hand" if held == id else "bench", "trouble": "",
-			"grade": s.grade, "at": part_nodes[id].global_transform * (_box[id] as AABB).get_center() if part_nodes.has(id) else Vector3.ZERO}
+			"grade": s.grade, "dirt": s.dirt, "at": part_nodes[id].global_transform * (_box[id] as AABB).get_center() if part_nodes.has(id) else Vector3.ZERO}
+	if kind == "face":
+		var c := asm.can_scrape(id)
+		return {"kind": kind, "id": id, "part": id, "name": "Old %s" % asm.name_of(id), "about": "", "size": "%d%% left" % ceili(float(asm.ps(id).get("face", 0.0)) * 100.0), "on": false, "can": c.ok, "why": c.why,
+			"verb": "Scrape off", "state": "face", "trouble": "A new one does not seal on top of this.", "at": face_bounds(id).get_center()}
 	return {"kind": "", "id": ""}
 
 ## Sets what the player points at. Lights it, and what stands in its way.
@@ -840,10 +1042,26 @@ func part_center(part: String) -> Vector3:
 func part_radius(part: String) -> float:
 	return (_box[part] as AABB).size.length() * 0.5
 
-## Room taken by the whole thing, in world space.
+## Room taken by what you came to work on, in world space: the parts of one `zone` (bay, wheel, under, cabin), or everything.
 func bounds() -> AABB:
 	var out := AABB()
 	var first := true
+	if asm.state.engine_out and engine_root and engine_root.is_inside_tree():
+		for id: String in part_nodes:
+			if asm.is_on(id) and engine_root.is_ancestor_of(part_nodes[id]):
+				var b: AABB = part_nodes[id].global_transform * (_box[id] as AABB)
+				out = b if first else out.merge(b)
+				first = false
+		if not first:
+			return out
+	if zone != "":
+		for id: String in part_nodes:
+			if asm.parts[id].get("where", "bay") == zone and asm.is_on(id):
+				var b: AABB = part_nodes[id].global_transform * (_box[id] as AABB)
+				out = b if first else out.merge(b)
+				first = false
+		if not first:
+			return out
 	for i in model.find_children("*", "MeshInstance3D", true, false):
 		if i.is_visible_in_tree():
 			var b: AABB = i.global_transform * i.get_aabb()

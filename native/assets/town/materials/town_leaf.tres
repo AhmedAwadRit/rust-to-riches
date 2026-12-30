@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://assets/town/materials/town_leaf.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/leaves_a.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/leaves_n.png" id="2"]
+
+[resource]
+resource_name = "town_leaf"
+shader = ExtResource("s")
+shader_parameter/sheet = ExtResource("1")
+shader_parameter/normals = ExtResource("2")

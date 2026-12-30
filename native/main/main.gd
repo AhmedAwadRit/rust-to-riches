@@ -6,6 +6,7 @@ enum Mode { BOOT, TITLE, PLAY }
 
 const GARAGE := "res://world/garage/garage.tscn"
 const PLAYER := "res://player/player.tscn"
+const TOWN := "res://world/town/town.tscn"
 
 var mode := Mode.BOOT
 var garage: Node3D
@@ -13,6 +14,8 @@ var player: Player
 var stack: ScreenStack
 var hud: Node
 var shop: Shop
+var trip: Viewing              ## a seller's place or the auction, while you are there
+var town: Node3D
 var _fade: ColorRect
 var _title_cam: Camera3D
 var _title_time := 0.0
@@ -36,6 +39,12 @@ func _ready() -> void:
 		hud.set("visible", false)
 	Game.told.connect(func(t: String, k: String) -> void: hud_call("toast", [t, k]))
 	Game.changed.connect(_on_changed)
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 1 and args[0] == "--check":
+		var c: Node = (load("res://main/self_check.gd") as GDScript).new()
+		c.main = self
+		c.out = args[1]
+		add_child(c)
 	await _load_world()
 	await title(true)
 
@@ -52,6 +61,7 @@ func quit() -> void:
 		if shop:
 			shop.remember()
 		Game.save()
+	Sfx.stop_all(0.0)
 	get_tree().quit()
 
 # ---------- loading ----------
@@ -78,6 +88,8 @@ func _load_world() -> void:
 	var paths: Array[String] = [PLAYER]
 	if ResourceLoader.exists(GARAGE):
 		paths.append(GARAGE)
+	if ResourceLoader.exists(TOWN) and not "--no-town" in OS.get_cmdline_user_args():
+		paths.append(TOWN)
 	for p in paths:
 		ResourceLoader.load_threaded_request(p, "", true)
 	for p in paths:
@@ -87,9 +99,23 @@ func _load_world() -> void:
 	garage.name = "Garage"
 	add_child(garage)
 	garage.process_mode = Node.PROCESS_MODE_PAUSABLE
+	for l: Light3D in garage.find_children("*", "Light3D", true, false):
+		l.shadow_caster_mask &= ~Car.SMALL
+	if TOWN in paths:
+		town = (ResourceLoader.load_threaded_get(TOWN) as PackedScene).instantiate()
+		town.set("own_sky", false) # the garage brings sun, sky and haze for both
+		town.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(town)
+		garage.set("show_outside", false)
 	_title_cam = Camera3D.new()
 	_title_cam.fov = 42.0
 	add_child(_title_cam)
+
+## The time on every clock, and where the sun is.
+func set_hour(h: float) -> void:
+	garage.set("time_of_day", h)
+	if town:
+		town.set("time_of_day", h)
 
 func spot(id: String, fallback := Transform3D.IDENTITY) -> Transform3D:
 	var n := garage.find_child(id, true, false) as Node3D
@@ -103,18 +129,29 @@ func title(intro := false) -> void:
 	if hud:
 		hud.set("visible", false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if player:
-		player.queue_free()
-		player = null
-	if shop:
-		shop.queue_free()
-		shop = null
+	_clear()
+	hud_call("quiet", [true])
 	_dress_title()
+	_title_light(true)
+	Sfx.ambience("garage_night")
+	Sfx.music("title_theme")
 	_title_time = 0.0
 	_title_cam.make_current()
 	Settings.apply_graphics()
 	stack.show_screen("title", _title_data(intro))
 	await fade(false, 1.4 if intro else 0.6)
+
+## The career that was open leaves the stage.
+func _clear() -> void:
+	if trip:
+		trip.call("close")
+		trip = null
+	if shop:
+		shop.queue_free()
+		shop = null
+	if player:
+		player.queue_free()
+		player = null
 
 func _title_data(intro := false) -> Dictionary:
 	var id := Saves.newest()
@@ -125,6 +162,13 @@ func _title_data(intro := false) -> Dictionary:
 	return {"save": save, "has_saves": not save.is_empty(), "version": ProjectSettings.get_setting("application/config/version"), "intro": intro}
 
 ## The garage behind the menu shows your own career: your cars where you left them. Without one, a tired Pico with its hood up.
+## Blue hour, the shop lit and a hand lamp on the engine.
+func _title_light(on: bool) -> void:
+	if garage.has_method("title_look"):
+		garage.call("title_look", on)
+	if town:
+		town.set("time_of_day", garage.get("time_of_day"))
+
 func _dress_title() -> void:
 	for n in _title_cars:
 		n.queue_free()
@@ -139,8 +183,6 @@ func _dress_title() -> void:
 	if cars.is_empty():
 		cars = [SimCar.create(SimRng.make(11), "pico", "show", 0.75)]
 	for i in cars.size():
-		if not ResourceLoader.exists(Car.MODELS % Car.STAND_IN):
-			return
 		var c := Car.make(cars[i], extra.get(cars[i].id, {}))
 		add_child(c)
 		c.global_transform = spot("bay_%d" % (i + 1), Transform3D(Basis(Vector3.UP, PI), Vector3(-4.4 + i * 4.4, 0, -4.5)))
@@ -162,7 +204,9 @@ func _title_action(id: String, d: Dictionary) -> void:
 		"continue":
 			await _start(func() -> bool: return Game.load_career(Saves.newest()))
 		"new_career":
-			stack.show_screen("new_career", {"free": false})
+			stack.show_screen("new_career", {"options": [
+				{"id": "wrench", "name": "Wrenches", "about": "Turn every bolt yourself, or hold the button and let your hands do it. You can change this later.", "values": [["By hand", "manual"], ["With help", "assisted"]], "value": Settings.get_value("gameplay", "wrench", "manual")},
+				{"id": "hints", "name": "First week", "about": "Short tips while you learn the trade.", "values": [["With tips", true], ["Without", false]], "value": Settings.get_value("gameplay", "hints", true)}]})
 		"workshop":
 			await _start(func() -> bool:
 				Game.new_career("Free workshop", {"free": true})
@@ -179,14 +223,24 @@ func _title_action(id: String, d: Dictionary) -> void:
 
 func _start(make: Callable) -> void:
 	await fade(true)
+	if mode == Mode.PLAY:
+		if shop:
+			shop.remember()
+		Game.save()
+		_clear()
+		await get_tree().process_frame
 	if not make.call():
+		if mode == Mode.PLAY:
+			await title()
 		await fade(false)
 		Game.tell("That career could not be read.", "bad")
 		return
 	stack.close_all()
+	get_tree().paused = false
 	for n in _title_cars:
 		n.queue_free()
 	_title_cars.clear()
+	_title_light(false)
 	mode = Mode.PLAY
 	player = (load(PLAYER) as PackedScene).instantiate()
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -198,13 +252,108 @@ func _start(make: Callable) -> void:
 	shop.main = self
 	shop.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(shop)
+	shop.go.connect(_go)
 	shop.open()
 	if hud:
 		hud.set("visible", true)
+	hud_call("quiet", [false])
+	Sfx.music("")
 	Settings.apply_graphics()
+	_where()
 	hands(true)
 	Game.save()
+	_on_changed()
 	await fade(false, 0.8)
+
+# ---------- going somewhere ----------
+
+func has_town() -> bool:
+	return town != null
+
+## The car standing on Rico's lot, if the town is showing it already.
+func lot_car(_l: Dictionary) -> Car:
+	return null
+
+## What the place you are in sounds like.
+func _where() -> void:
+	var night: bool = Game.active() and Facts.clock(Game.g) > 18.5
+	Sfx.ambience("town_night" if trip and night else "town_day" if trip else "garage_night" if night else "garage_day")
+	Sfx.space("outside" if trip else "garage")
+
+func _go(where: String, d: Dictionary) -> void:
+	var g := Game.g
+	var r: Dictionary = SimGame.start_visit(g, d.id) if where == "visit" else SimGame.enter_auction(g)
+	if not r.ok:
+		Game.tell(r.why, "warn")
+		hands(true)
+		return
+	shop.busy = true
+	shop.remember()
+	Game.save()
+	hands(false)
+	Sfx.play("door_close")
+	await fade(true)
+	stack.show_screen("loading", {"title": Where.address(r.listing) if where == "visit" else "The car auction", "text": SimModels.label(r.listing.car) + ", " + Facts.money(r.listing.ask) if where == "visit" else "Four cars. Look first, bid second."})
+	await fade(false, 0.25)
+	shop.process_mode = Node.PROCESS_MODE_DISABLED
+	trip = Visit.new() if where == "visit" else AuctionDay.new()
+	trip.main = self
+	trip.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(trip)
+	if trip is Visit:
+		await trip.open(r.listing)
+		trip.ended.connect(_home)
+	else:
+		await trip.open()
+		trip.ended.connect(_home.bind(false))
+	var ride := Ride.make(_leave)
+	trip.add_child(ride)
+	ride.global_transform = Where.grounded(get_world_3d(), Transform3D(Basis(Vector3.UP, 0.7), player.global_position - player.global_basis.z * -2.2 + player.global_basis.x * 1.2))
+	_on_changed()
+	await get_tree().create_timer(0.9).timeout
+	await fade(true, 0.25)
+	stack.close_all()
+	player.cam.make_current()
+	_where()
+	await fade(false, 0.6)
+	hands(true)
+	if trip is Visit:
+		trip.greet()
+	else:
+		trip.yard()
+
+func _leave() -> void:
+	if trip == null or trip.busy:
+		return
+	hands(false)
+	var text := "The ad stays in the paper. Coming back costs another %s." % Facts.hours(SimGame.VISIT_HOURS) if trip is Visit else "The auction goes on without you."
+	if await stack.ask({"title": "Go back to the garage?", "text": text, "yes": "Go home", "no": "Stay"}):
+		if trip is Visit:
+			trip.leave()
+		else:
+			trip.ended.emit()
+	else:
+		hands(true)
+
+func _home(_bought: bool) -> void:
+	hands(false)
+	await fade(true)
+	stack.close_all()
+	trip.call("close")
+	trip = null
+	shop.process_mode = Node.PROCESS_MODE_PAUSABLE
+	shop.busy = false
+	shop.place_cars()
+	shop._guide()
+	player.place(spot("spawn_player", Transform3D(Basis(), Vector3(3.0, 0.05, -2.0))))
+	player.visible = true
+	player.cam.make_current()
+	hud_call("tool", [{}])
+	_where()
+	Game.save()
+	_on_changed()
+	await fade(false)
+	hands(true)
 
 # ---------- play ----------
 
@@ -217,12 +366,12 @@ func hands(on: bool) -> void:
 func _on_changed() -> void:
 	if mode == Mode.PLAY and Game.active():
 		hud_call("money", [Game.g.cash])
-		hud_call("day", [{"day": Game.g.day, "hours_left": Game.hours_left()}])
+		hud_call("day", [{"day": Game.g.day, "clock": Facts.clock_text(Game.g), "hours_left": Game.hours_left(), "free": Game.free}])
 
 func _unhandled_input(e: InputEvent) -> void:
 	if mode != Mode.PLAY or stack.top():
 		return
-	if e.is_action_pressed("cancel") and (player and player.enabled or shop and shop.may_pause()):
+	if e.is_action_pressed("cancel") and (player and player.enabled or trip and trip.may_pause() or trip == null and shop and shop.may_pause()):
 		get_viewport().set_input_as_handled()
 		pause()
 
@@ -230,7 +379,8 @@ func pause() -> void:
 	_was_mouse = Input.mouse_mode
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	stack.show_screen("pause", {"name": Game.title, "day": Game.g.day, "cash": Game.g.cash, "saved_ago": 0})
+	stack.show_screen("pause", {"name": Game.title, "day": Game.g.day, "cash": Game.g.cash, "hours_left": Game.hours_left(), "day_hours": SimGame.DAY_HOURS, "saved_ago": Game.saved_ago(), "free": Game.free,
+		"can_save": trip == null, "why_not": "" if trip == null else "You can save when you are back at the garage"})
 
 func _on_emptied() -> void:
 	if mode == Mode.PLAY and get_tree().paused:
@@ -243,6 +393,8 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 			await _title_action(id, d)
 		"new_career":
 			if id == "start":
+				for k: String in d.get("options", {}):
+					Settings.set_value("gameplay", k, d.options[k])
 				await _start(func() -> bool:
 					Game.new_career(d.get("name", ""), d)
 					return true)
@@ -252,12 +404,28 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 			match id:
 				"load":
 					await _start(func() -> bool: return Game.load_career(d.id))
+				"import":
+					stack.refresh("load_career", {"saves": Saves.list(), "import_help": true})
+				"import_paste":
+					var why: String = Game.from_browser(DisplayServer.clipboard_get())
+					if why:
+						stack.refresh("load_career", {"saves": Saves.list(), "import_help": true, "import_note": why})
+					else:
+						await _start(func() -> bool: return true)
 				"delete":
 					Saves.remove(d.id)
 					stack.refresh("load_career", {"saves": Saves.list()})
 				_:
 					stack.close_top()
-					stack.refresh("title", _title_data())
+					if mode == Mode.TITLE:
+						stack.refresh("title", _title_data())
+		"game_over" when id != "go_on":
+			Game.close()
+			await fade(true)
+			stack.close_all()
+			await title()
+			if id in ["new_career", "load_career"]:
+				await _title_action(id, {})
 		"settings", "credits":
 			if id == "back":
 				stack.close_top()
@@ -267,6 +435,12 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 					stack.close_top()
 				"settings":
 					stack.show_screen("settings", {})
+				"notebook":
+					stack.show_screen("notebook", Facts.notebook())
+				"finances":
+					stack.show_screen("finances", Facts.finances())
+				"load_career":
+					stack.show_screen("load_career", {"saves": Saves.list()})
 				"save":
 					shop.remember()
 					Game.tell("Saved." if Game.save() else "The game could not be saved. Is the disk full?", "good")
@@ -281,5 +455,9 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 				"exit":
 					quit()
 		_:
-			if shop:
-				shop.on_screen(screen, id, d)
+			if get_tree().paused and id in ["back", "close"]:
+				stack.close_top()
+			elif trip:
+				await trip.on_screen(screen, id, d)
+			elif shop:
+				await shop.on_screen(screen, id, d)

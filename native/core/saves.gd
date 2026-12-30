@@ -4,16 +4,21 @@ extends Node
 const DIR := "user://saves"
 const VERSION := 1
 
+var folder := DIR: ## tests keep their careers somewhere else
+	set(v):
+		folder = v
+		DirAccess.make_dir_recursive_absolute(v)
+
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(DIR)
+	DirAccess.make_dir_recursive_absolute(folder)
 
 func _path(id: String) -> String:
-	return "%s/%s.json" % [DIR, id.validate_filename()]
+	return "%s/%s.json" % [folder, id.validate_filename()]
 
 ## Newest first: [{id, name, day, cash, cars, played, saved_at, broken}]
 func list() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for f in DirAccess.get_files_at(DIR):
+	for f in DirAccess.get_files_at(folder):
 		if not f.ends_with(".json"):
 			continue
 		var id := f.get_basename()

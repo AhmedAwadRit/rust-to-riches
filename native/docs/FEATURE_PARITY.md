@@ -4,19 +4,17 @@ Everything the browser prototype (tag `web-prototype`, folder `src/`) can do, wi
 game. You should not need the old source to know what is missing.
 
 **How far to trust the status.** The rules were compared with the browser game by a machine: 35 recorded games, 18,962 steps, every answer
-and every change to the saved game (`native/tests/sim/`). Whether a screen exists was checked by reading `native/` on 30 December 2026,
-while other people were working in it. The rules column will stay true. The screen column gets old quickly.
+and every change to the saved game (`native/tests/sim/`). The screens were not: their status comes from reading the code in `native/` on
+30 December 2026 around 11:20, while other people were working in it. "In play" means the code is connected, not that somebody has played it.
 
 | Status | Means |
 |---|---|
-| **in play** | The rules are ported and tested, and native code outside `sim/` already calls them |
-| **rules only** | The rules are ported and tested. There is no working native screen for them yet |
-| **tested** | The same, for sums that need no screen of their own |
-| **partly** | Some of it works. The last column says what is missing |
+| **in play** | The rules are ported and tested, and the native game has a screen or an action that uses them |
+| **partly** | Some of it works. The text says what is missing |
+| **rules only** | The rules are ported and tested. Nothing in the native game uses them yet |
+| **tested** | Ported and compared, for sums that need no screen of their own |
 | **not started** | Nothing native yet |
 | **not needed** | It only made sense in a browser |
-
-Many files in `native/ui/screens/` are scenes without a script (auction, negotiation, orders, notebook, sell and more). They count as no screen.
 
 ## Contents
 
@@ -44,56 +42,62 @@ Many files in `native/ui/screens/` are scenes without a script (auction, negotia
 
 ## 1. What is missing, in one list
 
-The rules are all there. These need a screen or a place in the world before a player can reach them:
+Of what the browser game had:
 
-- Going to see a car: the paper, the drive out, the seller, their minutes, the checks at their place
-- Haggling in both directions, with stickers, the price line, silence, walking away and answering what a buyer found
-- Putting a car up for sale and deciding what to admit, meeting buyers, the sale summary, scrapping
-- Tools and space: buying tools, more bays, the building
-- People who come back, and small claims court
-- The auction, car orders, the notebook, Rico's lot and Rico's news
-- Going broke, and owning the place
-- The first-flip list and the eleven one-time tips
-- Importing a save from the browser
+- **Test drives.** The driving and its five checks are written, but only open up when there is a town (`main.gd has_town`), and no town is loaded
+  yet. Until then the 10 symptoms that only show on the road cannot be seen, though tools still settle most of their causes
+- **Places.** The street, the barn, Rico's lot and the auction yard are empty ground with stand-ins
+- **People.** Plain stand-in figures (`play/stand_in.gd`)
+- **Engines to take apart.** `mech/data/engines/` is empty, so every repair is fitted in one go from the parts catalog
+- **The eleven one-time tips** (section 3)
+- **Importing a browser save.** The rules can read one, no screen offers it
+- **Puddles and steam** (section 6)
+- **Photos of the cars in the paper**
+- **Your paintwork on a car you sold to Rico.** `shop.gd place_cars` drops what was stored about its surface, and `visit.gd open` makes it anew from
+  the original rust and measures that. The browser kept the real surface
+- **A closed career.** The browser deletes the save when you go broke. The native file stays in the list, and loading it opens an empty
+  garage without saying that it is over
 
 ## 2. Screens
 
 | Screen in the browser | Where | What is on it | Native status | Native place | What the native game changes or adds |
 |---|---|---|---|---|---|
-| Title | `app.js title` | A tired car on the forecourt, one paragraph of pitch, Continue (day and cash), New garage (asks before replacing a save) | partly | `ui/screens/title.gd`, `main/main.gd` | Several careers side by side, not one save. Settings, credits and exit |
-| Garage | `app.js hub` | Cars in bays with "Work on it", cars on the lot with price and number of buyers, bar with every other screen, rent countdown, news | partly | `play/shop.gd` | You walk through it in first person |
-| Status, top left | `app.js hud` | Cash, day, hours left as ten bars | partly | `main.gd hud_call` | The rules give `hours_left`, `cash`, `day` |
-| Menu | `app.js menu` | Rank, lifetime profit, cars sold, best flip, your name in words, things kept quiet, last 8 lines of the ledger, start over | rules only | `SimGame.rank_of`, `SimPlay.rep_word`, `g.ledger` | |
-| Paper | `app.js paper` | News, each ad with photo, price, miles, seller, ad text, your notes, tags for orders and Rico, then Rico's own ads, then when the next auction is. The good first car is on top until your first sale, the rest by price | rules only | `g.listings`, `SimGame.first_flip`, `SimGame.auction_in` | |
-| At the seller's | `app.js visit, viewing` | Car, seller, their minutes, labels on the car for the five checks at the car, start it, drive it, magnet, your tools, talk money, leave it | rules only | `SimGame.start_visit`, `check_listing`, `SimPlay.magnet_out` | |
-| What you know, side panel | `app.js evidence` | Proof in pink, suspicions in yellow with every possible cause (ruled-out ones crossed off), harmless in green, new parts, your notes, the order list, then: sells for, repairs from-to, your time from-to, pay at most | partly | `play/facts.gd`, `SimPlay.bill`, `break_even` | |
-| Test drive | `app.js drive, maneuver` | Five moves on a road, the car stays put and the world goes by. Needs 3 minutes of the seller's time | partly | `play/driver.gd` | You drive it yourself and feel the faults. The rules still want one `check` per move |
-| Haggling | `app.js haggleUI` | A line with your marker and theirs, past offers, a mark where you stop earning, patience as dots, stickers to play | rules only | `SimPlay.open_buy`, `open_sell`, `play`, `move`, `reply` | |
-| Workshop | `app.js workUI` | Six tools with what is left for each, ten paint colors plus the car's own, the kid you can hire, check again, test drive, sell | partly | `play/repair.gd`, `play/bodywork.gd` | Real tools in your hands |
-| Repair | `app.js repair` | For a suspicion: every part it could be. Price and hours from three sources, what a receipt adds when it is a weak spot | partly | `play/repair.gd` | You take the engine apart |
-| Bolts | `app.js bolts` | Three bolts, hold and let go in the green | in play | `mech/work_mode.gd` | Replaced by real bolts and torque. `care` is still 0 to 1 |
-| Sell it | `app.js price` | Price slider, a sentence about the price, tell or keep quiet for each thing you know, what each costs, scrap it | rules only | `SimGame.admissible`, `asking`, `list_for_sale`, `SimPlay.price_word` | |
-| A car on the lot | `app.js saleCar` | Who came, meet them, take it back inside, change the price | rules only | `g.visits`, `SimGame.start_buyer`, `unlist` | |
-| Sold | `app.js soldSheet` | Profit, sold for, paid, parts and paint, your hours, one line about secrets | rules only | answer of `SimPlay.settle_sell` | |
-| Tools and space | `app.js shop` | Five tools for finding faults, three for the workshop, the next bay, the whole place | rules only | `SimGame.buy_tool`, `upgrade_bay`, `buy_lot` | |
-| Somebody is back | `app.js comeback` | What was wrong, whether you knew, refund or "sold as seen" | rules only | `g.mail`, `SimGame.answer_comeback` | |
-| Auction yard and bidding | `ui/auction.js` | Section 13 | rules only | `SimAuction`, `SimPlay` | |
-| Rico's ads and news | `ui/rival.js` | Section 14 | rules only | `SimRival` | |
-| Car orders | `ui/orders.js` | Section 15 | rules only | `SimOrders` | |
-| Notebook | `ui/notebook.js` | Section 16 | rules only | `SimNotebook` | |
-| End of the day | `app.js endDay` | Fade with day and news, then a line for everything that happened: rent, seized car, rust coming back, buyers, auction, Rico, orders | partly | `SimGame.end_day` answers all of it | |
-| Broke | `app.js broke` | Days lasted, cars sold, best flip, a tip. The save is deleted | rules only | `g.over == "broke"` | The native game can keep the career in the list, marked closed |
-| It is yours | `app.js riches` | The ending: $1,500 and a fridge magnet to owning the building. You can go on playing | rules only | `g.ownsLot` | |
+| Title | `app.js title` | A tired car on the forecourt, one paragraph of pitch, Continue (day and cash), New garage (asks before replacing a save) | in play | `ui/screens/title`, `new_career`, `load_career`, `main/main.gd` | Several careers, each with a name. Free workshop, settings, credits, exit |
+| Garage | `app.js hub` | Cars in bays with "Work on it", cars on the lot with price and number of buyers, bar with every other screen, rent countdown, news | in play | `play/shop.gd` | You walk through it. The computer, phone, notebook, calendar, tool chest, shelf, ledger and door open the screens |
+| Status, top left | `app.js hud` | Cash, day, hours left as ten bars | in play | `main.gd _on_changed` | A clock that starts at 8 in the morning |
+| Menu | `app.js menu` | Rank, lifetime profit, cars sold, best flip, your name in words, things kept quiet, last 8 lines of the ledger, start over | in play | `ui/screens/pause`, `finances` | 40 lines of the ledger, and what each of your cars has cost you |
+| Paper | `app.js paper` | News, each ad with photo, price, miles, seller, ad text, your notes, tags for orders and Rico, then Rico's own ads, then when the next auction is. The good first car is on top until your first sale, the rest by price | partly | `ui/screens/computer`, `Facts.ads` | On the office computer. No photos |
+| At the seller's | `app.js visit, viewing` | Car, seller, their minutes, labels on the car for the five checks at the car, start it, drive it, magnet, your tools, talk money, leave it | partly | `play/visit.gd`, `viewing.gd` | You walk round the car and reach for things. No test drive yet, no real place |
+| What you know, side panel | `app.js evidence` | Proof in pink, suspicions in yellow with every possible cause (ruled-out ones crossed off), harmless in green, new parts, your notes, the order list, then: sells for, repairs from-to, your time from-to, pay at most | in play | `ui/screens/clipboard`, `Facts.clipboard` | A clipboard in your hand |
+| Test drive | `app.js drive, maneuver` | Five moves on a road, the car stays put and the world goes by. Needs 3 minutes of the seller's time | partly | `play/driver.gd`, `viewing.gd _driven` | You drive it yourself, and each move you make counts as its check. Waits for the town |
+| Haggling | `app.js haggleUI` | A line with your marker and theirs, past offers, a mark where you stop earning, patience as dots, stickers to play | in play | `play/bargain.gd`, `ui/screens/negotiation` | Face to face |
+| Workshop | `app.js workUI` | Five body tools and the magnet with what is left for each, ten paint colors plus the car's own, the kid you can hire, check again, test drive, sell | in play | `play/bodywork.gd`, `shop.gd`, `ui/screens/toolbox` | Tools in your hands, pointed at the real spot |
+| Repair | `app.js repair` | For a suspicion: every part it could be. Price and hours from three sources, what a receipt adds when it is a weak spot | partly | `play/repair.gd`, `ui/screens/parts_catalog`, `parts_shelf` | Buy a part, take the old one off, fit it. Not possible until there is engine data. The catalog does not say what a receipt adds |
+| Bolts | `app.js bolts` | Three bolts, hold and let go in the green | partly | `mech/work_mode.gd` | Replaced by real bolts and torque. `care` is still 0 to 1. A job done in one go counts as care 0.65 |
+| Sell it | `app.js price` | Price slider, a sentence about the price, tell or keep quiet for each thing you know, what each costs, scrap it | in play | `ui/screens/sell`, `Facts.sell` | |
+| A car on the lot | `app.js saleCar` | Who came, meet them, take it back inside, change the price | in play | `play/customers.gd`, `ui/screens/sell` | Buyers stand next to the car |
+| Buyer looks at the car | `app.js` | They walk to up to four places before they talk | in play | `play/customers.gd walk_round` | They go to what they find fault with |
+| Sold | `app.js soldSheet` | Profit, sold for, paid, parts and paint, your hours, one line about secrets | in play | `ui/screens/sale_summary` | A new rank and a new best flip are named |
+| Tools and space | `app.js shop` | Five tools for finding faults, three for the workshop, the next bay, the whole place | in play | `ui/screens/upgrades` | |
+| Somebody is back | `app.js comeback` | What was wrong, whether you knew, refund or "sold as seen" | in play | `ui/screens/letter`, `computer` | A letter in the morning, which can wait. The court writes too |
+| Auction yard and bidding | `ui/auction.js` | Section 13 | in play | `play/auction_day.gd`, `ui/screens/auction` | No real place yet |
+| Rico's ads and news | `ui/rival.js` | Section 14 | in play | `Facts._ad`, `_rico_news` | |
+| Car orders | `ui/orders.js` | Section 15 | in play | `ui/screens/orders`, `customers.gd hand_over` | |
+| Notebook | `ui/notebook.js` | Section 16 | in play | `ui/screens/notebook` | |
+| End of the day | `app.js endDay` | Fade with day and news, then a line for everything that happened: rent, seized car, rust coming back, buyers, auction, Rico, orders | in play | `shop.gd end_day`, `Facts.morning` | Asks first when there is more than an hour left |
+| Broke | `app.js broke` | Days lasted, cars sold, best flip, a tip. The save is deleted | partly | `ui/screens/game_over` | The save stays in the list |
+| It is yours | `app.js riches` | The ending: $1,500 and a fridge magnet to owning the building. You can go on playing | in play | `ui/screens/game_over` | |
 | Import a browser save | none | | rules only | `SimSave.from_browser`, `docs/import-browser-save.md` | New |
 
 ## 3. First flip and one-time tips
 
-Status of all rows: **not started** as screens. `SimGame.first_flip(g)` (tested) says which step somebody is on; `g.tips` remembers what was read.
+The first-flip list is **in play** (`Facts.first_day`, in the corner of the picture). The good first car is **in play**. The eleven tips are **not started**:
+nothing native reads or writes `g.tips`, though saves keep it.
 
 | Thing | When | What it says |
 |---|---|---|
 | First flip list, 5 steps | Until the first sale | Go and see a car. Buy it for less than they ask. Fix it, or hide it. Put it up for sale. Agree on a price with a buyer. The current step has one line on how |
-| The good first car | Day 1 | Always a Fazzari Pico from somebody clearing out a garage, $980 to $1,070, they take 74% of that. 88,000 to 112,000 miles, bald tires, a leaking valve cover gasket, a dent, some rust, nothing hidden. 60 minutes to look, 6 days in the paper |
+| The good first car | Day 1 | Always a Fazzari Pico from somebody clearing out a garage, $980 to $1,050, they take 74% of that. 88,000 to 112,000 miles, bald tires, a leaking valve cover gasket, a dent, some rust, nothing hidden. 60 minutes to look, 5 days in the paper |
 | `view` | First visit | Click a label to check that part. Every check costs patience |
 | `yellow` | First suspicion | One sign, more than one cause. Checking elsewhere can settle it |
 | `pink` | First proof | Proof cannot be waved away |
@@ -112,18 +116,18 @@ Status of all rows: **not started** as screens. `SimGame.first_flip(g)` (tested)
 |---|---|---|---|---|
 | You start with $1,500, a magnet, one bay, a name of 40 out of 100, day 1 | `game.js newGame` | in play | `SimGame.new_game(seed)` | The free workshop starts with $250,000, every tool, four bays and no clock (`play/game.gd`) |
 | A day has 10 hours. Seeing a car 2, Rico's lot 1, a buyer 1, handing over an order 1, the auction 3, a check on your own car 0.2 | `game.js` | in play | constants on `SimGame` | |
-| A long job runs past closing and tomorrow starts late, up to 20 hours carried over | `fitPart`, `endDay` | partly | `SimGame.fit_part`, `end_day` | `Game.spend_minutes` stops at 10 hours, so hands-on work never carries over |
-| Rent every 7 days | `endDay` | in play | `SimGame.end_day` | No rent in the free workshop |
-| Cannot pay: the landlord takes your cheapest car at half its real worth | `endDay` | rules only | `report.seized` | |
-| Cannot pay and no cars: the game is over | `endDay` | rules only | `g.over` | |
-| Your own building: $100,000, no more rent, the ending | `buyLot` | rules only | `SimGame.buy_lot` | |
-| Your name, 0 to 100. In words: under 12 Crook, 28 Dodgy, 48 Nobody knows you, 68 Decent, 88 Trusted, else "People drive two hours to buy from you". Under 40 it recovers 0.4 a day | `repWord`, `endDay` | rules only | `SimPlay.rep_word`, `g.rep` | |
-| Rank by lifetime profit: Tire kicker ($0), Driveway dealer ($2,500), Known at the auction ($9,000), Proper trader ($25,000), Has people for that ($70,000), Rust baron ($150,000) | `RANKS` | rules only | `SimGame.rank_of` | |
+| A long job runs past closing and tomorrow starts late, up to 20 hours carried over | `fitPart`, `endDay` | in play | `SimGame.fit_part`, `end_day` | Jobs done in one go carry over. Work by hand stops counting at 10 hours (`Game.spend_minutes`) |
+| Rent every 7 days | `endDay` | in play | `SimGame.end_day` | The free workshop is meant to have none and its finances say $0, but `end_day` still takes $1,100 a week |
+| Cannot pay: the landlord takes your cheapest car at half its real worth | `endDay` | in play | `report.seized` | |
+| Cannot pay and no cars: the game is over | `endDay` | in play | `g.over` | |
+| Your own building: $100,000, no more rent, the ending | `buyLot` | in play | `SimGame.buy_lot` | |
+| Your name, 0 to 100. In words: under 12 Crook, 28 Dodgy, 48 Nobody knows you, 68 Decent, 88 Trusted, else "People drive two hours to buy from you". Under 40 it recovers 0.4 a day | `repWord`, `endDay` | in play | `SimPlay.rep_word`, `g.rep` | |
+| Rank by lifetime profit: Tire kicker ($0), Driveway dealer ($2,500), Known at the auction ($9,000), Proper trader ($25,000), Has people for that ($70,000), Rust baron ($150,000) | `RANKS` | in play | `SimGame.rank_of` | |
 | Every payment is in a ledger: day, amount, why | `spend`, `earn` | in play | `g.ledger` | |
-| News changes every 4 days, never the same twice in a row, and moves prices by kind of car | `NEWS` | rules only | `g.news`, `SimGame.demand_for` | |
-| Paper: 5 cars, one more with a name over 65, and one more with three bays. Each stays 2 to 4 days. At most two cost more than 1.15 times your cash | `refreshListings` | rules only | `g.listings` | |
-| Which cars turn up depends on what you are worth: under $3,000 mostly tier 0, then 1.2 to $9,000, 2 to $22,000, 3 to $55,000, 4 above. The supercar never before $45,000 | `tierWeight` | rules only | inside `SimGame` | |
-| Somebody waits for a car you do not have: every night a 50% chance that one of that kind is put in the paper | `scout` | rules only | inside `SimGame` | |
+| News changes every 4 days, never the same twice in a row, and moves prices by kind of car | `NEWS` | in play | `g.news`, `SimGame.demand_for` | |
+| Paper: 5 cars, one more with a name over 65, and one more with three bays. Each stays 2 to 4 days. At most two cost more than 1.15 times your cash | `refreshListings` | in play | `g.listings` | |
+| Which cars turn up depends on what you are worth: under $3,000 mostly tier 0, then 1.2 to $9,000, 2 to $22,000, 3 to $55,000, 4 above. The supercar never before $45,000 | `tierWeight` | in play | inside `SimGame` | |
+| Somebody waits for a car you do not have: every night a 50% chance that one of that kind is put in the paper | `scout` | in play | inside `SimGame` | |
 
 All rows: `BAYS` in `SimGame`, tested.
 
@@ -248,8 +252,10 @@ They show a sign and are worth nothing. Proving one is good news: buyers who bri
 ### Symptoms
 
 The last column is what the browser game shows or plays. A native car needs at least that. "Text only" is where the native game can do most: the
-player should see the sludge under the cap, not read about it. Status of the native side: the driving faults are felt in `player`/`play/driver.gd`
-and `audio/engine_voice.gd` makes the engine sounds; for the rest see `play/look_over.gd`.
+player should see the sludge under the cap, not read about it.
+
+The native car (`play/car.gd`, `car_body.gd`, `audio/engine_voice.gd`) has the smoke, all the engine sounds, all the driving faults and the odd panel
+(`shaders/body_surface.gd`). **Missing:** the green and the black puddle, and the steam from the radiator. Every symptom is also said in words when it is found.
 
 | Symptom | Short name | Check that shows it | What it could be | What the browser game shows or plays, besides the text |
 |---|---|---|---|---|
@@ -291,8 +297,8 @@ and `audio/engine_voice.gd` makes the engine sounds; for the rest see `play/look
 
 ## 7. Checks, tools and what you know
 
-Status: **in play** on your own cars (`SimGame.check_own`), **rules only** at a seller's (`check_listing`) and at the auction (`check_lot`). A check at a
-seller's costs their minutes. In your own garage it costs 0.2 hours.
+Status: **in play** on your own cars (`SimGame.check_own`), at a seller's (`check_listing`) and at the auction (`check_lot`), except the five that need driving,
+which wait for the town. A check at a seller's costs their minutes. In your own garage it costs 0.2 hours.
 
 | Check | Minutes | How | Shows | Settles for certain |
 |---|---|---|---|---|
@@ -319,10 +325,10 @@ seller's costs their minutes. In your own garage it costs 0.2 hours.
 | A sign that should always be there and is not clears that fault | `runCheck` | in play | `SimCar.run_check` |
 | Only one cause left: that proves it | `runCheck` | in play | `SimCar.run_check` |
 | The analyser also shows the real miles | `runCheck` | in play | `car.known.miles` |
-| The magnet falls off filler. 4 of the seller's minutes, once per car. Twice off, or more than 42 spots of 20 cm swept, and you know about rust under the paint | `app.js magnetTick` | rules only | `SimPlay.magnet_out`, `magnet_done`, `MAGNET_*` |
+| The magnet falls off filler. 4 of the seller's minutes, once per car. Twice off, or more than 42 spots of 20 cm swept, and you know about rust under the paint | `app.js magnetTick` | in play | `play/magnet.gd`, `SimPlay.magnet_out`, `magnet_done`, `MAGNET_*` |
 | Taking something apart and seeing it | none | in play | `SimGame.found` (new, section 21) |
 
-Tools: **rules only** (`SimGame.buy_tool`). Air tools are passed on to the hands-on toolbox as an impact wrench.
+Tools: **in play** (`SimGame.buy_tool`, `ui/screens/upgrades`). Air tools are passed on to the hands-on toolbox as an impact wrench.
 
 | Tool | Price | For | What it does |
 |---|---|---|---|
@@ -360,9 +366,9 @@ All **tested**, in `SimCar`. Every total never goes below scrap: 6% of a good on
 
 | Feature and numbers | Browser | Native status | Native place | What the native game changes or adds |
 |---|---|---|---|---|
-| Any fixable fault can be repaired, proven or guessed. A wrong guess costs the part | `fitPart` | in play | `SimGame.fit_part` | Engine work is by hand. Parts are bought first, `done` in section 21 |
-| Hours = the fault's hours x (1.2 - 0.4 x care) x 0.67 with air tools, plus the source's extra time | `fitHours` | in play | `SimGame.fit_hours` | The real time at the car counts first, this fills up the rest |
-| Care is 0 to 1. Below 0.25 the chance of a bad part goes up by 12% | `fitPart` | in play | `care` | Comes from how each bolt was tightened |
+| Any fixable fault can be repaired, proven or guessed. A wrong guess costs the part | `fitPart` | in play | `SimGame.fit_part` | Made to be done by hand, with parts bought first (`done` in section 21). Until there is engine data: in one go, care 0.65 |
+| Hours = the fault's hours x (1.2 - 0.4 x care) x 0.67 with air tools, plus the source's extra time | `fitHours` | in play | `SimGame.fit_hours` | By hand, the time you really take counts first and this fills up the rest |
+| Care is 0 to 1. Below 0.25 the chance of a bad part goes up by 12% | `fitPart` | in play | `care` | By hand: from how each bolt was tightened |
 | Bolts: green zone 15% of the dial. In it 0.7 to 1, loose 0.15 to 0.6, too tight 0.2, stripped 0. "Just fit it" 0.5 | `bolts` | in play | `mech/` | Replaced by hand tools and torque |
 | You are not told whether it worked. What the part could cause has to be looked at again | `fitPart` | in play | `car.known` | |
 | A receipt for a weak spot gives back 35% of the part's price more | `receiptFor` | in play | `SimGame.receipt_for` | |
@@ -384,14 +390,14 @@ Everything is a share of the body, in `car.body.metrics`: `rust` you can see, `h
 |---|---|---|---|---|
 | Rust covers up to 24% of the body: 0.24 x level^1.3. It starts at arches, sills, nose, tail and roof edge, then noise decides | `surface.js generate` | tested | `SimSurface.generate` | `play/bodywork.gd` has its own surface. It has to give the same metrics |
 | Each spot of 2 cm remembers rust, what is on top, dirt and filler | `surface.js` | tested | `SimSurface` | |
-| Work costs time and money by the percent of the body it changed | `bodyWork` | in play | `SimGame.body_work`, `SimPlay.stroke` | Sanding, filling and polishing are new |
+| Work costs time and money by the percent of the body it changed | `bodyWork` | in play | `SimGame.body_work`, `SimPlay.stroke` | Sanding (35% of the grinder's time), filling (80% of the primer's time and money) and polishing (free) are new |
 | Belt sander: grinding takes half the time. Booth: paint and primer take half | `bodyWork` | in play | `SimGame.body_work` | |
 | Spraying over rust hides it. A spray over a filled spot is a cover-up | `brush` | tested | `SimSurface.brush` | |
 | Rust under paint comes back overnight, in clusters: about 10% of the spots under your paint each night, about 2% under somebody else's filler (measured). Without a surface the rules do the sum: a quarter of the hidden rust each night, from the third night after painting | `bubble`, `endDay` | in play | `SimGame.end_day(g, bubble)` | The browser always had a surface. Give `end_day` a function that lets the native one bubble and measures it |
 | Bare metal under fresh paint without primer starts rusting again | `bubble` | tested | `SimSurface.bubble` | |
-| Money runs out while painting: cash stays at 0 and the gun is put down | `app.js toolTick` | rules only | `SimPlay.stroke`, `dry` | |
-| Ten paint colors, plus the car's own | `app.js COLORS` | partly | `play/bodywork.gd color` | It takes any color. The ten are `#c4231f #e6c02e #2b5f8c #1f7a6d #e9e6dc #22272c #8a9298 #6b2f4a #d9722b #7aa7b8` |
-| The kid: 60% of the hours, $14 for every hour it would take you, plus $4 and the paint. Finishes grinding, primer, washing or paint, or resprays all of it. Stops at closing time | `helper` | rules only | `SimGame.helper_quote`, `SimPlay.hire` | |
+| Money runs out while painting: cash stays at 0 and the gun is put down | `app.js toolTick` | in play | `SimPlay.stroke`, `dry` | |
+| Ten paint colors, plus the car's own | `app.js COLORS` | in play | `play/shop.gd PAINTS` | Eight others, plus the car's own. The browser's ten were `#c4231f #e6c02e #2b5f8c #1f7a6d #e9e6dc #22272c #8a9298 #6b2f4a #d9722b #7aa7b8` |
+| The kid: 60% of the hours, $14 for every hour it would take you, plus $4 and the paint. Finishes grinding, primer, washing or paint, or resprays all of it. Stops at closing time | `helper` | in play | `shop.gd _kid`, `SimGame.helper_quote`, `SimPlay.hire` | |
 
 All rows: `BODY_TOOLS` in `SimGame`, tested.
 
@@ -405,7 +411,7 @@ All rows: `BODY_TOOLS` in `SimGame`, tested.
 
 ## 11. Buying: sellers and haggling
 
-Status: **rules only**. `SimPeople.SELLERS` and `SimHaggle`, with `SimPlay` around it. Each seller also has their own lines for hello, yes, a counter offer, an
+Status: **in play** (`play/visit.gd`, `bargain.gd`). `SimPeople.SELLERS` and `SimHaggle`, with `SimPlay` around it. Each seller also has their own lines for hello, yes, a counter offer, an
 insult, leaving, giving in, shrugging and their last price. All of them are in `SimPeople`, word for word.
 
 | Seller | Reserve: share of what they believe it is worth | Asks: times reserve | Knows of a fault | Admits it when asked | Stubborn | Patience | Minutes | Odds | Names |
@@ -437,7 +443,7 @@ insult, leaving, giving in, shrugging and their last price. All of them are in `
 
 ## 12. Selling: buyers, questions and people who come back
 
-Status: **rules only**. `SimPeople.BUYERS`, `SimGame`, `SimPlay`.
+Status: **in play** (`play/customers.gd`, `bargain.gd`, `ui/screens/sell`). `SimPeople.BUYERS`, `SimGame`, `SimPlay`.
 
 | Buyer | Pays: share of value | Most they have | Skill | Minds looks | Stubborn | Patience | Likes | Checks | Odds | Names |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -462,7 +468,7 @@ Status: **rules only**. `SimPeople.BUYERS`, `SimGame`, `SimPlay`.
 | They start at | 74% to 86% of your price, or 97% of their limit if that is lower | `SimPlay.open_sell` |
 | Your marker | From 62% of their start to 105% of your price | `SimPlay.offer_range` |
 | They bring up what they found | The first at once, each next one after a move with a chance of 75% | `h.raised` |
-| "Take something off for it" | 70% of the drop, and one patience back | `SimPlay.reply "own"` |
+| "Take something off for it" | The most they will pay falls by 70% of the drop, their offer by 56%. The button says "about" 60%. One patience back | `SimPlay.reply "own"` |
 | "It is harmless", with proof | Costs nothing | `"explain"` |
 | "They all do that" | They believe it with 95% - 75% x skill + (name - 40) / 220 - 15% for each earlier lie, between 8% and 90%. Caught: 115% of the drop, two patience and 3 points off your name | `"deny"` |
 | Sold with a secret | 1.5 points off your name for each. Sold clean: +2.5, or +4 if you admitted something | `SimGame.sell` |
@@ -474,7 +480,7 @@ Status: **rules only**. `SimPeople.BUYERS`, `SimGame`, `SimPlay`.
 
 ## 13. The auction
 
-Status: **rules only**. `SimAuction` for the bidding, `SimGame` for the day, `SimPlay` for what the screen did.
+Status: **in play** (`play/auction_day.gd`). `SimAuction` for the bidding, `SimGame` for the day, `SimPlay` for what the browser's screen did.
 
 | Bidder | Notices | Pays: share of a good one | Listens to proof read out | A jump changes their limit by |
 |---|---|---|---|---|
@@ -498,12 +504,12 @@ Status: **rules only**. `SimAuction` for the bidding, `SimGame` for the day, `Si
 | Leaving while a car is being sold | Somebody else has it | `lot.done = "gone"` |
 | Sold to somebody else | The game says what was wrong with it | `SimPlay.hammer`, `had` |
 | Nobody bids | "No takers" | `"unsold"` |
-| Rhythm in ms | Opening 2300, after a bid 1250, giving up 1150, going once 2200 and twice 4200 (1400 and 1600 when you cannot or need not bid), after your bid 1300, after a jump 1900. "Let it go" runs four times as fast | to build in the screen |
-| Auctioneer | Gus Ferrante, with lines of his own. Every bidder has lines for giving up, two of them special ones for giving up early | not ported: `ui/auction.js LINES` |
+| Rhythm in ms | Opening 2300, after a bid 1250, giving up 1150, going once 2200 and twice 4200 (1400 and 1600 when you cannot or need not bid), after your bid 1300, after a jump 1900. "Let it go" runs four times as fast | `auction_day.gd WAIT` |
+| Auctioneer | Gus Ferrante, with lines of his own. Every bidder has lines for giving up, two of them special ones for giving up early | `auction_day.gd LINES` |
 
 ## 14. Rico Valdane
 
-Status: **rules only**, `SimRival`. Rico has no pronoun in the browser game, on purpose. Keep it that way.
+Status: **in play** through the paper, the visits, the buyers, the auction and the morning news. Rules in `SimRival`. Rico's lot is not a place yet. Rico has no pronoun in the browser game, on purpose. Keep it that way.
 
 | Rule | Numbers | Native place |
 |---|---|---|
@@ -521,7 +527,7 @@ Status: **rules only**, `SimRival`. Rico has no pronoun in the browser game, on 
 
 ## 15. Car orders
 
-Status: **rules only**, `SimOrders` and `SimGame`.
+Status: **in play** (`ui/screens/orders`, `play/customers.gd hand_over`). Rules in `SimOrders` and `SimGame`.
 
 | Customer | Wants | Has to be right | Miles at most | Odds | Does not mind |
 |---|---|---|---|---|---|
@@ -566,7 +572,7 @@ Status: **rules only**, `SimOrders` and `SimGame`.
 
 ## 16. The notebook
 
-Status: **rules only** as a screen. It already fills itself through `SimGame.found` and `check_own`.
+Status: **in play** (`ui/screens/notebook`, and on the clipboard next to each car). Rules in `SimNotebook`.
 
 | Rule | Numbers | Native place |
 |---|---|---|
@@ -626,13 +632,13 @@ Status: **in play**. The browser keeps one save under `rtr-save-1`. The native g
 | Loops while you hold a tool: grinder, washer, primer, paint. And the road | `audio.js hold` | partly | `audio/sfx.gd` |
 | Engine by kind of engine, with starter, idle, revs and six signs you can hear (section 6) | `audio.js engineOn` | partly | `audio/engine_voice.gd` |
 | Wind and gulls | `ambience` | partly | audio owner |
-| People mumble while their words are on screen | `murmur`, `speak` | not started | |
+| People mumble while their words are on screen | `murmur`, `speak` | not started | The stand-ins move while they talk, without a sound |
 | Sound off, remembered | `rtr-mute` | in play | sound settings |
 | Drag to look, wheel or pinch to zoom, Escape to go back, arrows and Enter on the price line, Space for bolts | `app.js input` | not needed | First person, with mouse and keyboard or controller (`core/controls.gd`) |
 | Phones and tablets | CSS, `PRESS` | not needed | |
-| Photos of cars in ads | `render/photo.js` | not started | |
-| Four places to visit: garage, street, barn, lot | `render/world.js` | partly | `world/` |
-| People with moods and poses, who walk to you, round the car and away | `render/person.js` | not started | `people/` |
+| Photos of cars in ads | `render/photo.js` | not started | The paper is a text screen |
+| Four places to visit: garage, street, barn, lot | `render/world.js` | partly | `world/garage`. The town is a plan so far (`world/town/plan.json`) |
+| People with moods and poses, who walk to you, round the car and away | `render/person.js` | partly | `play/stand_in.gd`: plain figures that do all of it |
 
 ## 20. Bugs in the browser game
 

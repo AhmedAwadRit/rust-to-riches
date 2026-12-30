@@ -32,8 +32,8 @@ def ratchet(b, L, m):
     k = m @ R(90, 0, 0); b.cyl(.0065, L * .55, (0, L * .1, 0), (0, 1, 0), CHR, n=10, bev=0, m=k); b.cyl(.0095, L * .42, (0, -L * .27, 0), (0, 1, 0), STL, n=12, bev=.002, m=k); b.poly(rrect(.032, .042, .014), .018, (0, L * .42, 0), CHR, bev=.003, m=k); b.box((.0095, .0095, .012), (0, L * .43, .014), CHR, bev=.0008, m=k); b.cyl(.011, .002, (0, L * .42, -.010), n=14, mat=DRK, bev=0, m=k)
 def castor(b, r, at, rot=0, m=None, swivel=True, brake=False):
     k = T(*at) @ R(0, 0, rot); k = m @ k if m is not None else k; w = r * .55
-    b.box((.07, .08, .004), (0, 0, r * 2.5), 'steel_galv', bev=.001, m=k); b.cyl(.02, .014, (0, 0, r * 2.5 - .009), mat='steel_galv', n=14, bev=.001, m=k)
-    for s_ in (-1, 1): b.poly([(-.016, r * .8), (.016, r * .8), (.022, r * 2.4), (-.022, r * 2.4)] if 0 else [(-.012, r * .8), (.012, r * .8), (.024 + r * .4, r * 2.38), (-.02 + r * .4, r * 2.38)], .003, (s_ * (w / 2 + .004), 0, 0), 'steel_galv', bev=.0008, rot=(90, 0, 90), m=k)
+    b.box((min(.07, r * 1.7), min(.08, r * 1.9), .004), (0, 0, r * 2.5), 'steel_galv', bev=.001, m=k); b.cyl(.02, .014, (0, 0, r * 2.5 - .009), mat='steel_galv', n=14, bev=.001, m=k)
+    for s_ in (-1, 1): b.poly([(-.016, r * .8), (.016, r * .8), (.022, r * 2.4), (-.022, r * 2.4)] if 0 else [(-r * .3, r * .8), (r * .3, r * .8), (r * .75, r * 2.38), (-r * .3, r * 2.38)], .003, (s_ * (w / 2 + .004), 0, 0), 'steel_galv', bev=.0008, rot=(90, 0, 90), m=k)
     b.lathe([(r * .3, -w / 2), (r * .8, -w / 2), (r, -w * .32), (r, w * .32), (r * .8, w / 2), (r * .3, w / 2)], (0, 0, r), (1, 0, 0), 18, 'rubber', '#8a8a88', .001, m=k); b.cyl(r * .3, w * 1.05, (0, 0, r), (1, 0, 0), STL, n=10, bev=.001, m=k); b.bolt((w / 2 + .006, 0, r), (1, 0, 0), .011, washer=False, m=k)
 def gauge(b, at, d, axis, name='gauge_air', m=None, r=.03):
     """round dial; faces -Y or +Y via rot in m"""
@@ -59,7 +59,7 @@ def spray(b, at, c, lab, m=None, cap=True):
 def jar(b, at, r, h, fill, m=None, c='#8d8a80', seed=0):
     """glass jar with small parts in it and a tin lid"""
     k = T(*at) if m is None else m @ T(*at); b.lathe([(0, .002), (r * .9, .002), (r, .008), (r, h * .74), (r * .86, h * .84), (r * .86, h * .88)], (0, 0, 0), n=16, mat='glass_jar', bev=0, m=k); b.lathe([(r * .9, h * .86), (r * .92, h * .86), (r * .92, h), (0, h + .001)], (0, 0, 0), n=16, mat='steel_painted', col=c, bev=.001, m=k)
-    b.lathe([(0, .004), (r * .92, .005), (r * .92, h * fill), (r * .5, h * fill * 1.06), (0, h * fill * 1.02)], (0, 0, 0), n=12, mat='steel_bare', col='#8a8078', bev=0, m=k); q = random.Random(seed)
+    b.lathe([(0, .004), (r * .92, .005), (r * .92, h * fill), (r * .5, h * fill * 1.06), (0, h * fill * 1.02)], (0, 0, 0), n=12, mat='steel_rust' if seed % 3 == 1 else 'cast_iron', col=('#8d8578', '#b89a80', '#a09468')[seed % 3], bev=0, m=k); q = random.Random(seed)
     for i in range(12): a, rr = q.random() * TAU, q.random() * r * .75; b.bolt((rr * math.cos(a), rr * math.sin(a), h * fill * 1.02), (q.uniform(-1, 1), q.uniform(-1, 1), q.uniform(-.2, 1)), .009, 'steel_bare' if q.random() < .6 else 'steel_rust', washer=False, m=k)
 def carton(b, w, d, h, at=(0, 0, 0), rot=0, lab=None, c='#ffffff', open_=False, m=None, tape=True, seed=0):
     k = T(*at) @ R(0, 0, rot); k = m @ k if m is not None else k; q = random.Random(seed + w * 100); t = .005

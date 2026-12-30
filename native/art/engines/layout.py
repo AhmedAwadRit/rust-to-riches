@@ -27,15 +27,15 @@ N_CRANK, N_CAM, PITCH = 22, 44, 8.0
 R_CS, R_CP = N_CRANK * PITCH / 2 / np.pi, N_CAM * PITCH / 2 / np.pi
 PUMP = (95.0, 108.0)                                # water pump shaft (y, z)
 ALT = (168.0, -5.0)
-ALT_PIVOT = (114.0, -43.0)
+ALT_PIVOT = (112.0, -43.0)
 STARTER = (-99.0, 65.5)
-R_CPUL, R_PPUL, R_APUL = 62.0, 47.0, 32.0           # V-belt pitch radii
+R_CPUL, R_PPUL, R_APUL = 62.0, 43.0, 32.0           # V-belt pitch radii
 CARB = (0.0, -150.0)
 FUELP = (-80.0, 282.0)
 THERMO = (15.0, 225.0)
 FILTER = (-115.0, 15.0)
 OUTPUT = (-55.0, -40.0)                             # gearbox second shaft (y, z)
-DIFF = (-128.0, -70.0)
+DIFF = (-150.0, -76.0)                              # far enough out that its drive flange clears the case
 DIP0, DIP1 = np.array([143.0, -66.0, 40.0]), np.array([146.0, -90.0, 250.0])
 
 X, Y, Z = np.eye(3)
@@ -97,14 +97,14 @@ R_ROLL = 24.0
 TENS = [-60.0, 150.0]                               # roller center (y, z), presses the slack run in by 7 mm
 Fst('belt_tensioner', 1, 'bolt', 10, 17, 60, (221, TENS[0], TENS[1]), X, 45, 'block')
 Fst('belt_tensioner', 2, 'bolt', 8, 13, 25, (186, -66, 108), X, 22, 'block')
-COVER_PTS = [(186, 72, 262), (186, -72, 262), (186, -84, 95), (205, 53, 20), (205, -53, 20)]
+COVER_PTS = [(186, 72, 262), (186, -72, 262), (186, -92, 90), (205, 53, 20), (205, -53, 20)]
 for i, p in enumerate(COVER_PTS):
     Fst('timing_cover', i + 1, 'bolt', 5, 8, 18, p, X, 5, 'oil_pump' if p[0] > 200 else 'cylinder_head' if p[2] > 186 else 'block')
 # ---- outside
 bolts('water_pump', [(188, PUMP[0] + 60 * np.cos(a), PUMP[1] + 60 * np.sin(a)) for a in np.radians((95, 40, -20, -112))], 8, 13, 30, X, 22, 'block')
 Fst('alternator', 1, 'bolt', 10, 17, 84, (180, *ALT_PIVOT), X, 45, 'block')
 _r = np.hypot(156 - ALT_PIVOT[0], 60 - ALT_PIVOT[1])
-STRAP_A = np.radians([67.8, 97.0])
+STRAP_A = np.radians([66.9, 81.0])
 STRAP_R = _r
 Fst('alternator_strap', 1, 'bolt', 8, 13, 20, (195, 156, 60), X, 22, 'alternator')
 Fst('alternator_strap', 2, 'bolt', 8, 13, 30, (195, ALT_PIVOT[0] + _r * np.cos(STRAP_A[1]), ALT_PIVOT[1] + _r * np.sin(STRAP_A[1])), X, 22, 'block')
@@ -122,9 +122,9 @@ Fst('air_box_lid', 1, 'wingnut', 6, 0, 8, (CARB[0], CARB[1], 414), Z, 3, 'air_bo
 for i, a in enumerate(np.radians((30, 150, 270))):
     Fst('air_box_lid', i + 2, 'clip', 0, 0, 0, (CARB[0] + 118 * np.cos(a), CARB[1] + 118 * np.sin(a), 396), (np.cos(a), np.sin(a), 0), 0, 'air_box', head='hand')
 bolts('starter', [(-164, -123.4, 29), (-164, -74.6, 102)], 10, 17, 32, X, 40, 'gearbox')
-VAC_A, VAC_B = np.array([-50.0, -128.0, 262.0]), np.array([-226.0, -70.0, 316.0])
+VAC_A, VAC_B = np.array([-84.0, -150.0, 226.0]), np.array([-216.0, -76.0, 300.0])      # both nipples point to the rear, so the hose pulls straight off
 for i, p in enumerate((VAC_A, VAC_B)):
-    Fst('vacuum_hose', i + 1, 'clamp', 13, 0, 0, p + [0, 0, 5], (-1, 0, 0) if i else (0, -1, 0), 2, None, head='slotted')
+    Fst('vacuum_hose', i + 1, 'clamp', 13, 0, 0, p - [0, 6, 0], Z, 2, None, head='slotted')
 # ---- gearbox
 GBX = [(45, 123), (-45, 123), (118, 57), (130, -18), (-130, -18)]
 bolts('gearbox', [(-192, y, z) for y, z in GBX], 10, 17, 40, -X, 45, 'block')
@@ -134,8 +134,8 @@ bolts('gearbox_cover', [(-466, y, z) for y, z in GBC], 8, 13, 28, -X, 22, 'gearb
 Fst('clutch_cable', 1, 'nut', 8, 13, 8, (-228, 78, 132), X, 6, None)
 Fst('clutch_cable', 2, 'nut', 12, 19, 7, (-323, 78, 132), X, 15, None)
 bolts('engine_mount_1', [(x, -101, z) for x, z in ((110, 6), (158, 6), (134, -30))], 10, 17, 32, -Y, 50, 'block')
-bolts('engine_mount_2', [(x, -20, 74) for x in (-335, -405)], 10, 17, 30, Z, 50, 'gearbox')
-bolts('engine_mount_3', [(-345, -92, -118), (-395, -92, -118)], 10, 17, 30, -Z, 50, 'gearbox')
+bolts('engine_mount_2', [(x, -20, 74) for x in (-335, -405)], 10, 17, 22, Z, 50, 'gearbox')
+bolts('engine_mount_3', [(-345, -92, -106), (-395, -92, -106)], 10, 17, 22, -Z, 50, 'gearbox')
 # ---- parts that are their own fastener
 for c in range(4):
     Fst(f'spark_plug_{c + 1}', 0, 'plug', 14, 21, 19, PLUG_TIP + [PLUGX[c], 0, 0] + PLUG_D * PLUG_SEAT, PLUG_D, 25, 'cylinder_head', typ='plug', own=True, pitch=1.25)
@@ -143,15 +143,3 @@ Fst('oil_filter', 0, 'filter', 18, 0, 14, (FILTER[0], 90, FILTER[1]), Y, 14, 'bl
 Fst('drain_plug', 0, 'plug', 14, 19, 14, (-90, -84.5, -118), (0, -.94, -.342), 35, 'oil_pan', typ='plug', own=True)
 Fst('oil_cap', 0, 'cap', 40, 0, 10, (100, 0, 358), Z, 2, 'valve_cover', typ='plug', head='hand', own=True)
 
-
-def holes(part, geo, mill='alloy_machined'):
-    """Cutters for everything bolted to or through a part: spot face, clearance hole or tapped hole with countersink."""
-    out = []
-    for f in F:
-        if part in f.thru and not f.own and f.kind in ('bolt', 'nut') and f.M:
-            r = f.M / 2 + .45
-            out.append(geo.drill(f.seat, f.d, r, 60 if f.kind == 'nut' else max(f.L, 1), .5, 25, mill, tip=False, segs=12))
-        elif f.into == part and f.kind == 'bolt':
-            r = f.M / 2 + .03
-            out.append((f, r))
-    return out

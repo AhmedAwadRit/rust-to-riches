@@ -39,11 +39,11 @@ def ring(x, body): return around(body, x, 2 if len(x) > SR else 3)
 
 def pulse_spectrum(C, load):
     """Blowdown spike, then the piston pushing the rest out."""
-    n = C.n; t = np.arange(n) / SR; tb = 13 / (6 * C.rpm) * .5 + .00030; b = t / tb * np.exp(1 - t / tb); b /= b.sum(); d0, dw = 36 / (6 * C.rpm), 185 / (6 * C.rpm); u = (t - d0) / dw; d = np.where((u > 0) & (u < 1), .5 - .5 * np.cos(TAU * u), 0); d /= d.sum()
+    n = C.n; t = np.arange(n) / SR; tb = 13 / (6 * C.rpm) * .5 + .00030 - .00020 * load; b = t / tb * np.exp(1 - t / tb); b /= b.sum(); d0, dw = 36 / (6 * C.rpm), 185 / (6 * C.rpm); u = (t - d0) / dw; d = np.where((u > 0) & (u < 1), .5 - .5 * np.cos(TAU * u), 0); d /= d.sum()
     return np.fft.rfft(b * (.55 + .45 * load) + d * (.42 - .1 * load))
 def pipes(C, L, k, load, bank=0):
-    f = C.f; w = TAU * f; c = 480 + 60 * load; j = 1j; T = L["pipe"] * (1.13 if bank else 1) / c; R = .60 * np.exp(-f / 1700); H = np.exp(-j * w * L["run"][k] / c) / (1 + .35 * np.exp(-f / 2600) * np.exp(-2 * j * w * L["run"][k] / c))
-    H = H * np.exp(-j * w * T) / (1 + R * np.exp(-2 * j * w * T)); fm = L["muff"] * (1 + .55 * load); kl = w * L["box"] / 430; box = 1 / (np.cos(kl) + .5j * 3.2 * np.sin(kl)); low = 1 / (1 + j * f / fm) ** 2; H = H * (.80 * low * box + (.10 + .15 * load) / (1 + j * f / 5200))
+    f = C.f; w = TAU * f; c = 480 + 60 * load; j = 1j; T = L["pipe"] * (1.13 if bank else 1) / c; R = (.60 - .30 * load) * np.exp(-f / 1700); H = np.exp(-j * w * L["run"][k] / c) / (1 + .35 * np.exp(-f / 2600) * np.exp(-2 * j * w * L["run"][k] / c))
+    H = H * np.exp(-j * w * T) / (1 + R * np.exp(-2 * j * w * T)); fm = L["muff"] * (1 + .55 * load); kl = w * L["box"] / 430; box = 1 / (np.cos(kl) + .5j * (3.2 - 1.0 * load) * np.sin(kl)); bright = (1 + load * j * f / 380) / (1 + load * j * f / 2600); low = 1 / (1 + j * f / fm) ** 2; H = H * bright * (.80 * low * box + (.10 + .38 * load) / (1 + j * f / 4200))
     Tt = L["tail"] / 430; return H / (1 + .45 * np.exp(-f / 2200) * np.exp(-2 * j * w * Tt)) * (j * f / 160) / (1 + j * f / (55 * L["low"])) ** 1.0
 
 def events(C, L, r, load, sick=None):
@@ -60,7 +60,7 @@ def events(C, L, r, load, sick=None):
 def exhaust(kind, rpm, load, sick=None, seed=1):
     L = LAYOUTS[kind]; C = Cycle(rpm); r = np.random.default_rng(seed + rpm + int(load * 10)); a, late = events(C, L, r, load, sick); deg = np.array(L["fire"], float)[None, :] + EVO + late + r.normal(0, 1.6 if rpm < 1000 else .8, a.shape); P = pulse_spectrum(C, load); Y = 0; flow = np.zeros(C.n)
     for k in range(len(L["fire"])):
-        tr = C.train(deg[:, k:k + 1], a[:, k:k + 1]); q = np.fft.irfft(np.fft.rfft(tr) * P, C.n) * C.spc / 60; q = q + (.12 + .30 * load) * q * np.abs(q); b = L["bank"][k]; Y = Y + np.fft.rfft(q) * pipes(C, L, k, load, b) * (.62 if b else 1); flow += q
+        tr = C.train(deg[:, k:k + 1], a[:, k:k + 1]); q = np.fft.irfft(np.fft.rfft(tr) * P, C.n) * C.spc / 60; q = q + (.12 + .45 * load) * q * np.abs(q); b = L["bank"][k]; Y = Y + np.fft.rfft(q) * pipes(C, L, k, load, b) * (.62 if b else 1); flow += q
     y = np.fft.irfft(Y, C.n); y /= y.std(); flow = np.abs(flow) / flow.std()
     gas = shape(r.standard_normal(C.n), lambda f: band(f, 260, 3800) + .3 * band(f, 3000, 9000)) * flow ** 1.3; gas = through(gas, np.exp(-1j * TAU * C.f * L["pipe"] / 480)); gas /= gas.std(); y = y + gas * (.20 + .18 * load + (.10 if load < .5 and rpm >= 2000 else 0))
     if sick == "one": k = 1 % len(L["fire"]); ph = (C.phase() - L["fire"][k] + 75) % 720; y = y + .55 * unit(shape(r.standard_normal(C.n), lambda f: band(f, 300, 3000)) * np.where(ph < 80, np.sin(np.pi * ph / 80), 0), 3) * (.6 if rpm < 1500 else .3)
@@ -129,13 +129,13 @@ for b in (700, 2000, 3500): job("any", "leak", b, lambda b=b: leak(b)); job("any
 # ---------- what is not tied to the cycle, and single events ----------
 
 E_ = dict(bus="Engines", group="engine", near=4, far=60)
-@snd("belt_squeal", db=-14, loop=True, dur=(2, 5), cen=(2000, 6500), about="Rubber slipping on steel. Unsteady, with a sore edge.", **E_)
+@snd("belt_squeal", db=-9, loop=True, dur=(2, 5), cen=(2000, 6500), about="Rubber slipping on steel. Unsteady, with a sore edge.", **E_)
 def _(r, i):
     s = 3.0; n = n_(s); f = 2380 * (1 + .018 * wander(n, r, 3) + .010 * wander(n, r, 22)); ph = np.cumsum(f) / SR; ph *= round(ph[-1]) / ph[-1]; am = (.55 + .45 * np.sin(TAU * 9 * np.arange(n) / SR)) * (1 + .45 * wander(n, r, 14)).clip(0)
     y = sum(a * np.sin(TAU * k * ph + p) for k, a, p in ((1, 1, 0), (2, .62, 1), (3, .45, 2), (4, .22, 0), (5, .12, 1))); return y * am + .35 * shape(r.standard_normal(n), lambda q: band(q, 1900, 5200)) * am
-@snd("vacuum_hiss", db=-20, loop=True, dur=(2, 5), cen=(3500, 9500), about="Air pulled through a split hose.", **E_)
+@snd("vacuum_hiss", db=-14, loop=True, dur=(2, 5), cen=(3500, 9500), about="Air pulled through a split hose.", **E_)
 def _(r, i): s = 3.0; n = n_(s); return shape(r.standard_normal(n), lambda f: band(f, 2600, 11000) + 2.2 * np.exp(-(np.log2(np.maximum(f, 1) / 4100) / .12) ** 2)) * (1 + .15 * wander(n, r, 8))
-@snd("starter_engage", n=3, db=-9, dur=(.04, .4), cen=(400, 5000), **E_)
+@snd("starter_engage", n=3, db=-6, dur=(.04, .4), cen=(400, 5000), **E_)
 def _(r, i): return put(.3, (LATCH.scale(.8)(hits(.2, 0, 1, .0003)) + HUB(hits(.2, 0, 1, .0012)), 0, 1), (IRON(hits(.15, [0, .007, .015], [1, .6, .3], .0003)), .022, .9))
 @snd("starter_release", n=2, db=-13, dur=(.2, 1.1), cen=(300, 4500), about="The pinion lets go and the motor runs down.", **E_)
 def _(r, i): s = .7; f = 2600 * np.exp(-np.arange(n_(s)) / SR / .20) + 60; ph = np.cumsum(f) / SR; return (np.sin(TAU * ph) * .4 + .5 * np.sin(TAU * ph / 6.2) + .3 * np.sin(TAU * ph / 2.1) + .5 * bp(r.standard_normal(n_(s)), 500, 3500)) * decay(s, .16, .003) + IRON(hits(s, 0, 1, .0004)) * 1.2
@@ -145,8 +145,8 @@ def _(r, i): return LATCH.scale(.8)(hits(.3, [0, .012], [1, .3], .0003)) + HUB(h
 def _(r, i): s = .55; return creak(r, s, 210, 330, IRON.scale(1.2) + EDGE, .5, 1, .25, .00012) * swell(s, .02, .12) + .1 * rub(s, [1, 1, .6, 0], r, 1500, 7000, .7, 250)
 def rundown(kind, r):
     """Ignition off: the last few compressions, slower each time, and the engine rocks back on its mounts."""
-    t = np.cumsum(np.array([.055, .065, .08, .105, .15])) * (1.3 if kind == "i2" else 1); a = np.array([.6, .6, .7, .8, 1]); s = 1.0; x = hits(s, t, a, .004); return (HUB.scale(.6) + FRAME)(x) * 1.2 + IRON(hits(s, t + .012, a * .5, .0006)) * .5 + put(s, *[(bp(r.standard_normal(n_(.1)), 90, 800) * swell(.1, .02, .07), q, .12) for q in t]) + FRAME.scale(.8)(hits(s, t[-1] + .10, .8, .006)) + .02 * rub(s, [1, .5, .2, 0, 0], r, 300, 2500)
-@snd("engine_stop", n=3, db=-12, dur=(.35, 1.2), cen=(80, 1800), **E_)
+    t = np.cumsum(np.array([.055, .065, .08, .105, .15])) * (1.3 if kind == "i2" else 1); a = np.array([.6, .6, .7, .8, 1]); s = 1.0; x = hits(s, t, a, .004); return (HUB.scale(.6) + FRAME)(x) * .9 + HUB(hits(s, t, a, .0012)) * .8 + IRON(hits(s, t + .012, a * .5, .0005)) * .9 + put(s, *[(bp(r.standard_normal(n_(.1)), 90, 800) * swell(.1, .02, .07), q, .12) for q in t]) + FRAME.scale(.8)(hits(s, t[-1] + .10, .8, .006)) + .02 * rub(s, [1, .5, .2, 0, 0], r, 300, 2500)
+@snd("engine_stop", n=3, db=-9, dur=(.35, 1.2), cen=(80, 1800), **E_)
 def _(r, i): return rundown("i4", r)
 @snd("engine_stall", n=3, db=-8, dur=(.4, 1.5), cen=(70, 1800), about="It shudders, bucks once and dies.", **E_)
 def _(r, i): y = rundown("i2", r); return y + (FRAME.scale(.7) + LATCH.scale(.5, .3))(hits(len(y) / SR, [.12, .33, .56], [.7, 1, .6], .005)) * 1.3
@@ -155,7 +155,7 @@ def _(r, i): s = .4; b = Body([88, 142, 235, 390, 610, 940], [.05, .04, .03, .02
 
 V_ = dict(bus="Engines", group="drive", near=3, far=50)
 WHEEL = 7.9    # turns a second at 15 m/s, the speed these loops are made at
-@snd("road_loop", db=-18, loop=True, dur=(3, 7), cen=(120, 1500), about="Healthy tires on tarmac at 15 m/s.", **V_)
+@snd("road_loop", db=-15, loop=True, dur=(3, 7), cen=(120, 1500), about="Healthy tires on tarmac at 15 m/s.", **V_)
 def _(r, i): s = 4.0; n = n_(s); return shape(r.standard_normal(n), lambda f: np.maximum(f, 40) ** -.6 * band(f, 55, 2200)) * (1 + .15 * wander(n, r, 5))
 @snd("bearing_loop", db=-12, loop=True, dur=(2, 5), cen=(120, 900), about="A dry wheel bearing: a growl that turns with the wheel.", **V_)
 def _(r, i):
@@ -171,9 +171,16 @@ def _(r, i):
 @snd("brake_squeal", n=3, db=-13, dur=(.5, 1.8), cen=(1500, 7000), pitch=.05, **V_)
 def _(r, i): s = r.uniform(.8, 1.2); return squeal(s, ramp(s, (0, 2150), (s * .7, 2250), (s, 1900)), r, .35, (1, .3, .35, .15), .004, 9) * swell(s, .12, .25) + .06 * r.standard_normal(n_(s)) * swell(s, .1, .2)
 @snd("bump", n=5, db=-10, dur=(.1, .6), cen=(60, 900), about="A pothole with everything tight: tire and spring, no metal.", **V_)
-def _(r, i): t = np.arange(n_(.4)) / SR; return FRAME.scale(.8)(hits(.4, [0, .10], [1, .45], .006)) * 1.6 + .5 * lp(r.standard_normal(n_(.4)), 500) * decay(.4, .03, .004) + .12 * bp(r.standard_normal(n_(.4)), 500, 2000) * decay(.4, .018, .003)
+def _(r, i): t = np.arange(n_(.4)) / SR; return FRAME.scale(.8)(hits(.4, [0, .10], [1, .45], .006)) * 1.0 + .5 * lp(r.standard_normal(n_(.4)), 500) * decay(.4, .03, .004) + HUB(hits(.4, [0, .10], [1, .4], .0016)) * .9 + .30 * bp(r.standard_normal(n_(.4)), 400, 2000) * decay(.4, .018, .003)
 @snd("clonk", n=5, db=-6, dur=(.1, .6), cen=(150, 2200), about="Worn bushings: steel meets steel, twice.", **V_)
 def _(r, i): f = hits(.45, [0, r.uniform(.045, .07), r.uniform(.12, .16)], [1, .75, .25], [.0009, .0008, .0008]); b = lump(170, 1500, 18, own("arm"), .035, .06, .1, .35); return again(b, r)(f) * 1.6 + again(IRON, r)(f) * .6 + FRAME(hits(.45, 0, 1, .004)) * .8
+@snd("horn", n=3, db=-3, dur=(.3, .9), cen=(900, 3600), about="Two electric disc horns a third apart. In each a magnet slaps a steel plate at every beat.", **V_)
+def _(r, i):
+    s = .52; out = np.zeros(n_(s + .1)); t = secs(out); gate = ramp(s + .1, (0, 0), (.012, .8), (.05, 1), (s, 1), (s + .035, 0))
+    for f, plate in ((402 * r.uniform(.995, 1.005), 2300), (506 * r.uniform(.995, 1.005), 2750)):
+        ph = np.cumsum(f * (1 - .05 * np.exp(-t / .018)) * (1 + .002 * wander(s + .1, r, 9))) / SR; beat = np.diff(np.floor(ph), prepend=0) > 0; slap = beat * (1 + .06 * r.standard_normal(len(t)))
+        disc = lump(plate * .8, plate * 1.5, 7, own("horn%d" % plate), .02, .004, .1, .12); y = unit(np.tanh(2.2 * np.sin(2 * np.pi * ph) + .5)) * .20 + unit(disc(slap * gate)) * .90; out += y * gate
+    return out
 @snd("shock_bounce", n=3, db=-14, dur=(.4, 1.6), cen=(120, 2800), about="Nothing damps it: the spring squeaks and the body comes back again.", **V_)
 def _(r, i): return put(1.4, *[(put(.3, (FRAME.scale(.8)(hits(.3, 0, 1, .007)), 0, 1.2), (creak(r, .22, 130 + 20 * j, 210, LATCH.scale(.4, .7) + FRAME.scale(2.5), .15, .25, .2, .0003), 0, .5), (rub(.25, [0, 1, 0], r, 250, 1500), 0, .05)), .02 + j * .40, .72 ** j) for j in range(3)])
 @snd("gear_crunch", n=5, db=-5, dur=(.2, .9), cen=(500, 4500), about="Teeth that will not meet.", **V_)

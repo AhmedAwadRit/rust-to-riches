@@ -343,4 +343,15 @@ func _save_events(a: String, list: Array) -> void:
 	_s.set_value("controls", "bindings", all)
 
 func _reset() -> void:
-	_ask = load("res://ui/screens/co
+	_ask = load("res://ui/screens/confirm.tscn").instantiate()
+	add_child(_ask)
+	var title: String = TABS.filter(func(t: Array) -> bool: return t[0] == tab)[0][1]
+	_ask.open({"title": "Reset %s?" % title.to_lower(), "text": "Everything on this page goes back to how it came.", "yes": "Reset it", "no": "Keep mine"})
+	var got: Array = await _ask.action
+	_ask.close()
+	_ask = null
+	if got[0] == "yes":
+		_s.reset(SECTION[tab])
+		_s.save()
+	_fill()
+	_first("reset")

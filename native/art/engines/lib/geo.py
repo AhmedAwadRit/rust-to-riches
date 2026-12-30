@@ -9,7 +9,7 @@ from .sdf import unit, frame, AX
 
 MATS = ['cast_iron_painted', 'cast_iron', 'alloy_cast', 'alloy_machined', 'steel_bare', 'steel_zinc', 'steel_black', 'steel_painted',
         'rubber', 'plastic_black', 'plastic_brown', 'gasket_paper', 'gasket_metal', 'friction', 'ceramic', 'brass',
-        'filter_paper', 'filter_paint', 'steel_thread', 'spring_steel', 'plastic_yellow', 'iron_machined', 'copper', 'plastic_red', 'steel_chrome', 'iron_raw',
+        'filter_paper', 'filter_paint', 'steel_thread', 'spring_steel', 'plastic_yellow', 'iron_machined', 'copper', 'plastic_red', 'steel_chrome', 'iron_raw', 'plastic_orange', 'plastic_green',
         'g_alloy', 'g_iron', 'g_black', 'g_steel']
 # g_*: the same materials while a part is being machined; tidy() leaves their edges alone, so bores and holes stay round
 ALIAS = {'g_alloy': 'alloy_machined', 'g_iron': 'iron_machined', 'g_black': 'steel_black', 'g_steel': 'steel_bare'}
@@ -303,11 +303,24 @@ def polys(v, faces, mat):
     return Piece(v, t, np.array(m))
 
 
+# Turned and bent parts are never collapsed: that would leave them with uneven corners. They are made with fewer, even steps instead.
+# Share of the full number of steps, by the name of the function that builds the part.
+STEPS = dict(distributor=.74, ignition_leads=.72, alternator=.72, clutch=.76, air_cleaner=.7, air_box_lid=.72, oil_filter=.84, crank_pulley=.74, water_pump=.8, vacuum_hose=.7,
+             thermostat=.8, belt_tensioner=.8)
+DETAIL = 1.0
+
+
+def steps(n, least):
+    return n if DETAIL >= 1 or n <= least else max(least, 2 * round(n * DETAIL / 2))
+
+
 def lathe(prof, p0=(0, 0, 0), d=(0, 0, 1), segs=24, mat='steel_bare', closed=False, mats=None, wave=None, up=None):
     """Turn a profile [(r, h), ...] going up the outside; r = 0 closes at the axis. closed: the profile is a loop (a ring)."""
     u, w, d = frame(d)
     if up is not None:
         u = unit(np.asarray(up, float) - d * np.dot(up, d)); w = np.cross(d, u)
+    if wave is None:
+        segs = steps(segs, 14)
     p0 = np.asarray(p0, float)
     a = np.arange(segs) * 2 * np.pi / segs
     v, rows = [], []
@@ -499,6 +512,7 @@ def extrude(poly, axis, lo, hi, ch=0.5, holes=(), mat='steel_bare', side=None, t
 def spline(pts, n=8, closed=False):
     """Catmull-Rom through points."""
     p = np.asarray(pts, float)
+    n = n if DETAIL >= 1 else max(3, round(n * DETAIL))
     q = np.concatenate([p[-1:], p, p[:2]]) if closed else np.concatenate([2 * p[:1] - p[1:2], p, 2 * p[-1:] - p[-2:-1]])
     out = []
     for i in range(1, len(q) - 2):
@@ -517,6 +531,7 @@ def sweep(path, r, sides=8, mat='rubber', caps=True, section=None, closed=False,
     T = np.roll(P, -1, 0) - np.roll(P, 1, 0) if closed else np.gradient(P, axis=0)
     T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
     r = np.broadcast_to(np.asarray(r, float), (n,))
+    sides = steps(sides, 7) if section is None else sides
     sec = circle((0, 0), 1, sides) if section is None else ccw(section)
     u = frame(T[0])[0] if up is None else unit(np.asarray(up, float) - T[0] * np.dot(up, T[0]))
     U = []

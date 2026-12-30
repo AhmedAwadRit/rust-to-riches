@@ -93,7 +93,7 @@ def clad(b, p0, d, n, L0, L1, zlo, zhi, seed=0, tint=None, width=.838, seg=6, dz
         c = min(L1, (math.floor(a / width + 1e-6) + 1) * width); a2 = a - (PITCH * .8 if a > L0 and lap else 0); nu = max(2, round((c - a2) / PITCH * seg)); zz = zhi((a + c) / 2) - zlo((a + c) / 2); nv = max(1, round(zz / dz)); off = .0016 * (k % 2) + rnd.random() * .0012; t = tint(rnd) if tint else (1, 1, 1)
         def fn(u, v): s_ = a2 + (c - a2) * u; return p0 + d * s_ + n * (corr(s_) + off) + V((0, 0, zlo(s_) + (zhi(s_) - zlo(s_)) * v))
         rot = d.cross(V((0, 0, 1))).dot(n) < 0
-        w = lambda u, v: (.55 if u < .02 or u > .98 else .12) * (1.5 if v < .03 or v > .97 else .8)
+        def w(u, v, a2=a2, c=c): z = zlo(a2) + (zhi(a2) - zlo(a2)) * v; return min(1., (.42 if u < .02 or u > .98 else .03) + .62 * (math.exp(-max(0, z - 1.16) / .16)) + (.35 if v > .97 else 0) + sum(.13 for r_ in RAILS if abs(z - r_) < .2))
         b.sheet((lambda u, v: fn(1 - u, v)) if rot else fn, nu, nv, mat, t, wearf=w); a = c; k += 1
 def tint(r): g = r.uniform(.86, 1.0); q = r.random(); return (g * .99, g, g) if q < .72 else ((g * .86, g * .90, g * .88) if q < .9 else (g * .97, g * .93, g * .86))
 def openings(b, p0, d, n, L, ops, zlo, zhi, seed):
@@ -257,8 +257,8 @@ def windows():
 # ---------------------------------------------------------------- roller shutter; origin at floor level, middle of the opening, front (+Y) looks into the room
 def shutter():
     reset(); root = empty('shutter'); W = SHUT[0][1]; P = .0762; n = 43; sl = B('slat', 51); C = SHUT_C
-    fr = [(-.004 - .0115 * math.sin(PI * i / 7) ** .8, -.030 + .060 * i / 7) for i in range(8)]; prof = [(-.002, -.038), (-.009, -.039), (-.0105, -.034), *fr[1:-1], (-.0085, .033), (-.003, .038), (.001, .036)]; back = [(x + .0016, z) for x, z in prof[::-1]]
-    sl.poly(prof + back, W + .05, (0, 0, 0), 'steel_painted', C, rot=(90, 0, 90), bev=0)
+    fr = [(-.004 - .0115 * math.sin(PI * i / 7) ** .8, -.030 + .060 * i / 7) for i in range(8)]; prof = [(-.0078, -.046), (-.0094, -.046), (-.0105, -.034), *fr[1:-1], (-.0085, .030), (-.0036, .034), (-.0036, .041)]; back = [(x + .0016, z) for x, z in prof[::-1]]
+    sl.poly(prof + back, W + .05, (0, 0, 0), 'steel_shutter', C, rot=(90, 0, 90), bev=0)
     for f_i in range(len(sl.f)): pass
     s0 = sl.done((0, 0, .103), parent=root, name='slat_00', ground=None, dist=.05)
     for i in range(1, n): link(s0, f'slat_{i:02d}', (0, 0, .103 + i * P), parent=root)

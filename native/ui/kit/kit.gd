@@ -129,12 +129,25 @@ static func off(b: BaseButton, no := true) -> BaseButton:
 	b.focus_mode = Control.FOCUS_NONE if no else Control.FOCUS_ALL
 	return b
 
+## Says where the arrows go when the places on screen do not say it clearly: left and right along each row, up and down between rows.
+static func arrows(rows: Array) -> void:
+	var lit: Array = rows.map(func(r: Array) -> Array: return r.filter(func(c: Control) -> bool: return c.focus_mode == Control.FOCUS_ALL)).filter(func(r: Array) -> bool: return not r.is_empty())
+	for i in lit.size():
+		var r: Array = lit[i]
+		for j in r.size():
+			var c: Control = r[j]
+			c.focus_neighbor_left = c.get_path_to(r[maxi(j - 1, 0)])
+			c.focus_neighbor_right = c.get_path_to(r[mini(j + 1, r.size() - 1)])
+			c.focus_neighbor_top = c.get_path_to(lit[i - 1][mini(j, lit[i - 1].size() - 1)] if i > 0 else c)
+			c.focus_neighbor_bottom = c.get_path_to(lit[i + 1][mini(j, lit[i + 1].size() - 1)] if i < lit.size() - 1 else c)
+
 ## A button that holds other nodes instead of a line of text.
 static func line_button(kids: Control, act: Callable, key: String, kind := "Row", selected := false) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = kind
 	b.set_meta("key", key)
 	if selected:
+		b.set_meta("chosen", true)
 		var box: CutBox = _theme_box("pressed", kind).duplicate()
 		b.add_theme_stylebox_override("normal", box)
 	follow(b)
@@ -219,8 +232,20 @@ static func enter(c: CanvasItem, from := Vector2(-24, 0), wait := 0.0, sec := Lo
 	t.tween_property(c, "modulate:a", 1.0, sec).set_delay(wait)
 	if c is Control and from != Vector2.ZERO:
 		var c2: Control = c
-		(func() -> void:
-			if is_instance_valid(c2):
-				var at := c2.position
-				c2.position = at + from
-				c2.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(c2, "position", at, sec).set_delay(wait)).call_deferred()
+		if c2.get_parent() is Container:
+			(func() -> void:
+				if is_instance_valid(c2):
+					var at := c2.position
+					c2.position = at + from
+					c2.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(c2, "position", at, sec).set_delay(wait)).call_deferred()
+			return
+		# Never `position` here: that writes the size of this moment into the offsets, and a panel whose labels
+		# have not wrapped yet stays far too tall for good.
+		var o := [c2.offset_left, c2.offset_top, c2.offset_right, c2.offset_bottom]
+		var move := func(k: float) -> void:
+			c2.offset_left = o[0] + from.x * k
+			c2.offset_top = o[1] + from.y * k
+			c2.offset_right = o[2] + from.x * k
+			c2.offset_bottom = o[3] + from.y * k
+		move.call(1.0)
+		c2.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_method(move, 1.0, 0.0, sec).set_delay(wait)

@@ -59,14 +59,65 @@ def make(a):
     write((Path(TMP) if rel.endswith(".ogg") else OUT) / Path(rel).with_suffix(".wav"), x, d["loop"]); return (id, i)
 TMP = os.path.join(tempfile.gettempdir(), "rtr_audio")
 
+def ogg_seconds(p):
+    """Length from the last page of an Ogg file. 0 if the file is broken or cut short."""
+    d = p.read_bytes(); i = d.rfind(b"OggS"); return 0.0 if i <= 0 or not d[i + 5] & 4 else struct.unpack("<q", d[i + 6:i + 14])[0] / SR
+PAD = 4096
+def ogg_crc(d):
+    c = 0
+    for v in d: c = (c << 8 & 0xffffffff) ^ CRC[c >> 24 ^ v]
+    return c
+CRC = []
+for i in range(256):
+    c = i << 24
+    for _ in range(8): c = (c << 1 ^ 0x04c11db7) & 0xffffffff if c & 0x80000000 else c << 1
+    CRC.append(c)
+def ogg_end(p, n):
+    """End the sound after n samples: drop the packets that are not needed and say in the last page how much of the last packet counts."""
+    d = p.read_bytes(); i = 0; pages = []; packets = []; part = b""
+    while i < len(d):                                                # pages: (start, segment table); packets: (bytes, page, segments of that page up to its end)
+        k = d[i + 26]; seg = d[i + 27:i + 27 + k]; q = i + 27 + k; pages.append((i, seg, struct.unpack("<q", d[i + 6:i + 14])[0]))
+        for j, v in enumerate(seg):
+            part += d[q:q + v]; q += v
+            if v < 255: packets.append((part, len(pages) - 1, j + 1)); part = b""
+        i = q
+    size = [1 << (packets[0][0][28] & 15), 1 << (packets[0][0][28] >> 4)]
+    bits = "".join("{:08b}".format(v)[::-1] for v in packets[2][0]); e = bits.rindex("1"); flags = []; modes = None      # the modes sit at the end of the setup header
+    val = lambda t: int(t[::-1], 2)
+    while e >= 41 and val(bits[e - 8:e]) < 64 and "1" not in bits[e - 40:e - 8]:
+        flags.insert(0, int(bits[e - 41])); e -= 41
+        if val(bits[e - 6:e]) + 1 == len(flags): modes = list(flags)
+    w = (len(modes) - 1).bit_length(); at = 0; last = None; ends = {}
+    for t, page, segs in packets[3:]:
+        b = size[modes[t[0] >> 1 & (1 << w) - 1]]; at += (last + b) // 4 if last else 0; last = b; ends[page] = at
+        if at >= n: break
+    assert at >= n and all(pages[g][2] == v for g, v in ends.items() if g != page), "packet lengths do not match the pages"
+    i, seg, _ = pages[page]; q = i + 27 + len(seg); h = bytearray(d[i:i + 27]); h[5] |= 4; h[6:14] = struct.pack("<q", n); h[22:26] = bytes(4); h[26] = segs
+    out = h + seg[:segs] + d[q:q + sum(seg[:segs])]; out[22:26] = struct.pack("<I", ogg_crc(out)); p.write_bytes(d[:i] + out)
 def encode(ids):
-    jobs = [(str(Path(TMP) / Path(f).with_suffix(".wav")), str(OUT / f)) for id in ids for f in names(id) if f.endswith(".ogg")]
+    """The encoder spoils the last few samples, which ticks at the loop point. So it gets PAD samples more, from the start of the loop, and they are cut off again.
+    Into a temporary name first: a file that was cut short must never take the place of a good one."""
+    jobs = [(str(Path(TMP) / Path(f).with_suffix(".wav")), str(Path(TMP) / f)) for id in ids for f in names(id) if f.endswith(".ogg")]
     if not jobs: return
-    for _, o in jobs: Path(o).parent.mkdir(parents=True, exist_ok=True)
-    s = Path(TMP) / "encode.py"; s.write_text("import aud, json\nfor a, b in json.loads(%r):\n    x = aud.Sound.file(a); aud.Sound.write(x, b, 44100, x.specs[1], aud.FORMAT_S16, aud.CONTAINER_OGG, aud.CODEC_VORBIS, 128000 if x.specs[1] == 2 else 88000)\n    print('OGG', b, x.length, aud.Sound.file(b).length)\n" % json.dumps(jobs), "utf-8")
-    p = subprocess.run([BLENDER, "--background", "--factory-startup", "--python", str(s)], capture_output=True, text=True); print("\n".join(l for l in (p.stdout + p.stderr).splitlines() if "OGG" in l or "Error" in l))
+    for w, o in jobs:
+        Path(o).unlink(missing_ok=True); x = check.read(w); write(Path(o + ".pad.wav"), np.concatenate([x, x[..., :PAD]], -1), True)
+    s = Path(TMP) / "encode.py"; s.write_text("import aud, json\nfor o in json.loads(%r):\n    x = aud.Sound.file(o + '.pad.wav'); aud.Sound.write(x, o, 44100, x.specs[1], aud.FORMAT_S16, aud.CONTAINER_OGG, aud.CODEC_VORBIS, 128000 if x.specs[1] == 2 else 88000)\n" % json.dumps([o for _, o in jobs]), "utf-8")
+    p = subprocess.run([BLENDER, "--background", "--factory-startup", "--python", str(s)], capture_output=True, text=True)
+    for w, o in jobs:
+        o = Path(o); n = check.mono(check.read(w)).size; Path(str(o) + ".pad.wav").unlink(missing_ok=True)
+        if not o.exists() or abs(ogg_seconds(o) - (n + PAD) / SR) > .001: print("FAILED to encode", o.name, (p.stdout + p.stderr)[-400:], flush=True); continue
+        ogg_end(o, n); to = OUT / o.relative_to(TMP); to.parent.mkdir(parents=True, exist_ok=True); to.write_bytes(o.read_bytes()); print("encoded", to.name, "%.2f s" % (n / SR), flush=True)
+
+def imports():
+    """Godot would squeeze WAV files to QOA. That overshoots on bright clicks and clips them, and costs more to play in many layers. Keep them as they are."""
+    for i in OUT.rglob("*.import"):
+        if "valid=false" in i.read_text("utf-8"): i.unlink()       # Godot does not try a file again once it has failed
+    for p in OUT.rglob("*.wav"):
+        i = p.with_name(p.name + ".import"); s = i.read_text("utf-8") if i.exists() else '[remap]\n\nimporter="wav"\ntype="AudioStreamWAV"\n\n[params]\n\ncompress/mode=0\n'; n = s.replace("compress/mode=2", "compress/mode=0").replace("compress/mode=1", "compress/mode=0")
+        if n != s or not i.exists(): i.write_text(n, "utf-8", newline="\n")
 
 def tables(levels=None):
+    imports()
     t = {}
     for id, d in SOUNDS.items():
         e = dict(files=names(id), bus=d["bus"], db=d["db"], loop=d["loop"], pitch=d["pitch"], near=d["near"], far=d["far"], max_s=d["dur"][1], about=d["about"]); e.update(d["extra"]); 
@@ -105,7 +156,10 @@ def measure(args=()):
             p = OUT / f; total += 1
             if not p.exists(): print("MISSING", f); bad += 1; continue
             size += p.stat().st_size
-            if f.endswith(".ogg"): continue
+            if f.endswith(".ogg"):
+                q = ogg_seconds(p)
+                if not d["dur"][0] <= q <= d["dur"][1]: bad += 1; print("??", f, "length %.2f not in %s" % (q, d["dur"]))
+                continue
             x = check.read(p); m = check.mono(x); s = len(m) / SR; c = check.centroid(x); w = []
             if not d["dur"][0] <= s <= d["dur"][1]: w.append("length %.2f not in %s" % (s, d["dur"]))
             if not d["cen"][0] <= c <= d["cen"][1]: w.append("centroid %d not in %s" % (c, d["cen"]))

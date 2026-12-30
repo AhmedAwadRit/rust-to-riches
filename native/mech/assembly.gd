@@ -7,7 +7,7 @@ extends RefCounted
 ##   {type: "part_off", part}  {type: "part_on", part, grade}  {type: "secured", part, quality}
 ##   {type: "proved", faults, part}  {type: "cleared", faults, part}
 ##   {type: "cured", faults, parts, care, grade}  {type: "renewed", ...same, when nothing was wrong}
-##   {type: "hardware", part, count, price}  {type: "spill", fluid}  {type: "drained", fluid}
+##   {type: "hardware", part, count, price}  {type: "spill", fluid}  {type: "drained", fluid}  {type: "soiled", part, soil}
 
 const SNUG := 0.6 ## share of its torque from which a fastener holds
 const SEAT_DEG := 60.0 ## degrees from touching to full torque
@@ -27,6 +27,8 @@ const PLACE_RUST := {"engine": 0.42, "ignition": 0.4, "fuel": 0.42, "electric": 
 	"drivetrain": 0.9, "cabin": 0.25, "structure": 1.3}
 const GRADES := {"scrap": {"name": "Junkyard", "price": 0.4}, "new": {"name": "Aftermarket", "price": 1.0}, "oem": {"name": "Factory part", "price": 1.65}}
 const STAGES := [0.5, 1.0]
+const STUCK := 0.15 ## share of an old gasket that may stay on a face without spoiling the new one
+const TIES := ["battery_lead_neg", "hose_top", "hose_bottom", "exhaust_front", "loom"] ## parts of a car that hold on to its engine
 
 var data := {}
 var state := {}
@@ -47,11 +49,16 @@ static func load_data(path: String) -> Dictionary:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return d if d is Dictionary else {}
 
-## Puts several files (an engine, its brakes, its suspension) together into one car.
+## Puts several files together into one car: first the engine, then what stays behind when the engine comes out.
 static func merge(files: Array) -> Dictionary:
 	var out: Dictionary = files[0].duplicate(true)
 	for f: Dictionary in files.slice(1):
-		out.parts.append_array(f.get("parts", []).duplicate(true))
+		var list: Array = f.get("parts", []).duplicate(true)
+		for p: Dictionary in list:
+			p["of"] = "car"
+			if p.id in TIES and out.has("hoist"):
+				out.hoist.off = out.hoist.get("off", []) + [p.id]
+		out.parts.append_array(list)
 		out["cure_any"] = out.get("cure_any", []) + f.get("cure_any", [])
 	return out
 
@@ -251,9 +258,13 @@ func blockers(part: String) -> Array[String]:
 	var out: Array[String] = []
 	var host := host_off(part)
 	for b: String in parts[part].get("blocked_by", []) + _held_by.get(part, []):
-		if is_on(b) and not out.has(b) and (host == "" or host_off(b) == host):
+		if is_on(b) and not out.has(b) and (host == "" or host_off(b) == host) and not (state.engine_out and stays(b) != stays(part)):
 			out.append(b)
 	return out
+
+## Does this part stay in the car when the engine comes out?
+func stays(part: String) -> bool:
+	return parts[part].get("of", "") == "car"
 
 ## Everything between you and a part, in the order it has to come off, that part last.
 func path_to(part: String) -> Array[String]:
@@ -271,7 +282,7 @@ func _dig(part: String, out: Array[String], seen: Dictionary) -> void:
 
 ## Can you get at it where the car stands now?
 func reach(part: String) -> Dictionary:
-	if state.engine_out or host_off(part) != "":
+	if (state.engine_out and not stays(part)) or host_off(part) != "":
 		return {"ok": true, "why": ""}
 	match parts[part].get("where", "bay"):
 		"under":
@@ -755,6 +766,9 @@ func remove(part: String) -> Dictionary:
 	var s := ps(part)
 	if s.get("pressed", false) and p.get("crush", part.contains("gasket") or part.contains("seal")):
 		s["squashed"] = true
+		if is_gasket(part): # it does not come off in one piece
+			s["face"] = maxf(float(s.get("face", 0.0)), 0.35 if s.get("fresh", false) else 0.55 + 0.4 * roll(part + ":face"))
+	s.erase("soil")
 	s.on = false
 	s.settled = false
 	s["touched"] = true
@@ -812,7 +826,7 @@ func can_fit(part: String) -> Dictionary:
 		if not is_on(id):
 			if not parts[id].get("optional", false):
 				first.append(id)
-		elif not _is_settled(id) and not _held_by.get(id, []).has(part):
+		elif _left_loose(id, part):
 			loose.append(id)
 	if not first.is_empty():
 		r.parts = first
@@ -822,6 +836,8 @@ func can_fit(part: String) -> Dictionary:
 		r.why = _cap("%s %s not tight yet, and you will not reach %s after this." % [list_text(loose), "is" if loose.size() == 1 else "are", "it" if loose.size() == 1 else "them"])
 	elif not stubs(part).is_empty():
 		r.why = "There is still a snapped bolt in its hole."
+	elif float(s.get("face", 0.0)) > STUCK:
+		r.why = "The old one is still stuck to the face. On top of that a new %s leaks. Scrape it clean." % name_of(part)
 	elif s.get("squashed", false):
 		r.why = "This %s has been squashed once already. A new one is %s." % [name_of(part), "cheap" if float(parts[part].get("price", 0)) < 40 else "the right way"]
 	else:
@@ -857,6 +873,12 @@ func fit(part: String, anyway := false) -> Dictionary:
 		b.erase("over")
 		b.erase("heat")
 	r.events.append({"type": "part_on", "part": part, "grade": s.grade})
+	for id: String in [part] + parts[part].get("holds", []):
+		if is_gasket(id) and is_on(id) and (id == part or float(ps(part).dirt) > 0.0):
+			var soil := maxf(float(ps(id).get("soil", 0.0)), soil_of(id, part))
+			if soil > 0.05:
+				ps(id)["soil"] = soil
+				r.events.append({"type": "soiled", "part": id, "soil": soil})
 	if bought > 0:
 		r.events.append({"type": "hardware", "part": part, "count": bought, "price": snappedf(price, 0.01)})
 	_settle(part, r.events)
@@ -891,8 +913,56 @@ func discard(part: String) -> void:
 	if not ps(part).on:
 		ps(part)["gone"] = true
 
+# ---------- clean faces ----------
+
+func is_gasket(part: String) -> bool:
+	return parts[part].get("gasket", part.contains("gasket"))
+
+## Brush and degreaser. `amount` 1 takes all the dirt off.
 func clean(part: String, amount: float) -> void:
-	ps(part).dirt = clampf(float(ps(part).dirt) - amount, 0.0, 1.0)
+	var was := float(ps(part).dirt)
+	ps(part).dirt = clampf(was - amount, 0.0, 1.0)
+	state.minutes += (was - float(ps(part).dirt)) * 6.0
+
+## Faces with an old gasket on them that a scraper can get at now.
+func faces() -> Array[String]:
+	var out: Array[String] = []
+	for id in part_ids:
+		if float(ps(id).get("face", 0.0)) > 0.0 and can_scrape(id).ok:
+			out.append(id)
+	return out
+
+func can_scrape(part: String) -> Dictionary:
+	if is_on(part) or float(ps(part).get("face", 0.0)) <= 0.0:
+		return {"ok": false, "why": "There is nothing to scrape off."}
+	var at := reach(part)
+	if not at.ok:
+		return at
+	var b := blockers(part)
+	if not b.is_empty():
+		return {"ok": false, "why": _in_the_way(b)}
+	return {"ok": true, "why": ""}
+
+## Takes some of the old gasket off its face. Returns {ok, why, left}.
+func scrape(part: String, amount: float) -> Dictionary:
+	var r := can_scrape(part)
+	r["left"] = float(ps(part).get("face", 0.0))
+	if r.ok:
+		var now := maxf(0.0, r.left - amount)
+		state.minutes += (r.left - now) * 9.0
+		if now < 0.02:
+			now = 0.0
+		ps(part)["face"] = now
+		r.left = now
+	return r
+
+## What a gasket would sit on, 0 clean to 1 hopeless: leftovers of the old one, and dirt on what clamps it.
+func soil_of(part: String, by := "") -> float:
+	var dirt := 0.0
+	for h: String in _held_by.get(part, []):
+		if h == by or (by == "" and not is_on(h)):
+			dirt = maxf(dirt, float(ps(h).dirt))
+	return clampf(float(ps(part).get("face", 0.0)) + maxf(0.0, dirt - 0.25) * 0.6, 0.0, 1.0)
 
 static func price_of(p: Dictionary, grade: String, car_parts := 1.0) -> int:
 	return maxi(1, roundi(float(p.get("price", 10)) * car_parts * float(GRADES.get(grade, GRADES.new).price)))
@@ -900,9 +970,19 @@ static func price_of(p: Dictionary, grade: String, car_parts := 1.0) -> int:
 # ---------- is it done? ----------
 
 func _is_settled(part: String) -> bool:
-	var s := ps(part)
-	if not s.on:
+	if not ps(part).on or not _own_tight(part):
 		return false
+	var by: Array = _held_by.get(part, [])
+	return by.is_empty() or by.any(func(h: String) -> bool: return _is_settled(h))
+
+## Would this one stay loose for good once `cover` is on? A piston under the head gasket still gets its cap from below.
+func _left_loose(part: String, cover: String) -> bool:
+	if _is_settled(part) or _held_by.get(part, []).has(cover):
+		return false
+	return not _own_tight(part) or _held_by.get(part, []).all(func(h: String) -> bool: return _behind.get(cover, []).has(h))
+
+func _own_tight(part: String) -> bool:
+	var s := ps(part)
 	for fid: String in s.fasteners:
 		var b: Dictionary = s.fasteners[fid]
 		if b.state in ["snapped", "missing"]:
@@ -912,8 +992,7 @@ func _is_settled(part: String) -> bool:
 				return false
 		elif total(b) < SNUG:
 			return false
-	var by: Array = _held_by.get(part, [])
-	return by.is_empty() or by.any(func(h: String) -> bool: return _is_settled(h))
+	return true
 
 func settled(part: String) -> bool:
 	return ps(part).settled
@@ -980,6 +1059,8 @@ func quality(part: String) -> float:
 	q *= 0.4 + 0.6 * order_quality(part)
 	if s.get("squashed", false) and s.on:
 		q *= 0.4
+	if s.on:
+		q *= 1.0 - 0.55 * float(s.get("soil", 0.0))
 	return q
 
 func bolt_quality(fid: String) -> float:
@@ -1033,6 +1114,9 @@ func risks() -> Array[Dictionary]:
 		if s.get("squashed", false) and chance < 0.65:
 			chance = 0.65
 			why = "The %s had been squashed before." % name_of(id)
+		if float(s.get("soil", 0.0)) > 0.1 and chance < 0.6 * float(s.soil):
+			chance = 0.6 * float(s.soil)
+			why = "The %s went onto a dirty face." % name_of(id)
 		for h: String in parts[id].get("holds", []):
 			if not is_on(h) and not parts[h].get("optional", false):
 				chance = 0.95

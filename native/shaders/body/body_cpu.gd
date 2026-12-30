@@ -5,9 +5,10 @@ extends RefCounted
 
 const SHOW := 46.0 / 255.0
 const FAINT := 8.0 / 255.0
+const STEPS: Array[float] = [51.0, 15.0, 15.0, 15.0, 25.0, 15.0, 15.0, 10.0, 51.0, 51.0, 51.0, 1.0]     ## see PACK in surface.glsl
 enum { RUST, FILLER, PRIMER, OLD, COAT, GLOSS, DIRT, SCRATCH, RED, GREEN, BLUE, WET }
 
-var size := 128
+var size := 64
 var layout: BodyLayout
 var maps: Array = []                       # nothing to show
 var strokes := 0
@@ -29,6 +30,12 @@ static func axes(p: Vector3) -> Vector3:
 func _init(l: BodyLayout, across: int) -> void:
 	layout = l
 	size = across
+	var known := StringName("cpu%d" % size)
+	if l.has_meta(known):                    # finding the texels of a model is the slow part, and it is the same for every car
+		var k: Array = l.get_meta(known)
+		at = k[0]; normal = k[1]; part = k[2]; area = k[3]; cell = k[4]
+		_empty()
+		return
 	var owner_ := PackedInt32Array()
 	owner_.resize(size * size)
 	owner_.fill(-1)
@@ -58,7 +65,11 @@ func _init(l: BodyLayout, across: int) -> void:
 					at.append(axes(rest * (P[t] * u + P[t + 1] * v + P[t + 2] * w)))
 					normal.append(axes((rest.basis * (N[t] * u + N[t + 1] * v + N[t + 2] * w)).normalized()))
 					part.append(p.part)
-					area.append(texel)
+					area.append(texel if p.open[t] > 0.5 else 0.0)
+	l.set_meta(known, [at, normal, part, area, cell])
+	_empty()
+
+func _empty() -> void:
 	for i in 12:
 		var f := PackedFloat32Array()
 		f.resize(at.size())
@@ -128,8 +139,27 @@ func _cuts(values: PackedFloat32Array, weights: PackedFloat32Array, shares: Arra
 		out.append(values[order[mini(k, order.size() - 1)]] if not order.is_empty() else 9.0)
 	return out
 
+## The last few cars as they were found, because saving and loading need them again.
 func generate(c: Dictionary) -> void:
 	look = c
+	var known := StringName("made%d" % size)
+	var made: Dictionary = layout.get_meta(known, {})
+	var id := var_to_str(c)
+	if not made.has(id):
+		_generate(c)
+		if made.size() > 12:
+			made.erase(made.keys()[0])
+		made[id] = [score.duplicate(), hide.duplicate(), cut.duplicate(), ch.map(func(f: PackedFloat32Array) -> PackedFloat32Array: return f.duplicate())]
+		layout.set_meta(known, made)
+		return
+	var m: Array = made[id]
+	score = m[0].duplicate()
+	hide = m[1].duplicate()
+	cut = m[2].duplicate()
+	for i in 12:
+		ch[i] = (m[3][i] as PackedFloat32Array).duplicate()
+
+func _generate(c: Dictionary) -> void:
 	var s: int = c.seed
 	var n := at.size()
 	score.resize(n)
@@ -385,8 +415,8 @@ func pack(c: Dictionary) -> PackedByteArray:
 		if k == WET:
 			continue
 		for i in at.size():
-			if absf(ch[k][i] - found.ch[k][i]) > 1.5 / 255.0:
-				out[k * size * size + cell[i]] = 1 + int(ch[k][i] * 127.0 + 0.5)
+			if absf(ch[k][i] - found.ch[k][i]) > 2.5 / 255.0:
+				out[k * size * size + cell[i]] = 1 + int(roundf(ch[k][i] * STEPS[k]) * 254.0 / STEPS[k] + 0.5)
 	return out
 
 func unpack(data: PackedByteArray, across: int) -> void:
@@ -396,4 +426,4 @@ func unpack(data: PackedByteArray, across: int) -> void:
 			var y := int((cell[i] / size + 0.5) * across / size)
 			var b := data[k * across * across + y * across + x]
 			if b > 0:
-				ch[k][i] = (b - 1) / 127.0
+				ch[k][i] = (b - 1) / 254.0

@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/sea.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/grunge.png" id="1"]
+
+[resource]
+resource_name = "sea"
+shader = ExtResource("s")
+shader_parameter/noise_tex = ExtResource("1")

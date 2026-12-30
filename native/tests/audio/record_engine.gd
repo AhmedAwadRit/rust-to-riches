@@ -68,11 +68,13 @@ func _run() -> void:
 				if t > 3.0 and not did.has("d"):
 					did.d = true
 					v.bump(1.0)
-			var a := Time.get_ticks_usec()
-			v._mix()
-			cost += Time.get_ticks_usec() - a
-			frames += 1
 		rec.set_recording_active(false)
+		var a := Time.get_ticks_usec()
+		for i in 200:
+			v._now = 900.0 + i * 20.0 # the worst case: the revs never rest
+			v._mix()
+		cost += Time.get_ticks_usec() - a
+		frames += 200
 		var w := rec.get_recording()
 		w.save_to_wav("%s/%s.wav" % [args[0], c.replace(":", "_").replace(",", "+")])
 		v.queue_free()

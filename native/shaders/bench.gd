@@ -9,6 +9,10 @@ extends Node3D
 	set(v):
 		light = v
 		_queue()
+@export_file("*.glb", "*.tscn") var model := "":       ## a real car instead of the panels
+	set(v):
+		model = v
+		_queue()
 @export_group("Car")
 @export var seed_value := 4711:
 	set(v):
@@ -133,11 +137,15 @@ func build() -> void:
 	_light_up()
 	if panels:
 		panels.free()
-	panels = BenchMesh.car()
+	panels = (load(model) as PackedScene).instantiate() if model else BenchMesh.car()
 	add_child(panels)
+	if model:
+		for n in panels.find_children("col_*", "", true, false):          # shapes to bump into, not to look at
+			n.visible = false
+		CarMaterials.dress(panels, {"dirt": car_dirt * 0.7, "wear": clampf(rust_level, 0.05, 1.0)})
 	body = null
 	if not show_state:
-		body = BodySurface.dress(panels, car(), {"key": "bench"})
+		body = BodySurface.dress(panels, car(), {"key": model.get_file().get_basename() if model else "bench"})
 		body.material.set_shader_parameter("wear", wear)
 		body.set_rain(rain)
 		return

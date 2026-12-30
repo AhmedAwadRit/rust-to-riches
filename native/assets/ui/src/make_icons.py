@@ -24,7 +24,7 @@ PAGE = "M5 3 H15 L19 7 V21 H5 Z"
 PADC = ring(12, 12, 9)
 MOUSE = "M12 2.5 L17 4.5 L18.5 9 V15 L16.5 20 L12 21.5 L7.5 20 L5.5 15 V9 L7 4.5 Z"
 
-TILT = {"ratchet", "wrench", "torque_wrench", "breaker_bar", "extension", "screwdriver_slotted", "screwdriver_phillips", "torx", "extractor_set", "pry_bar", "hammer", "wire_brush", "pliers", "file"}
+TILT = {"ratchet", "wrench", "torque_wrench", "breaker_bar", "extension", "screwdriver_slotted", "screwdriver_phillips", "torx", "extractor_set", "pry_bar", "hammer", "wire_brush", "pliers", "file", "filler"}
 ICONS = {
     # ---- tools ----
     "hand": ["M8 21 V17 L4 12 L6 10.5 L8.5 13 V5 H11 V11 V3 H13.5 V11 V4.5 H16 V11.5 V7 H18.5 V16 L16.5 21"],
@@ -57,6 +57,12 @@ ICONS = {
     "magnet": ["M4 3 H9 V11.5 L10.5 14 H13.5 L15 11.5 V3 H20 V13.5 L16.5 20 H7.5 L4 13.5 Z", "~M4 7 H9 M15 7 H20"],
     "flashlight": ["M2.5 9.5 H13 L17 6 H20 V18 H17 L13 14.5 H2.5 Z", "~M6.5 12 H9.5", "~M22.7 8 V16"],
     "grinder": ["M2 8 H13 L15.5 10.5 V13.5 H2 Z", "M12 13.5 V16.5", "M6.5 16.5 H17.5 V19 H6.5 Z", "~M19.5 20.5 L22 22 M19.5 17.5 L22.3 16.5", "M15.5 11 H20"],
+    "diagnostic_scanner": ["M4 2.5 H16 V15 L14 17.5 V21.5 H6 V17.5 L4 15 Z", "M7 5.5 H13 V10 H7 Z", "!M7 12.3 H9 V14.3 H7Z M11 12.3 H13 V14.3 H11Z", "M16 6 H20 V14", "!M18 14 H22 V18 H18Z"],
+    "pressure_washer": ["M3 7 H9 V10.5 H7.5 V17 H3 Z", "M9 8.7 H16.5", "M5 17 V21.5 H15", "~M18.3 8.7 H22.7 M18 6.7 L22 3.7 M18 10.7 L22 13.7"],
+    "sanding_block": ["M7 8.5 L9 4 H15 L17 8.5", "M3 8.5 H21 V14 H3 Z", "!M3 14 H21 V17.5 H3Z", "~M5 21 H9 M11 21 H15 M17 21 H19"],
+    "filler": ["M6 2 H18 L15.5 11.5 H8.5 Z", "M10 11.5 H14 V22.5 H10 Z", "!M6 2 H18 L17.2 5 L14.5 6.8 L11.5 5.3 L9.3 7.5 L7.4 7.3Z"],
+    "spray_gun": ["M7 2 H15 V7 H7 Z", "M11 7 V10", "M4 10 H17 V13.5 H10.5 L9.5 21.5 H5 L6 13.5 H4 Z", "~M12.7 13.8 L12 17.5", "~M19 11.7 H23 M18.8 9.3 L22 7.3 M18.8 14.1 L22 16.1"],
+    "polish": ["M4 10 H13 V21.5 H4 Z", "M6 10 V7 H11 V10", "!M6.5 2.5 H10.5 V5.5 H6.5Z", "~M4 14 H13 M4 18 H13", "~M16 9.5 L21 4.5 M16 15 L22.5 8.5 M18 18.5 L22 14.5"],
     "washer": SPRAY + ["~M20 4 L22.5 3 M20.3 7.5 H23 M20 11 L22.5 12"],
     "primer": SPRAY + ["!M19 5 H21 V10 H19Z"],
     "paint": ["M9 8 H17 V21.5 H9 Z", "M10.5 8 V5 H15.5 V8", "!M11.5 2 H14.5 V4 H11.5Z", "~M2.5 1.5 L4 2.5 M2 4 H4.2 M2.5 6.5 L4 5.5", "~M9 12 H17 M9 17 H17"],

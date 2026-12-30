@@ -17,7 +17,7 @@ def S(y, z):
     y, z = np.asarray(y, float), np.asarray(z, float); t = hinge(z - zs(y), .0035); q = np.minimum(z, zs(y))
     w = .772 - .180 * (q - .54) ** 2 - .32 * hinge(.285 - z, .012) - .30 * t - .085 * t * t + _T(y)
     for yc, h in ((YF, .0150), (YR, .0135)):
-        d = arch_d(y, z, yc); w = w + h * (1 - sstep((d - .020) / .034)) * np.where(d < .3, 1, 0)
+        d = arch_d(y, z, yc); fade = np.where((y - yc) * np.sign(yc) > 0, sstep((z - .480) / .10), .35 + .65 * sstep((z - .175) / .09)); w = w + h * fade * (1 - sstep((d - .020) / .034)) * np.where(d < .3, 1, 0)
     return w
 _H = Spline([(.6, .918), (.85, .905), (1.1, .886), (1.35, .857), (1.55, .823), (1.70, .787), (1.82, .752)])
 _k = Spline([(.6, .60), (1.2, .62), (1.8, .50)])

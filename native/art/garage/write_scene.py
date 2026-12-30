@@ -25,10 +25,11 @@ def group(p):
     made.add(p); par, _, n = p.rpartition('/'); 
     if par: group(par)
     node(n, 'Node3D', par or '.')
+def fix(f): return os.path.normpath(f).replace(chr(92), '/')
 have = lambda f: os.path.exists(f'{NAT}/assets/garage/{f}.glb'); miss = []
 def marks(kind, label, verb): return dict(groups=['interact'], metadata__kind=q(kind), metadata__label=q(label), metadata__verb=q(verb))
 for grp, name, f, p, rz, it in L.SHELL + L.PROPS:
-    group(grp)
+    group(grp); f = fix(f)
     if not have(f): miss.append(f); continue
     node(name, None, grp, res(f'assets/garage/{f}.glb'), transform=tf(p, rz), **(marks(*it) if it else {}))
 group('markers')

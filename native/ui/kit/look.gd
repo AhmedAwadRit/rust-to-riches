@@ -19,7 +19,7 @@ const PAPER := Color("eae6dc")
 const PAPER_SHADE := Color("d9d4c7")
 const INK := Color("16181b")
 const INK_SOFT := Color("565b60")
-const INK_ORANGE := Color("a3470f")
+const INK_ORANGE := Color("98410d")
 const INK_GREEN := Color("2c6645")
 const INK_RED := Color("a43034")
 const INK_LINE := Color("b9b3a4")
@@ -81,10 +81,15 @@ static func font(id: String) -> Font:
 const SAME := {"airTools": "impact_wrench", "sander": "grinder", "booth": "paint", "scanner": "analyser", "compression": "compression_tester", "sockets_basic": "socket", "sockets_full": "socket", "bits": "torx",
 	"clamp": "head_slotted", "electric": "electrics", "chassis": "suspension", "cabin": "interior", "gears": "drivetrain", "ride": "suspension", "frame": "structure", "looks": "body", "miles": "history", "dent": "dent_puller"}
 
+## Kept once loaded: a texture that is only drawn, and not held by a node, is gone before the frame is.
+static var _icons := {}
+
 static func icon(id: String) -> Texture2D:
 	id = SAME.get(id, id)
-	var p := ICONS + id + ".svg"
-	return load(p) if ResourceLoader.exists(p) else load(ICONS + "info.svg")
+	if not _icons.has(id):
+		var p := ICONS + id + ".svg"
+		_icons[id] = load(p) if ResourceLoader.exists(p) else load(ICONS + "info.svg")
+	return _icons[id]
 
 # ---------- what the rest of the game says ----------
 static func settings() -> Node:

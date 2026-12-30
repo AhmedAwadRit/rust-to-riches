@@ -29,7 +29,22 @@ func new_career(name_: String, options := {}) -> void:
 			if not g.tools.has(t):
 				g.tools.append(t)
 		g.bay = SimGame.BAYS.size() - 1
+		g.ownsLot = true      # nobody comes for the rent
 	changed.emit()
+
+## A garage copied out of the browser game becomes a new career. Answers "" or what is wrong with it.
+func from_browser(text: String) -> String:
+	var r := SimSave.from_browser(text)
+	if not r.ok:
+		return r.why
+	id = Saves.new_id()
+	title = "From the browser"
+	free = false
+	g = r.g
+	extra = {"cars": {}, "played": 0.0, "free": false, "options": {}}
+	save()
+	changed.emit()
+	return ""
 
 func load_career(id_: String) -> bool:
 	var d := Saves.read(id_)
@@ -50,11 +65,19 @@ func save() -> bool:
 		return false
 	_dirty = false
 	_since = 0.0
+	if free:
+		return true
 	return Saves.write(id, {"name": title, "day": g.day, "cash": g.cash, "cars": g.cars.size(), "played": extra.played, "free": free}, g, extra)
 
 func soon() -> void:
 	_dirty = true
+	if free:
+		g.used = 0
 	changed.emit()
+
+## Seconds since it was last written, or -1.
+func saved_ago() -> int:
+	return int(_since)
 
 func close() -> void:
 	if active():
@@ -93,5 +116,5 @@ func hours_left() -> float:
 ## Work takes time off the day. The rules count in hours.
 func spend_minutes(m: float) -> void:
 	if not free:
-		g.used = minf(g.used + m / 60.0, SimGame.DAY_HOURS)
+		g.used += m / 60.0      # a long job runs past closing and eats into tomorrow
 	changed.emit()

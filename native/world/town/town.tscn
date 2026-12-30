@@ -1,0 +1,862 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://world/town/town.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://d16vg0r3idr0p" path="res://assets/town/roads.glb" id="2"]
+[ext_resource type="PackedScene" uid="uid://dxfga8nlf5l0v" path="res://assets/town/ground.glb" id="3"]
+[ext_resource type="PackedScene" uid="uid://sxy0olwearyy" path="res://assets/town/coast.glb" id="4"]
+[ext_resource type="PackedScene" uid="uid://yh2rpqxmctd2" path="res://assets/town/masses.glb" id="5"]
+[ext_resource type="PackedScene" uid="uid://d0ehh30wgxolb" path="res://assets/town/houses.glb" id="6"]
+[ext_resource type="PackedScene" uid="uid://cv2wukjx68ffw" path="res://assets/town/front.glb" id="7"]
+[ext_resource type="PackedScene" uid="uid://b6yeytffl508h" path="res://assets/town/shops.glb" id="8"]
+[ext_resource type="PackedScene" uid="uid://c0ck1egrmml73" path="res://assets/town/works.glb" id="9"]
+[ext_resource type="PackedScene" uid="uid://xhotnsl46fk2" path="res://assets/town/rail.glb" id="10"]
+[ext_resource type="PackedScene" uid="uid://clh57vptxrx6e" path="res://assets/town/street.glb" id="11"]
+[ext_resource type="PackedScene" uid="uid://d1re8bfe58o1t" path="res://assets/town/plants.glb" id="12"]
+[ext_resource type="PackedScene" uid="uid://vmnv2rktai48" path="res://assets/town/far.glb" id="13"]
+[ext_resource type="Shader" path="res://world/garage/sky.gdshader" id="14"]
+[ext_resource type="Texture2D" uid="uid://dd3eph8cqqf1g" path="res://assets/materials/textures/grunge.png" id="15"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0"]
+shader = ExtResource("14")
+shader_parameter/noise_tex = ExtResource("15")
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("ShaderMaterial_0")
+process_mode = 2
+radiance_size = 2
+
+[sub_resource type="Environment" id="Environment_2"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 3
+ambient_light_sky_contribution = 1.0
+ambient_light_energy = 1.0
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.0
+tonemap_agx_contrast = 1.25
+tonemap_agx_white = 8.0
+ssao_enabled = true
+ssao_radius = 1.2
+ssao_intensity = 1.8
+ssao_power = 1.5
+ssao_light_affect = 0.1
+glow_enabled = true
+glow_intensity = 0.35
+glow_bloom = 0.0
+glow_hdr_threshold = 1.6
+fog_enabled = true
+fog_mode = 0
+fog_density = 0.0009
+fog_aerial_perspective = 0.55
+fog_sky_affect = 0.0
+fog_sun_scatter = 0.08
+fog_height = -3.0
+fog_height_density = 0.004
+
+[node name="town" type="Node3D"]
+script = ExtResource("1")
+
+[node name="roads" parent="." instance=ExtResource("2")]
+
+[node name="ground" parent="." instance=ExtResource("3")]
+
+[node name="coast" parent="." instance=ExtResource("4")]
+
+[node name="masses" parent="." instance=ExtResource("5")]
+
+[node name="houses" parent="." instance=ExtResource("6")]
+
+[node name="front" parent="." instance=ExtResource("7")]
+
+[node name="shops" parent="." instance=ExtResource("8")]
+
+[node name="works" parent="." instance=ExtResource("9")]
+
+[node name="rail" parent="." instance=ExtResource("10")]
+
+[node name="street" parent="." instance=ExtResource("11")]
+
+[node name="plants" parent="." instance=ExtResource("12")]
+
+[node name="far" parent="." instance=ExtResource("13")]
+
+[node name="environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_2")
+
+[node name="sun" type="DirectionalLight3D" parent="."]
+light_energy = 2.6
+shadow_enabled = true
+directional_shadow_mode = 2
+directional_shadow_max_distance = 140.0
+directional_shadow_split_1 = 0.07
+directional_shadow_split_2 = 0.2
+directional_shadow_split_3 = 0.45
+directional_shadow_blend_splits = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.4
+shadow_blur = 1.0
+light_angular_distance = 0.5
+
+[node name="spots" type="Node3D" parent="."]
+
+[node name="caulkers_1" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 29.2, 6.6, -105.2)
+metadata/plot = "N1"
+metadata/use = "seller"
+
+[node name="caulkers_1_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 25.6, 6.6, -105.2)
+metadata/plot = "N1"
+metadata/use = "seller"
+
+[node name="caulkers_3" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 51.2, 6.6, -105.2)
+metadata/plot = "N2"
+metadata/use = "seller"
+
+[node name="caulkers_3_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 47.6, 6.6, -105.2)
+metadata/plot = "N2"
+metadata/use = "seller"
+
+[node name="caulkers_5" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 59.7, 6.5, -105.2)
+metadata/plot = "N3"
+metadata/use = "seller"
+
+[node name="caulkers_5_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 63.3, 6.5, -105.2)
+metadata/plot = "N3"
+metadata/use = "seller"
+
+[node name="caulkers_7" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 81.2, 6.5, -105.2)
+metadata/plot = "N3"
+metadata/use = "seller"
+
+[node name="caulkers_7_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 77.6, 6.5, -105.2)
+metadata/plot = "N3"
+metadata/use = "seller"
+
+[node name="caulkers_9" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 103.2, 6.4, -105.2)
+metadata/plot = "N4"
+metadata/use = "seller"
+
+[node name="caulkers_9_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 99.6, 6.4, -105.2)
+metadata/plot = "N4"
+metadata/use = "seller"
+
+[node name="caulkers_11" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 125.2, 6.4, -105.2)
+metadata/plot = "N5"
+metadata/use = "seller"
+
+[node name="caulkers_11_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 121.6, 6.4, -105.2)
+metadata/plot = "N5"
+metadata/use = "seller"
+
+[node name="caulkers_2" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 6.2, -85.3)
+metadata/plot = "S1"
+metadata/use = "seller"
+
+[node name="caulkers_2_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.3, 6.2, -85.3)
+metadata/plot = "S1"
+metadata/use = "seller"
+
+[node name="caulkers_4" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 6.2, -85.3)
+metadata/plot = "S2"
+metadata/use = "seller"
+
+[node name="caulkers_4_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 58.3, 6.2, -85.3)
+metadata/plot = "S2"
+metadata/use = "seller"
+
+[node name="caulkers_6" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 72.7, 6.1, -85.3)
+metadata/plot = "S3"
+metadata/use = "seller"
+
+[node name="caulkers_6_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 76.3, 6.1, -85.3)
+metadata/plot = "S3"
+metadata/use = "seller"
+
+[node name="caulkers_8" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 94.2, 6.1, -85.3)
+metadata/plot = "S3"
+metadata/use = "seller"
+
+[node name="caulkers_8_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 90.6, 6.1, -85.3)
+metadata/plot = "S3"
+metadata/use = "seller"
+
+[node name="caulkers_10" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 117, 6, -85.3)
+metadata/plot = "S4"
+metadata/use = "seller"
+
+[node name="caulkers_10_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 113.3, 6, -85.3)
+metadata/plot = "S4"
+metadata/use = "seller"
+
+[node name="caulkers_12" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 142, 6, -85.3)
+metadata/plot = "S5"
+metadata/use = "seller"
+
+[node name="caulkers_12_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138.3, 6, -85.3)
+metadata/plot = "S5"
+metadata/use = "seller"
+
+[node name="lockup_1" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -25.2, 6.6, -107)
+metadata/plot = "H1"
+metadata/use = "seller"
+
+[node name="lockup_1_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -22, 6.6, -107)
+metadata/plot = "H1"
+metadata/use = "seller"
+
+[node name="lockup_3" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -18.8, 6.6, -107)
+metadata/plot = "H1"
+metadata/use = "seller"
+
+[node name="lockup_3_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -15.6, 6.6, -107)
+metadata/plot = "H1"
+metadata/use = "seller"
+
+[node name="lockup_5" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -12.4, 6.6, -107)
+metadata/plot = "H1"
+metadata/use = "seller"
+
+[node name="lockup_5_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -9.2, 6.6, -107)
+metadata/plot = "H1"
+metadata/use = "seller"
+
+[node name="lockup_7" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -6, 6.6, -107)
+metadata/plot = "H1"
+metadata/use = "seller"
+
+[node name="lockup_7_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -2.8, 6.6, -107)
+metadata/plot = "H1"
+metadata/use = "seller"
+
+[node name="pitch_1" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 12.9, -186)
+metadata/plot = "I6"
+metadata/use = "seller"
+
+[node name="pitch_1_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.4, 12.9, -186)
+metadata/plot = "I6"
+metadata/use = "seller"
+
+[node name="pitch_2" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 12.9, -186)
+metadata/plot = "I6"
+metadata/use = "seller"
+
+[node name="pitch_2_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.6, 12.9, -186)
+metadata/plot = "I6"
+metadata/use = "seller"
+
+[node name="pitch_3" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 12.9, -186)
+metadata/plot = "I6"
+metadata/use = "seller"
+
+[node name="pitch_3_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.6, 12.9, -186)
+metadata/plot = "I6"
+metadata/use = "seller"
+
+[node name="pitch_4" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40, 12.9, -186)
+metadata/plot = "I6"
+metadata/use = "seller"
+
+[node name="pitch_4_b" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.6, 12.9, -186)
+metadata/plot = "I6"
+metadata/use = "seller"
+
+[node name="barn_1" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 81, 13.6, -236)
+metadata/plot = "J1"
+metadata/use = "seller"
+
+[node name="barn_1_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 75.5, 13.6, -236)
+metadata/plot = "J1"
+metadata/use = "seller"
+
+[node name="barn_2" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 87, 13.6, -236)
+metadata/plot = "J1"
+metadata/use = "seller"
+
+[node name="barn_2_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 92.5, 13.6, -236)
+metadata/plot = "J1"
+metadata/use = "seller"
+
+[node name="barn_3" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 113, 13.6, -236)
+metadata/plot = "J1"
+metadata/use = "seller"
+
+[node name="barn_3_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 107.5, 13.6, -236)
+metadata/plot = "J1"
+metadata/use = "seller"
+
+[node name="barn_4" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 119, 13.6, -236)
+metadata/plot = "J1"
+metadata/use = "seller"
+
+[node name="barn_4_b" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 124.5, 13.6, -236)
+metadata/plot = "J1"
+metadata/use = "seller"
+
+[node name="valdane_1" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19, -0.15, 27.5)
+metadata/plot = "A2"
+metadata/use = "rival"
+
+[node name="valdane_2" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, -0.15, 27.5)
+metadata/plot = "A2"
+metadata/use = "rival"
+
+[node name="valdane_3" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, -0.15, 27.5)
+metadata/plot = "A2"
+metadata/use = "rival"
+
+[node name="valdane_4" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, -0.15, 27.5)
+metadata/plot = "A2"
+metadata/use = "rival"
+
+[node name="valdane_5" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, -0.15, 27.5)
+metadata/plot = "A2"
+metadata/use = "rival"
+
+[node name="auction_1" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -147, 0, -8)
+metadata/plot = "F1"
+metadata/use = "auction_lot"
+
+[node name="auction_2" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -137, 0, -8)
+metadata/plot = "F1"
+metadata/use = "auction_lot"
+
+[node name="auction_3" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -127, 0, -8)
+metadata/plot = "F1"
+metadata/use = "auction_lot"
+
+[node name="auction_4" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -117, 0, -8)
+metadata/plot = "F1"
+metadata/use = "auction_lot"
+
+[node name="auction_block" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -132, 0, -19.5)
+metadata/plot = "F1"
+metadata/use = "auction_block"
+
+[node name="sale_1" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 13.5, 0, 4)
+metadata/plot = "A1"
+metadata/use = "your_sale"
+
+[node name="sale_2" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 18.5, 0, 4)
+metadata/plot = "A1"
+metadata/use = "your_sale"
+
+[node name="sale_3" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 23.5, 0, 4)
+metadata/plot = "A1"
+metadata/use = "your_sale"
+
+[node name="sale_4" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 28.5, 0, 4)
+metadata/plot = "A1"
+metadata/use = "your_sale"
+
+[node name="door_carla_benning" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 20, 6.6, -109.65)
+metadata/address = "No. 1"
+metadata/place = "street"
+metadata/car = "caulkers_1"
+metadata/car_b = "caulkers_1_b"
+
+[node name="visit_carla_benning" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 20, 6.6, -108.25)
+
+[node name="stand_carla_benning" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, 27.45, 6.6, -104.8)
+
+[node name="door_hugh_sato" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 42, 6.6, -109.65)
+metadata/address = "No. 3"
+metadata/place = "street"
+metadata/car = "caulkers_3"
+metadata/car_b = "caulkers_3_b"
+
+[node name="visit_hugh_sato" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 42, 6.6, -108.25)
+
+[node name="stand_hugh_sato" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, 49.45, 6.6, -104.8)
+
+[node name="door_dana_okafor" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 67, 6.5, -109.15)
+metadata/address = "No. 5"
+metadata/place = "street"
+metadata/car = "caulkers_5"
+metadata/car_b = "caulkers_5_b"
+
+[node name="visit_dana_okafor" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 67, 6.5, -107.75)
+
+[node name="stand_dana_okafor" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, 0.974859, 0, 1, 0, -0.974859, 0, 0.222825, 61.45, 6.5, -104.8)
+
+[node name="door_milo_petrescu" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 74, 6.5, -109.15)
+metadata/address = "No. 7"
+metadata/place = "street"
+metadata/car = "caulkers_7"
+metadata/car_b = "caulkers_7_b"
+
+[node name="visit_milo_petrescu" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 74, 6.5, -107.75)
+
+[node name="stand_milo_petrescu" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, 79.45, 6.5, -104.8)
+
+[node name="door_amira_nassar" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 94, 6.4, -109.65)
+metadata/address = "No. 9"
+metadata/place = "street"
+metadata/car = "caulkers_9"
+metadata/car_b = "caulkers_9_b"
+
+[node name="visit_amira_nassar" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 94, 6.4, -108.25)
+
+[node name="stand_amira_nassar" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, 101.45, 6.4, -104.8)
+
+[node name="door_pat_lindqvist" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 116, 6.4, -109.65)
+metadata/address = "No. 11"
+metadata/place = "street"
+metadata/car = "caulkers_11"
+metadata/car_b = "caulkers_11_b"
+
+[node name="visit_pat_lindqvist" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 116, 6.4, -108.25)
+
+[node name="stand_pat_lindqvist" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, 123.45, 6.4, -104.8)
+
+[node name="door_ines_kowalczyk" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 6.2, -82.85)
+metadata/address = "No. 2"
+metadata/place = "street"
+metadata/car = "caulkers_2"
+metadata/car_b = "caulkers_2_b"
+
+[node name="visit_ines_kowalczyk" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 20, 6.2, -84.25)
+
+[node name="stand_ines_kowalczyk" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, -0.222825, 28.25, 6.2, -85.7)
+
+[node name="door_tomas_bright" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52, 6.2, -82.85)
+metadata/address = "No. 4"
+metadata/place = "street"
+metadata/car = "caulkers_4"
+metadata/car_b = "caulkers_4_b"
+
+[node name="visit_tomas_bright" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 52, 6.2, -84.25)
+
+[node name="stand_tomas_bright" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, -0.222825, 60.25, 6.2, -85.7)
+
+[node name="door_priya_raman" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 6.1, -82.85)
+metadata/address = "No. 6"
+metadata/place = "street"
+metadata/car = "caulkers_6"
+metadata/car_b = "caulkers_6_b"
+
+[node name="visit_priya_raman" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 80, 6.1, -84.25)
+
+[node name="stand_priya_raman" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, 0.974859, 0, 1, 0, -0.974859, 0, -0.222825, 74.45, 6.1, -85.7)
+
+[node name="door_jules_haddad" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 87, 6.1, -82.85)
+metadata/address = "No. 8"
+metadata/place = "street"
+metadata/car = "caulkers_8"
+metadata/car_b = "caulkers_8_b"
+
+[node name="visit_jules_haddad" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 87, 6.1, -84.25)
+
+[node name="stand_jules_haddad" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, -0.222825, 92.45, 6.1, -85.7)
+
+[node name="door_ruth_adeyemi" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 107, 6, -82.85)
+metadata/address = "No. 10"
+metadata/place = "street"
+metadata/car = "caulkers_10"
+metadata/car_b = "caulkers_10_b"
+
+[node name="visit_ruth_adeyemi" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 107, 6, -84.25)
+
+[node name="stand_ruth_adeyemi" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, -0.222825, 115.25, 6, -85.7)
+
+[node name="door_oskar_lind" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 132, 6, -82.85)
+metadata/address = "No. 12"
+metadata/place = "street"
+metadata/car = "caulkers_12"
+metadata/car_b = "caulkers_12_b"
+
+[node name="visit_oskar_lind" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 132, 6, -84.25)
+
+[node name="stand_oskar_lind" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, -0.222825, 140.25, 6, -85.7)
+
+[node name="door_dex_moreau" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -25.2, 6.6, -112.9)
+metadata/address = "Lock-up 1"
+metadata/place = "street"
+metadata/car = "lockup_1"
+metadata/car_b = "lockup_1_b"
+
+[node name="visit_dex_moreau" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, -25.2, 6.6, -111.5)
+
+[node name="stand_dex_moreau" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, -26.95, 6.6, -106.6)
+
+[node name="door_kiki_tanaka" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -18.8, 6.6, -112.9)
+metadata/address = "Lock-up 3"
+metadata/place = "street"
+metadata/car = "lockup_3"
+metadata/car_b = "lockup_3_b"
+
+[node name="visit_kiki_tanaka" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, -18.8, 6.6, -111.5)
+
+[node name="stand_kiki_tanaka" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, -20.55, 6.6, -106.6)
+
+[node name="door_bram_solberg" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -12.4, 6.6, -112.9)
+metadata/address = "Lock-up 5"
+metadata/place = "street"
+metadata/car = "lockup_5"
+metadata/car_b = "lockup_5_b"
+
+[node name="visit_bram_solberg" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, -12.4, 6.6, -111.5)
+
+[node name="stand_bram_solberg" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, -14.15, 6.6, -106.6)
+
+[node name="door_nico_ferrante" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -6, 6.6, -112.9)
+metadata/address = "Lock-up 7"
+metadata/place = "street"
+metadata/car = "lockup_7"
+metadata/car_b = "lockup_7_b"
+
+[node name="visit_nico_ferrante" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, -6, 6.6, -111.5)
+
+[node name="stand_nico_ferrante" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, -7.75, 6.6, -106.6)
+
+[node name="door_rhea_stanton" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 12.9, -177.55)
+metadata/address = "Pitch 1"
+metadata/place = "lot"
+metadata/car = "pitch_1"
+metadata/car_b = "pitch_1_b"
+
+[node name="visit_rhea_stanton" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -8, 12.9, -178.95)
+
+[node name="stand_rhea_stanton" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, -0.222825, -9.75, 12.9, -186.4)
+
+[node name="door_bev_costigan" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 12.9, -177.55)
+metadata/address = "Pitch 2"
+metadata/place = "lot"
+metadata/car = "pitch_2"
+metadata/car_b = "pitch_2_b"
+
+[node name="visit_bev_costigan" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 8, 12.9, -178.95)
+
+[node name="stand_bev_costigan" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, -0.222825, 6.25, 12.9, -186.4)
+
+[node name="door_len_marchetti" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 12.9, -177.55)
+metadata/address = "Pitch 3"
+metadata/place = "lot"
+metadata/car = "pitch_3"
+metadata/car_b = "pitch_3_b"
+
+[node name="visit_len_marchetti" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 24, 12.9, -178.95)
+
+[node name="stand_len_marchetti" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, -0.222825, 22.25, 12.9, -186.4)
+
+[node name="door_sol_abramian" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40, 12.9, -177.55)
+metadata/address = "Pitch 4"
+metadata/place = "lot"
+metadata/car = "pitch_4"
+metadata/car_b = "pitch_4_b"
+
+[node name="visit_sol_abramian" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 40, 12.9, -178.95)
+
+[node name="stand_sol_abramian" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, -0.222825, 38.25, 12.9, -186.4)
+
+[node name="door_walt_hennigan" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 81, 13.6, -229.65)
+metadata/address = "Barn door 1"
+metadata/place = "barn"
+metadata/car = "barn_1"
+metadata/car_b = "barn_1_b"
+
+[node name="visit_walt_hennigan" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 81, 13.6, -228.25)
+
+[node name="stand_walt_hennigan" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, 79.25, 13.6, -235.6)
+
+[node name="door_greta_moss" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 87, 13.6, -229.65)
+metadata/address = "Barn door 2"
+metadata/place = "barn"
+metadata/car = "barn_2"
+metadata/car_b = "barn_2_b"
+
+[node name="visit_greta_moss" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 87, 13.6, -228.25)
+
+[node name="stand_greta_moss" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, 85.25, 13.6, -235.6)
+
+[node name="door_eli_yoder" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 113, 13.6, -229.65)
+metadata/address = "Barn door 3"
+metadata/place = "barn"
+metadata/car = "barn_3"
+metadata/car_b = "barn_3_b"
+
+[node name="visit_eli_yoder" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 113, 13.6, -228.25)
+
+[node name="stand_eli_yoder" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, 111.25, 13.6, -235.6)
+
+[node name="door_svea_dahl" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 119, 13.6, -229.65)
+metadata/address = "Barn door 4"
+metadata/place = "barn"
+metadata/car = "barn_4"
+metadata/car_b = "barn_4_b"
+
+[node name="visit_svea_dahl" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, -2.44929e-16, 0, 1, 0, 2.44929e-16, 0, 1, 119, 13.6, -228.25)
+
+[node name="stand_svea_dahl" type="Marker3D" parent="spots"]
+transform = Transform3D(0.222825, 0, -0.974859, 0, 1, 0, 0.974859, 0, 0.222825, 117.25, 13.6, -235.6)
+
+[node name="door_rico_valdane" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, -0.15, 31.65)
+metadata/address = "Valdane Motors"
+metadata/place = "rival"
+metadata/car = "valdane_1"
+metadata/car_b = "valdane_2"
+
+[node name="visit_rico_valdane" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 16, -0.15, 30.25)
+
+[node name="stand_rico_valdane" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.222825, 0, 0.974859, 0, 1, 0, -0.974859, 0, -0.222825, -17.25, -0.15, 27.1)
+
+[node name="customer_arrive_east" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 33, -0.164, 12.2)
+
+[node name="customer_arrive_west" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, -34, -0.164, 12.2)
+
+[node name="customer_car" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 11.6, 0, 6.8)
+
+[node name="customer_park" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 20, -0.308, 14.1)
+
+[node name="customer_wait" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0, 6.5)
+
+[node name="player_home" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 0, 0, 6)
+
+[node name="rico_stand" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.2, -0.15, 30.6)
+
+[node name="auction_stand" type="Marker3D" parent="spots"]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, -128, 0, -13)
+
+[node name="auctioneer" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -132, 0, -21.5)
+
+[node name="auction_gate" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -132, 0, 9)
+
+[node name="junkyard_gate" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -124, -0.1, 41)
+
+[node name="junkyard_car" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -118, -0.1, 47)
+
+[node name="gas_pump" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 106.4, 0, 3.2)
+
+[node name="gas_counter" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 126, 0, -7.6)
+
+[node name="parts_counter" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -67.6, 0.426125, 2)
+
+[node name="paint_counter" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, -56.2, 1.75356, -19)
+
+[node name="bait_counter" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 33, -0.15, 25.4)
+
+[node name="bus_stop" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 47.5, -0.164, 12.2)
+
+[node name="view_apron" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 0, 0, 9)
+
+[node name="view_road" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, -0.25, 17)
+
+[node name="view_overlook" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -14, 6.3, -64)
+
+[node name="view_steps_top" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 40.5, 6.3972, -88.5)
+
+[node name="view_market_top" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -62, 6.06945, -93)
+
+[node name="view_hill" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 168, 7.53143, -120)
+
+[node name="view_quay" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 0, -0.15, 45.6)
+
+[node name="view_rico_back" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 24.4)
+
+[node name="test_warm_up" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -2, -0.289, 15.05)
+metadata/test = ""
+metadata/road = "harbor_road"
+metadata/length = "90"
+
+[node name="test_slip_lane" type="Marker3D" parent="spots"]
+transform = Transform3D(-0.789266, 0, 0.614051, 0, 1, 0, -0.614051, 0, -0.789266, -92.7672, -0.257623, 17.3811)
+metadata/test = "potholes"
+metadata/road = "slip_lane"
+metadata/length = "116"
+
+[node name="test_bends_up" type="Marker3D" parent="spots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -188.05, -0.280405, 15)
+metadata/test = "gears"
+metadata/road = "ropewalk_bends"
+metadata/length = "293"
+
+[node name="test_straight" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, -148, 12.961, -198.05)
+metadata/test = "floorIt"
+metadata/road = "railside"
+metadata/length = "268"
+
+[node name="test_stop" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 120, 12.961, -198.05)
+metadata/test = "brakeHard"
+metadata/road = "railside"
+metadata/length = "40"
+
+[node name="test_hill_down" type="Marker3D" parent="spots"]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 168.05, 12.929, -198)
+metadata/test = ""
+metadata/road = "customs_hill"
+metadata/length = "217"
+
+[node name="test_flat_piece" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 158, -0.25975, 15.05)
+metadata/test = "handsOff"
+metadata/road = "harbor_road"
+metadata/length = "100"
+
+[node name="test_home" type="Marker3D" parent="spots"]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 58, -0.282682, 15.05)
+metadata/test = ""
+metadata/road = "harbor_road"
+metadata/length = "60"

@@ -168,7 +168,7 @@ def cam_pulley():
         win.append(o + c)
     web = extrude(circle(c, 46.2, 32), 'x', 203, 208.5, .7, holes=win + [circle(c, 5.6, 12)], mat='iron_raw')
     hub = lathe([(5.4, 199.1), (15.5, 199.1), (16.5, 200), (16.5, 208), (15.6, 209), (5.4, 209)], (0, 0, L.CAMZ), X, 22, 'iron_machined', closed=True)
-    mark = extrude([(-2.6, L.CAMZ + 51.5), (2.6, L.CAMZ + 51.5), (0, L.CAMZ + 46.8)], 'x', 219.3, 220.2, .2, mat='plastic_yellow')
+    mark = extrude(ccw([(-2.6, L.CAMZ + 51.5), (2.6, L.CAMZ + 51.5), (0, L.CAMZ + 46.8)]), 'x', 219.3, 220.2, .2, mat='plastic_yellow')
     store.save('cam_pulley', join(shade(rim), web, hub, mark), (209, 0, L.CAMZ))
 
 
@@ -198,8 +198,8 @@ def belt_tensioner():
 def timing_cover():
     ty, tz = L.TENS
     s = Sdf()
-    s.add(ext(hull(((0, L.CAMZ), 65.5), ((0, 0), 40), n=40), 'x', 170, 226, r=5, draft=1.0, ref=180), k=0)
-    s.add(ext(hull(((ty, tz), 32), ((ty + 14, tz - 48), 26), ((-10, tz), 30), n=30), 'x', 170, 224.5, r=5, draft=1.0, ref=180), k=9)
+    s.add(ext(hull(((0, L.CAMZ), 65.5), ((0, 0), 35), n=40), 'x', 170, 226, r=5, draft=1.0, ref=180), k=0)
+    s.add(ext(hull(((ty, tz), 32), ((ty + 6, tz - 42), 29.5), ((-10, tz), 30), n=30), 'x', 170, 224.5, r=5, draft=1.0, ref=180), k=9)
     # pressed ribs and a raised field on the front
     for r in (0, 1):
         s.add(tube([(225.4, -26 + 52 * r, 60), (225.4, -40 + 80 * r, 268)], 3.0), k=2)
@@ -220,10 +220,10 @@ def timing_cover():
     for i, f in enumerate(f for f in L.F if f.part == 'timing_cover'):
         y, z = f.seat[1:]
         x1 = f.seat[0]; x0 = x1 - 6.4 if x1 > 200 else 179.5
-        a = np.array([y, z]); ctr = np.array([0, np.clip(z, 0, 300)]) if i != 2 else np.array([ty, tz - 48.0])
+        a = np.array([y, z]); ctr = np.array([0, np.clip(z, 0, 300)]) if i != 2 else np.array([ty + 6, tz - 46.0])
         d = unit(ctr - a)
         w = np.array([-d[1], d[0]])
-        far = 10.5 if i < 3 else 15
+        far = 10.5 if i < 2 else 14 if i == 2 else 20
         o = np.concatenate([[a + d * far + w * 9, a + d * far - w * 9], arc(7.4, np.degrees(np.arctan2(*(-w)[::-1])), np.degrees(np.arctan2(*(-w)[::-1])) - 180, 9, a)])
         tabs.append(extrude(dedupe_(o), 'x', x0, x1, .6, holes=[circle(a, 2.9, 10)], mat='plastic_black'))
     store.save('timing_cover', join(p, *tabs))

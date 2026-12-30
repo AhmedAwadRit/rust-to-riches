@@ -206,14 +206,19 @@ static func _kind(byte: int) -> int:
 ## `power` is strength times seconds: 4.2 for the grinder, 3.6 for the washer, 1 for the spray cans.
 func brush(tool: String, point: Vector3, normal: Vector3, radius: float, power: float) -> Dictionary:
 	var r2 := radius * radius
+	var x := point.x
+	var y := point.y
+	var z := point.z
 	var changed := 0.0
 	var rust := 0
 	var touched := false
 	for v in valid:
 		var p := v * 3
-		var dx := pos[p] - point.x
-		var dy := pos[p + 1] - point.y
-		var dz := pos[p + 2] - point.z
+		var dx := pos[p] - x
+		if dx > radius or dx < -radius: # most of the car is nowhere near
+			continue
+		var dy := pos[p + 1] - y
+		var dz := pos[p + 2] - z
 		var dist := dx * dx + dy * dy + dz * dz
 		if dist > r2 or nrm[p] * normal.x + nrm[p + 1] * normal.y + nrm[p + 2] * normal.z < 0.1:
 			continue

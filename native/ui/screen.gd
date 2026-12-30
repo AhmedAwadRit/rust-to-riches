@@ -75,6 +75,29 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		Look.sound("ui_back")
 		back()
+		return
+	# Up and down arrive here only when there is nothing further to light in that direction. Then they turn the page.
+	for a: Array in [["ui_down", 90.0], ["ui_up", -90.0], ["ui_page_down", 500.0], ["ui_page_up", -500.0]]:
+		if e.is_action_pressed(a[0], true) and read_on(a[1]):
+			get_viewport().set_input_as_handled()
+			return
+
+func _process(dt: float) -> void:
+	var y := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	if absf(y) > 0.25 and not closing and is_visible_in_tree():
+		read_on(y * 1100.0 * dt)
+
+## Moves text that is longer than its place and has nothing in it to light: lists follow the light by themselves.
+func read_on(by: float) -> bool:
+	var moved := false
+	for s: ScrollContainer in find_children("*", "ScrollContainer", true, false):
+		var bar := s.get_v_scroll_bar()
+		if not s.is_visible_in_tree() or bar.max_value <= bar.page or s.find_children("*", "Control", true, false).any(func(c: Control) -> bool: return c.focus_mode == FOCUS_ALL and c.has_meta("key")):
+			continue
+		var was := bar.value
+		bar.value += by
+		moved = moved or bar.value != was
+	return moved
 
 func _on_resized() -> void:
 	# Containers do most of it. Rebuild only when the layout itself should change.
@@ -145,6 +168,11 @@ func heading(title: String, line := "", right: Control = null) -> Control:
 	if right == null:
 		return c
 	right.size_flags_vertical = SIZE_SHRINK_BEGIN
+	if right is Label:
+		# A number at the right end stands on the same line as the title.
+		var up := func(style: String) -> float: return Look.theme().get_font("font", style).get_ascent(Look.theme().get_font_size("font_size", style))
+		right = Kit.pad(right, 0, int(up.call("Title") - up.call(right.theme_type_variation)))
+		right.size_flags_horizontal = SIZE_SHRINK_END
 	return Kit.row([c, right], Look.S4)
 
 ## A sheet of paper lying in front of the world.
@@ -174,3 +202,22 @@ func dim(a := 0.6) -> ColorRect:
 	r.mouse_filter = MOUSE_FILTER_STOP
 	add_child(r)
 	return r
+
+## A strip along the bottom, for talking to people. They stay in view above it.
+func band() -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Look.flat(Color(Look.CARBON, 0.95), 0, 0))
+	p.anchor_right = 1.0
+	p.anchor_top = 1.0
+	p.anchor_bottom = 1.0
+	p.grow_vertical = GROW_DIRECTION_BEGIN
+	p.set_meta("from", Vector2(0, 28))
+	add_child(p)
+	var c := Kit.col([], Look.S2)
+	var edge := int(maxf(Look.S5 if tight() else Look.S7, (_width() - 2200) * 0.5))
+	p.add_child(Kit.pad(c, edge, Look.S3, edge, Look.S3 if tight() else Look.S4))
+	return c
+
+## The height a sheet or window can have here.
+func room(most: float) -> float:
+	return minf(most, (size.y if size.y > 0 else 1080.0) - 48)

@@ -24,7 +24,7 @@ func _board(over := {}, size := 256) -> BodySurface:
 	var root := Node3D.new()
 	root.add_child(BenchMesh.board(W, H))
 	(Engine.get_main_loop() as SceneTree).root.add_child(root)
-	var s := BodySurface.dress(root, _car(over), {"size": size, "key": "test_board"})
+	var s := BodySurface.dress(root, _car(over), {"size": size, "cpu_size": mini(size, 128), "key": "test_board"})
 	_roots.append(root)
 	return s
 
@@ -34,7 +34,7 @@ func _bench(over := {}, size := 256) -> BodySurface:
 	var root := BenchMesh.car()
 	(Engine.get_main_loop() as SceneTree).root.add_child(root)
 	_roots.append(root)
-	return BodySurface.dress(root, _car(over), {"size": size, "key": "test_bench"})
+	return BodySurface.dress(root, _car(over), {"size": size, "cpu_size": mini(size, 128), "key": "test_bench"})
 
 ## Presses a tool on a point of the board: `x` from the front edge, `y` from the bottom edge, in meters.
 func _dab(s: BodySurface, tool: String, x: float, y: float, r: float, dt := 1.0 / 60.0, times := 1) -> void:
@@ -78,7 +78,7 @@ func test_same_car_same_rust() -> void:
 	var root := BenchMesh.car()
 	(Engine.get_main_loop() as SceneTree).root.add_child(root)
 	_roots.append(root)
-	ok(BodySurface.dress(root, c, {"size": 256, "key": "test_bench"}).maps.read() != a.maps.read(), "another car is another car")
+	ok(BodySurface.dress(root, c, {"size": 256, "cpu_size": 128, "key": "test_bench"}).maps.read() != a.maps.read(), "another car is another car")
 
 func test_a_painted_circle_measures_like_a_circle() -> void:
 	var s := _board({"rustLevel": 0.04, "dirt": 0.05}, 256)
@@ -197,18 +197,28 @@ func test_a_saved_car_looks_the_same() -> void:
 	var root := BenchMesh.car()
 	(Engine.get_main_loop() as SceneTree).root.add_child(root)
 	_roots.append(root)
-	var t := BodySurface.dress(root, c, {"size": 256, "key": "test_bench"})
+	var t := BodySurface.dress(root, c, {"size": 256, "cpu_size": 128, "key": "test_bench"})
 	var a: Array[PackedByteArray] = s.maps.read()
 	var b: Array[PackedByteArray] = t.maps.read()
+	# Layers come back within one step of fifteen. Gloss, dirt, scratches and color are kept in squares of two texels, so only their average counts.
 	var worst := 0
+	var off := 0.0
 	for m in 3:
 		for i in a[m].size():
-			if m == 2 and i % 4 == 3:
-				continue                   # water is not kept
-			worst = maxi(worst, absi(a[m][i] - b[m][i]))
-	ok(worst <= 2, "no texel is off by more than 2 of 255: %d" % worst)
+			if m == 0 or (m == 1 and i % 4 == 0):
+				worst = maxi(worst, absi(a[m][i] - b[m][i]))
+			elif m == 1 or i % 4 < 3:              # water is not kept
+				off += absi(a[m][i] - b[m][i])
+	ok(worst <= 10, "no layer is off by more than 10 of 255: %d" % worst)
+	ok(off / a[0].size() < 1.5, "the rest is off by %.2f of 255 on average" % (off / a[0].size()))
 	for k: String in ["rust", "hidden", "bare", "primer", "dirt"]:
-		near(t.measure()[k], s.measure()[k], 0.002, k)
+		near(t.measure()[k], s.measure()[k], 0.003, k)
+	var again: Dictionary = t.save()
+	c.body.map = again
+	var u := t.restore(again)
+	ok(u, "what was loaded can be saved and loaded again")
+	for k: String in ["rust", "hidden", "bare", "primer", "dirt"]:
+		near(t.measure()[k], s.measure()[k], 0.003, "%s, the second time" % k)
 
 func test_a_browser_save_keeps_its_numbers() -> void:
 	var raw := PackedByteArray()
@@ -280,6 +290,45 @@ func test_same_both_ways() -> void:
 		var y := cpu.measure(-1)
 		for i in 16:
 			near(x[i], y[i], 0.02, "%s, number %d" % [tool, i])
+
+## The first version called its listeners from inside the card's own callback. The first one that read the card again took the whole engine down.
+func test_listeners_may_read_the_card() -> void:
+	var s := _bench({"dirt": 0.6})
+	var h := s.hit(Vector3(2, 0.5, 0.0), Vector3.LEFT, 3.0)
+	var heard := {"worked": 0, "measured": 0, "left": 0, "probed": 0, "rust": -1.0}
+	var on_work := func(_tool: String, _pct: float, _under: Dictionary) -> void:
+		heard.worked += 1
+		heard.rust = s.measure().rust
+		s.left("grind")
+		s.probe(h)
+	var on_measured := func(_m: Dictionary) -> void:
+		heard.measured += 1
+		s.measure()
+		s.left("wash")
+		s.maps.read()
+	s.worked.connect(on_work)
+	s.measured.connect(on_measured)
+	var tree := Engine.get_main_loop() as SceneTree
+	for i in 12:
+		s.stroke("grind", h, 0.03, {"radius": 0.12, "join": false})
+		await tree.process_frame
+	s.lift()
+	s.measure_later()
+	s.left_later("spray", func(_much: float) -> void:
+		heard.left += 1
+		s.measure())
+	s.probe(h, func(d: Dictionary) -> void:
+		heard.probed += 1
+		eq(d, s.probe(h), "asking later says the same"))
+	for i in 240:
+		if heard.worked and heard.measured and heard.left and heard.probed:
+			break
+		await tree.process_frame
+	s.worked.disconnect(on_work)
+	s.measured.disconnect(on_measured)
+	for k: String in ["worked", "measured", "left", "probed"]:
+		ok(heard[k] > 0, "%s was heard" % k)
+	near(heard.rust, s.measure().rust, 0.02, "and what it read was the car")
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:

@@ -3,6 +3,6 @@
 [resource]
 resource_name = "glass_jar"
 transparency = 1
-albedo_color = Color(0.72, 0.8, 0.78, 0.22)
+albedo_color = Color(0.55, 0.62, 0.58, 0.10)
 roughness = 0.05
 cull_mode = 2

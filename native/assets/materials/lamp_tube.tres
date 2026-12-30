@@ -1,9 +1,10 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/lamp.gdshader" id="s"]
 
 [resource]
 resource_name = "lamp_tube"
-albedo_color = Color(0.9, 0.93, 0.95, 1)
-emission_enabled = true
-emission = Color(0.86, 0.95, 1, 1)
-emission_energy_multiplier = 6.0
-roughness = 0.3
+shader = ExtResource("s")
+shader_parameter/glass = Color(0.7608, 0.7843, 0.7686, 1)
+shader_parameter/light = Color(0.902, 0.9451, 0.902, 1)
+shader_parameter/energy = 6.0

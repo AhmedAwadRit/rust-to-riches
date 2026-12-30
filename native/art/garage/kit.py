@@ -163,9 +163,16 @@ class B:
             for ring, rev in ((range(n), True), (range((c - 1) * n, c * n), False)):
                 k = list(ring); k = k[::-1] if rev else k; fs.append(k); us += [(vs[h].x, vs[h].y) for h in k]; ws += [wear] * n
         s.raw(vs, fs, us, mat, col, ws, grime, m)
-    def sheet(s, fn, nu, nv, mat, col=None, thick=0., uvs=None, wear_edge=0., grime=0., m=None, wearf=None):
+    def sheet(s, fn, nu, nv, mat, col=None, thick=0., uvs=None, wear_edge=0., grime=0., m=None, wearf=None, soft=0, floor=None):
         """A surface from fn(u, v) with u, v in 0..1. With a thickness it gets a back and edges."""
-        g = [[V(fn(i / nu, j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]; lu = [0.]; lv = [0.]; jm, im = nv // 2, nu // 2
+        g = [[V(fn(i / nu, j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]
+        for _ in range(soft):   # cloth: rounds the corners where one fold rule meets the next
+            h = [[p.copy() for p in r] for r in g]
+            for j in range(nv + 1):
+                for i in range(nu + 1):
+                    q = [h[j][k] for k in (i - 1, i + 1) if 0 <= k <= nu] if j in (0, nv) else ([h[k][i] for k in (j - 1, j + 1)] if i in (0, nu) else [h[j][i - 1], h[j][i + 1], h[j - 1][i], h[j + 1][i]]); p = sum(q, V()) / len(q); g[j][i] = h[j][i].lerp(p, .6)
+                    if floor is not None and g[j][i].z < floor: g[j][i].z = floor
+        lu = [0.]; lv = [0.]; jm, im = nv // 2, nu // 2
         for i in range(nu): lu.append(lu[-1] + (g[jm][i + 1] - g[jm][i]).length)
         for j in range(nv): lv.append(lv[-1] + (g[j + 1][im] - g[j][im]).length)
         ou, ov = (s.r.random() * 3, s.r.random() * 3) if uvs is None else (0, 0); uv = uvs or (lambda i, j: (lu[i] + ou, lv[j] + ov)); W = nu + 1; vs = [p for r in g for p in r]; fs, us, ws = [], [], []
@@ -214,7 +221,7 @@ class B:
             c += n
         return s
     # -- finish
-    def done(s, at=(0, 0, 0), rot=None, parent=None, name=None, ao=True, ground=None, dist=.35, rays=20, smooth=38, origin=(0, 0, 0), keep=(), occ=None, uv2=None):
+    def done(s, at=(0, 0, 0), rot=None, parent=None, name=None, ao=True, ground=None, dist=.35, rays=20, smooth=38, origin=(0, 0, 0), keep=(), occ=None, uv2=None, ao_min=0.):
         """Makes the object. origin: the point in builder space that becomes the pivot. keep: other builders that shade this one. occ: ready BVH."""
         name = name or s.name; me = bpy.data.meshes.new(name); o = V(origin); co = np.array([(p - o)[:] for p in s.v], np.float32); me.from_pydata([tuple(c) for c in co], [], s.f); nl = len(me.loops)
         if nl != len(s.uv): print('LOOPS DIFFER', name, nl, len(s.uv))
@@ -235,6 +242,7 @@ class B:
                     if ground is not None and d.z < -1e-3: g = (ground - st.z) / d.z; h = g if (h is None and g < dist) or (h is not None and g < h) else h
                     if h is not None: hit += 1 - (h / dist) ** 1.0 * .85
                 open_[i] = cache[key] = 1 - hit / max(1, rays - back) if back < rays * .5 else .72
+            if ao_min: open_ = np.maximum(open_, ao_min)   # loose cloth: rays that catch a fold would leave dark diamonds
         lv = np.zeros(nl, np.int32); me.loops.foreach_get('vertex_index', lv); op = open_[lv] * (1 - np.array(s.gr, np.float32)); k = me.uv_layers.new(name='mask')
         k.data.foreach_set('uv', np.stack([np.array(s.wear, np.float32), 1 - op], -1).ravel() if uv2 is None else np.array([uv2(s.v[i]) for i in lv], np.float32).ravel())
         c = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); cc = np.ones((nl, 4), np.float32); cc[:, :3] = np.array(s.col, np.float32).reshape(-1, 3); c.data.foreach_set('color', cc.ravel()); me.color_attributes.active_color = c; me.color_attributes.render_color_index = 0

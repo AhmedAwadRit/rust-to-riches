@@ -21,3 +21,4 @@ shader_parameter/dust = 0.0
 shader_parameter/under_albedo = Color(0.4157, 0.4, 0.3725, 1)
 shader_parameter/under_metallic = 0.0
 shader_parameter/under_rough = 0.95
+shader_parameter/gain = 0.85

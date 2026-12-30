@@ -97,7 +97,7 @@ layout(set = 0, binding = 8, std140) uniform Params {
 layout(set = 0, binding = 9, rg32f) uniform restrict image2D score_map;
 layout(set = 0, binding = 10, std430) restrict buffer Sums { uint dirty[4096]; float part[]; } sums;
 layout(set = 0, binding = 11, std430) restrict buffer Total { float total[16]; } result;
-layout(set = 0, binding = 12) uniform sampler2D masks;     // R where rust starts, G where dirt gathers, B 0 = nobody can reach it
+layout(set = 0, binding = 12) uniform sampler2D masks;     // R where rust starts, G where dirt gathers. B is not read: BodyLayout finds out what is in reach
 
 #define SIZE int(P.size.w)
 #define ACROSS (SIZE / TILE)
@@ -473,6 +473,10 @@ void main() {
 layout(set = 1, binding = 0, std430) restrict buffer Bytes { uint word[]; } bytes;
 #if defined(PACK)
 layout(set = 1, binding = 1, rgba8) uniform restrict readonly image2D found[3];
+// Steps a channel is saved in. Layers keep their edges; gloss, dirt, scratches and color are averaged over 2 x 2 texels, because the
+// chance in every stroke would otherwise be most of the file. Saving what was loaded gives the same bytes again.
+const float STEPS[12] = float[12](51.0, 15.0, 15.0, 15.0, 25.0, 15.0, 15.0, 10.0, 51.0, 51.0, 51.0, 1.0);
+vec4 now_at(int m, ivec2 t) { return m == 0 ? imageLoad(map_a, t) : m == 1 ? imageLoad(map_b, t) : imageLoad(map_c, t); }
 void main() {
 	ivec2 g = ivec2(gl_GlobalInvocationID.xy);
 	int size = SIZE, plane = size * size / 4;
@@ -480,12 +484,24 @@ void main() {
 	uint w[12];
 	for (int i = 0; i < 12; i++) w[i] = 0;
 	for (int k = 0; k < 4; k++) {
-		ivec2 t = ivec2(g.x * 4 + k, g.y);
+		ivec2 t = ivec2(g.x * 4 + k, g.y), o = t & ~1;
 		if (imageLoad(normal_map, t).a > 0.998) continue;
 		for (int m = 0; m < 3; m++) {
-			vec4 now = m == 0 ? imageLoad(map_a, t) : m == 1 ? imageLoad(map_b, t) : imageLoad(map_c, t), old = imageLoad(found[m], t);
-			if (m == 2) now.a = old.a;                                                    // cars dry on their own
-			for (int c = 0; c < 4; c++) if (abs(now[c] - old[c]) > 1.5 / 255.0) w[m * 4 + c] |= (1u + uint(now[c] * 127.0 + 0.5)) << (8 * k);
+			vec4 now = now_at(m, t), diff = abs(now - imageLoad(found[m], t)), soft = vec4(0.0), any_diff = vec4(0.0);
+			float n = 0.0;
+			for (int j = 0; j < 4; j++) {
+				ivec2 q = o + ivec2(j & 1, j >> 1);
+				if (imageLoad(normal_map, q).a > 0.998) continue;
+				vec4 v = now_at(m, q);
+				soft += v; any_diff = max(any_diff, abs(v - imageLoad(found[m], q))); n += 1.0;
+			}
+			soft /= n;
+			for (int c = 0; c < 4; c++) {
+				int i = m * 4 + c;
+				if (i == 11) continue;                                                    // water: cars dry on their own
+				bool fine = i < 5;
+				if ((fine ? diff[c] : any_diff[c]) > 2.5 / 255.0) w[i] |= (1u + uint(floor((fine ? now[c] : soft[c]) * STEPS[i] + 0.5) * 254.0 / STEPS[i] + 0.5)) << (8 * k);
+			}
 		}
 	}
 	for (int i = 0; i < 12; i++) bytes.word[i * plane + g.y * (size / 4) + g.x] = w[i];
@@ -498,7 +514,7 @@ void main() {
 	vec4 v[3] = vec4[3](imageLoad(map_a, t), imageLoad(map_b, t), imageLoad(map_c, t));
 	for (int m = 0; m < 3; m++) for (int c = 0; c < 4; c++) {
 		uint b = (bytes.word[(m * 4 + c) * plane + (q.y * size + q.x) / 4] >> (8 * (q.x & 3))) & 255u;
-		if (b > 0) v[m][c] = float(b - 1) / 127.0;
+		if (b > 0) v[m][c] = float(b - 1) / 254.0;
 	}
 	imageStore(map_a, t, v[0]); imageStore(map_b, t, v[1]); imageStore(map_c, t, v[2]);
 }

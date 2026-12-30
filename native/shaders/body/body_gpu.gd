@@ -188,11 +188,11 @@ func _place_of(l: BodyLayout) -> Place:
 	var n := [_texture(R8, size, 1, usage), _texture(R8, size, 1, usage)]
 	var fb := rd.framebuffer_create([a[0], n[0]])
 	var vf: Array[RDVertexAttribute] = []
-	for i in 3:
+	for i in 4:
 		var v := RDVertexAttribute.new()
 		v.location = i
-		v.format = RenderingDevice.DATA_FORMAT_R32G32_SFLOAT if i == 2 else RenderingDevice.DATA_FORMAT_R32G32B32_SFLOAT
-		v.stride = 8 if i == 2 else 12
+		v.format = [RenderingDevice.DATA_FORMAT_R32G32B32_SFLOAT, RenderingDevice.DATA_FORMAT_R32G32B32_SFLOAT, RenderingDevice.DATA_FORMAT_R32G32_SFLOAT, RenderingDevice.DATA_FORMAT_R32_SFLOAT][i]
+		v.stride = [12, 12, 8, 4][i]
 		vf.append(v)
 	var format := rd.vertex_format_create(vf)
 	var blend := RDPipelineColorBlendState.new()
@@ -204,7 +204,7 @@ func _place_of(l: BodyLayout) -> Place:
 	for piece in l.pieces:
 		var count: int = (piece.at as PackedVector3Array).size()
 		var buffers: Array[RID] = []
-		for k: String in ["at", "normal", "uv2"]:
+		for k: String in ["at", "normal", "uv2", "open"]:
 			var bytes: PackedByteArray = piece[k].to_byte_array()
 			buffers.append(rd.vertex_buffer_create(bytes.size(), bytes))
 		draws.append([rd.vertex_array_create(count, format, buffers), piece])
@@ -365,7 +365,7 @@ func take_strokes_later(done: Callable) -> void:
 	_reading = true
 	rd.buffer_get_data_async(_work, func(b: PackedByteArray) -> void:
 		_reading = false
-		done.call(_strokes_from(b, false)), 64, 64)
+		done.call_deferred(_strokes_from(b, false)), 64, 64) # deferred: whoever hears this may want to read again, and doing that in here crashes the engine
 	rd.buffer_clear(_work, 64, 64)
 
 func _strokes_from(b: PackedByteArray, clear: bool) -> PackedInt64Array:
@@ -386,7 +386,7 @@ func measure(odd_part: int) -> PackedFloat32Array:
 
 func measure_later(odd_part: int, done: Callable) -> void:
 	_measure_passes(odd_part)
-	rd.buffer_get_data_async(_total, func(b: PackedByteArray) -> void: done.call(b.to_float32_array()))
+	rd.buffer_get_data_async(_total, func(b: PackedByteArray) -> void: done.call_deferred(b.to_float32_array()))
 
 func night(seed_value: int) -> void:
 	_stage("whole", seed_value, -1, 0, size / 8, size / 8)
@@ -459,5 +459,5 @@ func probe(uv2: Vector2, done := Callable()) -> Dictionary:
 		rd.texture_get_data_async(_tiny[i], 0, func(b: PackedByteArray) -> void:
 			got[i] = b
 			if got.size() == 3:
-				done.call(BodySurface.describe_texel(got[0], got[1], got[2])))
+				done.call_deferred(BodySurface.describe_texel(got[0], got[1], got[2])))
 	return {}

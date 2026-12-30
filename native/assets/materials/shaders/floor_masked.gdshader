@@ -26,7 +26,7 @@ void fragment() {
 	float rough = clamp(orm.g * 0.95 + (g2.r - 0.5) * 0.15, 0.25, 1.0);
 	float nd = 1.0;
 	float patch = smoothstep(0.45, 0.55, a.a + (g2.a - 0.5) * 0.12);
-	col = mix(col, texture(patch_tex, UV / 2.6 + 0.4).rgb * vec3(0.92, 0.93, 0.95), patch);
+	col = mix(col, texture(patch_tex, UV / 2.6 + 0.4).rgb * vec3(1.10, 1.04, 0.95), patch);
 	rough = mix(rough, 0.86, patch * 0.7);
 	float ya = smoothstep(h - 0.12, h + 0.12, b.r * 1.15); float wa = smoothstep(h - 0.12, h + 0.12, b.g * 1.15);
 	col = mix(col, paint_a * mix(0.75, 1.1, g2.r), ya); col = mix(col, paint_b * mix(0.75, 1.1, g2.r), wa);

@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://assets/town/materials/town_road.gdshader" id="s"]
+[ext_resource type="Texture2DArray" path="res://assets/town/textures/ground_a.webp" id="1"]
+[ext_resource type="Texture2DArray" path="res://assets/town/textures/ground_d.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/noise.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/road_mask.webp" id="4"]
+
+[resource]
+resource_name = "town_road"
+shader = ExtResource("s")
+shader_parameter/albedo_tex = ExtResource("1")
+shader_parameter/detail_tex = ExtResource("2")
+shader_parameter/noise_tex = ExtResource("3")
+shader_parameter/mask_tex = ExtResource("4")

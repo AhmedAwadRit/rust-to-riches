@@ -41,6 +41,7 @@ var _last := {}
 var _tool := ""
 var _open := false                 # strokes that have not been reported
 var _wait := 0.0
+var _shade: Texture2D          ## baked with the model
 var _clock := 0
 var _wet := false
 
@@ -56,8 +57,13 @@ func _set_up(car_root: Node3D, car_: Dictionary, o: Dictionary) -> void:
 	root = car_root
 	car = car_
 	layout = BodyLayout.of(root, o.get("key", ""))
+	var baked := "res://assets/vehicles/%s_%%s.png" % o.get("key", "")
 	if o.has("masks"):
 		layout.masks = o.masks
+	elif layout.masks == null and ResourceLoader.exists(baked % "masks"):
+		layout.masks = load(baked % "masks")
+	if ResourceLoader.exists(baked % "ao"):
+		_shade = load(baked % "ao")
 	for p in layout.pieces:
 		nodes.append(root.get_node(p.node) as MeshInstance3D)
 	info = guess_info(root, layout)
@@ -65,7 +71,7 @@ func _set_up(car_root: Node3D, car_: Dictionary, o: Dictionary) -> void:
 	if BodyGpu.works():
 		maps = BodyGpu.new(layout, o.get("size", 1024))
 	else:
-		maps = BodyCpu.new(layout, mini(o.get("size", 128), 256))
+		maps = BodyCpu.new(layout, o.get("cpu_size", 64))        # enough for the numbers; there is nothing to look at
 	look = look_of(car, layout, info)
 	var old: Variant = car.body.get("map")
 	if not (old is Dictionary and restore(old)):
@@ -75,8 +81,7 @@ func _set_up(car_root: Node3D, car_: Dictionary, o: Dictionary) -> void:
 			generate()
 	_place_dents()
 	_make_material()
-	if root.is_inside_tree():
-		root.get_tree().process_frame.connect(_frame)
+	(Engine.get_main_loop() as SceneTree).process_frame.connect(_frame)     # the car may not be in the tree yet
 	_clock = Time.get_ticks_usec()
 
 ## Axles, sills and corners, read from the model: its box, and wheels or wheel mounts if it has any.
@@ -89,10 +94,7 @@ static func guess_info(car_root: Node3D, l: BodyLayout) -> Dictionary:
 	d.arch = 0.36
 	var front := []
 	var back := []
-	for n in car_root.find_children("*wheel*", "Node3D", true, false):
-		var id := String(n.name).to_lower()
-		if id.contains("steering") or id.contains("arch") or id.contains("spare"):
-			continue
+	for n in car_root.find_children("part_wheel_*", "Node3D", true, false) + car_root.find_children("mount_wheel_*", "Node3D", true, false):
 		var t := BodyLayout._above(n as Node3D, car_root) if not n.is_inside_tree() else car_root.global_transform.affine_inverse() * (n as Node3D).global_transform
 		if t.origin.y < 0.1 or t.origin.y > 0.6 or absf(t.origin.x) < 0.3:
 			continue
@@ -162,7 +164,12 @@ func _make_material() -> void:
 		material.set_shader_parameter("has_state", true)
 		for i in 3:
 			material.set_shader_parameter(["state_a", "state_b", "state_c"][i], maps.maps[i])
+	if _shade:
+		material.set_shader_parameter("shade_tex", _shade)
 	material.set_shader_parameter("base_color", look.color)
+	# Red oxide, as it was in every shop then. On a red car nobody would see where it is, so there it is the gray kind.
+	var red: bool = look.color.s > 0.35 and (look.color.h < 0.075 or look.color.h > 0.93)
+	material.set_shader_parameter("primer_color", Color(0.50, 0.50, 0.48) if red else Color(0.45, 0.225, 0.18))
 	material.set_shader_parameter("metallic_flake", flake_of(car))
 	material.set_shader_parameter("wear", clampf(float(car.body.rustLevel) * 0.8 + 0.08, 0.0, 1.0))
 	for i in nodes.size():
@@ -311,9 +318,15 @@ func _metrics(t: PackedFloat32Array) -> Dictionary:
 	m["patchy"] = minf(m.fresh, m.old) if b.get("paint") and b.paint != car.color else 0.0
 	return m
 
-## What is left to do with a tool, in percent of the body.
+## The same without waiting: `done` gets the percent a few frames from now.
+func left_later(tool: String, done: Callable, everything := false) -> void:
+	maps.measure_later(look.odd_part, func(t: PackedFloat32Array) -> void: done.call(_left_of(t, tool, everything)))
+
+## What is left to do with a tool, in percent of the body. Waits for the graphics card.
 func left(tool: String, everything := false) -> float:
-	var t: PackedFloat32Array = maps.measure(look.odd_part)
+	return _left_of(maps.measure(look.odd_part), tool, everything)
+
+func _left_of(t: PackedFloat32Array, tool: String, everything: bool) -> float:
 	var i: int = {"wash": 8, "grind": 10, "prime": 11, "spray": 13 if everything else 12}.get(ALIAS.get(tool, tool), 0)
 	return t[i] / maxf(t[0], 1e-6) * 100.0 if i else 0.0
 
@@ -349,11 +362,7 @@ static func describe_texel(a: PackedByteArray, b: PackedByteArray, c: PackedByte
 ## Fits into a JSON save as car.body.map. Only holds what differs from the car as it was found, so a car nobody touched costs almost nothing.
 func save() -> Dictionary:
 	var raw: PackedByteArray = maps.pack(look)
-	var used := false
-	for w in raw.to_int64_array():
-		if w:
-			used = true
-			break
+	var used := raw.count(0) < raw.size()
 	return {"v": 1, "gen": VERSION, "size": maps.size, "raw": raw.size() if used else 0, "paint0": (look.paint as Color).to_html(false), "odd": _odd_area,
 		"data": Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_ZSTD)) if used else ""}
 
@@ -373,7 +382,7 @@ func restore(d: Dictionary) -> bool:
 ## A car from a browser save. Its grid only makes sense together with the browser game's model of the car: the bytes have no positions, and
 ## the new bodies have another shape. What carries over is what the rules care about: how much is rusty, hidden, bare, primed, fresh and dirty.
 func from_browser(map: String) -> void:
-	var m := browser_shares(map)
+	var m := browser_shares(map if map.length() > 64 else "")        # SimSave only leaves a word here, and the numbers in metrics
 	if car.body.get("metrics") is Dictionary:
 		for k: String in m:
 			m[k] = float(car.body.metrics.get(k, m[k]))
@@ -433,7 +442,7 @@ func _add_dent(d: Dictionary) -> void:
 		for tries in 60:
 			if spots.is_empty():
 				break
-			var s: Array = spots[rng.randi_range(0, spots.size() - 1)]
+			var s: Array = spots[spots.bsearch_custom(rng.randf() * float(spots[-1][2]), func(a: Array, want: float) -> bool: return a[2] < want)]
 			at = s[0]
 			out = s[1]
 			var clear := true
@@ -443,15 +452,18 @@ func _add_dent(d: Dictionary) -> void:
 				break
 	dents.append({"ref": d, "at": at, "normal": out, "radius": float(d.size) * 0.62, "depth": float(d.size) * float(d.get("deep", 0.09))})
 
+## Where other cars, posts and shopping carts leave dents: [place, outward, area so far], so a pick is as likely as a spot is big.
+## Only metal that can be seen from outside. A car has as much metal again inside its doors and fenders.
 func _side_metal() -> Array:
 	if layout.has_meta(&"sides"):
 		return layout.get_meta(&"sides")
 	var out := []
+	var sum := 0.0
 	for p in layout.pieces:
 		var P: PackedVector3Array = p.at
 		var N: PackedVector3Array = p.normal
 		for t in range(0, P.size(), 3):
-			if (P[t + 1] - P[t]).cross(P[t + 2] - P[t]).length() < 1e-4:
+			if p.open[t] < 0.5:
 				continue
 			var at: Vector3 = p.rest * ((P[t] + P[t + 1] + P[t + 2]) / 3.0)
 			var n: Vector3 = (p.rest.basis * (N[t] + N[t + 1] + N[t + 2])).normalized()
@@ -459,10 +471,11 @@ func _side_metal() -> Array:
 				continue
 			if Vector2(-at.z - info.front_axle, at.y - info.wheel).length() < info.arch + 0.08 or Vector2(-at.z - info.rear_axle, at.y - info.wheel).length() < info.arch + 0.08:
 				continue
-			out.append([at, n])
+			sum += (P[t + 1] - P[t]).cross(P[t + 2] - P[t]).length() * 0.5
+			out.append([at, n, sum])
 	if out.is_empty():
 		var p: Dictionary = layout.pieces[0]
-		out.append([p.rest * p.at[0], (p.rest.basis * p.normal[0]).normalized()])
+		out.append([p.rest * p.at[0], (p.rest.basis * p.normal[0]).normalized(), 1.0])
 	layout.set_meta(&"sides", out)
 	return out
 

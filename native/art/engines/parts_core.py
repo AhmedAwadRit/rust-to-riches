@@ -26,8 +26,8 @@ def block():
     s.add(ext(crankcase(79, -56, 80), 'x', -182, 182, r=2), k=9)
     s.add(ext(rect(-182, -95, 182, 95, 5), 'z', -56, -41, r=1.5), k=5)
     for x in (80, 0, -80):
-        for y in (1, -1):
-            s.add(ext([(y * 60, 95), (y * 40, 95), (y * 40, -50), (y * 90, -50), (y * 88, -10), (y * 78, 38)], 'x', x - 3.4, x + 3.4, r=1.6), k=3.5)
+        s.add(ext([(60, 95), (40, 95), (40, -50), (90, -50), (88, -10), (78, 38)], 'x', x - 3.4, x + 3.4, r=1.6), k=3.5)
+        s.add(ext([(-55, 95), (-40, 95), (-40, -50), (-90, -50), (-88, -10), (-80, 16), (-58, 26)], 'x', x - 3.4, x + 3.4, r=1.6), k=3.5)      # lower: the starter lies here
     for x0, x1 in ((-150, -90), (-68, -12), (12, 68), (92, 138)):
         s.add(ext([(-83.5, 12), (-83.5, 5), (-60, 5), (-60, 12)], 'x', x0, x1, r=1.5), k=3)
         if x0 > -100:
@@ -38,11 +38,11 @@ def block():
     # Flange for the bell housing, open where the starter sits
     ring = [(RFL * np.cos(a), RFL * np.sin(a)) for a in np.radians(np.linspace(-24, 204, 60))] + [(-118, -56), (118, -56)]
     fl = Sdf().add(ext(ring, 'x', -182, -166, r=2), k=0)
-    fl.cut(ext([(-62, 200), (-64, 30), (-76, 7), (-200, 7), (-200, 200)], 'x', -200, -150, r=6), k=3)
+    fl.cut(ext([(-59, 200), (-61, 30), (-76, 7), (-200, 7), (-200, 200)], 'x', -200, -150, r=6), k=3)
     s.add(fl, k=6)
     for y, z in L.GBX:
         s.add(cyl((-182, y, z), (-148, y, z), 13, 11, r=2), k=5)
-        s.add(tube([(-160, y, z), (-120, y * .52, z * .55)], [9, 7]), k=6)
+        s.add(tube([(-160, y, z), (-120, y * .52, z * .55 + {130: -26, 118: 26}.get(y, 0))], [9, 7]), k=6)      # two of them make room for the oil filter
     # Water pump housing at the belt end
     py, pz = L.PUMP
     s.add(cyl((134, py, pz), (182, py, pz), 41, 45, r=5), k=10)
@@ -54,7 +54,7 @@ def block():
     # Bosses: alternator fork, adjuster, mounts, filter, dipstick, tensioner, cover
     ay, az = L.ALT_PIVOT
     for x0, x1 in ((100, 112), (164, 182)):
-        s.add(ext(hull(((ay, az), 14), ((78, -28), 20), ((78, -40), 12)), 'x', x0, x1, r=2), k=6)
+        s.add(ext(hull(((ay, az), 9.6), ((78, -28), 20), ((78, -40), 12)), 'x', x0, x1, r=1.6), k=4)      # slim: the alternator's body is close
     q = next(f for f in L.F if f.id == 'alternator_strap_2').seat
     s.add(cyl(V(158, *q[1:]), V(182, *q[1:]), 11, 12), k=6)
     s.add(cyl((L.FILTER[0], 60, L.FILTER[1]), (L.FILTER[0], 93, L.FILTER[1]), 38, 35, r=2), k=7)
@@ -69,7 +69,7 @@ def block():
     s.add(cyl(V(150, *t1[1:]), V(182, *t1[1:]), 15, 13.5), k=8)
     s.add(cyl(V(155, *t2[1:]), V(182, *t2[1:]), 11, 10.5), k=6)
     c3 = L.COVER_PTS[2]
-    s.add(cyl(V(160, *c3[1:]), V(182, *c3[1:]), 7, 8), tube([(168, -80, 95), (168, -56, 95)], 7), k=5)
+    s.add(cyl(V(160, *c3[1:]), V(182, *c3[1:]), 7, 8), tube([(169, c3[1] + 3, c3[2]), (169, -56, c3[2] + 2)], 7), k=5)
     for x in (80, 0, -80):  # rings around the core plugs
         for y in (1, -1):
             s.add(cyl((x, y * 30, 96), (x, y * 60, 96), 23, 21.5, r=1.5), k=4)
@@ -90,7 +90,6 @@ def block():
     cuts += [[lathe([(0, 50), (37.2, 50), (37.2, 60.2), (36, 62.5), (36, L.DECK - .8), (37, L.DECK), (37, 230), (0, 230)], (x, 0, 0), Z, 36, 'g_steel') for x in L.CYL]]
     cuts += [[lathe([(0, -400), (26, -400), (26, 400), (0, 400)], (0, 0, 0), X, 28, 'g_iron')]]
     cuts += [[slab((min(x - 14, x - 14), -45.5, -90), (x + 14, 45.5, 0), mill) if abs(x) < 100 else slab((x - np.sign(x) * 14, -45.5, -90), (np.sign(x) * 190, 45.5, 0), mill) for x in L.MAIN]]
-    cuts += [[slab((x0, 80, 51), (x1, 200, 60), mill) for x0, x1 in ()]]
     # water passages in the deck, dowels, oil feed
     wet = []
     for i, x in enumerate(L.CYL):
@@ -110,8 +109,6 @@ def block():
     cuts += [[slab((112, ay - 17, az - 17), (164, ay + 24, az + 17), mill)], [drill((178, ay, az), X, 5.4, 90, 0, mat='g_iron', tip=False, segs=12)]]
     d = unit(L.DIP1 - L.DIP0)
     cuts += [[drill(L.DIP0 + d * 3, d, 4.4, 60, 0, mat='g_iron', segs=10)]]
-    for q in L.CYL[1:3]:
-        pass
     off = {'cylinder_head': 266 - L.DECK, 'oil_pan': 3, 'main_cap': 42, 'oil_pump': 12, 'rear_main': 8, 'belt_tensioner': lambda f: f.seat[0] - 178, 'timing': 8,
            'water': 10, 'alternator_strap': 17, 'engine_mount': 9, 'gearbox': 14}
     t = [c for c in taps('block', off)]
@@ -132,6 +129,8 @@ def block():
     add.append(sweep(tb, 4.4, 10, 'steel_zinc', hollow=.8))
     add.append(lathe([(4.4, 0), (6.8, 1), (6.8, 5), (4.4, 7)], L.DIP1 - d * 9, d, 10, 'steel_zinc'))
     add.append(sensor((-62, 80, 34), Y))
+    q = next(f for f in L.F if f.id == 'alternator_strap_2').seat
+    add.append(lathe([(4.5, 177), (7.8, 177), (7.8, 190.4), (7.2, 191), (4.5, 191)], V(0, *q[1:]), X, 16, iron, closed=True, mats=[None, None, mill, mill, None]))      # the strap stands off on this
     add.append(text('1108', 17, .7, iron).turn(-X, Z, Y, (18, 60.6, 134)))
     add.append(text('R4', 11, .7, iron).turn(-X, Z, Y, (-30, 60.6, 134)))
     p = machine('block', s, iron, cuts, h=1.7, tris=9400, add=add)
@@ -184,8 +183,6 @@ def head():
         s.add(ext(o, 'y', 44, 70, r=1.5), k=5)
     for c in range(4):      # thick metal round the plug wells
         s.add(tube([plug_line(c, 18), plug_line(c, 62)], [17, 18]), k=6)
-        for sx in (1, -1):  # stiffening webs between ports and rail
-            pass
     for x in (-150, -100, -57, 0, 57, 100, 150):
         s.add(ext([(-58, 255), (-58, 190), (-65, 194), (-65, 255)], 'x', x - 2.6, x + 2.6, r=1.4), k=3.5)
     for x in (-80, 0, 80):
@@ -259,7 +256,7 @@ def head():
     add = [lathe([(0, -4), (12.6, -4), (14.8, -2.4), (15.4, .5), (17, .5), (17, -6.5), (0, -6.5)][::-1], (L.FACE, 0, 225), X, 22, 'steel_zinc')]
     for i, x in enumerate(L.VX):
         ro, ri, rm = (15.9, 13.3, 15.1) if L.EXH[i] else (18.3, 15.4, 17.6)
-        add.append(Piece(*(lambda q: (q.v, q.t[:, ::-1], q.m))(lathe([(ri, 202.2), (ri, 197.9), (rm, 196.1), (rm + .2, 195.6), (ro, 195.6)], (x, 0, 0), Z, 26, 'steel_bare'))))
+        add.append(lathe([(ri, 202.2), (ri, 197.9), (rm, 196.1), (rm + .2, 195.6), (ro, 195.6)], (x, 0, 0), Z, 26, 'steel_bare'))
         add.append(lathe([(3.55, 221), (3.55, 246), (5.6, 246), (6.4, 245), (6.4, 221)][::-1], (x, 0, 0), Z, 8, 'brass', closed=True))
     p = machine('cylinder_head', s, cast, cuts, h=1.6, tris=10400, add=add)
     store.save('cylinder_head', p)
@@ -281,7 +278,7 @@ def head_gasket():
 
 def valve_cover():
     s = Sdf()
-    s.add(ext(rect(-172, -47, 172, 47, 17), 'z', 296, 346, r=8, draft=3, ref=303), k=0)
+    s.add(ext(rect(-175, -47, 175, 47, 17), 'z', 296, 346, r=8, draft=3, ref=303), k=0)
     s.add(ext(rect(-178, -65, 178, 65, 9), 'z', 296, 311.8, r=1.6), k=5)
     for sx in (1, -1):
         s.add(cyl((sx * 140, 0, 300), (sx * 178, 0, 300), 25, 24.5, r=2), k=5)
@@ -293,14 +290,14 @@ def valve_cover():
     s.add(ext(rect(28, -17, 74, 17, 4), 'z', 338, 348.4, r=1.2), k=2)
     s.add(cyl((100, 0, 330), (100, 0, 361), 27, 23.5, r=1.5), k=5)
     s.add(tube([(-120, 25, 330), (-120, 58, 330)], [10, 7.2]), k=4)
-    ins = Sdf().add(ext(rect(-168.5, -43.5, 168.5, 43.5, 14), 'z', 280, 342, r=6, draft=3, ref=303), k=0)
+    ins = Sdf().add(ext(rect(-171.6, -43.5, 171.6, 43.5, 14), 'z', 280, 342, r=6, draft=3, ref=303), k=0)
     s.cut(ins, k=1.5)
     for sx in (1, -1):
         s.cut(cyl((sx * 165, 0, 300), (sx * 190, 0, 300), 20.4, r=.2), k=.5)
     s.cut(cyl((100, 0, 320), (100, 0, 380), 17.5, r=.5), k=1)
     s.cut(tube([(-120, 20, 330), (-120, 70, 330)], 4.6), k=.6)
     mill = 'alloy_machined'
-    cuts = [[slab((-250, -100, 250), (250, 100, 303), mill)], [slab((60, -40, 358), (140, 40, 380), mill)], [lathe([(0, 0), (17.6, 0), (17.6, 60), (0, 60)], (100, 0, 335), Z, 24, 'g_alloy')], clears('valve_cover', 'g_alloy', .9)]
+    cuts = [[slab((-250, -100, 250), (250, 100, 303), mill)], [slab((60, -40, 358), (140, 40, 380), mill)], [slab((-250, -100, 250), (-177.3, 100, 400), mill), slab((177.3, -100, 250), (250, 100, 400), mill)], [lathe([(0, 0), (17.6, 0), (17.6, 60), (0, 60)], (100, 0, 335), Z, 24, 'g_alloy')], clears('valve_cover', 'g_alloy', .9)]
     add = [text('OHC', 13, .9, 'alloy_machined').turn(-X, -Y, Z, (51, 5.5, 348.8)), text('1108', 11, .9, 'alloy_machined').turn(-X, -Y, Z, (51, -8.5, 348.8))]
     p = machine('valve_cover', s, 'alloy_cast', cuts, h=1.35, tris=3700, add=add)
     store.save('valve_cover', p)
@@ -333,6 +330,7 @@ def oil_pan():
     for x in (-130, -48):
         for y in (1, -1):
             s.cut(tube([(x, y * 80, -78), (x, y * 74, -122)], 5.5), k=2.5)
+    s.add(ext(rect(140, 48.4, 195.6, 78.6, 9.5), 'z', -80, -40, r=9, draft=-4, ref=-56), k=4)      # room for the pump's pickup pipe
     f = next(f for f in L.F if f.id == 'drain_plug')
     s.add(cyl(f.seat - f.d * 16, f.seat, 17, 14, r=1.5), k=3)
     p = solid(s, 'steel_painted', 1.7, 5200, normals=False)
@@ -345,16 +343,20 @@ def oil_pan():
     p = shell(p, 1.6)
     p = boolean(p, [drill(f.seat, f.d, 7.1, 22, 0, 6, 'steel_bare', tip=False)])
     p = shade(p, 40)
-    outl = np.array([(-190, -58), (-180, -66), (-174, -95), (174, -95), (188, -66), (197, -58), (197, 58), (188, 66), (174, 95), (-174, 95), (-180, 66), (-190, 58)], float)
+    outl = np.array([(-190, -58), (-180, -66), (-174, -95), (174, -95), (188, -66), (197, -58), (197, 38), (204, 46), (204, 84), (193, 95), (-174, 95), (-180, 66), (-190, 58)], float)
     outl = round_poly(outl, 6, 3)
-    inn = rect(-166.8, -76.8, 167.8, 76.8, 12)
+    inn = round_poly([(-166.8, -76.8), (167.8, -76.8), (167.8, 50), (194, 50), (194, 76.9), (-166.8, 76.8)], [12, 12, 4, 8, 8, 12], 4)
     bh = [circle(q, 3.4, 10) for q in L.PAN_PTS]
     fl = extrude(outl, 'z', -55, -53, (.4, 0), holes=[inn] + bh, mat='steel_painted')
     lip = extrude(offset_poly(outl, -2.0), 'z', -60.5, -53, .4, holes=[outl], mat='steel_painted')
     ga = extrude(offset_poly(outl, -.6), 'z', -53, -52, 0, holes=[offset_poly(inn, 1.5)] + bh, mat='gasket_paper')
     nut = lathe([(7.05, -9), (12, -9), (12, -2.2), (7.05, -2.2)], f.seat, f.d, 16, 'steel_zinc', closed=True)
-    baffle = extrude(rect(-150, -70, -12, 70, 8), 'z', -92, -90.6, .3, holes=[circle((-90, 0), 30, 20), circle((-40, 35), 9, 12), circle((-40, -35), 9, 12), circle((-135, 40), 8, 12), circle((-135, -40), 8, 12)], mat='steel_zinc')
-    store.save('oil_pan', join(p, fl, lip, ga, nut, baffle))
+    baffle = extrude(rect(-150, -70, -12, 70, 8), 'z', -92, -90.6, .3, holes=[circle((-73, 27), 35, 22), circle((-34, -35), 9, 12), circle((-75, -38), 9, 12), circle((-135, 40), 8, 12), circle((-135, -40), 8, 12)], mat='steel_zinc')
+    # dust plate in front of the flywheel, where the bell housing is open at the bottom
+    a = np.radians(np.linspace(-124, -56, 13))
+    dp = extrude(np.concatenate([np.stack([122 * np.cos(a), 122 * np.sin(a)], 1), [(66, -57), (-66, -57)]]), 'x', -192.4, -191.2, .3, mat='steel_painted')
+    dr = [extrude(rect(-52, z - 3, 52, z + 3, 3), 'x', -191.2, -189.6, .8, mat='steel_painted') for z in (-78, -98)]
+    store.save('oil_pan', join(p, fl, lip, ga, nut, baffle, dp, *dr))
     d = [lathe([(0, -14), (5.8, -14), (7, -12.6), (7, -1)], f.seat, f.d, 14, 'steel_thread'), lathe([(7.3, -1.5), (11.5, -1.5), (11.5, 0), (7.3, 0)], f.seat, f.d, 18, 'copper', closed=True)]
     import fasteners
     d.append(fasteners.hexhead(19, 9, 12.4, 'steel_zinc').along(f.d, f.seat))

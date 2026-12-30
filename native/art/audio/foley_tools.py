@@ -32,7 +32,7 @@ def strokes(k, span, t0=0.0, skew=1.0):
     u = (np.arange(k) + 0.5) / k; return t0 + span * np.arccos(1 - 2 * u) / np.pi if skew == 1 else t0 + span * (np.arccos(1 - 2 * u) / np.pi) ** skew
 
 def creak(r, s, f0, f1, body, amp0=0.3, amp1=1.0, jit=0.3, w=0.0003):
-    n = n_(s); u = np.linspace(0, 1, n); return body(stickslip(n, f0 * (f1 / f0) ** u, r, jit, w, amp0 + (amp1 - amp0) * u ** 1.5))
+    n = n_(s); u = np.linspace(0, 1, n); y = body(stickslip(n, f0 * (f1 / f0) ** u, r, jit, w, amp0 + (amp1 - amp0) * u ** 1.5)); k = min(n_(.018), n // 4); y[-k:] *= .5 + .5 * np.cos(np.pi * np.arange(1, k + 1) / k); return y
 
 @snd("ratchet_click", n=6, db=-15, dur=(0.008, 0.08), cen=(2500, 8500), about="One tooth. For code that clicks by angle.")
 def _(r, i): return click(r, RATCHET, 0.06)

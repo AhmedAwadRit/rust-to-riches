@@ -5,10 +5,13 @@ extends Node3D
 ##   swing   the handle sweeps round the bolt (ratchet, bar, pliers)
 ##   inline  the handle stands on top of the bolt, in line with it (screwdriver, impact wrench)
 ##   spray   it points at the bolt from the side (oil, torch)
+##   sweep   it leans over a surface and goes back and forth on it (brush, scraper)
 ##   none    nothing to see: fingers
 
 const MODELS := "res://assets/engines/tools.glb"
-const REACH := 0.032 ## extension between socket and handle, so knuckles and handles clear the metal
+const SPANNER := 0.19 ## length of a ring spanner
+const CRANK := 0.030   ## how high its far end stands above the bolt
+const REACH := 0.032 ## the usual extension between socket and handle, so knuckles and handles clear the metal
 
 var id := ""
 var data := {}
@@ -31,8 +34,8 @@ func _init() -> void:
 	visible = false
 
 ## Puts another tool in the hand. `size` is the socket in mm; `head` is what it has to grip.
-func hold(tool: String, size := 0.0, head := "hex") -> void:
-	var key := "%s/%s/%s" % [tool, size, head]
+func hold(tool: String, size := 0.0, head := "hex", reach := REACH) -> void:
+	var key := "%s/%s/%s/%s" % [tool, size, head, reach]
 	if key == id:
 		return
 	id = key
@@ -47,11 +50,14 @@ func hold(tool: String, size := 0.0, head := "hex") -> void:
 	_mesh_top = 0.0
 	if data.get("grip", "none") == "none":
 		return
+	if reach < 0.0: # no room for a socket: a ring spanner of the same size
+		_tool.add_child(_ring(maxf(size, 6.0) / 1000.0))
+		return
 	var model := _model(tool)
 	if data.get("group", "") == "socket" or tool == "extractor_set":
-		_socket = MechShapes.instance(_socket_mesh(maxf(size, 6.0) / 1000.0, tool == "extractor_set", head))
+		_socket = MechShapes.instance(_socket_mesh(maxf(size, 6.0) / 1000.0, tool == "extractor_set", head, reach))
 		add_child(_socket)
-		_mesh_top = REACH + 0.024
+		_mesh_top = reach + 0.024
 	if model:
 		_tool.add_child(model)
 	else:
@@ -89,6 +95,8 @@ func place(seat: Transform3D, back := 0.0) -> void:
 			_tool.transform = Transform3D(Basis(Vector3.UP, spin if data.get("stroke", 0) > 0 else spin * 0.02) * Basis(Vector3.BACK, PI / 2.0), Vector3.UP * _mesh_top)
 		"spray":
 			_tool.transform = Transform3D(Basis(Vector3.UP, spin) * Basis(Vector3.BACK, deg_to_rad(38.0)), Basis(Vector3.UP, spin) * Vector3(0.05, 0.045, 0) * (1.0 + back))
+		"sweep": # +X of the seat is where the hand comes from
+			_tool.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(52.0 if "brush" in id else 24.0)), Vector3.ZERO)
 	if _jet:
 		_jet.emitting = blast > 0.0
 	if _flame:
@@ -155,8 +163,8 @@ static func mat(k: String) -> StandardMaterial3D:
 			"orange": MechShapes.material(Color("e07a2c"), 0.0, 0.42), "green": MechShapes.material(Color("5f9c78"), 0.0, 0.42), "brass": MechShapes.material(Color("b88a3e"), 1.0, 0.32), "red": MechShapes.material(Color("a63a34"), 0.1, 0.35)}
 	return _mats[k]
 
-static func _socket_mesh(size: float, spiral: bool, head: String) -> Mesh:
-	var key := "s%s%s%s" % [size, spiral, head]
+static func _socket_mesh(size: float, spiral: bool, head: String, reach: float) -> Mesh:
+	var key := "s%s%s%s%s" % [size, spiral, head, reach]
 	if _made.has(key):
 		return _made[key]
 	var s := MechShapes.new()
@@ -166,10 +174,23 @@ static func _socket_mesh(size: float, spiral: bool, head: String) -> Mesh:
 	else:
 		# Open at the bottom: the wall goes up inside, over the head of the bolt.
 		s.lathe([Vector2(size * 0.58, 0.012), Vector2(size * 0.58, -size * 0.55), Vector2(r - 0.0008, -size * 0.55), Vector2(r, -size * 0.55 + 0.0008), Vector2(r, 0.010), Vector2(minf(r, 0.0105), 0.015)], 24)
-	s.lathe([Vector2(minf(r, 0.0105), 0.0149), Vector2(minf(r, 0.0105), 0.022), Vector2(0.0098, 0.024), Vector2(0.0052, 0.024), Vector2(0.0052, REACH + 0.024)], 20)
+	s.lathe([Vector2(minf(r, 0.0105), 0.0149), Vector2(minf(r, 0.0105), 0.022), Vector2(0.0098, 0.024), Vector2(0.0052, 0.024), Vector2(0.0052, reach + 0.024)], 20)
+	if reach > REACH: # an extension has a thick end that takes the ratchet
+		s.lathe([Vector2(0.0052, reach + 0.002), Vector2(0.0088, reach + 0.005), Vector2(0.0088, reach + 0.024)], 20)
 	var m := s.commit(mat("dark_steel") if spiral else mat("chrome"))
 	_made[key] = m
 	return m
+
+static func _ring(size: float) -> Node3D:
+	var n := Node3D.new()
+	var s := MechShapes.new()
+	var r := size * 0.5 + 0.0045
+	s.lathe([Vector2(size * 0.56, -0.006), Vector2(r - 0.001, -0.006), Vector2(r, -0.005), Vector2(r, 0.002), Vector2(r - 0.001, 0.003), Vector2(size * 0.56, 0.003), Vector2(size * 0.56, -0.006)], 24)
+	var path := MechShapes.curve([Vector3(r - 0.002, -0.001, 0), Vector3(r + 0.014, 0.006, 0), Vector3(r + 0.034, 0.014, 0), Vector3(SPANNER, CRANK - 0.004, 0)])
+	s.pipe(path, 0.0042 + size * 0.06, 10)
+	s.to(Vector3(SPANNER + size * 0.4, CRANK - 0.008, 0)).lathe([Vector2(size * 0.5, 0), Vector2(r, 0), Vector2(r, 0.008), Vector2(size * 0.5, 0.008), Vector2(size * 0.5, 0)], 24)
+	_add(n, "chrome", s)
+	return n
 
 static func _add(n: Node3D, k: String, s: MechShapes) -> void:
 	n.add_child(MechShapes.instance(s.commit(mat(k))))
@@ -270,6 +291,28 @@ static func _stand_in(tool: String) -> Node3D:
 			top.to(Vector3(0.062, 0.014, 0), Vector3(0, 0, -142)).lathe([Vector2(0.021, -0.001), Vector2(0.012, -0.012), Vector2(0.008, -0.013), Vector2(0.008, -0.026), Vector2(0.006, -0.028), Vector2(0, -0.028)], 20)
 			top.to(Vector3.ZERO).pipe([Vector3(0, 0, 0), Vector3(0.042, 0.034, 0)], 0.0013, 8)
 			_add(n, "black", top)
+		"parts_brush":
+			var w := MechShapes.new()
+			_rod(w, 0.074, long - 0.004, 0.0085, 0.004)
+			w.to(Vector3(0.050, 0, 0), Vector3(0, 0, -90)).lathe([Vector2(0, 0), Vector2(0.0125, 0), Vector2(0.0135, 0.002), Vector2(0.0135, 0.018), Vector2(0.0085, 0.030)], 20)
+			_add(n, "orange", w)
+			var m := MechShapes.new()
+			m.to(Vector3(0.036, 0, 0), Vector3(0, 0, -90)).lathe([Vector2(0, 0), Vector2(0.0130, 0), Vector2(0.0142, 0.0008), Vector2(0.0142, 0.017), Vector2(0.0130, 0.018)], 20)
+			_add(n, "chrome", m)
+			var b := MechShapes.new() # bristles: a few dozen, a little unruly
+			for i in 46:
+				var a := i * 2.39996
+				var r := 0.0112 * sqrt((i + 0.5) / 46.0)
+				b.to(Vector3.ZERO).pipe([Vector3(0.038, cos(a) * r, sin(a) * r), Vector3(0.016, cos(a) * r * 1.12, sin(a) * r * 1.12), Vector3(0.001 + 0.003 * absf(sin(i * 7.1)), cos(a) * r * 1.35, sin(a) * r * 1.35)], 0.00085, 5)
+			_add(n, "black", b)
+		"gasket_scraper":
+			var c := MechShapes.new()
+			c.to(Vector3.ZERO).prism([Vector2(0.0, -0.019), Vector2(0.055, -0.0165), Vector2(0.078, -0.006), Vector2(0.078, 0.006), Vector2(0.055, 0.0165), Vector2(0.0, 0.019)], -0.0006, 0.0006, 0.0003)
+			_rod(c, 0.074, 0.105, 0.0042)
+			_add(n, "chrome", c)
+			var g := MechShapes.new()
+			g.to(Vector3(0.100, 0, 0), Vector3(0, 0, -90)).lathe([Vector2(0, 0), Vector2(0.0080, 0), Vector2(0.0095, 0.003), Vector2(0.0105, 0.020), Vector2(0.0135, 0.050), Vector2(0.0140, 0.085), Vector2(0.0110, 0.106), Vector2(0.006, 0.110), Vector2(0, 0.110)], 24)
+			_add(n, "red", g)
 		"torch":
 			var br := MechShapes.new()
 			br.to(Vector3(0, 0, 0), Vector3(0, 0, -90)).lathe([Vector2(0.006, 0), Vector2(0.0085, 0.0), Vector2(0.0085, 0.03), Vector2(0.0055, 0.036), Vector2(0.0055, 0.07)], 18)

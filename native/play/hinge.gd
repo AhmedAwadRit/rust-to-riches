@@ -35,14 +35,36 @@ static func make(n: Node3D, id_: String, label: String, axis_: Vector3, limit_: 
 			var c := CollisionShape3D.new()
 			c.shape = m.mesh.create_convex_shape(true, true)
 			h.add_child(c)
-			c.global_transform = m.global_transform
+			c.transform = _seen_from(m, n)
 	for s: CollisionShape3D in shapes:
-		var t := s.global_transform
+		var t := _seen_from(s, n)
 		if s.get_parent():
 			s.get_parent().remove_child(s)
 		h.add_child(s)
-		s.global_transform = t
+		s.transform = t
 	return h
+
+## Where `x` is as `n` sees it. The car is not in the tree yet when its lids are made, so global transforms do not exist.
+static func _seen_from(x: Node3D, n: Node3D) -> Transform3D:
+	var up := func(k: Node3D) -> Array:
+		var a: Array = []
+		var p: Node = k
+		while p is Node3D:
+			a.append(p)
+			p = p.get_parent()
+		return a
+	var above: Array = up.call(n)
+	var t := Transform3D.IDENTITY
+	var p: Node = x
+	while p is Node3D and not above.has(p):
+		t = p.transform * t
+		p = p.get_parent()
+	var down := Transform3D.IDENTITY
+	for k: Node3D in above:
+		if k == p:
+			break
+		down = k.transform * down
+	return down.affine_inverse() * t
 
 ## The meshes that belong to this node, without those of parts that hang on it and can come off.
 static func meshes_of(n: Node) -> Array[MeshInstance3D]:

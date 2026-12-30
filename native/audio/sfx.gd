@@ -18,7 +18,7 @@ var _flat: Node  ## goes on: menus make sounds
 var _pool := {}  ## player -> {"id", "since", "loop"}
 var _loops := {} ## handle -> {"id", "player", "db", "gain", "goal", "speed", "node", "at"}
 var _handle := 0
-var _when := {}
+var _when := {}  ## id -> [seconds, frame] of the last time
 var _place := {"id": "", "player": null, "events": []}
 var _leaving: Array[Dictionary] = []
 var _music := 0
@@ -45,13 +45,14 @@ func _ready() -> void:
 ## Plays a variation of id. Returns how long it lasts, 0 if nothing plays.
 func play(id: String, at := Vector3.INF, volume_db := 0.0, pitch := 1.0) -> float:
 	var e := SoundBank.entry(id)
-	var now := Time.get_ticks_msec() / 1000.0
-	if e.is_empty() or now - _when.get(id, -9.0) < RETRIGGER:
+	var last: Array = _when.get(id, [-9.0, -1])
+	# The frame counts too: a slow one lasts longer than RETRIGGER.
+	if e.is_empty() or last[1] == Engine.get_process_frames() or Time.get_ticks_msec() / 1000.0 - last[0] < RETRIGGER:
 		return 0.0
 	var s := SoundBank.pick(id)
 	if s == null:
 		return 0.0
-	_when[id] = now
+	_when[id] = [Time.get_ticks_msec() / 1000.0, Engine.get_process_frames()] # after pick(), which may have waited for the disk
 	var p := _voice(id, e, at.is_finite())
 	_dress(p, e, at)
 	var spread: float = e.get("pitch", 0.0)

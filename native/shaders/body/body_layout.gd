@@ -6,25 +6,27 @@ extends RefCounted
 const NEEDED := Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TEX_UV2
 
 ## One painted surface of one mesh: {node: NodePath from the root, surface, rest: Transform3D, part, tree: TriangleMesh, box: AABB,
-## at: PackedVector3Array, normal: PackedVector3Array, uv2: PackedVector2Array}. The last three have three entries a triangle.
+## at: PackedVector3Array, normal: PackedVector3Array, uv2: PackedVector2Array, open: PackedFloat32Array}. The last four have three entries
+## a triangle. open is 1 where paint can be seen from outside, 0 in the engine bay, door shuts and behind bumpers: that rusts along but never counts.
 var pieces: Array[Dictionary] = []
 var parts: PackedStringArray = []      ## names of the panels, in the order the maps number them
 var box := AABB()                      ## around all painted metal, car at rest
 var area := 0.0                        ## square meters of painted metal
-var masks: Texture2D                   ## R where rust starts, G where dirt gathers, B 0 = out of reach. May be missing
+var reach_ms := 0                      ## how long finding out what can be reached took, for the benchmark
+var masks: Texture2D                   ## R where rust starts, G where dirt gathers. May be missing
 
-static var _known := {}
+static var _known := {}                 ## the last eight models, so the next car of a kind does not start from nothing
 
 ## `root` is the car, standing still with everything closed. Its painted surfaces are those whose material is called paint_body.
 static func of(root: Node3D, key := "") -> BodyLayout:
 	if key != "" and _known.has(key):
-		var old: BodyLayout = _known[key].get_ref()
-		if old:
-			return old
+		return _known[key]
 	var l := BodyLayout.new()
 	l._read(root)
 	if key != "":
-		_known[key] = weakref(l)
+		if _known.size() >= 8:
+			_known.erase(_known.keys()[0])
+		_known[key] = l
 	return l
 
 static func is_paint(m: Material) -> bool:
@@ -86,12 +88,95 @@ func _read(root: Node3D) -> void:
 		var tree := TriangleMesh.new()
 		tree.create_from_faces(f_at)
 		var b := mi.mesh.get_aabb()
-		pieces.append({"node": root.get_path_to(mi), "surface": pair[1], "rest": rest, "part": part, "tree": tree, "box": b.grow(0.002), "at": f_at, "normal": f_nr, "uv2": f_uv})
+		pieces.append({"node": root.get_path_to(mi), "surface": pair[1], "rest": rest, "part": part, "tree": tree, "box": b.grow(0.002), "at": f_at, "normal": f_nr, "uv2": f_uv, "open": PackedFloat32Array()})
 		box = rest * b if first else box.merge(rest * b)
 		first = false
 	box = box.grow(0.001)
+	var began := Time.get_ticks_msec()
+	_find_open(root)
+	reach_ms = Time.get_ticks_msec() - began
 	if parts.size() > 126:
 		push_error("A car can have 126 panels, this one has %d" % parts.size())
+
+## Looks out from every painted triangle, straight and at four slants. If none of the five gets away from the car, the spot is inside:
+## engine bay, door shuts, trunk, behind a bumper. Windows count as closed. Small things like bolts and needles hide nothing, so they are
+## left out. All processor cores share the work, and the answer is kept on disk, because it is the slowest step of loading a car.
+func _find_open(root: Node3D) -> void:
+	var faces := PackedVector3Array()
+	var all: Array[Node] = [root]
+	all.append_array(root.find_children("*", "MeshInstance3D", true, false))
+	var inv := root.global_transform.affine_inverse() if root.is_inside_tree() else root.transform.affine_inverse()
+	var id := HashingContext.new()
+	id.start(HashingContext.HASH_MD5)
+	id.update(OPEN_RULE.to_utf8_buffer())
+	for n in all:
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null or String(mi.name).begins_with("col_") or mi.mesh.get_aabb().size.length() < 0.12:
+			continue
+		var t := inv * (mi.global_transform if mi.is_inside_tree() else _above(mi, root))
+		id.update(var_to_bytes([String(mi.name), t.origin.snappedf(0.001), mi.mesh.get_aabb().size.snappedf(0.0001), mi.mesh.get_surface_count()]))
+		faces.append_array(t * mi.mesh.get_faces())
+	id.update(var_to_bytes([faces.size(), pieces.map(func(p: Dictionary) -> int: return p.at.size())]))
+	var file := "user://cache/reach_%s.bin" % id.finish().hex_encode()
+	var kept := FileAccess.get_file_as_bytes(file) if FileAccess.file_exists(file) else PackedByteArray()
+	var free := []
+	if kept.size() == pieces.reduce(func(sum: int, p: Dictionary) -> int: return sum + p.at.size() / 3, 0):
+		var from := 0
+		for p in pieces:
+			free.append(kept.slice(from, from + p.at.size() / 3))
+			from += p.at.size() / 3
+	else:
+		var tree := TriangleMesh.new()
+		if not tree.create_from_faces(faces):
+			return
+		var jobs := []                                     # [piece, first triangle, last]
+		for i in pieces.size():
+			for t in range(0, pieces[i].at.size() / 3, 256):
+				jobs.append([i, t, mini(t + 256, pieces[i].at.size() / 3)])
+		var done := []
+		done.resize(jobs.size())
+		var group := WorkerThreadPool.add_group_task(func(j: int) -> void: done[j] = _look_out(tree, pieces[jobs[j][0]], jobs[j][1], jobs[j][2]), jobs.size(), -1, true, "paint in reach")
+		WorkerThreadPool.wait_for_group_task_completion(group)
+		var out := PackedByteArray()
+		for i in pieces.size():
+			free.append(PackedByteArray())
+		for j in jobs.size():
+			free[jobs[j][0]].append_array(done[j])
+			out.append_array(done[j])
+		DirAccess.make_dir_recursive_absolute("user://cache")
+		var f := FileAccess.open(file, FileAccess.WRITE)
+		if f:
+			f.store_buffer(out)
+	for i in pieces.size():
+		var each := PackedFloat32Array()
+		each.resize(pieces[i].at.size())
+		for t in free[i].size():
+			for k in 3:
+				each[t * 3 + k] = float(free[i][t])
+		pieces[i].open = each
+
+## Change this whenever _look_out changes, or old answers stay in use.
+const OPEN_RULE := "2"
+
+static func _look_out(tree: TriangleMesh, p: Dictionary, first: int, last: int) -> PackedByteArray:
+	var rest: Transform3D = p.rest
+	var at: PackedVector3Array = p.at
+	var nr: PackedVector3Array = p.normal
+	var out := PackedByteArray()
+	for i in range(first, last):
+		var t := i * 3
+		var n := (rest.basis * (nr[t] + nr[t + 1] + nr[t + 2])).normalized()
+		var o := rest * ((at[t] + at[t + 1] + at[t + 2]) / 3.0) + n * 0.002
+		var side := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+		var up := side.cross(n)
+		var open := 0
+		for d: Vector3 in [n, n * 0.6 + side, n * 0.6 - side, n * 0.6 + up, n * 0.6 - up]:
+			var way := d.normalized()
+			if way.y > -0.45 and tree.intersect_segment(o, o + way * 8.0).is_empty():      # steeply down is the ground, and nobody looks from there
+				open = 1
+				break
+		out.append(open)
+	return out
 
 static func _above(n: Node3D, root: Node) -> Transform3D:
 	var t := n.transform
@@ -144,3 +229,44 @@ func hit(nodes: Array, from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 				break
 			skip += (r.position - (o + d * skip)).length() / d.length() + 0.0005
 	return found
+
+## How much painted metal shares its place in the atlas with another spot more than 2 cm away: {share: of the whole area, pairs: {"a + b": m2}}.
+## One texel holds one state, so there rust from one panel would show on the other. For checking models, takes a second or two.
+func doubled() -> Dictionary:
+	const CELLS := 256
+	var uv := PackedVector2Array()
+	var at := PackedVector3Array()
+	var of_part := PackedInt32Array()
+	for p in pieces:
+		uv.append_array(p.uv2)
+		at.append_array((p.rest as Transform3D) * (p.at as PackedVector3Array))
+		for i in p.at.size() / 3:
+			of_part.append(p.part)
+	var cells := {}
+	for t in of_part.size():
+		var a := uv[t * 3].min(uv[t * 3 + 1]).min(uv[t * 3 + 2])
+		var b := uv[t * 3].max(uv[t * 3 + 1]).max(uv[t * 3 + 2])
+		for y in range(int(a.y * CELLS), int(b.y * CELLS) + 1):
+			for x in range(int(a.x * CELLS), int(b.x * CELLS) + 1):
+				var k := y * 4096 + x
+				if not cells.has(k):
+					cells[k] = PackedInt32Array()
+				cells[k].append(t)
+	var all := 0.0
+	var twice := 0.0
+	var pairs := {}
+	for t in of_part.size():
+		var mid := (uv[t * 3] + uv[t * 3 + 1] + uv[t * 3 + 2]) / 3.0
+		var here := (at[t * 3] + at[t * 3 + 1] + at[t * 3 + 2]) / 3.0
+		var m2 := (at[t * 3 + 1] - at[t * 3]).cross(at[t * 3 + 2] - at[t * 3]).length() * 0.5
+		all += m2
+		for o: int in cells.get(int(mid.y * CELLS) * 4096 + int(mid.x * CELLS), PackedInt32Array()):
+			if o == t or not Geometry2D.point_is_inside_triangle(mid, uv[o * 3], uv[o * 3 + 1], uv[o * 3 + 2]):
+				continue
+			var w := Geometry3D.get_triangle_barycentric_coords(Vector3(mid.x, mid.y, 0), Vector3(uv[o * 3].x, uv[o * 3].y, 0), Vector3(uv[o * 3 + 1].x, uv[o * 3 + 1].y, 0), Vector3(uv[o * 3 + 2].x, uv[o * 3 + 2].y, 0))
+			if here.distance_to(at[o * 3] * w.x + at[o * 3 + 1] * w.y + at[o * 3 + 2] * w.z) > 0.02:
+				twice += m2
+				var k := "%s + %s" % [parts[mini(of_part[t], of_part[o])], parts[maxi(of_part[t], of_part[o])]]
+				pairs[k] = pairs.get(k, 0.0) + m2
+				break
+	return {"share": twice / maxf(all, 1e-9), "pairs": pairs}

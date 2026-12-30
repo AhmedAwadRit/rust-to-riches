@@ -52,10 +52,12 @@ func _mode(wrench: String) -> void:
 		s.free()
 
 func _wait(seconds: float) -> void:
-	var until := Time.get_ticks_usec() + int(seconds * 1e6)
-	while Time.get_ticks_usec() < until: # real time, because things in flight run on it
+	var t := 0.0
+	while t < seconds: # frame time, because things in flight run on it. On a busy PC it is shorter than the clock says
 		await tree().process_frame
-		work.tick(work.get_process_delta_time())
+		var dt := minf(work.get_process_delta_time(), 0.05)
+		work.tick(dt)
+		t += dt
 
 func _bolt(fid: String, tool := "", socket := 0.0) -> void:
 	work.aim("fastener", fid)
@@ -371,4 +373,74 @@ func test_leaving_and_loading_in_the_middle() -> void:
 	ok(again.bolt_nodes.valve_cover_1.position.distance_to(at) < 1e-5, "the bolt is where it was")
 	ok(not again.part_nodes.air_box.visible, "no bench, so the air box is in the crate")
 	again.free()
+	_tear_down()
+
+## The cursor goes to and fro over a thing while the button is down, `seconds` long.
+func _rub(at: Vector3, seconds: float, wide := 70.0) -> void:
+	var mid := work.camera.unproject_position(at)
+	var t := 0.0
+	while t < seconds and work.doing == WorkMode.Doing.CLEANING and not work._halt:
+		t += 1.0 / 60.0
+		var to := mid + Vector2(sin(t * 9.0) * wide, cos(t * 2.3) * wide * 0.4)
+		work.drag(to - work.cursor, to)
+		work.tick(1.0 / 60.0)
+
+func test_a_brush_takes_the_dirt_off() -> void:
+	await _set_up({"dirt": 0.8})
+	var told := []
+	work.cleaning.connect(func(i: Dictionary) -> void: told.append(i))
+	work.orbit(0.6, 0.9, 0.7)
+	for i in 60:
+		work.tick(0.05)
+	work.choose_tool("parts_brush")
+	var was: float = view.asm.ps("valve_cover").dirt
+	ok(was > 0.4, "a dirty engine: %.2f" % was)
+	work.cursor = work.camera.unproject_position(view.part_center("valve_cover"))
+	work.aim("part", "valve_cover")
+	work.press()
+	eq(work.doing, WorkMode.Doing.CLEANING, "the brush goes to work, whatever bolt it touches")
+	_rub(view.part_center("valve_cover"), 0.5)
+	var now: float = view.asm.ps("valve_cover").dirt
+	ok(now < was and now > 0.0, "some of it is off: %.2f" % now)
+	work.release()
+	for i in 60: # holding still cleans nothing
+		work.tick(1.0 / 60.0)
+	eq(view.asm.ps("valve_cover").dirt, now, "no rubbing, no cleaning")
+	work.press()
+	_rub(view.part_center("valve_cover"), 30.0)
+	eq(view.asm.ps("valve_cover").dirt, 0.0, "clean in the end")
+	ok(told[-1].done, "and the interface knows")
+	ok(view.asm.ps("block").dirt > 0.4, "the rest is as dirty as before")
+	ok(view.asm.is_on("valve_cover") and view.asm.bolts_in("valve_cover").size() == 6, "nothing came loose")
+	work.release()
+	_tear_down()
+
+func test_scraping_an_old_gasket_off() -> void:
+	await _set_up()
+	for p: String in view.asm.path_to("valve_cover_gasket"):
+		for f: String in view.asm.bolts_in(p):
+			MechDataCheck.undo(view.asm, box, f)
+		view.asm.remove(p)
+	view.refresh()
+	await tree().physics_frame
+	await tree().physics_frame
+	var a := view.asm
+	eq(a.ps("valve_cover_gasket").face, 1.0, "all of it is still on the head")
+	ok(not a.can_fit("valve_cover_gasket").ok and a.can_fit("valve_cover_gasket").soft, "a new one on top of it: only against advice")
+	work.choose_tool("ratchet")
+	work.orbit(0.6, 0.9, 0.7)
+	for i in 60:
+		work.tick(0.05)
+	var at := view.face_bounds("valve_cover_gasket").get_center()
+	work.cursor = work.camera.unproject_position(at)
+	work.aim("face", "valve_cover_gasket")
+	work.press()
+	eq(work.tool, "gasket_scraper", "the scraper comes by itself")
+	_rub(at, 40.0, 120.0)
+	eq(a.ps("valve_cover_gasket").face, 0.0, "bare metal")
+	work.release()
+	work.tick(0.05)
+	eq(work.tool, "ratchet", "and the ratchet is back in your hand")
+	a.swap("valve_cover_gasket", "oem")
+	ok(a.can_fit("valve_cover_gasket").ok, "now a new one goes on: %s" % a.can_fit("valve_cover_gasket").why)
 	_tear_down()

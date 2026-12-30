@@ -1,0 +1,356 @@
+extends Node3D
+## Pictures of the instruments, the jack and the cleaning at work on a real car, in the real renderer:
+##   GD_SIZE=1920x1080 gd_copy.sh <copy> -s res://tests/mech/look_car.gd -- <folder for the pictures> [names, comma separated]
+## look_car.gd only starts this: a main script is read before the autoloads exist, and the car needs them.
+
+var out := ""
+var only: PackedStringArray = []
+var stage: Node3D
+var cam: Camera3D
+
+var root: Window
+
+func _ready() -> void:
+	root = get_tree().root
+	_go.call_deferred()
+
+func _go() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	only = a[1].split(",") if a.size() > 1 else PackedStringArray()
+	root.unfocusable = true
+	root.size = Vector2i(1920, 1080)
+	root.msaa_3d = Viewport.MSAA_4X
+	for m in get_script().get_script_method_list():
+		if m.name.begins_with("shot_") and (only.is_empty() or m.name.trim_prefix("shot_") in only):
+			_stage()
+			await call(m.name)
+			stage.queue_free()
+			await get_tree().process_frame
+	get_tree().quit(0)
+
+## A concrete floor, a garage's worth of gray around it, two lamps overhead and the light clipped to the hood.
+func _stage() -> void:
+	stage = Node3D.new()
+	root.add_child(stage)
+	preload("res://tests/mech/look.gd").light(stage)
+	for c in stage.get_children():
+		if c is SpotLight3D:
+			c.position = Vector3(1.6 * signf(c.position.x), 2.9, -2.6 if c.position.x < 0.0 else 0.6)
+			c.spot_range = 9.0
+			c.light_energy *= 3.0
+			c.look_at(Vector3(0, 0.6, -0.8))
+	var f := MeshInstance3D.new()
+	var p := PlaneMesh.new()
+	p.size = Vector2(12, 12)
+	f.mesh = p
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("6b6a66")
+	m.roughness = 0.85
+	f.material_override = m
+	stage.add_child(f)
+	cam = Camera3D.new()
+	cam.near = 0.02
+	cam.fov = 65
+	stage.add_child(cam)
+	cam.look_at_from_position(Vector3(0.9, 1.65, -2.9), Vector3(0, 0.8, -1.2))
+	cam.make_current()
+
+func _car(faults: Array, seed_value := 7, model := "pico") -> Car:
+	var d := SimCar.create(SimRng.make(seed_value), model, "look", 0.45)
+	d.signs = {}
+	for f: String in faults:
+		d.signs[f] = SimFaults.FAULTS[f].signs.keys()
+	var c := Car.make(d)
+	stage.add_child(c)
+	return c
+
+func snap(name: String, frames := 10) -> void:
+	for i in frames:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(name + ".png"))
+	print("saved ", name)
+
+func shot_bay() -> void:
+	var c := _car([])
+	c.set_open("hood", true, true)
+	c.add_engine()
+	var e: Vector3 = c.spots.engine
+	for v: Array in [["above", Vector3(0.05, 1.45, -2.15), e + Vector3(0, 0.2, 0.05), 44.0], ["left", Vector3(-0.75, 1.4, -2.0), e + Vector3(-0.15, 0.2, 0.15), 44.0], ["right", Vector3(0.8, 1.4, -2.0), e + Vector3(0.1, 0.2, 0.1), 44.0],
+			["front", Vector3(0.1, 1.0, -2.45), e + Vector3(0.0, 0.1, 0.0), 44.0]]:
+		cam.fov = v[3]
+		cam.look_at_from_position(v[1], v[2])
+		await snap("bay_" + v[0], 14)
+	for id: String in ["battery", "engine", "dash"]:
+		print(id, c.spots[id])
+	for p: String in ["starter", "alternator", "fan_belt", "water_pump", "oil_pan", "exhaust_manifold", "heat_shield", "valve_cover", "carburetor", "intake_manifold", "spark_plug_1", "ignition_leads", "distributor"]:
+		print(p, " ", c.engine.part_center(p).snapped(Vector3.ONE * 0.001))
+	for n: String in ["part_fuse_box", "part_battery_lead_pos", "part_battery_lead_neg", "part_loom", "part_radiator"]:
+		print(n, " ", c.here(c.find(n)) if c.find(n) else null)
+
+## Lets an instrument work by itself and takes pictures on the way: at every new step, and at the end.
+func _measure(kind: String, faults: Array, seed_value := 7, most := 12, model := "pico") -> void:
+	var c := _car(faults, seed_value, model)
+	var hud: Node = (load("res://ui/hud.tscn") as PackedScene).instantiate()
+	root.add_child(hud)
+	var m := Meters.new()
+	stage.add_child(m)
+	m.hud.connect(func(method: String, args: Array) -> void: hud.callv(method, args))
+	m.read_off.connect(func(id: String, text: String) -> void: print("   ", id, " = ", text))
+	m.always_assist = true
+	var state := {"over": false, "ok": false}
+	var t0 := Time.get_ticks_msec()
+	var run := func() -> void:
+		state.ok = await m.run(kind, c, cam)
+		state.over = true
+	run.call()
+	var last := ""
+	var shots := 0
+	var frames := 0
+	while not state.over and Time.get_ticks_msec() - t0 < 120000:
+		await get_tree().process_frame
+		if m.job == null or not m.job.ready:
+			continue
+		var now := str(m.job.items().filter(func(i: Dictionary) -> bool: return i.get("now", false)).map(func(i: Dictionary) -> String: return i.text)) + str(m.job.next().get("prompt", {}).get("verb", ""))
+		frames = frames + 1 if now == last else 0
+		last = now
+		if frames == 24 and shots < most:
+			shots += 1
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join("%s_%02d.png" % [kind, shots]))
+	print("%s: %s after %.1f s, %d pictures" % [kind, state.ok, (Time.get_ticks_msec() - t0) / 1000.0, shots])
+	hud.queue_free()
+
+## Lets the lifting gear work by itself. `job` starts it; a picture at every new line of the list, and every `gap` seconds in between.
+func _heave(name: String, l: Lifting, job: Callable, gap := 2.5, most := 14) -> void:
+	var state := {"over": false, "ok": false, "now": ""}
+	l.hud.connect(func(method: String, args: Array) -> void:
+		if method == "checklist":
+			state.now = str((args[0] as Array).filter(func(i: Dictionary) -> bool: return i.get("now", false)).map(func(i: Dictionary) -> String: return i.text))
+		elif method == "toast":
+			print("   says: ", args[0]))
+	var run := func() -> void:
+		state.ok = await job.call()
+		state.over = true
+	var t0 := Time.get_ticks_msec()
+	run.call()
+	var last := ""
+	var shots := 0
+	var since := 0.0
+	while not state.over and Time.get_ticks_msec() - t0 < 150000:
+		await get_tree().process_frame
+		since += minf(get_process_delta_time(), 0.1)
+		if (state.now != last and since > 0.5) or since > gap:
+			last = state.now
+			since = 0.0
+			shots += 1
+			if shots <= most:
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png(out.path_join("%s_%02d.png" % [name, shots]))
+	print("%s: %s after %.1f s, %d pictures" % [name, state.ok, (Time.get_ticks_msec() - t0) / 1000.0, mini(shots, most)])
+
+func _lifting(c: Car) -> Array:
+	var hud: Node = (load("res://ui/hud.tscn") as PackedScene).instantiate()
+	root.add_child(hud)
+	var l := Lifting.new()
+	stage.add_child(l)
+	l.hud.connect(func(method: String, args: Array) -> void: hud.callv(method, args))
+	l.always_assist = true
+	c.add_engine()
+	return [l, hud]
+
+func shot_lift() -> void:
+	var c := _car([])
+	var x := _lifting(c)
+	await _heave("lift", x[0], func() -> bool: return await x[0].up(c, cam))
+	cam.fov = 50
+	cam.look_at_from_position(Vector3(-3.3, 0.75, -3.1), Vector3(0, 0.55, 0))
+	cam.make_current()
+	await snap("lift_done", 20)
+	cam.look_at_from_position(Vector3(-1.5, 0.45, -1.9), Vector3(-0.6, 0.45, -1.1))
+	await snap("lift_wheel", 10)
+	await _heave("lower", x[0], func() -> bool: return await x[0].down(c, cam), 5.0, 6)
+	x[1].queue_free()
+
+func shot_hoist() -> void:
+	var c := _car([])
+	c.set_open("hood", true, true)
+	var x := _lifting(c)
+	for p: String in c.asm.data.hoist.off:
+		for q in c.asm.path_to(p):
+			c.asm.ps(q).on = false
+	c.engine.refresh()
+	await _heave("hoist", x[0], func() -> bool: return await x[0].engine_out(c, cam), 2.2)
+	await get_tree().create_timer(1.0).timeout
+	var e: Vector3 = c.engine_model.global_position
+	cam.fov = 50
+	cam.look_at_from_position(e + Vector3(-1.5, 0.75, 1.1), e)
+	cam.make_current()
+	await snap("hoist_stand", 20)
+	c.engine.turner.call(75.0)
+	await snap("hoist_turned", 10)
+	x[1].queue_free()
+
+## The same in the real garage, with its own hoist and stand.
+func shot_garage() -> void:
+	for n in stage.get_children():
+		if n != cam:
+			n.free()
+	var room := (load("res://world/garage/garage.tscn") as PackedScene).instantiate() as Node3D
+	stage.add_child(room)
+	var c := _car([])
+	var bay := room.find_child("bay_2", true, false) as Node3D
+	room.set("junk_bay_2", false)
+	c.global_transform = bay.global_transform
+	print("bay ", bay.global_transform, " stand ", (room.find_child("engine_stand", true, false) as Node3D).global_transform)
+	c.set_open("hood", true, true)
+	var x := _lifting(c)
+	x[0].garage = room
+	for p: String in c.asm.data.hoist.off:
+		for q in c.asm.path_to(p):
+			c.asm.ps(q).on = false
+	c.engine.refresh()
+	await _heave("garage", x[0], func() -> bool: return await x[0].engine_out(c, cam), 2.4)
+	await get_tree().create_timer(1.0).timeout
+	var e: Vector3 = c.engine_model.global_position
+	cam.fov = 55
+	for v: Array in [["garage_stand", c.global_position + Vector3(0, 1.7, 0)], ["garage_stand_2", e + Vector3(1.3, 0.8, 1.0)]]:
+		var from: Vector3 = v[1]
+		cam.look_at_from_position(e + (from - e).limit_length(1.9), e)
+		cam.make_current()
+		await snap(v[0], 25)
+	x[1].queue_free()
+
+## Hands on the car itself: a wheel, the brake behind it, a seat.
+func shot_hands() -> void:
+	var c := _car(["discs"])
+	var x := _lifting(c)
+	var l: Lifting = x[0]
+	var st := l.state_of(c)
+	Lifting.ground(c)
+	for id: String in LiftState.IDS:
+		st.stands[id] = LiftState.STAND
+	st.settle()
+	Lifting.pose(c, st)
+	l._show_stands(c)
+	c.asm.raise(st.how())
+	c.set_open("door_l", true, true)
+	var box := MechTools.fresh(true)
+	var w := WorkMode.new()
+	stage.add_child(w)
+	w.hover_changed.connect(func(i: Dictionary) -> void: x[1].work_hover(i))
+	w.tool_changed.connect(func(i: Dictionary) -> void: x[1].tool(i))
+	c.at_work(true)
+	w.enter(c.engine, box, cam, "wheel_fl")
+	for p: Array in [["wheel_fl", "wheel_fl_1"], ["caliper_fl", "caliper_fl_1"], ["pads_fl", ""], ["disc_fl", "disc_fl_1"], ["hub_fl", "hub_fl_1"], ["seat_l", "seat_l_1"]]:
+		for q in c.asm.path_to(p[0]):
+			if q != p[0]:
+				c.asm.ps(q).on = false
+		c.engine.refresh()
+		w.focus_part(p[0])
+		await snap("hands_" + p[0], 50)
+		if p[1] != "":
+			w.aim("fastener", p[1])
+			var b := w.best_tool(p[1])
+			w.choose_tool("breaker_bar" if b.tool == "impact_wrench" else b.tool)
+			w.choose_socket(b.socket)
+			w._start_bolt(p[1])
+			for i in 30:
+				await get_tree().process_frame
+			await snap("hands_%s_tool" % p[0], 6)
+			w.release()
+	w.leave()
+	x[1].queue_free()
+
+func shot_clean() -> void:
+	var c := _car(["headGasket"])
+	c.car.body.dirt = 0.95
+	c.set_open("hood", true, true)
+	var hud: Node = (load("res://ui/hud.tscn") as PackedScene).instantiate()
+	root.add_child(hud)
+	c.add_engine()
+	for id: String in c.asm.part_ids:
+		c.asm.ps(id).dirt = 0.95
+	c.engine.refresh()
+	var w := WorkMode.new()
+	stage.add_child(w)
+	w.hover_changed.connect(func(i: Dictionary) -> void: hud.call("work_hover", i))
+	w.tool_changed.connect(func(i: Dictionary) -> void: hud.call("tool", i))
+	w.message.connect(func(t: String, k: String) -> void: hud.call("toast", t, k))
+	c.at_work(true)
+	w.enter(c.engine, MechTools.fresh(true), cam, "valve_cover")
+	w.orbit(PI + 0.25, 0.85, 0.75)
+	w.choose_tool("parts_brush")
+	await snap("clean_before", 50)
+	await _rubbing(w, "part", "valve_cover", 0.35)
+	await snap("clean_brush", 1)
+	await _rubbing(w, "part", "valve_cover", 0.0)
+	w.release()
+	await snap("clean_after", 10)
+	for q in c.asm.path_to("head_gasket"):
+		for f in c.asm.bolts_in(q):
+			MechDataCheck.undo(c.asm, w.tools, f)
+		c.asm.remove(q)
+	c.engine.refresh()
+	w.focus_part("head_gasket")
+	w.orbit(PI + 0.25, 0.95, 0.75)
+	w.choose_tool("ratchet")
+	await snap("face_before", 50)
+	await _rubbing(w, "face", "head_gasket", 0.45)
+	await snap("face_scraper", 1)
+	await _rubbing(w, "face", "head_gasket", 0.0)
+	w.release()
+	await snap("face_after", 10)
+	w.leave()
+	hud.queue_free()
+
+## Rubs over it by itself until this share is left.
+func _rubbing(w: WorkMode, kind: String, id: String, until: float) -> void:
+	var box: AABB = w.view.face_bounds(id) if kind == "face" else w.view.part_nodes[id].global_transform * (w.view._box[id] as AABB)
+	w.cursor = w.camera.unproject_position(box.get_center())
+	if w.doing != WorkMode.Doing.CLEANING:
+		w._start_rub(kind, id)
+	var t := 0.0
+	var n := 0
+	while n < 1500:
+		n += 1
+		t += 1.0 / 60.0
+		w._clock = t
+		w._rub_by_itself(1.0 / 60.0)
+		var left := float(w.asm.ps(id).get("face" if kind == "face" else "dirt", 0.0))
+		if left <= until:
+			break
+		if n % 6 == 0:
+			await get_tree().process_frame
+	print("   %s %s: %.2f left after %.1f s of rubbing" % [kind, id, w.asm.ps(id).get("face" if kind == "face" else "dirt", 0.0), t])
+
+func shot_multimeter() -> void:
+	await _measure("multimeter", ["alternator", "loom"])
+
+func shot_compression() -> void:
+	await _measure("compression", ["rings"])
+
+func shot_stethoscope() -> void:
+	await _measure("stethoscope", ["waterPump", "tappets"])
+
+func shot_scanner() -> void:
+	await _measure("scanner", ["vacuumLeak", "plugs", "clocked"])
+
+func shot_ramps() -> void:
+	await _measure("ramps", ["rearMain", "exhaust", "bentFrame", "shocks"])
+
+func shot_gear() -> void:
+	var x := -1.6
+	for id: String in ["floor_jack", "jack_stand", "engine_hoist", "engine_stand", "drain_pan", "sink", "tub"]:
+		var n := (load("res://assets/garage/props/%s.glb" % id) as PackedScene).instantiate() as Node3D
+		stage.add_child(n)
+		n.position = Vector3(x, 0, -1.0)
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			print(id, " ", m.name, " ", n.global_transform.affine_inverse() * (m as Node3D).global_transform * (m as MeshInstance3D).get_aabb())
+		x += {"engine_hoist": 1.1, "engine_stand": 0.9, "floor_jack": 0.7}.get(id, 0.6)
+	cam.fov = 50
+	cam.look_at_from_position(Vector3(0.6, 1.5, -4.6), Vector3(0.2, 0.7, -1.0))
+	await snap("gear_front")
+	cam.look_at_from_position(Vector3(-3.4, 1.4, -2.4), Vector3(-0.6, 0.6, -1.0))
+	await snap("gear_side")

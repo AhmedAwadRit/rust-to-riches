@@ -33,4 +33,10 @@ func build() -> void:
 	strip.add_child(Kit.pad(Kit.col([top, Look.S5 * k, m]), edge, int(80 * k), Look.S3, Look.S4))
 
 func _ago() -> String:
-	var s: 
+	var s: float = data.get("saved_ago", -1.0)
+	if s < 0.0:
+		return ""
+	return "Saved just now" if s < 60.0 else "Saved %s ago" % Look.count(int(s / 60.0), "minute") if s < 5400.0 else "Saved %s ago" % Look.count(roundi(s / 3600.0), "hour")
+
+func back() -> void:
+	do("resume")

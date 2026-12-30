@@ -91,6 +91,9 @@ func beside() -> Transform3D:
 	var side: Vector3 = car.to_global(Vector3(-car.size.x * 0.5 - 0.62, 0.05, car.spots.eye.z))
 	return Transform3D(Basis(Vector3.UP, car.global_rotation.y - PI / 2.0), Vector3(side.x, car.global_position.y + 0.05, side.z))
 
+func wheel_axis() -> Vector3:
+	return _wheel_axis
+
 func _find_wheel() -> void:
 	_wheel = car.find("part_steering_wheel")
 	if _wheel == null:
@@ -115,12 +118,10 @@ func turn_key() -> void:
 		car.stop_engine()
 		key_turned.emit(false)
 		return
-	var s := car.signs()
-	var slow := "slowCrank" in s
-	_start_after = 1.9 if slow else 0.75
 	_catches = car.get_meta("wont_start", "") == ""
+	_sound("ignition_key")
+	_start_after = car.crank(_catches)
 	cranking = 0.001
-	_sound("starter_slow" if slow else "starter")
 
 func _bump(strength: float, _w: String) -> void:
 	if car.speed > 4.0 and strength > 0.28 and _bump_clock <= 0.0:
@@ -132,7 +133,7 @@ func _bump(strength: float, _w: String) -> void:
 			_tick("potholes")
 
 func _gear(g: int, bad: bool) -> void:
-	_sound("gear_crunch" if bad else "gear")
+	_sound("gear_crunch" if bad else "gear_shift")
 	if g == _gears + 1:
 		_gears = g
 		if g >= 3:
@@ -184,6 +185,7 @@ func _physics_process(dt: float) -> void:
 	if not may_drive:
 		_gas = move_toward(_gas, Input.get_action_strength("move_forward"), dt * 3.0)
 		car.throttle = _gas
+		car.steer = move_toward(car.steer, Input.get_axis("move_left", "move_right"), dt * 1.6) # you can turn the wheel standing still
 		return
 	var on := Input.get_action_strength("move_forward")
 	var off := Input.get_action_strength("move_back")

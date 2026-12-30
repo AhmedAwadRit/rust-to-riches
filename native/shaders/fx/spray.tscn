@@ -1,0 +1,131 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://shaders/fx/tool_fx.gd" id="fx"]
+
+[sub_resource type="Gradient" id="fade_g"]
+offsets = PackedFloat32Array(0, 0.7, 1)
+colors = PackedColorArray(1, 1, 1, 0.9, 1, 1, 1, 0.6, 1, 1, 1, 0.15)
+
+[sub_resource type="GradientTexture1D" id="fade"]
+gradient = SubResource("fade_g")
+width = 64
+
+[sub_resource type="Curve" id="grow_c"]
+_data = [Vector2(0, 0.12), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="grow"]
+width = 64
+curve = SubResource("grow_c")
+
+[sub_resource type="Gradient" id="soft_g"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.62, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="soft"]
+gradient = SubResource("soft_g")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="haze"]
+transparency = 1
+shading_mode = 2
+diffuse_mode = 1
+specular_mode = 2
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("soft")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+proximity_fade_enabled = true
+proximity_fade_distance = 0.04
+
+
+[sub_resource type="ParticleProcessMaterial" id="cone"]
+emission_shape = 1
+emission_sphere_radius = 0.004
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 0, -1)
+spread = 11.0
+initial_velocity_min = 3.2
+initial_velocity_max = 4.2
+gravity = Vector3(0, -0.4, 0)
+scale_min = 0.6
+scale_max = 1.1
+scale_curve = SubResource("grow")
+color = Color(0.8, 0.8, 0.8, 0.5)
+color_ramp = SubResource("fade")
+
+[sub_resource type="QuadMesh" id="puff"]
+material = SubResource("haze")
+size = Vector2(0.13, 0.13)
+
+[sub_resource type="Gradient" id="fade2_g"]
+offsets = PackedFloat32Array(0, 0.15, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="fade2"]
+gradient = SubResource("fade2_g")
+width = 64
+
+[sub_resource type="Curve" id="grow2_c"]
+_data = [Vector2(0, 0.35), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="grow2"]
+width = 64
+curve = SubResource("grow2_c")
+
+[sub_resource type="ParticleProcessMaterial" id="over"]
+emission_shape = 1
+emission_sphere_radius = 0.06
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 1, 0)
+spread = 72.0
+initial_velocity_min = 0.25
+initial_velocity_max = 0.8
+gravity = Vector3(0, -0.12, 0)
+damping_min = 0.7
+damping_max = 1.3
+scale_min = 0.6
+scale_max = 1.3
+scale_curve = SubResource("grow2")
+color = Color(0.8, 0.8, 0.8, 0.2)
+color_ramp = SubResource("fade2")
+
+[sub_resource type="QuadMesh" id="cloud"]
+material = SubResource("haze")
+size = Vector2(0.3, 0.3)
+
+[node name="Spray" type="Node3D"]
+script = ExtResource("fx")
+tinted = true
+from_nozzle = Array[NodePath]([NodePath("Cone")])
+
+[node name="Cone" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+emitting = false
+amount = 44
+lifetime = 0.1
+fixed_fps = 60
+visibility_aabb = AABB(-1.5, -1.5, -1.5, 3.0, 3.0, 3.0)
+process_material = SubResource("cone")
+draw_pass_1 = SubResource("puff")
+
+[node name="Overspray" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+emitting = false
+amount = 22
+lifetime = 1.6
+randomness = 0.4
+fixed_fps = 30
+visibility_aabb = AABB(-1.5, -1.5, -1.5, 3.0, 3.0, 3.0)
+process_material = SubResource("over")
+draw_pass_1 = SubResource("cloud")

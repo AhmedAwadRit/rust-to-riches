@@ -11,13 +11,11 @@ def arc(r, a0, a1, n, c=(0, 0)):
 
 
 def crankshaft():
-    w = Sdf()
-    w.add(cyl((-7.5, 0, 34), (7.5, 0, 34), 27.5, r=2.4), k=0)
-    w.add(cyl((-7.5, 0, 0), (7.5, 0, 0), 31, r=2.4), k=14)
-    cw = Sdf().add(cyl((-7.5, 0, 0), (7.5, 0, 0), 54, r=2.4), k=0)
-    cw.clip(ext([(-60, -2), (60, -2), (60, -70), (-60, -70)], 'x', -20, 20, r=3), k=3)
-    w.add(cw, k=9)
-    web = solid(w, RAW, .9, 330)
+    # web: round the pin, over the main journal, with the counterweight as a wide foot. Both faces are flat, the rods run between them.
+    b = np.degrees(np.arcsin((31 - 27.5) / 34))
+    side = [(31.2, 6), (34, 2), (44, 0), (51.5, -5)]
+    o = np.concatenate([arc(27.5, b, 180 - b, 15, (0, 34)), [(-x, z) for x, z in side], arc(54, 188, 352, 19), side[::-1]])
+    web = extrude(round_poly(o, [0] * 15 + [6, 5, 5, 3] + [0] * 19 + [3, 5, 5, 6], 2), 'x', -7.5, 7.5, (2.2, 2.2), mat=RAW)
     out = []
     for c, x in enumerate(L.CYL):
         up = 1 if L.UPC[c] else -1
@@ -66,7 +64,7 @@ def piston_parts():
     r = Sdf()
     r.add(cyl((-10.5, 0, 0), (10.5, 0, 0), 13.6, r=1.5), k=0)
     r.add(ext([(-8.5, -8), (8.5, -8), (12.5, -98), (-12.5, -98)], 'x', -7, 7, r=1.6), k=5)
-    r.add(cyl((-11.5, 0, -118), (11.5, 0, -118), 27.5, r=1.5), k=8)
+    r.add(cyl((-11, 0, -118), (11, 0, -118), 27.5, r=1.5), k=8)
     for y in (26.5, -26.5):
         r.add(cyl((0, y, -124), (0, y, -103), 8, 7.6, r=1.4), k=3)
     for sx in (1, -1):
@@ -100,7 +98,7 @@ def pistons():
 
 
 def rod_caps():
-    s = Sdf().add(cyl((-11.5, 0, 0), (11.5, 0, 0), 27.2, r=1.5), k=0)
+    s = Sdf().add(cyl((-11, 0, 0), (11, 0, 0), 27.2, r=1.5), k=0)
     for y in (26.5, -26.5):
         s.add(cyl((0, y, -33), (0, y, 6), 8.4, 8, r=1.2), k=3)
     s.add(ext([(-9, -22), (9, -22), (6, -32), (-6, -32)], 'x', -4, 4, r=1.5), k=3)
@@ -125,7 +123,7 @@ def main_caps():
         p = boolean(p, [q for q in clears(f'main_cap_{c + 1}', 'iron_machined', .8)])
         p = shade(p)
         sh = extrude(np.concatenate([arc(24.05, 180, 360, 11), arc(26, 360, 180, 11)]), 'x', max(a, x - 9.6), min(b, x + 9.6), 0, mat='steel_chrome')
-        t = text(str(c + 1), 9, .5, RAW).turn(-Y if False else Y, X, -Z, ((a + b) / 2, 0, -46.2))
+        t = text(str(c + 1), 9, .5, RAW).turn(Y, X, -Z, ((a + b) / 2, 0, -46.2))
         store.save(f'main_cap_{c + 1}', join(p, sh, t))
 
 
@@ -145,8 +143,8 @@ def rear_seal():
             b = join(b, lathe([(3.2, .02), (0, .02)], f.seat, -X, 10, 'steel_black'))
     lip = lathe([(36.02, 5), (37.2, 3.4), (39.5, 2.5), (42.4, 2.5), (42.4, 11.2), (40.5, 11.6), (39.8, 6), (38, 7.4), (36.6, 6.4)], (-178, 0, 0), -X, 36, 'rubber', closed=True)
     gar = lathe([(38.2, 7.2), (39.4, 7.2), (39.4, 8.4), (38.2, 8.4)], (-178, 0, 0), -X, 28, 'spring_steel', closed=True)
-    ga = extrude(offset_poly(ccw(o), .4), 'x', -178.02, -177.98 + .04, 0, holes=[circle((0, 0), 43, 24)], mat='gasket_paper')
-    store.save('rear_main_seal', join(b, shade(lip, 50), gar), (-184, 0, 0))
+    ga = extrude(offset_poly(ccw(o), .4), 'x', -178.45, -177.6, 0, holes=[circle((0, 0), 43, 24)], mat='gasket_paper')
+    store.save('rear_main_seal', join(b, ga, shade(lip, 50), gar), (-184, 0, 0))
 
 
 def gear(n, r0, r1, w0=.62, w1=.34, c=(0, 0), phase=0.0, k=4):
@@ -213,7 +211,7 @@ def clutch():
     d1 = shade(boolean(d1, grooves))
     rv = [lathe([(2.6, 0), (2.6, .05), (1.2, .05), (1.2, 1.0), (0, 1.0)][:2] + [(0, .05)], (-214.1, r * np.cos(a), r * np.sin(a)), X, 6, 'brass') for r in (66, 78) for a in np.radians(np.arange(12) * 30)]
     web = extrude(circle((0, 0), 62, 30), 'x', -219, -217.4, 0, holes=[circle((0, 0), 13, 14)] + [ccw(rect(-9, 25, 9, 37, 2)) @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) for a in np.radians(np.arange(4) * 90 + 45)], mat='steel_zinc')
-    spr = [coil(5.4, 1.5, 17, 4, 6, 4, 'spring_steel').turn(V(1, 0, 0), V(0, np.cos(a), np.sin(a)), V(0, -np.sin(a), np.cos(a)), V(-218.2, 31 * np.cos(a), 31 * np.sin(a)) - 8.5 * V(0, -np.sin(a), np.cos(a))) for a in np.radians(np.arange(4) * 90 + 45)]
+    spr = [coil(4.3, 1.4, 17, 4, 6, 4, 'spring_steel').turn(V(1, 0, 0), V(0, np.cos(a), np.sin(a)), V(0, -np.sin(a), np.cos(a)), V(-221.2, 31 * np.cos(a), 31 * np.sin(a)) - 8.5 * V(0, -np.sin(a), np.cos(a))) for a in np.radians(np.arange(4) * 90 + 45)]
     hub = extrude(circle((0, 0), 15.5, 18), 'x', -230, -215.4, .6, holes=[gear(10, 10.4, 11.8, .5, .4)], mat='steel_bare')
     store.save('clutch', join(c, plate, dia, *wire, *riv, d1, d2, *rv, web, *spr, hub), (-214, 0, 0))
 

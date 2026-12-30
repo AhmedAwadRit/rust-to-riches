@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://assets/town/materials/town_sea.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/waves_n.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/noise.png" id="2"]
+
+[resource]
+resource_name = "town_sea"
+shader = ExtResource("s")
+shader_parameter/wave_tex = ExtResource("1")
+shader_parameter/noise_tex = ExtResource("2")

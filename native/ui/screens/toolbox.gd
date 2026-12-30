@@ -1,9 +1,11 @@
 extends Screen
 ## The toolbox: a wheel you point at. Mouse, stick or number keys; let go of the key or press to take the tool.
-## data: tools [{id, name, icon, about, size ("13 mm"), sizes [..], left, group}], current (id), title
+## data: tools [{id, name, icon, about, size ("13 mm"), sizes [..], swatches [hex, as many as sizes, "" for no color of its own], left, group}], current (id), title
 ## actions: pick {id, size}, back
 
 const HOLE := 0.44
+const MOST := 16          ## on one wheel; with more there are pages of twelve
+const PAGE := 12
 
 var _hot := -1
 var _page := 0
@@ -35,7 +37,7 @@ class Wheel extends Control:
 			p.append(p[0])
 			draw_polyline(p, Look.ORANGE if i == hot else Color(Look.CARBON, 0.93), 1.2, true)
 			var m := c + Vector2.from_angle(a + step * 0.5) * (inn + out) * 0.505
-			var s := clampf(out * 0.17, 34, 58)
+			var s := minf(clampf(out * 0.17, 34, 58), (inn + out) * 0.5 * step * 0.55)
 			draw_texture_rect(Look.icon(tools[i].get("icon", tools[i].id)), Rect2(m - Vector2.ONE * s * 0.5, Vector2.ONE * s), false, Look.CARBON if i == hot else Look.IVORY)
 			if mine:
 				# the one in your hand has a mark at the rim
@@ -43,21 +45,49 @@ class Wheel extends Control:
 				var e := v.orthogonal() * 9
 				var q := c + v * (inn + 6)
 				draw_colored_polygon(PackedVector2Array([q - e, q + e, q + v * 11]), Look.CARBON if i == hot else Look.ORANGE)
-		draw_circle(c, inn - 6, Color(Look.CARBON, 0.95), true, -1.0, true)
+		var mid := PackedVector2Array()
+		for i in n:
+			mid.append(c + Vector2.from_angle(-PI / 2 + step * (i - 0.5)) * (inn - 8))
+		draw_colored_polygon(mid, Color(Look.CARBON, 0.95))
 	## Straight edges between the corners, so the wheel is a big hex head and not a pie chart.
 	func _slice(c: Vector2, r0: float, r1: float, a: float, b: float, gap: float) -> PackedVector2Array:
 		var g0 := gap * r1 / r0
 		return PackedVector2Array([c + Vector2.from_angle(a + g0) * r0, c + Vector2.from_angle(a + gap) * r1, c + Vector2.from_angle(b - gap) * r1, c + Vector2.from_angle(b - g0) * r0])
 
+## The colors a tool can have on it, the chosen one larger and framed.
+class Chips extends Control:
+	var colors: Array = []
+	var at := 0
+	static func make(list: Array, now: int, most: float) -> Chips:
+		var c := Chips.new()
+		c.colors = list
+		c.at = now
+		c.custom_minimum_size = Vector2(minf(most, list.size() * 30.0), 34)
+		c.size_flags_horizontal = SIZE_SHRINK_CENTER
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		return c
+	func _draw() -> void:
+		var w := size.x / colors.size()
+		for i in colors.size():
+			var s := w - (4.0 if i == at else 10.0)
+			var r := Rect2(Vector2(w * (i + 0.5), size.y * 0.5) - Vector2.ONE * s * 0.5, Vector2.ONE * s)
+			if colors[i]:
+				draw_rect(r, Color(str(colors[i])))
+			else:
+				# no color of its own: it takes the one the car has
+				draw_line(r.position + Vector2(0, s), r.position + Vector2(s, 0), Look.SILVER, 2.0, true)
+			# dark paint would vanish on a dark page, so every chip has an edge
+			draw_rect(r, Look.IVORY if i == at else Color(Look.SILVER, 0.6), false, 2.0 if i == at else 1.0)
+
 func _tools() -> Array:
 	var all: Array = data.get("tools", [])
-	if all.size() <= 12:
+	if all.size() <= MOST:
 		return all
-	return all.slice(_page * 10, _page * 10 + 10)
+	return all.slice(_page * PAGE, _page * PAGE + PAGE)
 
 func _pages() -> int:
 	var n: int = data.get("tools", []).size()
-	return 1 if n <= 12 else ceili(n / 10.0)
+	return 1 if n <= MOST else ceili(n / float(PAGE))
 
 func build() -> void:
 	dim(0.35).mouse_filter = MOUSE_FILTER_IGNORE
@@ -79,7 +109,7 @@ func build() -> void:
 	_wheel.hot = _hot
 	_middle(r)
 	if _pages() > 1:
-		var h := Kit.row([Kit.hints([["tool_prev", ""], ["tool_next", "More tools, %d of %d" % [_page + 1, _pages()]]])])
+		var h := Kit.plate(Kit.hints([["tool_prev", ""], ["tool_next", "More tools, %d of %d" % [_page + 1, _pages()]]]), Color(Look.CARBON, 0.93), 7, 18, 8)
 		h.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
 		h.grow_horizontal = GROW_DIRECTION_BOTH
 		h.grow_vertical = GROW_DIRECTION_BEGIN
@@ -107,7 +137,10 @@ func _middle(r: float) -> void:
 	var t: Dictionary = _wheel.tools[_hot]
 	var parts := [Kit.text(t.name, "Sub", null, true)]
 	var sizes: Array = t.get("sizes", [])
-	if sizes:
+	var colors: Array = t.get("swatches", [])
+	if colors.size() == sizes.size() and sizes:
+		parts.append(Kit.text(str(sizes[_at_size(t)]), "Strong", Look.IVORY, true))
+	elif sizes:
 		parts.append(Kit.text(str(sizes[_at_size(t)]), "FigureLead", Look.ORANGE))
 	elif t.get("size", ""):
 		parts.append(Kit.text(t.size, "FigureLead"))
@@ -118,8 +151,11 @@ func _middle(r: float) -> void:
 	for p: Label in parts:
 		p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		c.add_child(p)
-	if sizes.size() > 1 and _pages() == 1:
-		var h := Kit.hints([["tool_prev", ""], ["tool_next", "Size"]])
+	if colors.size() == sizes.size() and sizes:
+		c.add_child(Chips.make(colors, _at_size(t), w))
+	if sizes.size() > 1:
+		var word := "Color" if colors else "Size"
+		var h := Kit.hints([["tool_prev", ""], ["tool_next", word]] if _pages() == 1 else [["ui_up", ""], ["ui_down", word]])
 		h.alignment = BoxContainer.ALIGNMENT_CENTER
 		h.add_theme_constant_override("separation", 8)
 		c.add_child(h)
@@ -166,7 +202,11 @@ func _step(d: int) -> void:
 		_page = posmod(_page + d, _pages())
 		_hot = -1
 		rebuild()
-	elif _hot >= 0:
+	else:
+		_other_size(d)
+
+func _other_size(d: int) -> void:
+	if _hot >= 0 and _hot < _wheel.tools.size():
 		var t: Dictionary = _wheel.tools[_hot]
 		if t.get("sizes", []):
 			_size[t.id] = posmod(_at_size(t) + d, t.sizes.size())
@@ -192,6 +232,9 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("tool_prev"):
 		get_viewport().set_input_as_handled()
 		_step(-1)
+	elif (e.is_action_pressed("ui_up") or e.is_action_pressed("ui_down")) and not e is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+		_other_size(1 if e.is_action_pressed("ui_down") else -1)
 	elif e.is_action_pressed("ui_right", true) or e.is_action_pressed("ui_left", true):
 		if not e is InputEventJoypadMotion:
 			get_viewport().set_input_as_handled()

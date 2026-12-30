@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/lamp.gdshader" id="s"]
+
+[resource]
+resource_name = "lamp_sodium"
+shader = ExtResource("s")
+shader_parameter/glass = Color(0.7961, 0.7059, 0.5647, 1)
+shader_parameter/light = Color(1, 0.6039, 0.2902, 1)
+shader_parameter/energy = 10.0

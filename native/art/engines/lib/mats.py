@@ -15,7 +15,7 @@ DEF = {
     'iron_machined': ('mill', (0.68, 0.67, 0.655), 1.0, 0.75, 0.35),
     'steel_bare': ('fine', (0.72, 0.71, 0.70), 1.0, 0.55, 0.3),
     'steel_chrome': ('fine', (0.86, 0.86, 0.87), 1.0, 0.28, 0.15),
-    'steel_zinc': ('fine', (0.80, 0.76, 0.64), 1.0, 0.72, 0.3),
+    'steel_zinc': ('fine', (0.79, 0.765, 0.685), 1.0, 0.72, 0.3),
     'steel_black': ('fine', (0.21, 0.205, 0.20), 0.75, 0.86, 0.4),
     'steel_painted': ('sand', (0.085, 0.09, 0.095), 0.0, 0.60, 0.25),
     'spring_steel': ('fine', (0.36, 0.35, 0.35), 1.0, 0.62, 0.3),
@@ -25,14 +25,16 @@ DEF = {
     'plastic_brown': ('skin', (0.20, 0.085, 0.05), 0.0, 0.48, 0.25),
     'plastic_yellow': ('skin', (0.88, 0.60, 0.10), 0.0, 0.60, 0.3),
     'plastic_red': ('skin', (0.66, 0.13, 0.09), 0.0, 0.60, 0.3),
+    'plastic_orange': ('skin', (0.79, 0.36, 0.14), 0.0, 0.52, 0.10),
+    'plastic_green': ('skin', (0.33, 0.53, 0.43), 0.0, 0.52, 0.10),
     'gasket_paper': ('fiber', (0.36, 0.40, 0.36), 0.0, 0.95, 0.6),
     'gasket_metal': ('fiber', (0.40, 0.40, 0.41), 0.55, 0.75, 0.4),
     'friction': ('fiber', (0.30, 0.25, 0.20), 0.05, 0.95, 1.0),
     'filter_paper': ('fiber', (0.86, 0.74, 0.48), 0.0, 1.0, 0.7),
-    'filter_paint': ('skin', (0.86, 0.36, 0.11), 0.0, 0.42, 0.2),
+    'filter_paint': ('skin', (0.80, 0.37, 0.16), 0.0, 0.42, 0.2),
     'ceramic': ('fine', (0.93, 0.92, 0.89), 0.0, 0.25, 0.05),
-    'brass': ('fine', (0.80, 0.62, 0.30), 1.0, 0.60, 0.3),
-    'copper': ('fine', (0.78, 0.45, 0.31), 1.0, 0.60, 0.3),
+    'brass': ('fine', (0.83, 0.725, 0.49), 1.0, 0.60, 0.3),
+    'copper': ('fine', (0.75, 0.49, 0.37), 1.0, 0.60, 0.3),
 }
 S = 1024
 
@@ -73,11 +75,11 @@ def make():
     grain = noise(rng, 60, 220); lump = noise(rng, 10, 45); wide = noise(rng, 1.5, 6); pit = smooth(noise(rng, 40, 120), 1.7, 2.6)
     h = grain * .55 + lump * .9 - pit * 3
     put('sand', .93 + grain * .018 + lump * .018 + wide * .022 - pit * .25, .84 + lump * .04 + wide * .05 + pit * .1, normal(h, .30))
-    r = smooth(noise(rng, 3, 30) + .4 * noise(rng, 30, 160), -.6, 1.3)[..., None]
+    r = smooth(noise(rng, 1.5, 9) + .35 * noise(rng, 20, 120), -1.2, 1.8)[..., None]
     v = (1 + .10 * noise(rng, 20, 250) + .08 * lump)[..., None]
-    base = np.array([.23, .20, .185]) * (1 - r) + np.array([.43, .235, .135]) * r
-    ember = smooth(noise(rng, 12, 60), 1.0, 2.4)[..., None]
-    put('rust', (base * (1 - ember) + np.array([.55, .31, .16]) * ember) * v, .74 + .16 * r[..., 0] + .03 * grain, normal(h + 1.2 * r[..., 0] + noise(rng, 90, 300) * .5, .42))
+    base = np.array([.29, .235, .205]) * (1 - r) + np.array([.39, .275, .205]) * r
+    ember = .55 * smooth(noise(rng, 12, 60), 1.1, 2.8)[..., None]
+    put('rust', (base * (1 - ember) + np.array([.45, .30, .20]) * ember) * v, .74 + .16 * r[..., 0] + .03 * grain, normal(h + 1.2 * r[..., 0] + noise(rng, 90, 300) * .5, .42))
     lines = noise(rng, 30, 420, ax=(.012, 1)); arcs = noise(rng, 4, 40, ax=(.05, 1))
     put('mill', .95 + lines * .025 + wide * .008, .56 + lines * .05 + wide * .012, normal(lines * .5 + arcs * .3, .32))
     scr = sum(smooth(np.abs(noise(rng, 2, 9 + i, ax=(1, .3 + i * .4))), .03, .0) * smooth(noise(rng, 3, 12), .4, 1.6) for i in range(4))

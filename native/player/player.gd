@@ -31,6 +31,7 @@ var crouching := false
 var running := false
 var held: RigidBody3D
 var looking_at: Node
+var hands := MyHands.new()
 var _held_basis := Basis.IDENTITY
 var _held_layers := [0, 0]
 var _height := STAND
@@ -52,6 +53,7 @@ func _ready() -> void:
 	ray.collision_mask = Interact.MASK
 	ray.add_exception(self)
 	torch.visible = false
+	hands.to(cam)
 
 func set_enabled(v: bool) -> void:
 	enabled = v
@@ -105,6 +107,7 @@ func _process(dt: float) -> void:
 	# The body steps up in one physics frame. The eyes should not.
 	_smooth_y = lerpf(_smooth_y, 0.0, 1.0 - exp(-14.0 * dt))
 	var speed := Vector2(velocity.x, velocity.z).length()
+	hands.walking = speed / WALK if enabled and is_on_floor() and held == null else 0.0
 	_bob = lerpf(_bob, clampf(speed / WALK, 0.0, 1.4) if is_on_floor() else 0.0, 1.0 - exp(-8.0 * dt))
 	var amount: float = Settings.get_value("gameplay", "head_bob", 0.5) * _bob
 	if Settings.get_value("gameplay", "reduced_motion", false):
@@ -224,6 +227,10 @@ func _use() -> void:
 	elif looking_at:
 		if _last.get("blocked", "") != "":
 			_sound("ui_refuse")
+			return
+		hands.act("door" if looking_at is Hinge or "door" in String(looking_at.get_meta("kind", "")) else "press")
+		if looking_at.has_meta("act"):
+			looking_at.get_meta("act").call()
 		elif looking_at.has_method("interact"):
 			looking_at.call("interact", self)
 		else:

@@ -1,6 +1,6 @@
 extends Screen
 ## A question that has to be answered.
-## data: title, text, yes, no, danger (the yes button is red), seconds (answers "no" by itself), wait_text ("Goes back in %d")
+## data: title, text, yes, no ("" for a message with one button), danger (the yes button is red), seconds (answers "no" by itself), wait_text ("Goes back in %d")
 ## actions: yes, no
 
 var _left := 0.0
@@ -28,13 +28,31 @@ func build() -> void:
 		_count = Kit.text("", "Body", Look.IVORY)
 		c.add_child(_count)
 		_tell()
-	var no := Kit.button(data.get("no", "Cancel"), do.bind("no", {}), "Plain", "", "no")
 	var yes := Kit.button(data.get("yes", "Yes"), do.bind("yes", {}), "Danger" if data.get("danger", false) else "Go", "", "yes")
-	# The safe answer is lit when the other one cannot be undone.
-	(no if data.get("danger", false) else yes).set_meta("first", true)
-	Kit.add(c, [Look.S1, Kit.row([yes, no], Look.S2)])
+	var r := Kit.row([yes], Look.S2)
+	if not _message():
+		var no := Kit.button(data.get("no", "Cancel"), do.bind("no", {}), "Plain", "", "no")
+		r.add_child(no)
+		# The safe answer is lit when the other one cannot be undone.
+		(no if data.get("danger", false) else yes).set_meta("first", true)
+	Kit.add(c, [Look.S1, r])
 	p.reset_size.call_deferred()
 
 func _process(dt: float) -> void:
 	if _left <= 0.0:
-		re
+		return
+	_left -= dt
+	if _left <= 0.0:
+		back()
+	else:
+		_tell()
+
+func _tell() -> void:
+	_count.text = str(data.get("wait_text", "%d seconds left")) % ceili(_left)
+
+## Something to read and close, with nothing to decide.
+func _message() -> bool:
+	return data.get("no", "Cancel") == ""
+
+func back() -> void:
+	do("yes" if _message() else "no")

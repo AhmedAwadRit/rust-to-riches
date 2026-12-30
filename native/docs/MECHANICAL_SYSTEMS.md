@@ -14,6 +14,11 @@ The data format itself is in `NATIVE_REDEVELOPMENT.md`; the fields added to it s
 | `mech/hand_tool.gd` `HandTool` | The tool you see. Uses `tool_<id>` from `assets/engines/tools.glb` if it exists, a stand-in otherwise. |
 | `mech/data_check.gd` `MechDataCheck` | Finds mistakes in a data file and takes the whole thing apart and back together. |
 | `mech/marks.gd`, `shapes.gd`, `*.gdshader` | Damage pictures, stand-in shapes, highlight and ghost. |
+| `mech/hands_on.gd` `HandsOn` | What measuring and lifting share: own eyes, buttons the assist can press, the list of steps. |
+| `mech/meters.gd` `Meters`, `meters/*.gd` | The five instruments in use. One file per instrument (`MeterJob`). |
+| `mech/readings.gd` `Readings` | The numbers they show, from the car's true faults. No nodes. |
+| `mech/gauge_face.gd`, `cable.gd` | Faces drawn in a small viewport (LCD, dial, card, tube) and cables between two points. |
+| `mech/lifting.gd` `Lifting`, `lift_state.gd` `LiftState` | Jack, stands, hoist, engine stand; and the statics and the order of things behind them. |
 | `mech/data/tools.json`, `damage.json` | Tools and prices; what each fault looks like in the hand. |
 
 ## Using it
@@ -93,6 +98,62 @@ Every number is a constant at the top of `assembly.gd`. "Luck" is always `roll(k
 
 One second in here is one game minute, for oil and heat.
 
+## Cleaning
+
+Two tools of kind `clean`. Hold `use` and rub; what counts is how far the tool moves on the metal. Assisted: the hand goes by itself.
+
+- **Brush and degreaser** (`parts_brush`): takes `dirt` off a part, on the car, on the bench, or in the hand while you inspect it. Damage marks show up better on a clean part.
+- **Gasket scraper** (`gasket_scraper`): a gasket that has been squashed comes off in pieces. `face` (0 to 1) of it stays on the metal, and you see it there.
+  Any tool in your hand will do, `use` on the old gasket takes the scraper.
+
+A gasket (id contains `gasket`, or `"gasket": true` in the data) remembers in `soil` what it was put on: what was left of the old one, plus dirt above 25% on the part
+that clamps it. `soil` takes up to 55% off its quality, so it lowers `care`, and is a risk of up to 60% in `risks()`. `can_fit` warns above 15% left.
+
+## Meters
+
+```gdscript
+var meters := Meters.new(); add_child(meters)
+meters.hud.connect(main.hud_call)                       # checklist, tags, toast, crosshair
+if meters.refusal("compression", car) == "":            # a sentence when it cannot be done now
+    if await meters.run("compression", car, player.cam): # true: measured. The verdict is for SimGame.check_*
+        ...
+    await meters.done(player.cam)                       # glides back to the player's eyes
+```
+
+`use` works the instrument, `interact` and `alt` do what the list at the side says, the mouse or right stick moves the hand, `cancel` or B puts it away.
+With `gameplay/assist` on (or `always_assist`), it does itself. Everything it changes on the car is put back.
+
+| Kind | Sound car | Fault |
+|---|---|---|
+| multimeter | 12.5 to 12.75 V at rest, 10.2 to 10.9 V cranking, 14.0 to 14.35 V running | battery, starter, alternator, fuse, loom each spoil their own point |
+| compression | 155 to 180 psi, within 9 of each other | rings: low, and oil brings it back. Valve: one low, oil does nothing. Head gasket: two neighbors low |
+| stethoscope | needle low everywhere | loud at the part that makes the noise; the rear wheel is spun by hand |
+| scanner | at idle: mixture 14.5 to 14.9, vacuum 18.4 to 20.2 inHg, 86 to 92 degrees C | mixture, vacuum, spark and temperature faults, and the true mileage on the second page |
+| ramps | four places, four sentences | leaks, holes, welds and play at the place where they are |
+
+`Readings.of(car)` gives the same numbers every time for one car. A test holds every fault of every check against a sound car.
+
+## Lifting
+
+```gdscript
+var lifting := Lifting.new(); add_child(lifting)
+lifting.hud.connect(main.hud_call); lifting.garage = garage_node; lifting.tools = toolbox   # tools null: owns everything
+await lifting.up(car, player.cam)          # true once it sits on four stands: asm.state.raised = "jack_stands"
+await lifting.down(car, player.cam)
+await lifting.engine_out(car, player.cam)  # onto the stand; engine_in brings it back
+lifting.restore(car)                       # each time a car has been put in its bay (loaded game, new day)
+Lifting.count_wheels(car)                  # before it drives; returns the corners without a wheel
+```
+
+- `use` is one stroke of the handle, `interact` slides a stand in or out, `alt` opens the valve, left and right choose the corner.
+- `LiftState` treats the car as a stiff plate on four springs, a jack and posts, and finds its rest position. One corner up lifts its neighbors a little, as it does in life.
+- Refused, with a reason: under it on a jack alone, a stand under a corner the jack does not hold, pulling a stand that carries, letting it down on a bare hub,
+  jacking with the engine running, the hoist over a car on stands. Leaving halfway lets the jack down.
+- Wheels hang on their springs; arms, driveshafts, struts, springs, shocks and the rear beam follow them.
+- The engine comes out when everything in `hoist.off` is off, plus the parts of the car that hold on to it (`Assembly.TIES`). With the engine on the stand, engine parts can all be
+  reached, and parts of the car keep their own rules.
+- On the stand, hold `inspect` with empty hands and move: the engine turns.
+
 ## Adding an engine
 
 1. `mech/data/engines/<id>.json` in the contract's format, and `assets/engines/<id>.glb` with `part_<id>` and `bolt_<fastener id>`.
@@ -120,7 +181,7 @@ Fields beyond the contract, all optional:
 ## Adding a system (brakes, suspension, ...)
 
 The same format in `mech/data/systems/<id>.json`. Load it alone, or `Assembly.merge` it with the engine when parts block each other. `sys` decides the rust. Use `where` for how you get there:
-`under` needs `asm.raise("stands")` or `"lift"`, `wheel` needs the car off its wheels. Faults that nothing cures yet are printed as a warning by the data test.
+`under` needs `asm.raise("jack_stands")` or `"lift"`, `wheel` needs the car off its wheels. Faults that nothing cures yet are printed as a warning by the data test.
 
 ## Sounds
 
@@ -131,10 +192,9 @@ Which tool makes which sound: `sounds` in `tools.json`. The torch borrows `weld_
 
 ## Missing
 
-- No engine has gone through the 3D layer except the test fixture. `i4.json`, `i4.glb` and `tools.glb` did not exist when this was written.
-- Jack, stands, lift, hoist and engine stand are rules and prices only: `raise`, `can_hoist`, `hoist`. Nothing moves on screen, and the engine cannot be turned on a stand.
-- Meters (multimeter, compression tester, stethoscope, analyser) can be bought but have no hands-on use here.
-- No hands on the tools.
-- Cleaning and repairing a part: `asm.clean()` exists, no control uses it. Parts are replaced, not mended.
-- No systems data, so faults outside the engine have nothing that cures them yet.
-- Wheel bolts have an order, but nothing makes a wheel fall off.
+- Only the Pico and the four-cylinder have been through this. Other engines have no data yet.
+- No hands on the tools and no arms on the jack.
+- The two-post lift is a price and a word (`raise("lift")`), nothing moves.
+- Dirt goes down evenly over a part, not where the brush has been.
+- Mending (welding a crack, turning a disc, new rings on an old piston) does not exist. Parts are cleaned or replaced.
+- Wheel bolts have an order, but nothing makes a wheel fall off on the road.

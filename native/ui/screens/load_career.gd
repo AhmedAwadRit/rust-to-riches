@@ -1,14 +1,20 @@
 extends Screen
 ## Every career on this computer.
 ## data: saves [{id, name, day, cash, cars, played (seconds), saved_at (unix time), broken}], current (id of the one being played)
-## actions: load {id}, delete {id} (already confirmed), show_folder, back
+##   import_help (true: shows how to bring a garage over from the browser game), import_note (why it did not work, a whole sentence)
+## actions: load {id}, delete {id} (already confirmed), show_folder, import, import_paste (the text is on the clipboard), back
+
+const LINE := "copy(localStorage.getItem('rtr-save-1'))"
 
 var _ask: Screen
 
 func build() -> void:
+	if data.get("import_help", false):
+		_import()
+		return
 	var c := page(0.78 if tight() else 0.6)
 	var saves: Array = data.get("saves", [])
-	c.add_child(heading("Load career", "" if saves else "", null))
+	c.add_child(heading("Load career"))
 	var rows := Kit.col([], 4)
 	for s: Dictionary in saves:
 		rows.add_child(_line(s))
@@ -16,7 +22,46 @@ func build() -> void:
 		Kit.add(c, [Look.S3, Kit.empty("No careers yet", "Start one from the main menu. It is saved here at the end of each day."), Kit.grow()])
 	else:
 		Kit.add(c, [Look.S1, Kit.scroll(rows)])
-	Kit.add(c, [Kit.row([Kit.button("Back", back, "Plain", "", "back"), Kit.button("Show the files", do.bind("show_folder", {}), "Quiet", "", "folder"), Kit.grow(), Kit.hints([["ui_accept", "Load"], ["ui_text_delete", "Delete"]] if not Look.on_pad() else [["ui_accept", "Load"]])], Look.S3)])
+	Kit.add(c, [Kit.row([Kit.button("Back", back, "Plain", "", "back"), Kit.button("Show the files", do.bind("show_folder", {}), "Quiet", "", "folder"), Kit.button("Bring a garage from the browser game", do.bind("import", {}), "Quiet", "", "import"), Kit.grow(), Kit.hints([] if saves.is_empty() or tight() else [["ui_accept", "Load"]] if Look.on_pad() else [["ui_accept", "Load"], ["ui_text_delete", "Delete"]])], Look.S3)])
+
+## Four steps in another program, so they are numbered and the line to paste can be copied from here.
+func _import() -> void:
+	var c := page(0.78 if tight() else 0.6)
+	var steps := Kit.col([], Look.S3 - 4)
+	var code := Kit.plate(Kit.text(LINE, "Figure"), Look.GUNMETAL, 0, 16, 10)
+	code.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	var copy := Kit.button("Copy this line", func() -> void:
+		DisplayServer.clipboard_set(LINE)
+		(find_child("Copied", true, false) as Label).text = "Copied. Now paste it in the browser.", "Plain", "", "copy")
+	var copied := Kit.text("", "Small")
+	copied.name = "Copied"
+	copied.size_flags_vertical = SIZE_SHRINK_CENTER
+	var say: Array = [
+		["Open the browser game on this computer, in the browser you played it in."],
+		["Press F12. A panel opens. Click Console at the top of it."],
+		["Paste this line there and press Enter. It copies your garage and changes nothing.", code, Kit.row([copy, copied], Look.S2), Kit.text("If the browser will not let you paste, it tells you what to type first.", "Small", null, true)],
+		["Come back here and press \"Paste it here\"."]]
+	for i in say.size():
+		var n := Kit.text(str(i + 1), "FigureLead", Look.SILVER)
+		n.size_flags_vertical = SIZE_SHRINK_BEGIN
+		n.custom_minimum_size.x = 32
+		var body := Kit.col([Kit.pad(Kit.text(say[i][0], "Body", null, true), 0, 6)], Look.S1 + 4)
+		Kit.add(body, say[i].slice(1))
+		steps.add_child(Kit.row([n, body], Look.S2))
+	Kit.add(c, [heading("From the browser game"), Look.S2, Kit.scroll(steps)])
+	if data.get("import_note", ""):
+		c.add_child(Kit.row([Kit.icon("warning", 26, Look.RED_TEXT), Kit.text(data.import_note, "Body", Look.RED_TEXT, true)], 12))
+	var paste := Kit.button("Paste it here", do.bind("import_paste", {}), "Go", "", "paste")
+	paste.set_meta("first", true)
+	c.add_child(Kit.row([paste, Kit.button("Back", back, "Plain", "", "back")], Look.S2))
+
+func back() -> void:
+	if data.get("import_help", false):
+		data.erase("import_help")
+		data.erase("import_note")
+		rebuild()
+	else:
+		super()
 
 func _line(s: Dictionary) -> Control:
 	var bad: bool = s.get("broken", false)
@@ -35,10 +80,11 @@ func _line(s: Dictionary) -> Control:
 		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		Kit.add(right, [m, w])
 	var b := Kit.line_button(Kit.row([left, right], Look.S3), func() -> void:
-		if not bad:
-			do("load", {"id": s.id})
+		# The only thing left to do with a damaged save is to throw it away.
+		if bad:
+			_delete(s)
 		else:
-			Look.sound("ui_refuse"), str(s.id))
+			do("load", {"id": s.id}), str(s.id))
 	b.gui_input.connect(func(e: InputEvent) -> void:
 		if e.is_action_pressed("ui_text_delete"):
 			b.accept_event()

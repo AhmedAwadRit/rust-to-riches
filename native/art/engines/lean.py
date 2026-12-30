@@ -1,0 +1,135 @@
+"""Last step of every part: thin it out to its share of the triangle budget.
+
+The cached parts are as fine as they were built. Here each one loses the triangles that change its shape least, and the corners of what is left
+take their normals from the fine part, so a coarse casting still shades like the fine one.
+blender -b --python lean.py -- [part ...]
+"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import *
+import bpy, bmesh
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+
+TOTAL = 153500          # what the shares below add up to, bolts included. Threads are left alone, so the sum ends a little higher: 159k
+WANT = dict(gearbox=9400, synchro_set=6600, block=9600, cylinder_head=9600, carburetor=5000, alternator=5600, clutch=3700, oil_pan=3200, crankshaft=4000,
+            ignition_leads=2700, oil_pump=2700, exhaust_manifold=3700, water_pump=3700, intake_manifold=3500, flywheel=3000, fuel_pump=2500, distributor=3300,
+            starter=2700, valve_cover=3200, air_box=2900, timing_cover=2500, camshaft=2300, heat_shield=1700, gearbox_cover=2000, cam_pulley=1700, crank_pulley=1600,
+            head_gasket=1300, engine_mount_3=1300, air_box_lid=1400, timing_belt=1700, air_filter=1300, rear_main_seal=1100, thermostat_housing=1350, vacuum_hose=800,
+            engine_mount_1=1150, valve_seals=900, thermostat=1000, belt_tensioner=950, oil_filter=4000, valve_cover_gasket=750, oil_cap=650, engine_mount_2=700,
+            clutch_cable=620, crank_sprocket=650, alternator_strap=420, dipstick=360, fan_belt=360, drain_plug=240)
+GROUP = dict(piston_=1650, main_cap_=480, cam_cap_=330, rod_cap_=300, valve_spring_=400, valve_=300, tappet_=190, spark_plug_=680)
+
+
+def want(n):
+    if n in WANT:
+        return WANT[n]
+    for k, w in sorted(GROUP.items(), key=lambda x: -len(x[0])):
+        if n.startswith(k) and n[len(k):].isdigit():
+            return w
+    return None
+
+
+# Collapsing suits castings. Turned and bent parts get uneven corners from it, so these go through as they are; lib/geo.STEPS sets how fine they are made.
+EVEN = ('clutch', 'ignition_leads', 'air_box', 'air_box_lid', 'oil_filter', 'crank_pulley', 'vacuum_hose', 'thermostat', 'belt_tensioner', 'fan_belt')
+# Parts that are a casting with turned pieces on it: only the casting is thinned
+CAST = ('alloy_cast', 'alloy_machined')
+KEEP = dict(gearbox=lambda m: m == 'steel_bare', alternator=lambda m: m not in CAST, water_pump=lambda m: m not in CAST, distributor=lambda m: m not in CAST)
+
+
+def thin(p, tris, name=''):
+    """Collapse to `tris`, threads untouched, normals and UVs taken over or made new."""
+    fix = p.m == G.MI['steel_thread']
+    own = np.abs(p.uv - G.box_uv(p)).max((1, 2)) > 1e-3          # triangles with a UV layout of their own
+    fix |= own
+    if name in KEEP:
+        fix |= np.array([KEEP[name](m) for m in G.MATS])[p.m]
+    keep, rest = part(p, fix), part(p, ~fix)
+    goal = max(tris - len(keep), 60)
+    if len(rest) <= goal:
+        return p
+    ob = G.to_obj(rest)
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    border = [v.index for v in bm.verts if len({f.material_index for f in v.link_faces}) > 1 or v.is_boundary]
+    bm.free()
+    d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = goal / len(rest); d.use_collapse_triangulate = True
+    if border:
+        g = ob.vertex_groups.new(name='free'); g.add(range(len(rest.v)), 1.0, 'REPLACE'); g.add(border, .25, 'REPLACE')
+        d.vertex_group = 'free'; d.vertex_group_factor = .06
+    me = G.evaluated(ob)
+    q = G.from_mesh(me)
+    bpy.data.meshes.remove(me); G.drop(ob)
+    c = q.v[q.t]
+    ok = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1) > 1e-5
+    q = Piece(q.v, q.t[ok], q.m[ok])
+    q.n = normals_from(rest, q)
+    q.uv = G.box_uv(q)
+    return join(keep, q) if len(keep) else q
+
+
+def part(p, sel):
+    t = p.t[sel]
+    u, i = np.unique(t, return_inverse=True)
+    return Piece(p.v[u], i.reshape(-1, 3), p.m[sel], p.n[sel], p.uv[sel])
+
+
+def normals_from(a, q):
+    """For each corner of q: the shading normal of a at that place, on the face that looks the same way."""
+    fa, fq = a.fn(), q.fn()
+    trees = {}
+    for m in set(q.m.tolist()):
+        i = np.flatnonzero(a.m == m)
+        trees[m] = (BVHTree.FromPolygons(a.v.tolist(), a.t[i].tolist()) if len(i) else None, i)
+    C = q.v[q.t]; mid = C.mean(1, keepdims=True)
+    S_ = C + (mid - C) * .08
+    out = np.repeat(fq[:, None], 3, 1)
+    for k in range(len(q.t)):
+        tree, idx = trees[q.m[k]]
+        if tree is None:
+            continue
+        for j in range(3):
+            s = Vector(S_[k, j])
+            loc, _, i, dist = tree.find_nearest(s)
+            best = None
+            if i is not None and fa[idx[i]] @ fq[k] > .7:
+                best = (loc, idx[i])
+            else:
+                top = .35
+                for lo, _, i2, di in tree.find_nearest_range(s, (dist or 0) + 1.2):
+                    w = fa[idx[i2]] @ fq[k] - .25 * di
+                    if w > top:
+                        top, best = w, (lo, idx[i2])
+            if best is None:
+                continue
+            x, f = np.array(best[0]), best[1]
+            A, B, D = a.v[a.t[f]]
+            u, v, w = B - A, D - A, x - A
+            uu, uv, vv, wu, wv = u @ u, u @ v, v @ v, w @ u, w @ v
+            den = uu * vv - uv * uv
+            if den < 1e-14:
+                continue
+            b, c = (vv * wu - uv * wv) / den, (uu * wv - uv * wu) / den
+            b, c = np.clip(b, 0, 1), np.clip(c, 0, 1)
+            n = a.n[f, 0] * max(0, 1 - b - c) + a.n[f, 1] * b + a.n[f, 2] * c
+            l = np.linalg.norm(n)
+            if l > 1e-6 and n @ fq[k] / l > .2:
+                out[k, j] = n / l
+    return out
+
+
+if __name__ == '__main__':
+    store.clean_scene()
+    al = [n for n in store.names() if not n.startswith(('m_', 'tool_', 'socket_', 'fault_'))]
+    pick = store.args() or al
+    nb = sum(len(store.load('m_' + f.mesh)) for f in L.F if not f.own)
+    full = {n: len(store.load(n)) for n in al}
+    w = {n: min(want(n) or full[n], full[n]) for n in al}
+    even = sum(full[n] for n in EVEN)
+    k = (TOTAL - nb - even) / (sum(w.values()) - sum(w[n] for n in EVEN))
+    print(f'bolts {nb}, even parts {even}, the others wanted {sum(w.values())}, scaled by {k:.3f}')
+    tot = 0
+    for n in pick:
+        p = store.load(n)
+        q = p if n in EVEN else thin(p, int(w[n] * min(k, 1.15)), n)
+        store.save_lean(n, q, p.o)
+        tot += len(q)
+    print('LEAN', tot, '+', nb, '=', tot + nb)

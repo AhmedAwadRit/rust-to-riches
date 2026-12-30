@@ -3,6 +3,7 @@ extends Screen
 ## data: name, names (suggestions), money (what you start with), options [{id, name, about, values [[words, value]], value}]
 ## actions: start {name, options {id: value}}, back
 
+const NAMES := ["Second Chance Motors", "The Rusty Nut", "Old Harbor Autos", "Corner Garage", "Honest Miles", "Third Gear", "Runs and Drives", "Low Tide Motors", "One Careful Owner", "Good Enough Garage"]
 const START := "You have %s, one bay and a fridge magnet."
 
 var _sign: ShopSign
@@ -57,7 +58,7 @@ func _typed(t: String) -> void:
 	Kit.off(_go, t.strip_edges() == "")
 
 func _suggest() -> void:
-	var l: Array = data.get("names", [])
+	var l: Array = data.get("names", NAMES)
 	if l:
 		_name.text = l[_next % l.size()]
 		_next += 1

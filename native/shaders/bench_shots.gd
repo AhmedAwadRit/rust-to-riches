@@ -58,6 +58,28 @@ func jobs() -> Array:
 		["work_close", {"rust_level": 0.75, "new_color": Color("7a2f2a")}, [Vector3(1.25, 0.45, -0.05), Vector3(0.76, 0.42, -0.05)], 60, "steps"],
 		["work_blue", {"rust_level": 0.75, "new_color": Color("2b4f8c")}, FRONT, 40, "spray"],
 	])
+	var car := "res://assets/vehicles/pico.glb"
+	if ResourceLoader.exists(car):
+		var three := [Vector3(3.1, 1.55, -3.4), Vector3(0.0, 0.62, -0.15)]
+		var side := [Vector3(4.4, 1.3, 0.0), Vector3(0.0, 0.62, 0.0)]
+		j.append_array([
+			["pico_sun", {"model": car}, three, 42],
+			["pico_rear", {"model": car, "rust_level": 0.8}, [Vector3(3.0, 1.6, 3.5), Vector3(0, 0.62, 0.1)], 42],
+			["pico_side", {"model": car}, side, 45],
+			["pico_overcast", {"model": car, "light": "overcast", "color": Color("8fa3a0")}, three, 42],
+			["pico_lamp", {"model": car, "light": "lamp"}, three, 42],
+			["pico_blue", {"model": car, "flake": 1.0, "color": Color("35537a"), "rust_level": 0.3, "car_dirt": 0.05}, three, 42],
+			["pico_white", {"model": car, "color": Color("d8d6cc"), "rust_level": 0.7, "car_dirt": 0.9}, three, 42],
+			["pico_cover", {"model": car, "cover": 1.0, "car_dirt": 0.05}, three, 42],
+			["pico_cover_glance", {"model": car, "cover": 1.0, "car_dirt": 0.05}, [Vector3(1.0, 0.95, -2.3), Vector3(0.72, 0.5, 0.0)], 45],
+			["pico_sill", {"model": car}, [Vector3(1.35, 0.55, 0.15), Vector3(0.72, 0.33, 0.25)], 55],
+			["pico_arch", {"model": car}, [Vector3(1.35, 0.75, 0.7), Vector3(0.72, 0.5, 1.1)], 55],
+			["pico_hood", {"model": car, "car_dirt": 0.7}, [Vector3(0.4, 1.7, -2.4), Vector3(0.0, 0.9, -1.2)], 50],
+			["pico_far", {"model": car}, [Vector3(7.0, 1.65, -7.5), Vector3(0.0, 0.6, 0.0)], 40],
+			["pico_dents_studio", {"model": car, "dents": 5, "rust_level": 0.1, "car_dirt": 0.05, "color": Color("2f5d50"), "light": "studio"}, three, 42],
+			["pico_dents_studio_side", {"model": car, "dents": 5, "rust_level": 0.1, "car_dirt": 0.05, "color": Color("2f5d50"), "light": "studio"}, [Vector3(2.6, 1.3, 1.6), Vector3(0.5, 0.6, 0.2)], 45],
+			["pico_dents", {"model": car, "dents": 5, "rust_level": 0.15, "car_dirt": 0.05, "color": Color("2f5d50")}, side, 45],
+		])
 	return j
 
 ## From front to back: as found, washed, ground, primed, sprayed.

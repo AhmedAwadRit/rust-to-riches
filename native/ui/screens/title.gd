@@ -67,7 +67,7 @@ func _menu(moving := false) -> void:
 	var m := GaugeMenu.make([
 		{"id": "continue", "text": "Continue", "note": note, "disabled": save.is_empty()},
 		{"id": "new_career", "text": "New career"},
-		{"id": "load_career", "text": "Load career", "disabled": save.is_empty() and not data.get("has_saves", false)},
+		{"id": "load_career", "text": "Load career"},
 		{"id": "workshop", "text": "Free workshop"},
 		{"id": "settings", "text": "Settings", "gap": true},
 		{"id": "credits", "text": "Credits"},

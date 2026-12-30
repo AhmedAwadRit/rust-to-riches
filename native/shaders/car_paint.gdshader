@@ -10,10 +10,11 @@ uniform bool has_state = false;                 // false: a clean panel in base_
 uniform sampler2D state_a : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 uniform sampler2D state_b : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 uniform sampler2D state_c : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
-uniform sampler2D detail_rust : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D detail_paint : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D detail_fine : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D detail_water : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D shade_tex : filter_linear_mipmap, repeat_disable, hint_default_white;      // UV2: shade baked with the model, gaps and corners
+uniform sampler2D detail_rust : repeat_enable, filter_linear_mipmap;
+uniform sampler2D detail_paint : repeat_enable, filter_linear_mipmap;
+uniform sampler2D detail_fine : repeat_enable, filter_linear_mipmap;
+uniform sampler2D detail_water : repeat_enable, filter_linear_mipmap;
 
 uniform vec4 base_color : source_color = vec4(0.36, 0.43, 0.42, 1.0);
 uniform vec3 primer_color : source_color = vec3(0.47, 0.235, 0.19);
@@ -84,20 +85,20 @@ void fragment() {
 
 	// ---- what lies here
 	vec4 a = vec4(0.0, 0.0, 1.0, 1.0), b = vec4(0.0, 0.85, 0.0, 0.0), c = vec4(base_color.rgb, 0.0);
-	vec3 g_rust = vec3(0.0), g_old = vec3(0.0), g_fill = vec3(0.0), g_coat = vec3(0.0);
+	vec3 g_rust = vec3(0.0), g_old = vec3(0.0), g_fill = vec3(0.0);
 	vec3 paint = base_color.rgb;
 	if (has_state) {
 		a = texture(state_a, UV2); b = texture(state_b, UV2); c = texture(state_c, UV2);
 		paint = linear(c.rgb);
 		// Slopes of the maps along the metal, per meter.
 		vec2 ux = dFdx(UV2), uy = dFdy(UV2), e = 1.0 / vec2(textureSize(state_a, 0));
+		float lod = textureQueryLod(state_a, UV2).x;
 		vec3 r1 = cross(py, n), r2 = cross(n, px);
 		float det = dot(px, r1);
-		if (abs(det) > 1e-14 && a.a + a.r + a.g + b.r > 0.0) {
+		if (abs(det) > 1e-14 && a.r + a.g > 0.001) {        // only rust and filler have a shape of their own
 			vec3 gu = (ux.x * r1 + uy.x * r2) / det, gv = (ux.y * r1 + uy.y * r2) / det;
-			vec4 au = (texture(state_a, UV2 + vec2(e.x, 0.0)) - a) / e.x, av = (texture(state_a, UV2 + vec2(0.0, e.y)) - a) / e.y;
-			float bu = (texture(state_b, UV2 + vec2(e.x, 0.0)).r - b.r) / e.x, bv = (texture(state_b, UV2 + vec2(0.0, e.y)).r - b.r) / e.y;
-			g_rust = gu * au.r + gv * av.r; g_fill = gu * au.g + gv * av.g; g_old = gu * au.a + gv * av.a; g_coat = gu * bu + gv * bv;
+			vec4 au = (textureLod(state_a, UV2 + vec2(e.x, 0.0), lod) - a) / e.x, av = (textureLod(state_a, UV2 + vec2(0.0, e.y), lod) - a) / e.y;
+			g_rust = gu * au.r + gv * av.r; g_fill = gu * au.g + gv * av.g; g_old = gu * au.a + gv * av.a;
 		}
 	}
 	float deep = a.r, filler = a.g, primer = a.b, old = a.a, coat = b.r, gloss = b.g, dirt = b.b, scratch = b.a;
@@ -114,10 +115,15 @@ void fragment() {
 
 	// ---- bare steel
 	float cut = smoothstep(0.2, 0.9, scratch);
-	vec3 steel = mix(vec3(0.50, 0.50, 0.49), vec3(0.62, 0.61, 0.59), d_fine.r * cut + (1.0 - cut) * 0.5) * (0.92 + 0.12 * d_wide.a);
+	vec3 steel = mix(vec3(0.46, 0.45, 0.435), vec3(0.58, 0.565, 0.545), d_fine.r * cut + (1.0 - cut) * 0.5) * (0.92 + 0.12 * d_wide.a);
 	vec3 matte = vec3(0.0), mirror = steel;
 	float rough = mix(0.30, 0.42 + 0.14 * d_fine.r, cut) + 0.05 * d_wide.r, spec = 0.5, shade = 1.0, porous = 0.0;
 	vec3 slope = s_fine * mix(0.7, 2.6, cut);
+	if (cut > 0.0 && a.a + a.b + b.r < 1.5) {              // the grinder went over it more than once: a second set of arcs hides the tile
+		float again = lay(detail_fine, l, FINE_TILE * 1.732, FINE_STEEP, s_skip).r, over = smoothstep(0.35, 0.65, d_wide.r);
+		mirror *= 1.0 + (again - d_fine.r) * 0.20 * over * cut;
+		slope = mix(slope, s_skip * 2.6, over * cut);
+	}
 
 	// ---- corrosion: a bloom of orange first, then brown scale with pits, then nothing left
 	float bloom = clamp(deep / SHOW, 0.0, 1.0);
@@ -127,7 +133,7 @@ void fragment() {
 	float rust = edge(deep + rag * 0.14, SHOW, 0.035, k), hole = 0.0;
 	if (rust > 0.0) {
 		float eaten = clamp((deep - SHOW) / 0.72 + (d_wide.a - 0.5) * 0.35, 0.0, 1.0);
-		vec3 powder = vec3(0.225, 0.082, 0.028), scale = vec3(0.095, 0.039, 0.021), black = vec3(0.030, 0.019, 0.016);
+		vec3 powder = vec3(0.290, 0.088, 0.031), scale = vec3(0.138, 0.044, 0.019), black = vec3(0.046, 0.023, 0.016);
 		float tone = clamp(eaten * 1.15 + (0.5 - d_rust.a) * 0.75, 0.0, 1.0);
 		vec3 rc = tone < 0.5 ? mix(powder, scale, tone * 2.0) : mix(scale, black, tone * 2.0 - 1.0);
 		rc = mix(rc, powder * 1.15, smoothstep(0.72, 0.95, d_rust.r) * 0.55 * (1.0 - eaten * 0.5));   // the high spots are where it flowers
@@ -182,7 +188,7 @@ void fragment() {
 		pc = mix(pc, pc * vec3(0.62, 0.42, 0.30) + vec3(0.070, 0.026, 0.007), smoothstep(0.0, 0.16, deep + (d_rust.a - 0.5) * 0.10) * (1.0 - smoothstep(0.2, 0.6, filler)) * (1.0 - fresh) * 0.75);
 		// Metal flakes look bright head on and dark from the side.
 		float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0), flake = metallic_flake * (1.0 - chalk * 0.6);
-		pc *= mix(1.0, mix(0.58, 1.22, facing * facing) * (1.0 + (d_fine.a - 0.5) * 0.5 * facing), flake);
+		pc *= mix(1.0, mix(0.58, 1.22, facing * facing) * (1.0 + (d_fine.a - 0.5) * 0.28 * facing), flake);
 		float pm = flake * 0.42;
 		pr = mix(pr, max(pr, 0.21), flake);
 
@@ -224,8 +230,9 @@ void fragment() {
 	// ---- dirt: a veil of dust, crusts where it is thick
 	if (dirt > 0.004) {
 		float cloud = d_wide.r * 0.5 + d_wide.a * 0.3 + d_rust.a * 0.2;
-		float veil = smoothstep(0.0, 0.85, dirt * (0.65 + 0.8 * cloud) + grain * 0.10 * dirt), crust = edge(dirt + (d_rust.r - 0.5) * 0.45, 0.72, 0.10, k);
-		vec3 dc = mix(vec3(0.225, 0.190, 0.145), vec3(0.105, 0.080, 0.056), crust * 0.8) * (0.85 + 0.3 * d_rust.a);
+		// Dust dulls everything evenly and is thinner on the high spots. Only the thickest of it cakes, and that has soft borders too.
+		float veil = 1.0 - exp(-dirt * (1.1 + 1.5 * cloud) + grain * 0.12 * dirt), crust = edge(dirt + (cloud - 0.5) * 0.5 + (d_rust.r - 0.5) * 0.22, 0.93, 0.20, k);
+		vec3 dc = mix(vec3(0.250, 0.212, 0.163), vec3(0.150, 0.118, 0.084), crust * 0.8) * (0.88 + 0.24 * d_rust.a);
 		float hides = clamp(veil * 0.86 + crust * 0.14, 0.0, 0.97);
 		cover(matte, mirror, rough, dc, 0.0, 0.95, hides); mirror *= 1.0 - min(1.0, veil * 1.2); rough = mix(rough, 0.95, min(1.0, veil * 1.5)); spec = mix(spec, 0.22, veil);
 		slope = slope * (1.0 - 0.6 * hides) + s_rust * 0.22 * crust + s_wide * 0.08 * veil + g_rag * 0.0002 * k * 0.1;
@@ -236,10 +243,14 @@ void fragment() {
 	float wet = max(rain, has_state ? smoothstep(0.02, 0.35, c.a - dried * (0.75 + 0.5 * d_wide.r)) : 0.0);
 	if (wet > 0.0) {
 		vec3 s_drop, s_small;
-		vec4 dr = lay(detail_water, l, WATER_TILE * 0.9, WATER_STEEP, s_drop);
-		float sheet = max(porous, smoothstep(0.75, 0.35, gloss)) * wet, drop = smoothstep(1.0 - 0.95 * wet, 1.08 - 0.95 * wet, dr.r) * (1.0 - sheet);
+		vec4 dr = lay(detail_water, l, WATER_TILE * 0.9, WATER_STEEP, s_drop), ds = lay(detail_water, l, WATER_TILE * 1.47, WATER_STEEP, s_small);
+		// Two sizes of the pattern share the metal between them, or the eye finds the tile at once.
+		float here = smoothstep(0.42, 0.58, d_wide.a), least = 1.0 - 0.95 * wet;
+		vec2 two = smoothstep(vec2(least), vec2(least + 0.08), vec2(dr.r * here, ds.r * (1.0 - here)) * 1.15);
+		float sheet = max(porous, smoothstep(0.75, 0.35, gloss)) * wet, drop = max(two.x, two.y) * (1.0 - sheet);
+		s_drop = s_drop * two.x + s_small * two.y;
 		matte *= 1.0 - 0.48 * wet * porous;
-		slope = slope * (1.0 - 0.55 * sheet) + s_drop * drop * 0.6;
+		slope = slope * (1.0 - 0.55 * sheet) + s_drop * (1.0 - sheet) * 0.6;
 		rough = mix(mix(rough, 0.16, sheet * 0.85), 0.03, max(drop, 0.35 * wet * (1.0 - sheet)));
 		spec = mix(spec, 0.5, wet);
 	}
@@ -252,6 +263,6 @@ void fragment() {
 	METALLIC = luma(mirror) / max(luma(col), 1e-4);
 	SPECULAR = spec;
 	ROUGHNESS = clamp(rough, 0.03, 1.0);
-	AO = shade * (vertex_shade ? COLOR.r : 1.0);
+	AO = shade * (vertex_shade ? COLOR.r : 1.0) * mix(0.35, 1.0, texture(shade_tex, UV2).r);      // never quite black: a bake can hit the back of its own sheet
 	AO_LIGHT_AFFECT = 0.35;
 }

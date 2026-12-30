@@ -1,0 +1,85 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://shaders/fx/tool_fx.gd" id="fx"]
+
+[sub_resource type="Gradient" id="heat_g"]
+offsets = PackedFloat32Array(0, 0.18, 0.6, 1)
+colors = PackedColorArray(5, 3.1, 1.3, 1, 4.2, 1.6, 0.32, 1, 2.4, 0.55, 0.05, 1, 0.8, 0.12, 0.01, 0)
+
+[sub_resource type="GradientTexture1D" id="heat"]
+gradient = SubResource("heat_g")
+width = 64
+use_hdr = true
+
+[sub_resource type="Curve" id="thin_c"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.7, 0.7), 0.0, 0.0, 0, 0, Vector2(1, 0.15), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="thin"]
+width = 64
+curve = SubResource("thin_c")
+
+[sub_resource type="ParticleProcessMaterial" id="fly"]
+emission_shape = 1
+emission_sphere_radius = 0.018
+direction = Vector3(1, 0.16, 0)
+spread = 17.0
+initial_velocity_min = 2.6
+initial_velocity_max = 7.5
+gravity = Vector3(0, -9.8, 0)
+damping_min = 1.0
+damping_max = 4.0
+scale_min = 0.5
+scale_max = 1.25
+scale_curve = SubResource("thin")
+color_ramp = SubResource("heat")
+lifetime_randomness = 0.6
+
+[sub_resource type="Gradient" id="streak_g"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.75, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="streak"]
+gradient = SubResource("streak_g")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="glow"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("streak")
+cull_mode = 2
+disable_receive_shadows = true
+
+[sub_resource type="QuadMesh" id="streak_mesh"]
+material = SubResource("glow")
+size = Vector2(0.0024, 0.06)
+
+[node name="Sparks" type="Node3D"]
+script = ExtResource("fx")
+glow = 0.28
+
+[node name="Streaks" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+emitting = false
+amount = 200
+lifetime = 0.55
+explosiveness = 0.0
+randomness = 0.5
+fixed_fps = 60
+visibility_aabb = AABB(-4, -4, -4, 8, 8, 8)
+transform_align = 3
+process_material = SubResource("fly")
+draw_pass_1 = SubResource("streak_mesh")
+
+[node name="Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, 0.05, 0)
+light_color = Color(1, 0.62, 0.28, 1)
+light_energy = 0.6
+omni_range = 0.9
+omni_attenuation = 1.6

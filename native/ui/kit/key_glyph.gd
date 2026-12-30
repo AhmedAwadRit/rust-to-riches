@@ -109,3 +109,11 @@ func _draw() -> void:
 		b.set_corner_radius_all(4)
 		b.anti_aliasing_size = 0.6
 		if hold > 0.0:
+			draw_rect(Rect2(2, y + 2 + (px - 4) * (1.0 - hold), size.x - 4, (px - 4) * hold), Color(Look.ORANGE, 0.95))
+		draw_style_box(b, Rect2(0, y, size.x, px))
+		var f := Look.font("heading")
+		var fs := int(px * 0.68)
+		var w := f.get_string_size(_word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(f, Vector2((size.x - w) * 0.5, y + px * 0.5 + fs * 0.35), _word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Look.CARBON if hold > 0.55 else c)
+	if hold > 0.0 and _icon:
+		draw_arc(Vector2(px, px) * 0.5 + Vector2(0, y), px * 0.62, -PI / 2, -PI / 2 + TAU * hold, 40, Look.ORANGE, 3.0, true)

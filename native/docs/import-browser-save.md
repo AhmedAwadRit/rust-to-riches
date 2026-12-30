@@ -3,8 +3,7 @@
 The browser game keeps your garage inside the browser. You copy it out as text, and the Windows game reads that text.
 Your garage in the browser stays where it is. Copying does not change it.
 
-**State of this today:** the reading part works and is tested (`SimSave.from_browser` in `native/sim/sim_save.gd`). There is no
-"Import" button in the Windows game yet, so a player cannot do step 2 until that screen is built. See the end of this page.
+**In the Windows game:** Load career, then "Bring a garage from the browser game". It shows these steps, copies the line for you and reads what is on the clipboard.
 
 ## 1. Copy it out of the browser
 

@@ -5,6 +5,7 @@ from . import geo, mats
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.environ.get('RTR_ENGINE_WORK', 'C:/Users/ghost/AppData/Local/Temp/claude/s/401056033049/scratchpad/engine')
 CACHE = os.path.join(WORK, 'cache')
+LEAN = os.path.join(WORK, 'lean')           # after lean.py: what is exported
 TEX = os.path.join(WORK, 'tex')
 
 
@@ -42,12 +43,21 @@ def save(name, p, origin=None, z=None, x=None):
     return p
 
 
-def load(name):
-    d = np.load(os.path.join(CACHE, name + '.npz'))
+def save_lean(name, p, o, c=None):
+    os.makedirs(LEAN, exist_ok=True)
+    extra = {} if c is None else {'c': c.astype(np.float32)}
+    np.savez_compressed(os.path.join(LEAN, name + '.npz'), v=p.v.astype(np.float32), t=p.t.astype(np.int32), m=np.array(geo.MATS)[p.m],
+                        n=p.n.astype(np.float32), uv=p.uv.astype(np.float32), o=o, **extra)
+
+
+def load(name, lean=False):
+    f = os.path.join(LEAN, name + '.npz')
+    d = np.load(f if lean and os.path.exists(f) else os.path.join(CACHE, name + '.npz'))
     p = geo.Piece(d['v'], d['t'], np.array([geo.MI[x] for x in d['m']]), d['n'].astype(float), d['uv'])
-    p = weld(p)
-    p.o = d['o']
-    p.c = d['c'] if 'c' in d.files else None
+    c = d['c'] if 'c' in d.files else None
+    if c is None:
+        p = weld(p)
+    p.o, p.c = d['o'], c
     return p
 
 
@@ -69,8 +79,8 @@ def obj(name, p, M, origin=None, mesh=None):
         me.polygons.foreach_set('material_index', np.searchsorted(used, p.m).astype(np.int32))
         me.polygons.foreach_set('use_smooth', np.ones(len(p.t), bool))
         uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', p.uv.astype(np.float32).ravel())
-        c = me.color_attributes.new('grime', 'BYTE_COLOR', 'POINT') if False else me.color_attributes.new('grime', 'FLOAT_COLOR', 'POINT')
-        col = np.ones((len(p.v), 4), np.float32) if getattr(p, 'c', None) is None else p.c
+        c = me.color_attributes.new('grime', 'FLOAT_COLOR', 'CORNER')
+        col = np.ones((len(p.t) * 3, 4), np.float32) if getattr(p, 'c', None) is None else p.c.reshape(-1, 4)
         c.data.foreach_set('color', col.astype(np.float32).ravel())
         me.update(calc_edges=True); me.validate()
         me.normals_split_custom_set(p.n.reshape(-1, 3).tolist())
@@ -93,5 +103,6 @@ def run(builders):
     for n in want:
         t = time.time()
         print(n, flush=True)
+        geo.DETAIL = geo.STEPS.get(n, 1.0)
         builders[n]()
         print(f'  [{time.time() - t:.1f} s]', flush=True)

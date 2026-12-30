@@ -117,9 +117,8 @@ func _start() -> void:
 	var e: Vector3 = _car.spots.eye
 	await _go(_pose(e, _car.spots.dash + Vector3(0, 0.05, -0.1)), 0.6, 52.0)
 	if not _car.engine_on:
-		var slow := "slowCrank" in _car.signs()
-		_sound("starter_slow" if slow else "starter")
-		await _wait(1.9 if slow else 0.8)
+		_sound("ignition_key")
+		await _wait(_car.crank())
 		_car.start_engine()
 	await _wait(1.0)
 	_car.throttle = 0.75
@@ -133,6 +132,8 @@ func _start() -> void:
 	await _wait(1.6)
 
 func _under(lift: float) -> void:
+	_car.add_engine()
+	_car.from_below = true
 	var home := _car.global_position
 	if lift > 0.0:
 		await _go(_pose(Vector3(-_car.size.x * 0.5 - 1.3, 0.9, -0.6), Vector3(0, 0.4, 0)), 0.6)
@@ -151,6 +152,7 @@ func _under(lift: float) -> void:
 		await _go(_pose(Vector3(side, 0.15, 0.7), Vector3(0.2, 0.22, 0.9)), 2.0, 58.0)
 	if lift > 0.0:
 		_car.global_position = home
+	_car.from_below = false
 
 func _instrument(id: String) -> void:
 	var at: Vector3 = _car.spots.battery if id == "multimeter" else _car.spots.dash if id == "scanner" else _car.spots.engine + Vector3(0, 0.2, 0)

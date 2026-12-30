@@ -1,0 +1,887 @@
+class_name Lifting
+extends HandsOn
+## The heavy half of the garage: floor jack, four stands, engine hoist and engine stand. One node serves every car.
+##
+##   var lifting := Lifting.new(); add_child(lifting)
+##   lifting.hud.connect(main.hud_call); lifting.garage = main.garage; lifting.tools = your MechTools (or null: owns everything)
+##   await lifting.up(car, player.cam)        true once it sits on four stands
+##   await lifting.down(car, player.cam)      true once it is on its wheels
+##   await lifting.engine_out(car, player.cam)   await lifting.engine_in(car, player.cam)
+##   lifting.done(player.cam)                 after any of them: back to the player's eyes
+##   lifting.restore(car)                     after a car was put in its place: a loaded game, a new day
+##   Lifting.count_wheels(car)                before it drives: a wheel that is off carries nothing
+##
+## It sets asm.raise(), so what is `under` or `wheel` can be reached, and keeps the rest in asm.state.lift. LiftState decides what is allowed.
+## `use` works the handle, one stroke a press. `interact` moves a stand, `alt` opens the valve. Left and right choose the corner.
+
+const PROPS := "res://assets/garage/props/%s.glb"
+const HOOD := 100.0                    ## degrees, folded back for the hoist
+const HOOK := Vector3(0, 1.50, -0.54)  ## where the hook hangs, in the hoist's own space
+const RISE := 0.68                     ## how far an engine has to come up to clear the front of the car
+const PLATE := 0.53                    ## from the stand's plate to the middle of the engine: the gearbox fits between
+const AXIS := 0.08                     ## the engine turns about a line this far above its crankshaft
+
+enum Doing { NOTHING, UP, DOWN, OUT, IN }
+
+var garage: Node3D          ## its own jack, stands and hoist disappear while ours are in use
+var tools: MechTools
+var car: Car
+var state: LiftState
+var doing := Doing.NOTHING
+var corner := "fl"
+var _cars := {}             ## car: LiftState
+var _gear := {}             ## car: {corner: stand}
+var _jack: Node3D
+var _arm: Node3D
+var _cup: Node3D
+var _handle_node: Node3D
+var _handle_home := Basis.IDENTITY
+var _handle := 0.0
+var _away_by := 1.0         ## the jack: 1 out of the way, 0 under the car
+var _view := {}
+var _refused := ""
+# hoist
+var _hoist: Node3D
+var _sling: Array[MeshInstance3D] = []
+var _rise := 0.0            ## 0 in the car, 1 clear of it
+var _path := 0.0            ## 0 over the car, 1 over the stand
+var _hooked := false
+var _here := 0.0            ## the hoist rolls in
+var _swing := Vector2.ZERO
+var _swing_v := Vector2.ZERO
+var _last_hook := Vector3.INF
+var _from_car := Transform3D.IDENTITY
+var _bolted := false
+var _arms: Node3D
+var _stand: Node3D
+
+static func _prop(id: String) -> Node3D:
+	if ResourceLoader.exists(PROPS % id):
+		var n := (load(PROPS % id) as PackedScene).instantiate() as Node3D
+		for c in n.find_children("*", "CollisionObject3D", true, false):
+			(c as CollisionObject3D).collision_layer = 0
+		return n
+	return Node3D.new()
+
+# ---------- where a car stands ----------
+
+func state_of(c: Car) -> LiftState:
+	if _cars.has(c):
+		return _cars[c]
+	var w := {}
+	var j := {}
+	var s := {}
+	for id: String in LiftState.IDS:
+		w[id] = c.spots["wheel_" + id]
+		for pair: Array in [["jack", j, 0.0, 0.69], ["stand", s, 0.12, 0.42]]:
+			var n := c.find("mount_%s_%s" % [pair[0], id])
+			var p: Vector3 = c.spots["wheel_" + id]
+			pair[1][id] = c.here(n) if n else Vector3(signf(p.x) * pair[3], 0.18, p.z * 0.5)
+	var st := LiftState.make(w, j, s, c.spec.travel * 0.5)
+	st.settle()
+	_cars[c] = st
+	c.tree_exiting.connect(_forget.bind(c), CONNECT_ONE_SHOT)
+	return st
+
+func _forget(c: Car) -> void:
+	for n: Node in _gear.get(c, {}).values():
+		n.queue_free()
+	_gear.erase(c)
+	_cars.erase(c)
+	if car == c:
+		_away = true
+
+## Shows a car the way it was left. Call it when the car has just been put on the floor of its bay.
+func restore(c: Car) -> void:
+	c.set_meta("ground", c.global_transform)
+	var st := state_of(c)
+	var saved: Dictionary = (c.asm.state if c.asm else c.extra.get("mech", {})).get("lift", {})
+	st.restore(saved)
+	st.bare = missing(c)
+	pose(c, st)
+	_show_stands(c)
+	if c.asm:
+		c.asm.raise(st.how())
+		if c.asm.state.get("engine_out", false):
+			_on_stand(c, float(saved.get("turn", 0.0)))
+
+static func ground(c: Car) -> Transform3D:
+	if not c.has_meta("ground"):
+		c.set_meta("ground", c.global_transform)
+	return c.get_meta("ground")
+
+## Puts the car where the jack and the stands hold it, with its wheels hanging or carrying.
+static func pose(c: Car, s: LiftState) -> void:
+	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF if s.how() != "" else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	c.global_transform = ground(c) * s.pose()
+	var lows := {}
+	for id: String in LiftState.IDS:
+		lows[id] = s.hang(id)
+		c.wheels[id].press = c.spec.travel * 0.5 - lows[id]
+		var n := c.find("knuckle_" + id)
+		if n == null:
+			n = c.find("carrier_" + id)
+		if n:
+			n.position = (c.spots["wheel_" + id] as Vector3) - Vector3.UP * lows[id]
+	if c.engine:
+		_springs(c.engine, lows)
+
+## The arms, shafts and springs follow a wheel that hangs this far below its place. Parts and bolts that are off stay where they are.
+static func _springs(v: AssemblyView, lows: Dictionary) -> void:
+	if not v.has_meta("level"):
+		v.set_meta("level", [v._home.duplicate(), v._bolt_home.duplicate()])
+	var home: Dictionary = v.get_meta("level")[0]
+	var bolts: Dictionary = v.get_meta("level")[1]
+	var tail: float = (lows.rl + lows.rr) * 0.5
+	for id: String in v.part_nodes:
+		var end := id.right(2)
+		var h: Transform3D = home[id]
+		var box: AABB = v._box[id]
+		var move := Transform3D.IDENTITY # in the space of its parent
+		var low: float = lows.get(end, 0.0)
+		var side := -1.0 if end.ends_with("l") else 1.0
+		if id.begins_with("arm_f") or id.begins_with("tie_rod_f") or id.begins_with("driveshaft_f"):
+			var out := box.position.x if side < 0.0 else box.end.x
+			var pivot := h.origin
+			if id.begins_with("drive"): # this one is drawn from the wheel in
+				out = box.end.x if side < 0.0 else box.position.x
+				pivot = h * Vector3(out, 0, 0)
+			move = _about(pivot, Basis(Vector3.BACK, -side * asin(clampf(low / maxf(absf(out), 0.05), 0.0, 0.9))))
+		elif id == "beam":
+			move = _about(h.origin, Basis(Vector3.RIGHT, asin(clampf(tail / maxf(box.end.z - 0.06, 0.1), 0.0, 0.9))))
+		elif id.begins_with("strut_f") or id.begins_with("spring_f"): # the top is bolted to the car, the bottom goes with the wheel
+			var leg := "strut_" + end
+			if not v._box.has(leg):
+				continue
+			var foot: float = (home[leg] as Transform3D).origin.y
+			move = _about(Vector3(0, foot, 0), Basis.from_scale(Vector3(1, 1.0 + low / (v._box[leg] as AABB).end.y, 1)))
+		elif id.begins_with("shock_r") or id.begins_with("spring_r"):
+			var share := 1.0 if id.begins_with("shock") else 0.8 # the spring sits further in on the beam
+			move = _about(Vector3(0, h.origin.y + box.end.y, 0), Basis.from_scale(Vector3(1, 1.0 + low * share / box.end.y, 1)))
+		else:
+			continue
+		var there := move * h
+		if there.is_equal_approx(v._home[id]):
+			continue
+		v._home[id] = there
+		if v.asm.is_on(id) and not v._flights.has(v.part_nodes[id]):
+			v.part_nodes[id].transform = there
+		for f: Dictionary in v.asm.parts[id].get("fasteners", []):
+			var b: Variant = bolts.get(f.id)
+			if b == null or id.begins_with("strut"):
+				continue
+			v._bolt_home[f.id] = Transform3D((b as Transform3D).basis, move * (b as Transform3D).origin) if id.begins_with("s") else move * (b as Transform3D)
+			v.place_bolt(f.id)
+
+static func _about(pivot: Vector3, b: Basis) -> Transform3D:
+	return Transform3D(b, pivot - b * pivot)
+
+## Wheels that are off, as corners.
+static func missing(c: Car) -> Array:
+	return LiftState.IDS.filter(func(id: String) -> bool: return c.asm != null and c.asm.parts.has("wheel_" + id) and not c.asm.is_on("wheel_" + id))
+
+## A wheel in the corner of the garage does not carry the car. Returns the corners without one. Call it before driving and after work on wheels.
+static func count_wheels(c: Car) -> Array:
+	var out := missing(c)
+	for id: String in LiftState.IDS:
+		var w: Dictionary = c.wheels[id]
+		_turn_what_is_on(c, id)
+		if id in out:
+			if w.node:
+				w["had"] = w.node
+			w.node = null
+			w.pos = (c.spots["wheel_" + id] as Vector3) + Vector3.UP * 60.0 # its ray finds no road
+			w.ground = false
+			w.press = 0.0
+		else:
+			w.pos = c.spots["wheel_" + id]
+			if w.has("had"):
+				w.node = w.had
+				w.erase("had")
+	return out
+
+## The car turns wheel, disc, hub and wheel bolts together. What lies on the blanket does not turn along.
+static func _turn_what_is_on(c: Car, id: String) -> void:
+	if c.asm == null:
+		return
+	var key := "turns_" + id
+	if not c.has_meta(key):
+		c.set_meta(key, c._turning.get(id, []).duplicate())
+	c._turning[id] = (c.get_meta(key) as Array).filter(func(pair: Array) -> bool:
+		var n := String(pair[0].name)
+		if n.begins_with("bolt_"):
+			var fid := n.trim_prefix("bolt_")
+			return not c.asm.fasteners.has(fid) or (c.asm.is_on(c.asm.fasteners[fid].part) and c.asm.fs(fid).turn >= 1.0)
+		return c.asm.is_on(n.trim_prefix("part_")) or not c.asm.parts.has(n.trim_prefix("part_")))
+
+## Wheels straight and level again, before anything is measured from them.
+static func _square(c: Car) -> void:
+	for id: String in LiftState.IDS:
+		_turn_what_is_on(c, id)
+		var w: Dictionary = c.wheels[id]
+		w.turn = 0.0
+		w.spin = 0.0
+		w.press = c.spec.travel * 0.5
+		w.pos = c.spots["wheel_" + id]
+		c._show(id, 0.0)
+		for p: String in ["wheel_", "disc_", "drum_", "hub_"]:
+			if c.asm and c.asm.parts.has(p + id):
+				c.engine.place_bolts(p + id)
+
+func _keep() -> void:
+	if car.asm:
+		car.asm.state.lift = state.to_dict()
+		car.asm.raise(state.how())
+
+func _show_stands(c: Car) -> void:
+	var st: LiftState = _cars[c]
+	if not _gear.has(c):
+		_gear[c] = {}
+	for id: String in LiftState.IDS:
+		var g: Dictionary = _gear[c]
+		if st.stands[id] > 0.0 and not g.has(id):
+			var n := _prop("jack_stand")
+			add_child(n)
+			var at := ground(c) * Vector3(st.stand_at[id].x, 0, st.stand_at[id].z)
+			n.global_transform = Transform3D(ground(c).basis * Basis(Vector3.UP, 0.4 * (1.0 if id.ends_with("l") else -1.0)) * Basis.from_scale(Vector3(1, (st.stand_at[id].y + st.stands[id]) / 0.462, 1)), at)
+			g[id] = n
+		elif st.stands[id] <= 0.0 and g.has(id):
+			g[id].queue_free()
+			g.erase(id)
+	_garage_gear()
+
+## The garage's own things are the same things. They are not in two places.
+func _garage_gear() -> void:
+	if garage == null:
+		return
+	var used := 0
+	for c: Car in _gear:
+		used += _gear[c].size()
+	for i in 4:
+		var n := garage.find_child("jack_stand_%d" % (i + 1), true, false) as Node3D
+		if n:
+			n.visible = i >= used
+	for pair: Array in [["floor_jack", _jack], ["engine_hoist", _hoist]]:
+		var n := garage.find_child(pair[0], true, false) as Node3D
+		if n:
+			n.visible = pair[1] == null or not (pair[1] as Node3D).visible
+
+# ---------- up and down ----------
+
+## Tools a job needs, by their ids in tools.json.
+const NEEDS := {"up": ["floor_jack", "jack_stands"], "down": ["floor_jack"], "out": ["engine_hoist", "engine_stand"], "in": ["engine_hoist"]}
+
+## Why not, or "". what: "up", "down", "out", "in"
+func refusal(what: String, c: Car) -> String:
+	c.add_engine()
+	if tools:
+		for t: String in NEEDS.get(what, []):
+			if not tools.owns(t):
+				return "That takes %s. You do not own %s." % [MechTools.lower(MechTools.tool_data(t).name) if t == "jack_stands" else "a%s %s" % ["n" if t.begins_with("e") else "", MechTools.lower(MechTools.tool_data(t).name)], "any" if t == "jack_stands" else "one"]
+	var st := state_of(c)
+	var is_out: bool = c.asm != null and c.asm.state.get("engine_out", false)
+	match what:
+		"up":
+			return "Engine off first." if c.engine_on else ""
+		"down":
+			var gone := missing(c)
+			return "The %s wheel is off. It goes back on first." % LiftState.NAMES[gone[0]] if gone else ""
+		"out":
+			if c.asm == null or c.engine_model == null:
+				return "There is no engine to get at."
+			if is_out:
+				return "It is on the stand already."
+			if st.how() != "":
+				return "The hoist does not reach over a car on stands. Let it down first."
+			for other: Car in _cars:
+				if other != c and other.asm and other.asm.state.get("engine_out", false):
+					return "The engine stand is taken."
+			return c.asm.can_hoist().why
+		"in":
+			if not is_out:
+				return "The engine is in the car."
+			if st.how() != "":
+				return "Let the car down first."
+			return c.asm.can_hoist().why
+	return ""
+
+func up(c: Car, from_cam: Camera3D) -> bool:
+	return await _work(c, from_cam, Doing.UP, "up")
+
+func down(c: Car, from_cam: Camera3D) -> bool:
+	return await _work(c, from_cam, Doing.DOWN, "down")
+
+func _work(c: Car, from_cam: Camera3D, what: Doing, word: String) -> bool:
+	if busy:
+		return false
+	var why := refusal(word, c)
+	if why:
+		say(why, "warn")
+		return false
+	car = c
+	state = state_of(c)
+	state.engine_on = c.engine_on
+	state.bare = missing(c)
+	if state.how() == "":
+		c.set_meta("ground", c.global_transform)
+		_square(c)
+		c.at_work(true) # the blankets stay on the floor when the car goes up
+		c.at_work(false)
+	doing = what
+	_view = {}
+	_refused = ""
+	corner = _todo()
+	_make_jack()
+	_take_over(from_cam)
+	lamp.visible = true
+	lamp.light_energy = 2.2
+	set_process(true)
+	set_process_input(true)
+	while not _away and not _finished():
+		await get_tree().process_frame
+		if not is_instance_valid(car):
+			_away = true
+	var ok := _finished()
+	if is_instance_valid(car):
+		if ok:
+			say("It sits on four stands. Push it, and nothing moves." if what == Doing.UP else "Back on its wheels.", "good")
+			await wait(0.8)
+		elif state.jack_up > 0.0: # nobody leaves a car hanging on a jack
+			await _let_down()
+			say(state.under().why, "warn")
+		state.take_jack()
+		_keep()
+	set_process(false)
+	set_process_input(false)
+	_jack.visible = false
+	_garage_gear()
+	doing = Doing.NOTHING
+	_hand_back()
+	return ok
+
+## Lets the jack sink until something else carries the car.
+func _let_down() -> void:
+	sound("jack_lower", _jack.global_position)
+	if not state.release(0.0).ok: # a bare hub: it needs the stand
+		state.stands[state.jack] = minf(LiftState.STAND, maxf(0.05, state.height(state.stand_at[state.jack]) - 0.005))
+		_show_stands(car)
+	while state.jack_up > 0.0:
+		await get_tree().process_frame
+		if not state.release(get_process_delta_time() * 0.35).ok:
+			break
+		pose(car, state)
+		_place_jack()
+
+func _make_jack() -> void:
+	if _jack == null:
+		_jack = _prop("floor_jack")
+		add_child(_jack)
+		_handle_node = _jack.find_child("hinge_jack_handle", true, false) as Node3D
+		if _handle_node:
+			_handle_home = _handle_node.basis
+		_arm = Node3D.new()
+		_jack.add_child(_arm)
+		var a := MechShapes.new()
+		for x: float in [-0.034, 0.034]:
+			a.to(Vector3(x, -0.012, 0)).block(Vector3(0.012, 0.024, 1.0), 0.002, 0.003)
+		_arm.add_child(MechShapes.instance(a.commit(MechShapes.material(Color("9c2f27"), 0.25, 0.45))))
+		_cup = Node3D.new()
+		_jack.add_child(_cup)
+		var s := MechShapes.new()
+		s.lathe([Vector2(0.020, -0.050), Vector2(0.022, -0.016), Vector2(0.046, -0.010), Vector2(0.052, 0.000), Vector2(0.052, 0.006), Vector2(0.044, 0.006), Vector2(0.040, -0.001), Vector2(0, -0.001)], 28)
+		_cup.add_child(MechShapes.instance(s.commit(MechShapes.material(Color("2c2f32"), 0.7, 0.5))))
+	_jack.visible = state.jack != ""
+	_away_by = 1.0
+
+func _done_at(id: String) -> bool:
+	return (state.stands[id] > 0.0) == (doing == Doing.UP)
+
+func _finished() -> bool:
+	return state.jack_up <= 0.0 and LiftState.IDS.all(_done_at)
+
+func _todo() -> String:
+	if state.jack != "" and state.jack_up > 0.0:
+		return state.jack
+	for id: String in LiftState.IDS:
+		if not _done_at(id):
+			return id
+	return state.jack if state.jack != "" else corner
+
+func next() -> Dictionary:
+	var id := corner
+	var where: String = LiftState.NAMES[id]
+	if _done_at(id) and state.jack == id and state.jack_up > 0.0:
+		return {"hold": {"alt": true}, "prompt": {"action": "alt", "verb": "open", "name": "the valve and let it down", "hold": 1.0}}
+	if _done_at(id):
+		return {"hold": {}, "prompt": {}}
+	if state.jack != id:
+		return {"hold": {"use": true}, "prompt": {"action": "use", "verb": "push", "name": "the jack under the %s corner" % where}}
+	var r := state.can_stand(id) if doing == Doing.UP else state.can_take(id)
+	if r.ok:
+		return {"hold": {"interact": true}, "prompt": {"action": "interact", "verb": "slide" if doing == Doing.UP else "pull", "name": "a stand under" if doing == Doing.UP else "the stand out"}}
+	return {"hold": {"use": _handle < 1.0 and not (_was.get("use", false) == false and _handle > 0.05)}, "prompt": {"action": "use", "verb": "pump", "name": "the handle, again and again"}}
+
+func _input(e: InputEvent) -> void:
+	if _is_away(e):
+		_away = true
+		get_viewport().set_input_as_handled()
+	elif e.is_action("use") or e.is_action("alt") or e.is_action("interact") or e.is_action("tool_next") or e.is_action("tool_prev"):
+		if e.is_action_pressed("tool_next"):
+			_choose(1)
+		elif e.is_action_pressed("tool_prev"):
+			_choose(-1)
+		get_viewport().set_input_as_handled()
+
+## Round the car, one corner on.
+func _choose(way: int) -> void:
+	if doing not in [Doing.UP, Doing.DOWN]:
+		return
+	if state.jack != "" and state.jack_up > 0.0:
+		_no(state.can_place("fr" if state.jack == "fl" else "fl").why)
+		return
+	var ring := ["fl", "fr", "rr", "rl"]
+	corner = ring[posmod(ring.find(corner) + way, 4)]
+	_refused = ""
+
+func _no(why: String) -> void:
+	if why != _refused:
+		_refused = why
+		say(why, "warn")
+		sound("ui_refuse")
+
+func _process(dt: float) -> void:
+	if car == null or not is_instance_valid(car):
+		return
+	if doing in [Doing.OUT, Doing.IN]:
+		_hoisting(dt)
+		return
+	var step := next()
+	_ghost.clear()
+	if auto and _blend >= 1.0:
+		for a: String in step.hold:
+			_ghost[a] = step.hold[a]
+	if not auto and (pressed("move_right") or pressed("move_left")):
+		_choose(1 if pressed("move_right") else -1)
+	_jacking(dt)
+	_look(dt)
+	_remember_keys()
+	var items := []
+	for id: String in LiftState.IDS:
+		var it := {"text": (LiftState.NAMES[id] as String).left(1).to_upper() + (LiftState.NAMES[id] as String).substr(1), "done": _done_at(id) and not (state.jack == id and state.jack_up > 0.0), "now": id == corner}
+		if id == corner and step.prompt:
+			it.how = _words(step.prompt)
+		items.append(it)
+	_list(items, "On four stands" if doing == Doing.UP else "Down on its wheels")
+	hud.emit("tags", [[]])
+
+func _jacking(dt: float) -> void:
+	if state.jack == corner:
+		_away_by = move_toward(_away_by, 0.0, dt * 1.9)
+	# The next corner calls by itself once this one is done.
+	if _done_at(corner) and state.jack_up <= 0.0 and _handle <= 0.0:
+		var n := _todo()
+		if n != corner:
+			corner = n
+	if pressed("use") and state.jack != corner:
+		var r := state.place(corner)
+		if not r.ok:
+			_no(r.why)
+		else:
+			_refused = ""
+			_away_by = 1.0
+			_handle = 0.0
+			_jack.visible = true
+			_garage_gear()
+			sound("part_down_heavy", car.global_position, -8.0, 1.2)
+	elif state.jack == corner and _away_by <= 0.0:
+		if held_down("use") and _handle < 1.0:
+			var was := _handle
+			_handle = minf(1.0, _handle + dt * 3.6)
+			if was == 0.0:
+				sound("jack_pump", _jack.global_position)
+			var r := state.pump(_handle - was)
+			if not r.ok:
+				_no(r.why)
+			pose(car, state)
+		elif not held_down("use"):
+			_handle = move_toward(_handle, 0.0, dt * 5.0)
+	if pressed("interact"):
+		var r := state.set_stand(corner) if doing == Doing.UP else state.take_stand(corner)
+		if r.ok:
+			_refused = ""
+			_show_stands(car)
+			sound("part_down_medium" if doing == Doing.UP else "part_off", ground(car) * state.stand_at[corner])
+			_keep()
+		else:
+			_no(r.why)
+	if held_down("alt") and state.jack != "" and state.jack_up > 0.0:
+		if pressed("alt"):
+			sound("jack_lower", _jack.global_position)
+		var r := state.release(dt * 0.22)
+		if not r.ok:
+			_no(r.why)
+		pose(car, state)
+		if state.jack_up <= 0.0:
+			sound("part_seat", car.global_position, -4.0, 0.7)
+			_keep()
+	_place_jack()
+
+func _place_jack() -> void:
+	if state.jack == "":
+		return
+	var p: Vector3 = state.jack_at[state.jack]
+	var side := signf(p.x)
+	var g := ground(car)
+	# It comes in from the side with the saddle first.
+	var out := Vector3(side, 0, 0)
+	var at := g * Vector3(p.x, 0, p.z) + g.basis * out * (0.250 + _away_by * 0.75)
+	_jack.global_transform = Transform3D(g.basis * Basis(Vector3.UP, PI * 0.5 * side), at)
+	var h := maxf(0.176, p.y + maxf(state.jack_up, 0.0) - 0.004) if _away_by <= 0.0 else 0.172
+	if state.jack_up <= 0.0 and _away_by <= 0.0:
+		h = 0.172
+	_cup.position = Vector3(0, h, -0.250)
+	var pivot := Vector3(0, 0.075, 0.10)
+	var tip := _cup.position - Vector3(0, 0.040, 0)
+	_arm.transform = Transform3D(Basis.looking_at(tip - pivot, Vector3.UP) * Basis.from_scale(Vector3(1, 1, pivot.distance_to(tip))), (pivot + tip) * 0.5)
+	if _handle_node:
+		_handle_node.basis = Basis(Vector3.RIGHT, deg_to_rad(-12.0 + 46.0 * smoothstep(0.0, 1.0, _handle))) * _handle_home
+
+func _look(dt: float) -> void:
+	var g := ground(car)
+	var p: Vector3 = state.jack_at[corner]
+	var side := signf(p.x)
+	var end := signf((state.wheel[corner] as Vector3).z)
+	var goal := {"eye": g * Vector3(p.x + side * 1.30, 0.82, p.z - end * 0.72), "at": g * Vector3(p.x - side * 0.05, 0.27, p.z + end * 0.22)}
+	if _view.is_empty() or _blend == 0.0:
+		_view = goal.duplicate()
+	var k := 1.0 if _setting("reduced_motion", false) else 1.0 - exp(-3.6 * dt)
+	# Round the car and not through it.
+	var c := g.origin + Vector3.UP * 0.8
+	var a: Vector3 = _view.eye - c
+	var b: Vector3 = goal.eye - c
+	var far := lerpf(Vector2(a.x, a.z).length(), Vector2(b.x, b.z).length(), k)
+	var turn := lerp_angle(atan2(a.x, a.z), atan2(b.x, b.z), k)
+	if absf(angle_difference(atan2(a.x, a.z), atan2(b.x, b.z))) > 0.5:
+		far = maxf(far, 2.3)
+	_view.eye = c + Vector3(sin(turn) * far, lerpf(a.y, b.y, k), cos(turn) * far)
+	_view.at = (_view.at as Vector3).lerp(goal.at, k)
+	_fly(Transform3D(Basis.looking_at(_view.at - _view.eye, Vector3.UP), _view.eye), 50.0, dt)
+
+# ---------- the hoist ----------
+
+func engine_out(c: Car, from_cam: Camera3D) -> bool:
+	return await _hoist_work(c, from_cam, Doing.OUT, "out")
+
+func engine_in(c: Car, from_cam: Camera3D) -> bool:
+	return await _hoist_work(c, from_cam, Doing.IN, "in")
+
+func _hoist_work(c: Car, from_cam: Camera3D, what: Doing, word: String) -> bool:
+	if busy:
+		return false
+	var why := refusal(word, c)
+	if why:
+		say(why, "warn")
+		return false
+	car = c
+	state = state_of(c)
+	c.set_meta("ground", c.global_transform)
+	c.set_open("hood", true)
+	_hood_back(c, true)
+	doing = what
+	_refused = ""
+	_hooked = false
+	_bolted = what == Doing.IN
+	_here = 0.0
+	_handle = 0.0
+	_rise = 0.0 if what == Doing.OUT else 1.0
+	_path = 0.0 if what == Doing.OUT else 1.0
+	_swing = Vector2.ZERO
+	_swing_v = Vector2.ZERO
+	_last_hook = Vector3.INF
+	_from_car = Transform3D(ground(c).basis, c.to_global(c.spots.engine))
+	_make_hoist()
+	_take_over(from_cam)
+	set_process(true)
+	set_process_input(true)
+	while not _away and not _hoisted():
+		await get_tree().process_frame
+		if not is_instance_valid(car):
+			_away = true
+	var ok := _hoisted()
+	if is_instance_valid(car):
+		if ok:
+			c.asm.hoist(what == Doing.OUT)
+			say("It is on the stand. Turn it over as you like." if what == Doing.OUT else "It is back between its mounts.", "good")
+			await wait(0.8)
+		if c.asm.state.get("engine_out", false):
+			_on_stand(c, _angle(c))
+		else:
+			_off_stand(c)
+	if is_instance_valid(car):
+		_hood_back(c, false)
+	for s in _sling:
+		s.visible = false
+	_hoist.visible = false
+	_garage_gear()
+	set_process(false)
+	set_process_input(false)
+	doing = Doing.NOTHING
+	_hand_back()
+	return ok
+
+## The chain comes down where the hood stands open, so for this it is folded right back against the windshield.
+func _hood_back(c: Car, back: bool) -> void:
+	var h: Hinge = c.hinges.get("hood")
+	if h == null:
+		return
+	if not c.has_meta("hood_limit"):
+		c.set_meta("hood_limit", h.limit)
+	var usual: float = c.get_meta("hood_limit")
+	var stay := c.find("hood_stay")
+	if stay:
+		stay.visible = not back
+	create_tween().tween_method(func(v: float) -> void:
+		if is_instance_valid(h):
+			h.limit = v
+			h._place(), h.limit, signf(usual) * deg_to_rad(HOOD) if back else usual, 0.9)
+
+func _hoisted() -> bool:
+	return _bolted and _path >= 1.0 and not _hooked if doing == Doing.OUT else _rise <= 0.0 and _path <= 0.0 and not _hooked and _here >= 2.0
+
+func _make_hoist() -> void:
+	if _hoist == null:
+		_hoist = _prop("engine_hoist")
+		add_child(_hoist)
+		for i in 2:
+			var m := MeshInstance3D.new()
+			m.mesh = _chain()
+			m.top_level = true
+			m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(m)
+			_sling.append(m)
+	_hoist.visible = true
+	for s in _sling:
+		s.visible = false
+	_garage_gear()
+
+## A meter of chain hanging down from its origin: links of 24 mm, every other one turned.
+static func _chain() -> Mesh:
+	var s := MechShapes.new()
+	var n := 42
+	for i in n:
+		var y := -(i + 0.5) / n
+		var ring := []
+		for k in 9:
+			var a := TAU * k / 8
+			var p := Vector3(sin(a) * 0.0075, y + cos(a) * 0.0145, 0)
+			ring.append(Vector3(p.z, p.y, p.x) if i % 2 else p)
+		s.pipe(ring, 0.0024, 5)
+	return s.commit(MechShapes.material(Color("8d9297"), 0.95, 0.35))
+
+## The garage's own stand. A room that has none, or only a marker, gets ours.
+func stand_pose() -> Transform3D:
+	if _stand == null or not is_instance_valid(_stand):
+		var spot := ground(car) * Transform3D(Basis(Vector3.UP, 0.5), Vector3(2.6, 0, -3.4))
+		if garage:
+			for n: Node in garage.find_children("engine_stand*", "Node3D", true, false):
+				if n.find_child("mount_engine", true, false):
+					_stand = n
+				else:
+					spot = (n as Node3D).global_transform
+		if _stand == null:
+			_stand = _prop("engine_stand")
+			add_child(_stand)
+			_stand.global_transform = spot.orthonormalized()
+	return _stand.global_transform.orthonormalized()
+
+## The engine on the stand: its gearbox end to the plate, its crankshaft along the stand's own axis. The load hangs over the long foot, at -Z.
+func _seat(turn: float) -> Transform3D:
+	var s := stand_pose()
+	var b := Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0))
+	return s * Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(turn)), Vector3(0, 0.88, 0.12)) * Transform3D(b, Vector3(0, -AXIS, -PLATE))
+
+static func _angle(c: Car) -> float:
+	return float(c.asm.state.get("lift", {}).get("turn", 0.0))
+
+func _on_stand(c: Car, turn: float) -> void:
+	car = c if car == null else car
+	c.engine_model.top_level = true
+	c.engine_model.global_transform = _seat(turn)
+	if c.asm.state.has("lift"):
+		c.asm.state.lift.turn = turn
+	else:
+		c.asm.state.lift = state_of(c).to_dict().merged({"turn": turn})
+	c.engine.engine_root = c.engine_model
+	c.engine.turner = turn_engine.bind(c)
+	if _arms == null: # four long steel tubes from the plate to the block, past the gearbox
+		_arms = Node3D.new()
+		add_child(_arms)
+		var s := MechShapes.new()
+		for x: float in [-1.0, 1.0]:
+			for y: float in [-1.0, 1.0]:
+				s.to(Vector3(0.112 * x, 0.120 * y, 0.05), Vector3(-90, 0, 0)).lathe([Vector2(0, 0), Vector2(0.013, 0), Vector2(0.013, PLATE - 0.115), Vector2(0, PLATE - 0.115)], 16)
+		_arms.add_child(MechShapes.instance(s.commit(MechShapes.material(Color("6d7378"), 0.8, 0.42))))
+	_arms.visible = true
+	_arms.global_transform = stand_pose() * Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(turn)), Vector3(0, 0.88, 0.12))
+
+func _off_stand(c: Car) -> void:
+	c.engine_model.top_level = false
+	c.engine_model.position = c._engine_home
+	c.engine_model.basis = Basis.IDENTITY
+	c.engine.turner = Callable()
+	if _arms:
+		_arms.visible = false
+
+## Turns the engine on its stand. WorkMode calls it through view.turner while you hold left or right.
+func turn_engine(degrees: float, c: Car) -> void:
+	if c.asm.state.get("engine_out", false):
+		_on_stand(c, fposmod(_angle(c) + degrees, 360.0))
+
+## The hoist's place for a share of the way: back from the car, round, and up to the stand.
+func _hoist_at(t: float) -> Transform3D:
+	var a := _from_car * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, HOOK.z))
+	a.origin.y = ground(car).origin.y
+	var seat := _seat(0.0)
+	# At the stand it comes from the front, its legs on both sides of the stand's foot.
+	var bb := stand_pose().basis * Basis(Vector3.UP, PI)
+	var b := Transform3D(bb, Vector3(seat.origin.x, a.origin.y, seat.origin.z) - bb * Vector3(HOOK.x, 0, HOOK.z))
+	var back := a.origin - ground(car).basis.z * 1.35 * -m_front()
+	var x := smoothstep(0.0, 1.0, t)
+	var p := a.origin.bezier_interpolate(back, b.origin.lerp(back, 0.35), b.origin, x)
+	return Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), smoothstep(0.35, 1.0, x))), p)
+
+func m_front() -> float:
+	return -1.0 if car.spots.engine.z <= 0.0 else 1.0
+
+func _hoist_next() -> Dictionary:
+	if not _hooked:
+		if doing == Doing.OUT and _bolted or doing == Doing.IN and _rise <= 0.0 and _path <= 0.0:
+			return {"hold": {}, "prompt": {}}
+		return {"hold": {"interact": true}, "prompt": {"action": "interact", "verb": "hook", "name": "the chain on"}}
+	if doing == Doing.OUT:
+		if _rise < 1.0 and _path <= 0.0:
+			return {"hold": {"use": _pump_now()}, "prompt": {"action": "use", "verb": "pump", "name": "until it clears the front panel"}}
+		if _path < 1.0:
+			return {"hold": {"use": true}, "prompt": {"action": "use", "verb": "push", "name": "the hoist over to the stand", "hold": 1.0}}
+		return {"hold": {"interact": true}, "prompt": {"action": "interact", "verb": "bolt", "name": "it to the stand"}}
+	if _path > 0.0:
+		return {"hold": {"use": true}, "prompt": {"action": "use", "verb": "push", "name": "the hoist back to the car", "hold": 1.0}}
+	return {"hold": {"alt": true}, "prompt": {"action": "alt", "verb": "open", "name": "the valve and let it down between the mounts", "hold": 1.0}}
+
+func _pump_now() -> bool:
+	return _handle < 1.0 and not (_was.get("use", false) == false and _handle > 0.05)
+
+func _hoisting(dt: float) -> void:
+	_here = minf(2.0, _here + dt * 1.6)
+	var step := _hoist_next()
+	_ghost.clear()
+	if auto and _blend >= 1.0 and _here >= 2.0:
+		for a: String in step.hold:
+			_ghost[a] = step.hold[a]
+	var hook_at := _hoist_at(_path) * HOOK
+	if _here >= 2.0:
+		if pressed("interact"):
+			if not _hooked:
+				_hooked = true
+				if doing == Doing.IN:
+					_bolted = false
+					_arms.visible = false
+				sound("hoist_stop", hook_at)
+			elif doing == Doing.OUT and _path >= 1.0:
+				_bolted = true
+				_hooked = false
+				sound("bolt_seat", hook_at)
+		elif _hooked:
+			_move_hoist(dt, hook_at)
+	# It hangs: when the hoist moves, it lags behind and swings.
+	hook_at = _hoist_at(_path) * HOOK
+	if _last_hook != Vector3.INF and _hooked:
+		var v := (hook_at - _last_hook) / maxf(dt, 0.001)
+		_swing_v += (Vector2(-v.x, -v.z) * 0.10 - _swing * 9.0 - _swing_v * 1.5) * minf(dt, 0.05)
+		_swing += _swing_v * minf(dt, 0.05)
+	elif not _hooked:
+		_swing = Vector2.ZERO
+		_swing_v = Vector2.ZERO
+	_last_hook = hook_at
+	_hoist.global_transform = _hoist_at(_path)
+	if _here < 2.0: # rolls up from behind you
+		_hoist.global_position += _hoist.global_basis.z * 1.6 * (1.0 - smoothstep(0.0, 2.0, _here))
+	_hang()
+	_hoist_view(dt)
+	_remember_keys()
+	var names := ["Hook it up", "Lift it clear", "Over to the stand", "Bolt it on"] if doing == Doing.OUT else ["Hook it up", "Over to the car", "Down between the mounts"]
+	var at := (0 if not _hooked else 1 if _rise < 1.0 and _path <= 0.0 else 2 if _path < 1.0 else 3) if doing == Doing.OUT else (0 if not _hooked else 1 if _path > 0.0 else 2)
+	if doing == Doing.OUT and _bolted:
+		at = 4
+	var items := []
+	for i in names.size():
+		items.append({"text": names[i], "done": i < at, "now": i == at, "how": _words(step.prompt) if i == at and step.prompt else ""})
+	_list(items, "Engine out" if doing == Doing.OUT else "Engine in")
+
+func _move_hoist(dt: float, at: Vector3) -> void:
+	if doing == Doing.OUT and _rise < 1.0 and _path <= 0.0:
+		if held_down("use") and _handle < 1.0:
+			if _handle == 0.0:
+				sound("jack_pump", at, -2.0, 0.85)
+			var was := _handle
+			_handle = minf(1.0, _handle + dt * 3.4)
+			_rise = minf(1.0, _rise + (_handle - was) * 0.125)
+			_swing_v += Vector2(sin(_rise * 40.0), cos(_rise * 33.0)) * 0.004
+		elif not held_down("use"):
+			_handle = move_toward(_handle, 0.0, dt * 5.0)
+	elif held_down("alt") and _path <= 0.0:
+		if pressed("alt"):
+			sound("jack_lower", at)
+		_rise = maxf(0.0, _rise - dt * 0.42)
+		if _rise <= 0.0:
+			sound("part_seat", at, 0.0, 0.7)
+			if doing == Doing.IN:
+				_hooked = false
+	elif held_down("use") and (_rise >= 1.0 or _path > 0.0):
+		_path = clampf(_path + dt / 3.4 * (1.0 if doing == Doing.OUT else -1.0), 0.0, 1.0)
+		if fmod(_path, 0.2) < dt / 3.4:
+			sound("part_down", _hoist.global_position, -20.0, 0.5)
+
+## Hangs the engine under the hook, or leaves it where it is.
+func _hang() -> void:
+	for s in _sling:
+		s.visible = _hooked
+	if not _hooked:
+		if doing == Doing.OUT and _bolted:
+			_on_stand(car, 0.0)
+		return
+	var hook := _hoist.global_transform * HOOK
+	var level: float = _from_car.origin.y + RISE * _rise
+	var seat := _seat(0.0)
+	var x := smoothstep(0.55, 1.0, _path)
+	var up_there := lerpf(level, seat.origin.y, smoothstep(0.8, 1.0, _path)) if _path > 0.0 else level
+	var turned := _from_car.basis.get_rotation_quaternion().slerp(seat.basis.get_rotation_quaternion(), x)
+	var lean := Basis(Vector3.RIGHT, _swing.y) * Basis(Vector3.BACK, -_swing.x)
+	var arm := Vector3(0, up_there - hook.y, 0)
+	car.engine_model.top_level = true
+	car.engine_model.global_transform = Transform3D(lean * Basis(turned), hook + lean * arm)
+	var top := car.engine_model.global_transform
+	var ears := [Vector3(-0.14, 0.27, -0.05), Vector3(0.15, 0.27, 0.05)] # the two lifting eyes on the head
+	for i in 2:
+		var to: Vector3 = top * ears[i]
+		var d := to - hook
+		var y := -d.normalized()
+		var side := y.cross(Vector3.BACK).normalized()
+		_sling[i].global_transform = Transform3D(Basis(side, y, side.cross(y)) * Basis.from_scale(Vector3(1, d.length(), 1)), hook)
+
+func _hoist_view(dt: float) -> void:
+	var e := car.engine_model.global_position
+	var g := ground(car)
+	var f := m_front()
+	var near := g * Vector3(-1.75, 1.75, car.spots.engine.z + f * 1.55)
+	var s := stand_pose()
+	var way := s.origin - s.basis.z * 0.4
+	var from_stand := way + (way - g.origin).cross(Vector3.UP).normalized() * 0.4 + ((g * Vector3(-1.2, 0, f * 1.0)) - way).normalized() * 2.3 + Vector3.UP * 1.65
+	var x := smoothstep(0.15, 0.9, _path)
+	var goal := near.lerp(from_stand, x)
+	if _view.is_empty() or not _view.has("hoist") or _blend == 0.0:
+		_view = {"hoist": true, "eye": goal, "at": e}
+	var k := 1.0 if _setting("reduced_motion", false) else 1.0 - exp(-3.0 * dt)
+	_view.eye = (_view.eye as Vector3).lerp(goal, k)
+	_view.at = (_view.at as Vector3).lerp(e + Vector3.UP * 0.25, k)
+	_fly(Transform3D(Basis.looking_at(_view.at - _view.eye, Vector3.UP), _view.eye), 56.0, dt)
