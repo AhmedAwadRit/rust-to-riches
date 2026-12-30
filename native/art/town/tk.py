@@ -12,6 +12,7 @@ LAYERS = {n: (i, m) for i, (n, m) in enumerate([
     ('zinc', 1.5), ('rust', 1.2), ('steel', 1.0), ('shingle', 3.0), ('slate', 1.5), ('tile', 1.5), ('felt', 2.0), ('wood_old', 1.8),
     ('wood_dark', 1.5), ('wood_new', 1.5), ('stone', 1.7), ('granite', 2.4), ('paving', 1.8), ('curb', 2.0), ('fabric', 0.8), ('plaster', 1.5),
     ('floorboard', 2.0), ('rubber', 0.8), ('card', 1.0), ('rock', 2.7), ('bark', 1.6), ('concrete_old', 2.1), ('soil', 2.0), ('rope', 0.3)])}
+GRAIN = {'siding', 'board', 'wood_old', 'wood_dark', 'wood_new', 'floorboard'}
 IVORY = (.93, .92, .87)
 
 def srgb(h):
@@ -143,7 +144,11 @@ class Mesh:
                 q = [key[(ax, cor)] for ax in range(3)]; p = np.array([V[k] for k in q]); n = np.array(cor) * 2 - 1
                 if np.dot(np.cross(p[1] - p[0], p[2] - p[0]), n) < 0: q = q[::-1]
                 T.append(q)
-        s.add(V, T, N, (np.array(UV) + o) / s.tile)
+        UV = np.array(UV)
+        if s.name in GRAIN and uv is None:  # the grain runs along the piece: a post is not a stack of short boards
+            for ax, (p, q) in enumerate(((2, 1), (0, 2), (0, 1))):
+                if size[q] > size[p] * 1.5: UV[ax * 8:ax * 8 + 8] = UV[ax * 8:ax * 8 + 8, ::-1]
+        s.add(V, T, N, (UV + o) / s.tile)
     def beam(s, a, b, w, h, ch=.005, up=(0, 1, 0)):
         """Rectangular bar from a to b, w across, h along `up`."""
         a = np.asarray(a, float); b = np.asarray(b, float); L = np.linalg.norm(b - a); z = (b - a) / L; u = np.asarray(up, float); x = np.cross(u, z)

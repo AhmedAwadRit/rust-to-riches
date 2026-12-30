@@ -7,6 +7,8 @@ enum Mode { BOOT, TITLE, PLAY }
 const GARAGE := "res://world/garage/garage.tscn"
 const PLAYER := "res://player/player.tscn"
 const TOWN := "res://world/town/town.tscn"
+const INDOORS := AABB(Vector3(-9.0, -1.0, -12.0), Vector3(18.0, 8.0, 12.0)) ## the garage building, floor at the shutter line, toward -Z
+const TOWN_LAYER := 4         ## render layer of everything outside the garage
 
 var mode := Mode.BOOT
 var garage: Node3D
@@ -16,6 +18,9 @@ var hud: Node
 var shop: Shop
 var trip: Viewing              ## a seller's place or the auction, while you are there
 var town: Node3D
+var life: StreetLife            ## people passing by outside
+var _outdoors := -1.0          ## 0 inside the garage, 1 out in town
+var _air_hour := -1.0
 var _fade: ColorRect
 var _title_cam: Camera3D
 var _title_time := 0.0
@@ -30,6 +35,7 @@ func _ready() -> void:
 	add_child(stack)
 	stack.action.connect(_on_action)
 	stack.emptied.connect(_on_emptied)
+	stack.covered.connect(func(on: bool) -> void: hud_call("covered", [on]))
 	if ResourceLoader.exists("res://ui/hud.tscn"):
 		hud = (load("res://ui/hud.tscn") as PackedScene).instantiate()
 	elif ResourceLoader.exists("res://ui/hud.gd"):
@@ -108,7 +114,20 @@ func _load_world() -> void:
 		town.set("own_sky", false) # the garage brings sun, sky and haze for both
 		town.process_mode = Node.PROCESS_MODE_PAUSABLE
 		add_child(town)
+		# A lamp in the garage reaches nine meters, and a street is one big mesh that starts within them. Without a layer of its own the
+		# whole street would be drawn into the shadow of every lamp: 2,500 draws for nothing. Only the sun shades the town.
+		for m: GeometryInstance3D in town.find_children("*", "GeometryInstance3D", true, false):
+			m.layers = TOWN_LAYER
+		for l: Light3D in garage.find_children("*", "Light3D", true, false):
+			if not l is DirectionalLight3D:
+				l.shadow_caster_mask &= ~TOWN_LAYER
+			else:
+				l.shadow_caster_mask |= TOWN_LAYER
 		garage.set("show_outside", false)
+		life = StreetLife.new()
+		life.main = self
+		life.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(life)
 	_title_cam = Camera3D.new()
 	_title_cam.fov = 42.0
 	add_child(_title_cam)
@@ -190,10 +209,43 @@ func _dress_title() -> void:
 		c.global_transform = spot("bay_%d" % (i + 1), Transform3D(Basis(Vector3.UP, PI), Vector3(-4.4 + i * 4.4, 0, -4.5)))
 		if i == 0:
 			c.add_engine()
-			c.set_open("hood", true, true)
+			c.set_open(c.engine_lid(), true, true)
 		_title_cars.append(c)
 
+## The dust in the garage's light and the haze over the bay are two kinds of air. The dust used to lie over the whole town like a white
+## veil; now it stays behind when the eye leaves the building, over three meters, and the town's own haze and warm shade take over.
+func _air() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var we := garage.get_node_or_null("environment") as WorldEnvironment if garage else null
+	if cam == null or town == null or we == null or we.environment == null:
+		return
+	var p := garage.to_local(cam.global_position)
+	var k := clampf(p.distance_to(p.clamp(INDOORS.position, INDOORS.end)) / 3.0, 0.0, 1.0)
+	var hour: float = town.get("time_of_day")
+	if is_equal_approx(k, _outdoors) and (k == 0.0 or is_equal_approx(hour, _air_hour)):
+		return
+	_outdoors = k
+	_air_hour = hour
+	var e := we.environment
+	if not we.has_meta("dust"):
+		we.set_meta("dust", e.volumetric_fog_density)
+	var s: Dictionary = town.call("sun_at", hour)
+	e.volumetric_fog_density = float(we.get_meta("dust")) * (1.0 - k)
+	e.fog_enabled = k > 0.0
+	e.fog_density = 0.0009 * k
+	e.fog_aerial_perspective = 0.55
+	e.fog_sky_affect = 0.0
+	e.fog_sun_scatter = 0.08
+	e.fog_height = -3.0
+	e.fog_height_density = 0.004 * k
+	e.fog_light_color = (s.sky as Color).lerp(s.color, 0.1)
+	e.fog_light_energy = s.day * 0.95
+	e.ambient_light_sky_contribution = lerpf(1.0, 0.7, k)
+	e.ambient_light_color = Color(0.92, 0.81, 0.66) * float(s.day)
+	e.ambient_light_energy = lerpf(1.0, lerpf(1.0, 1.3, s.day), k)
+
 func _process(dt: float) -> void:
+	_air()
 	if mode == Mode.TITLE:
 		_title_time += dt
 		var a := spot("title_camera_a", Transform3D(Basis(), Vector3(-1.4, 1.45, 3.2)))

@@ -32,7 +32,9 @@ func _go() -> void:
 	sun.visible = true; await _frames(8); print("shown in %d ms" % (Time.get_ticks_msec() - t0))
 	if garage and ResourceLoader.exists("res://world/garage/garage.tscn"):
 		var g: Node3D = (load("res://world/garage/garage.tscn") as PackedScene).instantiate(); g.set("own_sky", false); var e := g.get_node_or_null("environment"); if e: g.remove_child(e); e.free()
-		root.add_child(g); g.set("time_of_day", hours[0])
+		root.add_child(g); g.set("time_of_day", hours[0]); g.set("show_outside", false) # as main.gd does it: the garage's stand-in for the town goes, its lamps do not draw the street into their shadows
+		for m: GeometryInstance3D in town.find_children("*", "GeometryInstance3D", true, false): m.layers = 4
+		for l: Light3D in g.find_children("*", "Light3D", true, false): l.shadow_caster_mask = (l.shadow_caster_mask | 4) if l is DirectionalLight3D else (l.shadow_caster_mask & ~4)
 	for i in 3: await physics_frame
 	for h in hours:
 		town.set("time_of_day", h)

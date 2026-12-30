@@ -3,9 +3,16 @@ from works import *
 import signs as SG
 
 def dims(b): w, d, h = b['size']; return (d, w, h) if b['rotation'] % 180 else (w, d, h)
-def flat_roof(K, w, d, H, cap=.35, tint=(.8, .8, .8), capt=(.92, .91, .87), seed=1):
+def felt(M, a, c, y, seed):
+    """Bitumen felt with silver paint gone in places: water stands in the middle and by the outlet, mended strips are darker."""
+    import ground as GR
+    nx, nz = max(3, round(2 * a / .8)) + 1, max(3, round(2 * c / .8)) + 1; X, Z = np.meshgrid(np.linspace(-a, a, nx), np.linspace(c, -c, nz)); M.grid(np.stack([X, np.full(X.shape, y), Z], 2)); q = np.stack([X.ravel() + seed * 13.7, Z.ravel()], 1); r = random.Random(seed * 31)
+    k = .72 + .5 * GR.noise(q, 1.7, seed) * GR.noise(q, 5, seed + 3) ** .5; ox, oz = r.choice((-1, 1)) * a * .8, r.choice((-1, 1)) * c * .8; k *= 1 - .34 * np.exp(-((X.ravel() - ox) ** 2 + (Z.ravel() - oz) ** 2) / 5.5); 
+    for _ in range(2): u = r.uniform(-a, a); k *= 1 - .22 * (np.abs(X.ravel() - u) < .5)
+    M.C[-1][:, :3] = np.clip(M.C[-1][:, :3] * (k[:, None] * np.array([1.02, 1, .95])) ** .8, 0, 1)
+def flat_roof(K, w, d, H, cap=.35, tint=(.62, .615, .60), capt=(.80, .79, .75), seed=1):
     """Felt roof behind a parapet: the walls go up to H, the felt lies `cap` lower."""
-    M, F = K.M, K.F; y = H - cap; t = .24; M.mat('felt', tint); M.quad((-w / 2 + t, y, d / 2 - t), (w / 2 - t, y, d / 2 - t), (w / 2 - t, y, -d / 2 + t), (-w / 2 + t, y, -d / 2 + t)); a, c = w / 2 - t, d / 2 - t
+    M, F = K.M, K.F; y = H - cap; t = .24; M.mat('felt', tint); a, c = w / 2 - t, d / 2 - t; felt(M, a, c, y, seed)
     for q in (((-a, c), (a, c)), ((a, c), (a, -c)), ((a, -c), (-a, -c)), ((-a, -c), (-a, c))): (x0, z0), (x1, z1) = q; M.quad((x0, y, z0), (x0, H, z0), (x1, H, z1), (x1, y, z1)); 
     M.mat('concrete', capt, decay=.2); [M.box(*q, .012) for q in ((-w / 2 - .05, H - .01, d / 2 - t - .03, w / 2 + .05, H + .08, d / 2 + .06), (-w / 2 - .05, H - .01, -d / 2 - .06, w / 2 + .05, H + .08, -d / 2 + t + .03), (-w / 2 - .06, H - .01, -d / 2 + t + .03, -w / 2 + t + .03, H + .08, d / 2 - t - .03), (w / 2 - t - .03, H - .01, -d / 2 + t + .03, w / 2 + .06, H + .08, d / 2 - t - .03))]
     r = random.Random(seed); F.mat('zinc', (.7, .71, .71), decay=.4)
@@ -100,7 +107,7 @@ def pump(K, x, z):
 def gas(K):
     p = plot('B2'); M, F = K.M, K.F; r = K.r; f = p['floor']; TE = '#1F6A78'; IV = '#E9E5D8'; b = bld(p, 'canopy'); w, d, h = b['size']
     with seat(K, p, b):
-        y = h - .78; M.mat('sheet', '#DDDAD0', decay=.12); M.quad((-w / 2 + .1, y, -d / 2 + .1), (w / 2 - .1, y, -d / 2 + .1), (w / 2 - .1, y, d / 2 - .1), (-w / 2 + .1, y, d / 2 - .1)); M.mat('felt'); M.quad((-w / 2 + .1, h - .1, d / 2 - .1), (w / 2 - .1, h - .1, d / 2 - .1), (w / 2 - .1, h - .1, -d / 2 + .1), (-w / 2 + .1, h - .1, -d / 2 + .1))
+        y = h - .78; M.mat('sheet', '#DDDAD0', decay=.12); M.quad((-w / 2 + .1, y, -d / 2 + .1), (w / 2 - .1, y, -d / 2 + .1), (w / 2 - .1, y, d / 2 - .1), (-w / 2 + .1, y, d / 2 - .1)); M.mat('felt', (.62, .615, .60)); felt(M, w / 2 - .1, d / 2 - .1, h - .1, 42)
         for q, a in (('front', w), ('back', w), ('left', d), ('right', d)):
             with K.face(q, w, d): M.mat('plain', IV, decay=.16); M.box(-.02, y - .02, -.10, a + .02, h, .0, .01); M.mat('plain', TE, decay=.12); M.box(-.03, y + .06, .0, a + .03, y + .26, .02, .004); M.mat('plain', '#D9782F'); M.box(-.03, y + .28, .0, a + .03, y + .33, .02, .004); (sign(K, 'tern', a / 2, h - .24, .012, h=.36, lit=.04) if q in ('front', 'back') else None); decal(K, 'runs', a * .4, h - .3, .024, a * .7, .5, a=.3)
         for x in (-4.4, 4.4):
@@ -221,7 +228,7 @@ def cinema(K):
                 H = h if q == 'front' else h - 1.4; dress(K, s if q == 'front' else ('brick', (.95, .9, .86), 0), ops, a, H, base=-1.0)
                 if q == 'front':
                     M.mat('render', '#C4B48C', decay=.3); [M.box(c + sg * x - .22, 3.9, .0, c + sg * x + .22, h + .35, .16, .02) for x in (3.4, 4.3) for sg in (-1, 1)]; M.box(-.05, .0, .0, a + .05, .6, .06, .012) if False else None; M.box(c - 5, h - .1, .0, c + 5, h + .5, .14, .02); M.box(c - 3, h + .5, .0, c + 3, h + .9, .12, .02); [M.box(-.03, y, .0, a + .03, y + .09, .05, .01) for y in (8.3, 8.6, 8.9)]
-                    o = fr[0]; M.mat('floorboard', (.6, .3, .25)); M.quad((o[0], .03, 0), (o[2], .03, 0), (o[2], .03, -2.4), (o[0], .03, -2.4)); M.mat('plaster', '#A8643C', lit=.1); M.quad((o[0], .03, -2.4), (o[2], .03, -2.4), (o[2], 2.75, -2.4), (o[0], 2.75, -2.4)); M.quad((o[0], 0, 0), (o[0], 0, -2.4), (o[0], 2.75, -2.4), (o[0], 2.75, 0)); M.quad((o[2], 0, -2.4), (o[2], 0, 0), (o[2], 2.75, 0), (o[2], 2.75, -2.4)); M.mat('plain', '#E9DDBB', lit=.1); M.quad((o[0], 2.75, -2.4), (o[2], 2.75, -2.4), (o[2], 2.75, 0), (o[0], 2.75, 0))
+                    o = fr[0]; M.mat('floorboard', (.6, .3, .25)); M.quad((o[0], .03, 0), (o[2], .03, 0), (o[2], .03, -2.4), (o[0], .03, -2.4)); M.mat('plain', '#A8643C', lit=.1); M.quad((o[0], .03, -2.4), (o[2], .03, -2.4), (o[2], 2.75, -2.4), (o[0], 2.75, -2.4)); M.quad((o[0], 0, 0), (o[0], 0, -2.4), (o[0], 2.75, -2.4), (o[0], 2.75, 0)); M.quad((o[2], 0, -2.4), (o[2], 0, 0), (o[2], 2.75, 0), (o[2], 2.75, -2.4)); M.mat('plain', '#E9DDBB', lit=.1); M.quad((o[0], 2.75, -2.4), (o[2], 2.75, -2.4), (o[2], 2.75, 0), (o[0], 2.75, 0))
                     with K.at(0, 0, -2.38): [door(K, (c - 3.1 + i * 1.75, .03, c - 1.7 + i * 1.75, 2.35), 'double', R_, '#C9A23A', depth=-.06, lit=.15) for i in (0, 1, 2)] if False else None; [(M.mat('siding', R_), M.box(c - 3.0 + i * 1.02, .05, 0, c - 3.0 + i * 1.02 + .94, 2.3, .05, .01), K.G.mat('plain'), K.G.quad((c - 2.88 + i * 1.02, 1.0, .055), (c - 2.2 + i * 1.02, 1.0, .055), (c - 2.2 + i * 1.02, 2.1, .055), (c - 2.88 + i * 1.02, 2.1, .055)), M.mat('plain', '#D9A25C', lit=.1), M.box(c - 2.88 + i * 1.02, 1.0, .045, c - 2.2 + i * 1.02, 2.1, .052, 0, 'Z')) for i in range(6)]
                     M.mat('plain', '#8C2F33', decay=.15); M.box(c - 3.8, 3.0, .0, c + 3.8, 3.95, 1.6, .03); M.mat('plain', '#EFE7CF', lit=1.1); [M.box(c - 3.6 + i * .6, 2.96, .2, c - 3.3 + i * .6, 3.0, 1.4, .005) for i in range(12)]; sign(K, 'marquee', c, 3.47, 1.605, h=.86 if True else 0, w=None, lit=.1); 
                     for u, ry in ((c - 3.805, -90), (c + 3.805, 90)): sign(K, 'marquee', u, 3.47, .8, w=1.5 * 1.0, ry=ry, lit=.1) if False else None
@@ -229,7 +236,7 @@ def cinema(K):
                     for o in fr[1:5]: M.mat('render', '#C4B48C'); reveal(M, o, .2); window(K, o, 'metal', '#3A3D40', .16, fill='', lit=.1, munt=(2, 5))
                     for o in fr[5:]: M.mat('plain', '#C9A23A', decay=.2); M.box(o[0] - .08, o[1] - .08, .0, o[2] + .08, o[3] + .08, .04, .006); M.mat('plain', '#20262A'); M.box(o[0], o[1], .03, o[2], o[3], .045, .002); [sign(K, n_, x_, (o[1] + o[3]) / 2, .05, h=1.2) for n_, x_ in (('dance', (o[0] + o[2]) / 2),)]
                 else: decal(K, 'runs_b', a / 2, H - 1.2, .013, a * .95, 2.2, a=.6); decal(K, 'damp', a / 2, .6, .013, a * .95, 2.4, a=.35); decal(K, 'tags', a * .6, 1.2, .015, 3, a=.7) if False else None; (door(K, ops[0], 'flush', '#5A3A36', '#6A6F6B', decay=.5) if ops else None)
-        M.mat('felt'); H = h - 1.4; M.quad((-w / 2, H - .1, d / 2), (w / 2, H - .1, d / 2), (w / 2, H - .1, -d / 2), (-w / 2, H - .1, -d / 2)); M.mat('concrete'); [M.box(*q, .01) for q in ((-w / 2 - .05, H - .02, -d / 2 - .05, w / 2 + .05, H + .1, -d / 2 + .25), (-w / 2 - .05, H - .02, -d / 2, -w / 2 + .25, H + .1, d / 2), (w / 2 - .25, H - .02, -d / 2, w / 2 + .05, H + .1, d / 2))]; M.mat('render', CR, decay=.4); M.quad((w / 2, H - .1, d / 2 - .25), (-w / 2, H - .1, d / 2 - .25), (-w / 2, h, d / 2 - .25), (w / 2, h, d / 2 - .25)); M.box(-w / 2, h - .02, d / 2 - .25, w / 2, h + .06, d / 2 + .02, .01); K.box(-w / 2, -.8, -d / 2, w / 2, h - 1, d / 2); K.occlude(-w / 2 + .2, 0, -d / 2 + .3, w / 2 - .2, h - 1.8, d / 2 - 2.6)
+        H = h - 1.4; M.mat('felt', (.62, .615, .60)); felt(M, w / 2, d / 2, H - .1, 41); M.mat('concrete'); [M.box(*q, .01) for q in ((-w / 2 - .05, H - .02, -d / 2 - .05, w / 2 + .05, H + .1, -d / 2 + .25), (-w / 2 - .05, H - .02, -d / 2, -w / 2 + .25, H + .1, d / 2), (w / 2 - .25, H - .02, -d / 2, w / 2 + .05, H + .1, d / 2))]; M.mat('render', CR, decay=.4); M.quad((w / 2, H - .1, d / 2 - .25), (-w / 2, H - .1, d / 2 - .25), (-w / 2, h, d / 2 - .25), (w / 2, h, d / 2 - .25)); M.box(-w / 2, h - .02, d / 2 - .25, w / 2, h + .06, d / 2 + .02, .01); K.box(-w / 2, -.8, -d / 2, w / 2, h - 1, d / 2); K.occlude(-w / 2 + .2, 0, -d / 2 + .3, w / 2 - .2, h - 1.8, d / 2 - 2.6)
 def townhall(K):
     p = plot('E1'); b = p['buildings'][0]; w, d, h = dims(b); M, F = K.M, K.F; s = ('brick', (1.0, .9, .84), 0); T_ = '#EDE6D3'; H = 6.6
     with seat(K, p, b):
@@ -341,11 +348,11 @@ def salvage(K):
             with K.at(a[0], 0, a[1], ry):
                 for i in range(n):
                     u0, u1 = L * i / n, L * (i + 1) / n + .06; hh = 2.3 + r.uniform(-.12, .16)
-                    with K.at(u0, r.uniform(-.05, .05), .02 * (i % 2)): sheets(M.mat('sheet' if i % 3 else 'rust', r.choice(T_) if i % 3 else (1, 1, 1), decay=.6), u1 - u0, hh, (), pitch=.076, amp=.018, base=-.1, seg=4, joint=9)
+                    with K.at(u0, r.uniform(-.05, .05), .02 * (i % 2)): sheets(M.mat('sheet' if i % 3 else 'rust', r.choice(T_) if i % 3 else (1, 1, 1), decay=r.uniform(.2, .6)), u1 - u0, hh, (), pitch=.12, amp=.028, base=-.1, seg=4, joint=9)
                     with K.at(u1, 0, -.0, 180): sheets(M.mat('sheet', '#6A6F6E', decay=.7), u1 - u0, hh, (), pitch=.076, amp=.018, base=-.1, seg=3, joint=9)
                     M.mat('wood_old', (.7, .68, .64)); M.box(u0 - .05, -.3, -.12, u0 + .05, 2.2, -.03, .006)
                 K.box(0, 0, -.1, L, 2.4, .06, 'metal')
-        sheetwall((x0, z0), (-128.4, z0)); sheetwall((-119.6, z0), (x1, z0)); sheetwall((x0, z1), (x0, z0)); sheetwall((x1, z0), (x1, z1))
+        sheetwall((-128.4, z0), (x0, z0)); sheetwall((x1, z0), (-119.6, z0)); sheetwall((x0, z0), (x0, z1)); sheetwall((x1, z1), (x1, z0))
         for x in (-128.4, -119.6): M.mat('steel', '#5A5048', decay=.8); M.box(x - .12, -.3, z0 - .12, x + .12, 5.6, z0 + .12, .01); K.box(x - .12, 0, z0 - .12, x + .12, 5, z0 + .12, 'metal')
         M.box(-128.5, 4.0, z0 - .06, -119.5, 4.15, z0 + .06, .008); M.box(-128.5, 5.5, z0 - .06, -119.5, 5.65, z0 + .06, .008); M.mat('siding', '#E0C04A', decay=.45); M.box(-126.9, 4.12, z0 - .10, -121.1, 5.52, z0 - .02, .01); sign(K, 'salvage', -124, 4.82, z0 - .104, w=5.6, ry=180); F.mat('steel', '#5A5048', decay=.8); F.tube([(-121.8, 4.0, z0), (-121.8, 3.55, z0), (-121.65, 3.4, z0), (-121.8, 3.25, z0), (-121.95, 3.4, z0)], .025, 6)
         TW = ['#8C3B32', '#C9C2B0', '#3E5F7A', '#6B7A5E', '#D9D4C6', '#A98A3E', '#5E4A3A', '#4E6A62', '#B9BCBA', '#7A2E3A']; k = 0

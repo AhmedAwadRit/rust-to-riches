@@ -101,16 +101,17 @@ def build(out):
     out.append(('groynes', M, 'town_solid', dict(boxes=[[x, -1.9, 32, .4, 2.4, 13] for x in (58, 92, 116, 150)], surface='wood')))
     # natural rock edges and their boulders
     rocks = [[] for _ in range(4)]; r = random.Random(21); M = Mesh(7)
-    for e in S['edges']:
+    for e in S['edges'] + [dict(kind='rock', face=1, points=[[184, 28.5], [179.4, 35.5], [179.2, 56], [179.2, 76], [184, 79]])]:
         if e['kind'] != 'rock': continue
         P0 = [np.array(p, float) for p in e['points']]
-        if P0[0][0] > 200 or P0[0][0] == 176: P0[-1] = P0[-1] + (40, 0)
+        if 'face' in e: pass
+        elif P0[0][0] > 200 or P0[0][0] == 176: P0[-1] = P0[-1] + (40, 0)
         else: P0[0] = P0[0] - (40, 0)
         P2, NN = [], []
         for a, b in zip(P0, P0[1:]): k = max(2, round(np.linalg.norm(b - a) / 1.8)); P2 += [a + (b - a) * j / k for j in range(k)]; NN += [outn(a, b)] * k
         P2.append(P0[-1]); NN.append(NN[-1]); P2, NN = np.array(P2), np.array(NN); 
         for _ in range(4): NN[1:-1] = unit(NN[:-2] + NN[1:-1] * 2 + NN[2:])
-        yt = free_height(P2 - NN * .3); yt = np.maximum(yt, TOP - .2); rows = []
+        yt = free_height(P2 - NN * (1.0 if 'face' in e else .3)) + (.12 if 'face' in e else 0); yt = np.maximum(yt, TOP - .2); rows = []
         big = np.clip((yt - 1) / 7, 0, 1)  # the headland: a broken cliff with ledges; low edges stay low
         for f in np.linspace(0, 1, 12):
             led = f + .055 * math.sin(f * 6 * math.pi) * (1 if 0 < f < 1 else 0); out_ = (noise(P2, 11, 8) - .3) * 7.5 * big * min(f * 3, 1) + (noise(P2 + f * 31, 3.2, 3) - .5) * (2.6 if f else 0)
@@ -136,7 +137,7 @@ def build(out):
     for a in np.linspace(-1.9, 1.9, 9):
         for o in (4, 5.6, 7): d = t[-1] * math.cos(a) + n[-1] * math.sin(a); p = c[-1] + d * o; rocks[r.randrange(4)].append([p[0], .9 - (o - 2.6) * .9, p[1], r.uniform(0, 360), r.uniform(.8, 1.4), r.uniform(-30, 30), r.uniform(-30, 30)])
     out.append(('breakwater', M, 'town_solid', dict(boxes=boxes)))
-    for i, k in enumerate(rocks): out.append((f'boulder_{i}', boulder_mesh(40 + i), 'town_solid', dict(shadow=0, inst=[[round(v, 2) for v in q] for q in k], cell=90)))
+    for i, k in enumerate(rocks): out.append((f'boulder_{i}', boulder_mesh(40 + i), 'town_solid', dict(shadow=0, bake='rocks', inst=[[round(v, 2) for v in q] for q in k], cell=60)))
     out.append(('harbor_light', harbor_light(*S['harbor_light']['at'], top), 'town_solid', dict(boxes=[[*[S['harbor_light']['at'][0], top + 4.5, S['harbor_light']['at'][1]], 2.6, 9, 2.6]])))
     M = Mesh(); M.mat('plain', (1, .95, .85), lit=1.0); hx, hz = S['harbor_light']['at']; M.lathe([(.0001, top + 8.62), (.22, top + 8.7), (.30, top + 9.0), (.22, top + 9.3), (.0001, top + 9.38)], 14, x=hx, z=hz); out.append(('beacon', M, 'town_beacon', dict(shadow=0)))
     # the sea: fine near the town, coarse toward the horizon

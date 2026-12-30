@@ -77,7 +77,7 @@ def line_post(K, a, b, clothes=(), h=2.05, sagd=.12):
         x = .5
         for i, (w, hh, c) in enumerate(clothes):
             if x + w > L - .4: break
-            t = (x + w / 2) / L; cloth(F, x + w / 2, h - sagd * 4 * t * (1 - t), -.36 if i % 3 else .36, w, hh, c, blow=-.16 - .1 * r.random(), seed=i + int(L * 9)); x += w + r.uniform(.05, .3)
+            t = (x + w / 2) / L; cloth(K.C, x + w / 2, h - sagd * 4 * t * (1 - t), -.36 if i % 3 else .36, w, hh, c, blow=-.16 - .1 * r.random(), seed=i + int(L * 9)); x += w + r.uniform(.05, .3)
 def boxes(K, n, x0, z0, x1, z1, y=0.0, s=(.3, .55)):
     """Cardboard boxes, some on others, one open."""
     M = K.F; r = K.r; put = []
@@ -182,13 +182,15 @@ def shed_garage(K, p, b, s, trim, roof, door_c, seed, opened=(105, 78), stuff=Tr
         for q in ('left', 'right'):
             with K.face(q, w, d): dress(K, s, [sw], d, H, trim=trim, base=.03); casing(M, sw, tint=trim); window(K, sw, 'metal', trim, rm=False, fill='')
         # inside
-        M.mat('wood_old', (.62, .60, .56)); a, c = w / 2 - t, d / 2 - t; M.quad((-a, 0, -c), (a, 0, -c), (a, H, -c), (-a, H, -c)); 
+        i0, j0 = len(M.V), len(K.F.V); M.mat('wood_old', (.62, .60, .56)); a, c = w / 2 - t, d / 2 - t; M.quad((-a, 0, -c), (a, 0, -c), (a, H, -c), (-a, H, -c)); 
         for sg in (1, -1):
             q = [(-a * sg, 0, c * sg), (-a * sg, 0, -c * sg), (-a * sg, H, -c * sg), (-a * sg, H, c * sg)]; y0, y1, z0, z1 = sw[1], sw[3], d / 2 - sw[0], d / 2 - sw[2]; zz = lambda v: -v if sg < 0 else v
             for (u0, u1, v0, v1) in ((-c, c, 0, y0), (-c, c, y1, H), (-c, min(z0, z1) if sg < 0 else -max(z0, z1), y0, y1), (max(z0, z1) if sg < 0 else -min(z0, z1), c, y0, y1)):
-                P_ = [(sg * a, v0, u0), (sg * a, v0, u1), (sg * a, v1, u1), (sg * a, v1, u0)]; M.quad(*(P_ if sg < 0 else P_[::-1]))
-        M.quad((a, 0, c), (-a, 0, c), (-a, .0001, c), (a, .0001, c)); [M.box(sx * a - .045 * (sx + 1) + (0 if sx > 0 else 0), 0, z - .045, sx * a - .045 * (sx + 1) + .09, H, z + .045, 0, 'xXzZ') for sx in (-1, 1) for z in np.arange(-c + .4, c, .9)]
+                P_ = [(sg * a, v0, u0), (sg * a, v0, u1), (sg * a, v1, u1), (sg * a, v1, u0)]; M.quad(*(P_ if sg > 0 else P_[::-1]))
+        with M.at(w / 2, 0, c, 180): wall(M, w, H, [o], 'flat', base=0)
+        [M.box(sx * a - .045 * (sx + 1) + (0 if sx > 0 else 0), 0, z - .045, sx * a - .045 * (sx + 1) + .09, H, z + .045, 0, 'xXzZ') for sx in (-1, 1) for z in np.arange(-c + .4, c, .9)]
         for q in np.arange(-2.4, 2.5, 1.2): M.box(-a, H - .05, q - .03, a, H + .05, q + .03, 0, 'YZzy')
+        dusk(M, i0, d, .1, .55)
         with K.at(ry=90): gable_roof(K, d, w, H, rise, oe=.22, og=.2, kind=roof[0], tint=roof[1], lap=roof[2], trim=trim, gut=False, thick=.08)
         # two plank leaves on strap hinges
         for sx, ang in ((-1, opened[0]), (1, opened[1])):

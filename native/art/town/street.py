@@ -24,6 +24,8 @@ def pole_mesh():
     M.mat('steel', decay=.8); [M.tube([(s * .13, y, 0), (s * .27, y, 0), (s * .27, y + .03, 0)], .008, 5) for k, y in enumerate(np.arange(2.6, 7.6, .42)) for s in ((1,) if k % 2 else (-1,))]; M.mat('zinc', decay=.4); M.box(-.05, 1.55, .13, .05, 1.8, .15, .003); M.mat('steel', (.6, .6, .6), decay=.5); M.lathe([(.15, 6.4), (.155, 6.42), (.155, 6.5), (.15, 6.52)], 12)
     return M
 POLES = [('h', [(x, 12.35) for x in (-214, -176, -137, -97, -53.2, -16.5, 37.4, 77.5, 117.5, 143, 163)], 0), ('m', [(-67.6, z) for z in (2, -13.8, -45.8, -62, -88.6)], 90), ('c', [(x, -99.3) for x in (-103, -83.6, -41, -1.2, 33.4, 56.6, 85.6, 107.6, 129.2, 163)], 0), ('r', [(x, -205.4) for x in (-146, -108, -68, -28, 12, 52, 92, 130, 164)], 0)]
+# poles that carry a lamp: every one on Harbor Road, two of three in the residential street, by the lot gates on Railside
+LIT = dict(h=(-214, -176, -137, -97, -53.2, -16.5, 37.4, 77.5, 117.5, 143), m=(-13.8, -45.8, -88.6), c=(-83.6, -41, -1.2, 33.4, 85.6, 107.6, 163), r=(-108, -68, -28, 52, 92, 130, 164))
 WIRES_AT = [(8.85 + .25, -1.15), (8.85 + .25, .56), (8.85 + .25, 1.15), (8.05 + .25, -.43), (8.05 + .25, .85), (6.45, 0.0)]
 def poles(out):
     inst = []; K = Kit(61); W_ = Mesh(2); W_.mat('rubber', (.8, .8, .8)); lamps = Kit(62); r = random.Random(3); top = {}
@@ -31,7 +33,7 @@ def poles(out):
         P3 = [(x, H_(x, z), z) for x, z in pts]; top[line] = P3
         for i, (x, y, z) in enumerate(P3):
             a = ry; inst.append([x, y, z, a + r.uniform(-1.5, 1.5), 1.0, r.uniform(-1, 1), r.uniform(-1, 1)]); K.col.append([x, y + 2.5, z, .32, 5, .32, 0, 'wood'])
-            if i % 2 == (1 if line != 'h' else 0) or line == 'h' and x == -16.5: street_lamp(lamps, x, z, {'h': 0, 'm': 90, 'c': 0, 'r': 0}[line], 7.6, 2.0, y, wood=True, order=min(.9, .15 + (x + 220) / 700))
+            if x in LIT[line] if line != 'm' else z in LIT[line]: street_lamp(lamps, x, z, {'h': 0, 'm': 90, 'c': 0, 'r': 0}[line], 7.6, 2.0, y, wood=True, order=min(.9, .15 + (x + 220) / 700))
             if line == 'h' and i in (2, 5, 8) or line in 'cr' and i in (3, 6) or line == 'm' and i == 2:  # transformer
                 with K.at(x, y, z, a): M = K.M; M.mat('plain', '#7C868A', decay=.5); M.lathe([(.26, 6.75), (.27, 6.8), (.27, 7.55), (.28, 7.58), (.24, 7.66), (.0001, 7.7)], 16, x=-.02, z=.46); M.mat('steel', decay=.5); M.box(-.06, 7.0, .10, .06, 7.08, .22, .004); M.box(-.06, 7.4, .10, .06, 7.48, .22, .004); [M.box(-.29 + q * .06, 6.9, .30, -.27 + q * .06, 7.5, .62, .002) for q in (0, 9)]; M.mat('plain', '#8A5A44'); [M.lathe([(.03, 7.66), (.045, 7.72), (.03, 7.78), (.04, 7.84), (.015, 7.9)], 8, x=-.1 + q * .16, z=.46) for q in range(2)]; wire(W_, [(x, y + 7.9, z + .4), (x + .1, y + 8.4, z + .3), (x + .145, y + 8.9, z + .5)], .008) if ry == 0 else None
         for (a, b) in zip(P3, P3[1:]):
@@ -59,7 +61,7 @@ def poles(out):
             elif i == 'A2': drop('h', (x - 3.6, f + 3.1, z - 2.6))
             elif i == 'A4': drop('h', (x + 1.4, f + 3.2, z - 1.0))
             elif i == 'A1': drop('h', (-7.0, 4.9, -.1))
-    out.append(('pole', pole_mesh(), 'town_solid', dict(inst=[[round(v, 3) for v in q] for q in inst], cell=120))); out.append(('wires', W_, 'town_wire', dict(shadow=0, lod_bias=8, vis_end=260))); K.emit(out, 'pole_things', 110); lamps.emit(out, 'pole_lamps', 110)
+    out.append(('pole', pole_mesh(), 'town_solid', dict(bake='poles', inst=[[round(v, 3) for v in q] for q in inst], cell=80))); out.append(('wires', W_, 'town_wire', dict(shadow=0, lod_bias=8, vis_end=260))); K.emit(out, 'pole_things', 110); lamps.emit(out, 'pole_lamps', 110)
 
 # ---------- things in the road
 def manhole():
@@ -69,12 +71,20 @@ def manhole():
             if i * i + j * j < 17: M.box(i * .064 - .018, 0, j * .064 - .018, i * .064 + .018, .006, j * .064 + .018, .003, 'xXYzZ')
     M.mat('plain', '#0E0E0D'); M.box(-.02, .0, .235, .02, .0022, .255, 0, 'Y'); return M
 def drain():
-    M = Mesh(4); M.mat('steel', (.34, .33, .32), decay=.5); [M.box(*q, .004, 'xXYzZ') for q in ((-.26, -.05, -.19, .26, .004, -.155), (-.26, -.05, .155, .26, .004, .19), (-.26, -.05, -.155, -.225, .004, .155), (.225, -.05, -.155, .26, .004, .155))]; [M.box(-.225 + i * .05, -.05, -.155, -.225 + i * .05 + .026, .0, .155, .003, 'xXY') for i in range(9)]; M.mat('plain', '#0B0C0B'); M.box(-.225, -.05, -.155, .225, -.045, .155, 0, 'Y'); return M
+    M = Mesh(4); M.mat('steel', (.34, .33, .32), decay=.5); [M.box(*q, .004, 'xXYzZ') for q in ((-.26, -.05, -.19, .26, .004, -.155), (-.26, -.05, .155, .26, .004, .19), (-.26, -.05, -.155, -.225, .004, .155), (.225, -.05, -.155, .26, .004, .155))]; M.V[:] = [v + (0, .010, 0) for v in M.V]; [M.box(-.225 + i * .05, -.05, -.155, -.225 + i * .05 + .026, .010, .155, .003, 'xXY') for i in range(9)]; M.mat('plain', '#0B0C0B'); M.box(-.225, -.05, -.155, .225, .0035, .155, 0, 'Y'); return M
 def hydrant():
-    M = Mesh(6); M.mat('plain', '#B5452E', decay=.42); M.lathe([(.16, 0), (.16, .03), (.11, .04), (.105, .46), (.13, .47), (.13, .51), (.115, .52), (.10, .62), (.05, .69), (.03, .70), (.03, .74), (.0001, .74)], 14)
-    for ry in (0, 90, 180): 
-        with M.at(0, .36, 0, ry, 90): M.lathe([(.06, .08), (.06, .15), (.072, .15), (.072, .18), (.03, .185), (.03, .21), (.0001, .21)], 10)
-    M.mat('steel', decay=.4); [M.box(.13 * math.cos(a) - .012, .03, .13 * math.sin(a) - .012, .13 * math.cos(a) + .012, .05, .13 * math.sin(a) + .012, .002) for a in np.linspace(0, 6.28, 7)[:-1]]; return M
+    """Red paint over cast iron. It is gone where wrenches, dogs and salt get at it: caps, rims, the foot; rust runs down below the outlets."""
+    M = Mesh(6); RED = '#B5452E'
+    M.mat('sheet', RED, decay=.62); M.lathe([(.16, 0), (.16, .03), (.115, .04)], 18)
+    ys = np.linspace(.04, .46, 13); M.mat('sheet', RED, decay=.10); M.lathe([(.11 - .005 * (y - .04) / .42, y) for y in ys], 48)
+    V, C = M.V[-1], M.C[-1]; a = np.degrees(np.arctan2(V[:, 2], V[:, 0])); run = np.zeros(len(V))
+    for c, w, L in ((90, 15, .30), (-90, 15, .22), (0, 17, .26), (180, 9, .10)): d = np.abs((a - c + 180) % 360 - 180); run = np.maximum(run, np.clip(1 - d / w, 0, 1) ** .7 * np.clip(1 - (.33 - V[:, 1]) / L, 0, 1) * (V[:, 1] < .34))
+    run = np.maximum(run, .55 * np.clip((.12 - V[:, 1]) / .08, 0, 1)); C[:, :3] = C[:, :3] * (1 - run[:, None] * .75) + np.array([.36, .20, .12]) * run[:, None] * .75
+    M.mat('sheet', RED, decay=.50); M.lathe([(.105, .455), (.13, .47), (.13, .51), (.115, .52)], 18)
+    M.mat('sheet', RED, decay=.12); M.lathe([(.115, .52), (.112, .56), (.10, .62), (.075, .665), (.05, .69)], 18); M.mat('sheet', RED, decay=.66); M.lathe([(.05, .69), (.03, .70), (.03, .74), (.0001, .74)], 5)
+    for ry, R, L in ((0, .052, .16), (90, .066, .17), (180, .052, .16)):
+        with M.at(0, .36, 0, ry, 90): M.mat('sheet', RED, decay=.16); M.lathe([(R, .08), (R, L - .02)], 14); M.mat('sheet', RED, decay=.46); M.lathe([(R, L - .02), (R * 1.2, L - .015), (R * 1.2, L + .018), (R * .5, L + .024)], 14); M.mat('sheet', RED, decay=.7); M.lathe([(R * .5, L + .024), (R * .42, L + .05), (.0001, L + .05)], 5)
+    M.mat('steel', decay=.6); [M.box(.138 * math.cos(a) - .012, .03, .138 * math.sin(a) - .012, .138 * math.cos(a) + .012, .05, .138 * math.sin(a) + .012, .002) for a in np.linspace(0, 6.28, 7)[:-1]]; return M
 def meter():
     M = Mesh(7); M.mat('zinc', (.62, .64, .65), decay=.35); M.lathe([(.05, 0), (.05, .02), (.027, .03), (.025, 1.05), (.04, 1.07)], 9); M.mat('plain', '#5E6A6E', decay=.3); M.extrude([(-.085, 1.06), (.085, 1.06), (.095, 1.26), (.07, 1.36), (0, 1.40), (-.07, 1.36), (-.095, 1.26)], -.05, .05, .01); M.mat('plain', '#D9D4C6'); M.box(-.06, 1.22, .05, .06, 1.33, .053, .001); M.mat('plain', '#A5342B'); M.box(-.05, 1.24, .053, -.01, 1.29, .054, .0005); M.mat('steel'); M.box(-.02, 1.12, .05, .02, 1.15, .06, .002); return M
 def surface_things(out):
@@ -91,7 +101,7 @@ def surface_things(out):
             q += step
     [hy.append([x, H_(x, z), z, a, 1]) for x, z, a in ((-19.6, 12.4, 0), (52.5, 12.4, 0), (140, 12.4, 0), (-109, 12.4, 0), (-56.6, -31.3, -90), (-67.6, -76, 90), (10.2, -90.6, 180), (99.6, -90.5, 180), (-42, -90.6, 180), (30, -195.0, 180))]
     [mt.append([-67.45, H_(-67.45, z), z, 90, 1]) for z in np.arange(-22, -86, -6.1) if abs(z + 45.8) > 1.2 and abs(z + 62) > 1.2]
-    for nm, m, l, c in (('manhole', manhole(), mh, 60), ('drain', drain(), dr, 60), ('hydrant', hydrant(), hy, 90), ('meter', meter(), mt, 90)): out.append((nm, m, 'town_solid', dict(inst=[[round(float(v), 3) for v in q] for q in l], cell=c, vis_end=70 if nm in ('manhole', 'drain') else 110, shadow=0 if nm in ('manhole', 'drain') else 1)))
+    for nm, m, l in (('manhole', manhole(), mh), ('drain', drain(), dr), ('hydrant', hydrant(), hy), ('meter', meter(), mt)): out.append((nm, m, 'town_solid', dict(bake='bits', inst=[[round(float(v), 3) for v in q] for q in l], cell=40, vis_end=75, shadow=0)))
     K = Kit(1); [K.col.append([q[0], q[1] + .37, q[2], .26, .74, .26, 0, 'metal']) for q in hy]; [K.col.append([q[0], q[1] + .7, q[2], .1, 1.4, .1, 0, 'metal']) for q in mt]; return K
 
 # ---------- guardrails
@@ -141,9 +151,14 @@ def road_signs(K):
 
 def railway(K):
     """One track behind Railside, used twice a week."""
-    y = P['railway']['elevation']; M, F = K.M, K.F; r = K.r
-    for a in range(-225, 225, 30):
-        for s in (-.7175, .7175): M.mat('steel', (.48, .44, .41), decay=.55); M.box(a, y - .09, -209 + s - .034, a + 30, y - .03, -209 + s + .034, .008, 'zZY'); M.box(a, y - .12, -209 + s - .01, a + 30, y - .09, -209 + s + .01, 0, 'zZ'); M.mat('steel', (.8, .8, .8)); M.box(a, y - .031, -209 + s - .024, a + 30, y - .028, -209 + s + .024, 0, 'Y')
+    M, F = K.M, K.F; r = K.r; y = track_y(100.); st = np.unique(np.concatenate([np.arange(-221, 222, 13.), np.arange(88, 113, 1.0)]))
+    for a, b in zip(st, st[1:]):
+        ya, yb = track_y(a), track_y(b)
+        for s in (-.7175, .7175): M.mat('steel', (.48, .44, .41), decay=.55); M.beam((a, ya - .06, -209 + s), (b, yb - .06, -209 + s), .068, .06, .006); M.beam((a, ya - .105, -209 + s), (b, yb - .105, -209 + s), .02, .04, 0); M.mat('steel', (.8, .8, .8)); M.quad((a, ya - .0285, -209 + s + .024), (b, yb - .0285, -209 + s + .024), (b, yb - .0285, -209 + s - .024), (a, ya - .0285, -209 + s - .024))
+    xs = np.arange(-221, 222, 3.4); xs = xs[(xs < 96.5) | (xs > 103.5)]; off = np.array([2.75, 2.1, 1.45, 0, -1.45, -2.1, -2.75])
+    for part in (xs[xs < 100], xs[xs > 100]):
+        z_ = -209 + off[:, None] + (GR.noise(np.stack([np.tile(part, 7), np.repeat(off, len(part)) * 3], 1), 2.2, 9).reshape(7, -1) - .5) * .35 * (np.abs(off)[:, None] > 1.5); X_ = np.tile(part, (7, 1)); g_ = free_height(np.stack([X_.ravel(), z_.ravel()], 1)).reshape(7, -1); ty = np.array([track_y(v) for v in part]) - .14
+        Y_ = np.where(np.abs(off)[:, None] > 2.5, g_ - .06, np.where(np.abs(off)[:, None] > 1.8, np.maximum((g_ + ty) / 2, g_ - .02), np.maximum(ty, g_ - .04))); M.mat('concrete_old', (.52, .50, .48)); M.grid(np.stack([X_, Y_, z_], 2), np.stack([X_, z_], 2) / 1.1)
     for x in (96.5, 103.8): signpost(K, x, -205.6 if x > 100 else -212.4, 180 if x > 100 else 0, 'noparking', 2.0, .5) if False else None
     M.mat('wood_dark', (.9, .88, .85)); [M.box(98, y - .10, z0, 102.2, y - .02, z1, .008) for z0, z1 in ((-210.6, -209.80), (-209.6, -208.4), (-208.2, -207.4))]
 def sleeper(): M = Mesh(8); M.mat('wood_dark', (.95, .92, .88)); M.box(-.13, -.20, -1.3, .13, -.055, 1.3, .015, 'xXYzZ'); M.mat('steel', decay=.8); [M.box(-.10, -.055, s - .09, .10, -.04, s + .09, .003, 'xXYzZ') for s in (-.7175, .7175)]; return M
@@ -154,5 +169,20 @@ def border(K):
         Q_ = [np.array(p, float) for p in e['points']]
         for a, b in zip(Q_, Q_[1:]): d = b - a; n = outn(a, b); m = (a + b) / 2 - n * .06; K.col.append([m[0], .6, m[1], float(np.linalg.norm(d)), 1.7, .12, math.degrees(math.atan2(-d[1], d[0])), 'metal'])
     for x, z, w, d in ((0, -252.5, 470, 1), (-226, -105, 1, 300), (226, -105, 1, 300), (112, 40, 140, 1), (182.5, 60, 1, 60), (-205, 60, 1, 50)): K.col.append([x, 12, z, w, 34, d, 0, 'rock'])
+def hill_lamps(out):
+    """Steel lamps where no pole line runs: up Customs Hill, at the bends and down Slip Lane."""
+    K = Kit(63)
+    for rid, qs in (('customs_hill', (34, 74, 118, 164)), ('ropewalk_bends', (22, 118, 214)), ('slip_lane', (18, 74))):
+        R_ = ROADS[rid]
+        for q in qs:
+            sg = -1 if rid != 'slip_lane' else 1; lat = sg * (float(R_.half(np.array([q]))[0]) + 1.15); x, z = R_.at(np.array([q]), np.array([lat]))[0]; d = R_.dir(np.array([q]))[0]; n = np.array([-d[1], d[0]]) * -sg
+            street_lamp(K, float(x), float(z), math.degrees(math.atan2(n[0], n[1])), 7.8, 1.5, H_(float(x), float(z)), order=.2 + .3 * q / 220)
+    # the poles stand 54 m apart in front of the garage: one steel lamp on the sea side fills the dark there, and two more where the gas station and the bend leave gaps
+    R_ = ROADS['harbor_road']; Q = np.arange(0, 480, .5); X = R_.at(Q, np.zeros(len(Q)))
+    for x0 in (11.5, 57.5, 98.5):
+        q = float(Q[np.argmin(np.abs(X[:, 0] - x0))]); lat = float(R_.half(np.array([q]))[0]) + 1.15; x, z = R_.at(np.array([q]), np.array([lat]))[0]; x1, z1 = R_.at(np.array([q]), np.array([-lat]))[0]
+        if z1 > z: x, z = x1, z1
+        street_lamp(K, float(x), float(z), 180, 7.4, 1.5, H_(float(x), float(z)), order=.3)
+    K.emit(out, 'hill_lamps', 90)
 def build(out):
-    K = surface_things(out); road_signs(K); railway(K); border(K); poles(out); rails(out); K.emit(out, 'street', 80); y = P['railway']['elevation']; out.append(('sleeper', sleeper(), 'town_solid', dict(shadow=0, inst=[[round(-224.6 + i * .68, 2), y, -209, .0, 1.0] for i in range(660) if not 97.5 < -224.6 + i * .68 < 102.5], cell=60, vis_end=90)))
+    hill_lamps(out); K = surface_things(out); road_signs(K); railway(K); border(K); poles(out); rails(out); K.emit(out, 'street', 80); out.append(('sleeper', sleeper(), 'town_solid', dict(shadow=0, bake='track', inst=[[round(-220.6 + i * .68, 2), round(track_y(-220.6 + i * .68), 3), -209, .0, 1.0] for i in range(648) if not 97.5 < -220.6 + i * .68 < 102.5], cell=60, vis_end=90)))

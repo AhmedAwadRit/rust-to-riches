@@ -31,6 +31,15 @@ def shop_window(K, o, tint='#E6E2D6', nx=2, stall=True, lit=.1, depth=.10, rm=Tr
     window(K, o, 'metal', tint, depth, fill='', rm=False, munt=(nx, 1)); 
     if rm: room(K, o, dep, lit=lit, floor=-o[1] + .02, ceil=.3, side=.3, dark=.62, tint=tone)
 
+def sign_back(K, w, h, z=0.0, posts=(), seed=5):
+    """The side of a sign nobody paid for: raw plywood sheets with open joints, gone gray, battens, screw heads, a rust run below each. Local +z looks out of the back, bottom edge at y = 0."""
+    M, r = K.M, np.random.default_rng(seed); n = max(1, round(w / 1.22)); s_ = w / n
+    for i in range(n): t = r.uniform(.84, 1.02); M.mat('wood_new', (.70 * t, .69 * t, .68 * t), decay=.34); M.box(-w / 2 + i * s_ + .003, .004, z, -w / 2 + (i + 1) * s_ - .003, h - .004, z + .014, .002, 'xXyYZ')
+    M.mat('wood_old', (.86, .82, .76), decay=.2); [M.box(-w / 2 + .02, y - .035, z + .014, w / 2 - .02, y + .035, z + .052, .005) for y in (.09, h / 2, h - .09)]
+    for x in [-w / 2 + .055, w / 2 - .055] + [-w / 2 + i * s_ for i in range(1, n)]: [M.box(x - .032, a, z + .014, x + .032, c, z + .046, .005) for a, c in ((.128, h / 2 - .038), (h / 2 + .038, h - .128))]
+    K.F.mat('steel', (.55, .52, .5), decay=.7); [K.F.box(x - .007, y - .007, z + .051, x + .007, y + .007, z + .056, .002) for x in np.arange(-w / 2 + .16, w / 2 - .1, .42) for y in (.09, h / 2, h - .09)]
+    decal(K, 'runs_b', 0, h * .55, z + .0165, w * .98, h * .9, a=.55)
+
 def valdane(K):
     p = plot('A2'); f = p['floor']; PUR, YEL = '#4B2A66', '#F2C230'; b = p['buildings'][0]; w, d, h = b['size']; M, F = K.M, K.F; r = K.r
     with K.at(b['center'][0], f, b['center'][1], 180):  # local +z looks at the road
@@ -43,15 +52,16 @@ def valdane(K):
                 if q == 'front':
                     door(K, ops[0], 'glass', '#D6D0C2', '#C9C3B2', depth=.08, lit=.12); [shop_window(K, o, lit=.10 + .03 * i) or blind(K, o, -.18, drop=.35 if i else .8) for i, o in enumerate(ops[1:])]
                 else: [window(K, o, 'metal', '#C9C3B2', .08, fill='blind', lit=.3) for o in ops]
-        M.mat('felt', (.8, .8, .8)); M.box(-w / 2 - .02, H + .02, -d / 2 - .02, w / 2 + .02, H + .06, d / 2 + .02, .01, 'Y'); K.F.mat('zinc', (.75, .76, .76), decay=.3); F.box(1.3, H + .06, -1.4, 2.3, H + .72, -.6, .015); F.mat('plain', '#2C2F30'); [F.box(1.36, H + .16 + i * .07, -.6, 2.24, H + .19 + i * .07, -.592, .001) for i in range(7)]
+        M.mat('felt', (.56, .555, .54)); M.box(-w / 2 - .02, H + .02, -d / 2 - .02, w / 2 + .02, H + .06, d / 2 + .02, .01, 'Y'); K.F.mat('zinc', (.75, .76, .76), decay=.3); F.box(1.3, H + .06, -1.4, 2.3, H + .72, -.6, .015); F.mat('plain', '#2C2F30'); [F.box(1.36, H + .16 + i * .07, -.6, 2.24, H + .19 + i * .07, -.592, .001) for i in range(7)]
         with K.at(-1.55 + 1.55 + (.0), fl, d / 2): pass
         with K.at(.025, fl - .01, d / 2):  # wooden deck and steps
             M.mat('siding', '#8A8F8A', decay=.5); [M.box(-1.4 + i * .14, -.05, 0, -1.4 + i * .14 + .134, 0, 1.3, .004) for i in range(20)]; M.mat('siding', '#C9C3B2', decay=.35); M.box(-1.4, -.26, 1.27, 1.4, -.05, 1.31, .005); K.box(-1.4, -.3, 0, 1.4, 0, 1.3, 'wood'); M.box(-.7, -.17, 1.31, .7, -.13, 1.62, .005); K.box(-.7, -.3, 1.3, .7, -.14, 1.62, 'wood')
             for a_, c_ in (((-1.36, 0, 1.24), (-.72, 0, 1.24)), ((.72, 0, 1.24), (1.36, 0, 1.24)), ((-1.36, 0, .05), (-1.36, 0, 1.24)), ((1.36, 0, .05), (1.36, 0, 1.24))): baluster_rail(M, a_, c_, .9, '#E6E1D3', .3, .2)
             [post(M, q, 1.24, -.3, .95, .08, '#E6E1D3', .3, False) for q in (-1.36, -.72, .72, 1.36)]; pot_plant(F, 1.05, .01, .95, 2.0); F.mat('plain', '#3B3B3A'); F.lathe([(.13, .01), (.15, .5), (.16, .52), (.12, .52), (.10, .3)], 12, x=-1.1, z=.4)
         # roof sign: cut letters on a frame, 0.6 m high, seen from the garage and the overlook
-        M.mat('steel', '#3C4042', decay=.45); [M.beam((x, H + .06, d / 2 - .35), (x, H + 1.62, d / 2 - .35), .06, .06, .006) for x in (-3.5, -1.2, 1.2, 3.5)]; [M.beam((x, H + .06, d / 2 - 1.5), (x, H + 1.3, d / 2 - .38), .045, .045, .005) for x in (-3.5, -1.2, 1.2, 3.5)]
-        M.mat('plain', '#2E1A40', decay=.15); M.box(-3.84, H + .16, d / 2 - .32, 3.84, H + 1.68, d / 2 - .16, .012); sign(K, 'valdane', 0, H + .92, d / 2 - .152, h=1.45, lit=1.02); M.box(-3.84, H + .16, d / 2 - .33, 3.84, H + 1.68, d / 2 - .31, .01) if False else None
+        M.mat('steel', '#3C4042', decay=.45); [M.beam((x, H + .06, d / 2 - .41), (x, H + 1.64, d / 2 - .41), .06, .06, .006) for x in (-3.5, -1.2, 1.2, 3.5)]; [M.beam((x, H + .06, d / 2 - 1.6), (x, H + 1.35, d / 2 - .43), .045, .045, .005) for x in (-3.5, -1.2, 1.2, 3.5)]; [M.box(x - .09, H + .055, d / 2 - 1.68, x + .09, H + .072, d / 2 - 1.5, .003) for x in (-3.5, -1.2, 1.2, 3.5)]; M.beam((-3.5, H + .5, d / 2 - 1.19), (3.5, H + .5, d / 2 - 1.19), .035, .035, .004)
+        M.mat('plain', '#2E1A40', decay=.15); M.box(-3.84, H + .16, d / 2 - .32, 3.84, H + 1.68, d / 2 - .16, .012); sign(K, 'valdane', 0, H + .92, d / 2 - .152, h=1.45, lit=1.02)
+        with K.at(0, H + .17, d / 2 - .32, 180): sign_back(K, 7.62, 1.50)
         F.mat('steel', '#2A2C2E'); [(F.tube([(x, H + 1.68, d / 2 - .2), (x, H + 1.86, d / 2 + .1), (x, H + 1.82, d / 2 + .3)], .012, 5, bend=.08), F.lathe([(.02, H + 1.84), (.09, H + 1.76), (.10, H + 1.74)], 10, x=x, z=d / 2 + .32)) for x in (-2.6, 0, 2.6)]
         with K.face('left', w, d): sign(K, 'valdane_banner', 3.0, H - .62, .03, w=4.2) if False else None
         with K.face('front', w, d): sign(K, 'open', 4.03, fl + 1.62, -.10, w=.34); decal(K, 'runs', 4.0, H - 1.25, .05, 7.8, 1.9, a=.45)
@@ -70,7 +80,9 @@ def valdane(K):
             if gap(x): continue
             M.mat('plain', '#EDE6D3' if i % 2 else PUR, decay=.35); M.lathe([(.055, -.1), (.055, .62), (.045, .66), (.0001, .67)], 8, x=x, z=23.35)
             if i + 1 < len(xs) and not gap(xs[i + 1]): F.mat('steel', (.6, .6, .6), decay=.4); F.tube(sag((x, .58, 23.35), (xs[i + 1], .58, 23.35), .14, 7), .012, 5); K.box(x, 0, 23.32, xs[i + 1], .66, 23.38, 'metal')
-        with K.at(10.9, 0, 24.2, 180): M.mat('siding', PUR, decay=.3); [M.box(q - .05, -.1, -.05, q + .05, 2.6, .05, .01) for q in (-1.0, 1.0)]; M.mat('plain', '#2E1A40'); M.box(-1.12, 1.05, -.03, 1.12, 2.58, .05, .008); sign(K, 'valdane_pole', 0, 1.815, .054, w=2.14); sign(K, 'valdane_pole', 0, 1.815, -.034, w=2.14, ry=180); K.box(-1.1, 0, -.05, 1.1, 2.6, .05, 'wood')
+        with K.at(10.9, 0, 24.2, 180): M.mat('siding', PUR, decay=.3); [M.box(q - .05, -.1, -.05, q + .05, 2.6, .05, .01) for q in (-1.0, 1.0)]; M.mat('plain', '#2E1A40'); M.box(-1.12, 1.05, -.03, 1.12, 2.58, .05, .008); sign(K, 'valdane_pole', 0, 1.815, .054, w=2.14); K.box(-1.1, 0, -.05, 1.1, 2.6, .05, 'wood')
+        with K.at(10.9, 1.07, 24.23, 0): sign_back(K, 2.2, 1.49, seed=8)
+        M.mat('wood_old', (.9, .86, .8), decay=.2); [(M.beam((10.9 + q, -.08, 25.35), (10.9 + q, 1.72, 24.30), .055, .055, .006), M.box(10.9 + q - .045, -.2, 25.30, 10.9 + q + .045, .12, 25.39, .006), K.box(10.9 + q - .04, 0, 24.7, 10.9 + q + .04, .9, 25.4, 'wood')) for q in (-.8, .8)]
         # yard: rail along the quay, wash corner, tires, a wreck's worth of parts
         for x0, x1 in ((-24.4, -8), (-8, 8), (8, 25.4)): 
             M.mat('plain', '#7B8486', decay=.65); n = round((x1 - x0) / 2.05); [M.cyl(.028, -.05, .98, 7, x0 + (x1 - x0) * i / n, 46.1) for i in range(n + 1)]; [M.tube([(x0, y, 46.1), (x1, y, 46.1)], .022 if y > .8 else .015, 7) for y in (.96, .55)]; K.box(x0, 0, 46.05, x1, 1.0, 46.15, 'metal')

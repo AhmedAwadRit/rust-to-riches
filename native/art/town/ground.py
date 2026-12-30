@@ -5,6 +5,7 @@ from plan import *
 from tk import Mesh, unit
 import roads as R
 
+import lotmap as LM
 COAST = [(-225, 40), (-204, 40), (-204, 80), (-90, 80), (-90, 24), (-25, 24), (-25, 47), (26, 47), (26, 38), (44, 38), (44, 24), (176, 24), (176, 78), (218, 78), (218, 40), (225, 40)]
 # what a plot is covered with: (grass, dirt, gravel, leaves), rest is the hard layer
 HARD = dict(asphalt=0, asphalt_new=1, concrete=2, setts=3, concrete_old=11)
@@ -51,6 +52,7 @@ def build(out, lines):
         outline.append(Q[k]); ring(Q[k], step=9)
     for p in P['plots']: ring([(p['x'][0], p['z'][0]), (p['x'][1], p['z'][0]), (p['x'][1], p['z'][1]), (p['x'][0], p['z'][1])])
     ring([(GARAGE[0], GARAGE[2]), (GARAGE[1], GARAGE[2]), (GARAGE[1], GARAGE[3]), (GARAGE[0], GARAGE[3])]); steps, lane = strip_of('the_steps', -.05), strip_of('back_lane', -.05); ring(steps); ring(lane)
+    for o in (-3.4, -2.2, 2.2, 3.4): ring([(-221.5, -209 + o), (221.5, -209 + o)], close=False)  # the bed of the railway
     land = [(-225, -254)] + COAST + [(225, -254)]; ring(land)
     gx2, gz2 = np.meshgrid(np.arange(-222, 224, 3.0), np.arange(-252, 80, 3.0)); G = np.stack([gx2.ravel(), gz2.ravel()], 1); G = G[pip(G, [land]) & ~pip(G, outline)]; V.extend(G)
     v, _, f, *_ = delaunay_2d_cdt([Vector((float(a), float(b))) for a, b in V], E, [], 0, 1e-3, False)
@@ -73,7 +75,7 @@ def build(out, lines):
                 pid = rg[:2]; p = PLOTS[pid]; y = np.full(n, float(p['floor'])) - (.06 if rg == 'A1g' else 0); nn = np.tile([0., 1, 0], (n, 1)); w, h = FLOOR[pid]; col[:] = w; lay[:] = HARD[h]; e = np.minimum(np.minimum(x[:, 0] - p['x'][0], p['x'][1] - x[:, 0]), np.minimum(x[:, 1] - p['z'][0], p['z'][1] - x[:, 1])); s = np.clip(1.35 - .8 * n1[u] + .5 * (n2[u] - .5), .3, 1.5)[:, None]
                 col[:, :3] = np.clip(col[:, :3] * (s if sum(w) < .9 else 1), 0, 1)
                 if pid == 'I6': near = smooth(1 - np.abs(x[:, 1] + 186) / 4); col[:, 2] = np.clip(col[:, 2] + .1 * near, 0, 1)
-            D = np.stack([lay, np.where(reg[0] == '', 0, 0) + np.zeros(n)], 1); M.V.append(np.stack([x[:, 0], y, x[:, 1]], 1)); M.N.append(nn); M.U.append(x.copy()); M.D.append(D); M.C.append(col); M.T.append(inv.reshape(-1, 3) + M.n); M.n += n
+            lot = rg != '' and pid in LM.AT; D = np.stack([lay, np.full(n, float(lot))], 1); M.V.append(np.stack([x[:, 0], y, x[:, 1]], 1)); M.N.append(nn); M.U.append(LM.uv(pid, x) if lot else x.copy()); M.D.append(D); M.C.append(col); M.T.append(inv.reshape(-1, 3) + M.n); M.n += n
         out.append((f'ground_{k[0]}_{k[1]}', M, 'town_ground', dict(shadow=0)))
         kinds = np.array([SURF[r[:2]] if r else ('grass', .6) for r in reg[mk]], dtype=object); tm = T[mk]; rm = reg[mk]
         for kd in sorted(set(map(tuple, kinds))):
@@ -95,6 +97,7 @@ def level_outside(X, own):
     for n in PATHS: py, d = path_at(n, X); y = np.where(d <= 0, np.nan, y)
     return y, on, rd < side + .3
 
+ENDS = []  # where a low edge stops: at the corner of a plot two of them leave a notch
 WALLS = []  # (a, b, bottom, top, outward normal of the visible face): for props and collision
 def walls(out):
     done = set(); M = Mesh(5); C = []
@@ -105,25 +108,31 @@ def walls(out):
             run = []
             def flush():
                 nonlocal run
-                if len(run) > 1: wall_run(M, C, run, nrm, f)
+                if len(run) > 1: wall_run(M, C, run, nrm, f, p['id'][0] in 'BCDE')
                 run = []
             for i in range(n + 1):
                 if np.isnan(y[i]) or (other[i] and p['id'] > plot_of((Q[i] + nrm * .3)[None])[0]) or p['build'] == 'far': flush(); continue
                 run.append((Q[i], y[i]))
             flush()
+    for i, (c, a0, a1, nm, tint) in enumerate(ENDS):
+        for c2, b0, b1, *_ in ENDS[:i]:
+            if np.abs(c - c2).max() > .01 or np.linalg.norm(a0 - b0) < .02 or np.linalg.norm(a0 - b0) > .9: continue
+            M.mat(nm, tint); t = [a0, b0, (a1 + b1) / 2]; n = np.cross(t[1] - t[0], t[2] - t[0]); M.poly(t if n[1] > 0 else t[::-1])
     out.append(('walls', M, 'town_solid', dict(boxes=C)))
 
-def wall_run(M, C, run, nrm, f):
+def wall_run(M, C, run, nrm, f, town=False):
     """One side of a plot. High steps get a stone wall with a coping, low ones an edging stone."""
     n3 = np.array([nrm[0], 0, nrm[1]]); i = 0
     while i < len(run) - 1:
-        hi = abs(run[i][1] - f) > STEP or abs(run[i + 1][1] - f) > STEP; j = i + 1
-        while j < len(run) - 1 and (abs(run[j][1] - f) > STEP or abs(run[j + 1][1] - f) > STEP) == hi: j += 1
+        kind = lambda k: (abs(run[k][1] - f) > STEP or abs(run[k + 1][1] - f) > STEP, run[k][1] + run[k + 1][1] > 2 * f)  # high or low, and which side is the upper one: a sloping sidewalk can pass the floor's height on its way
+        hi = kind(i)[0]; j = i + 1
+        while j < len(run) - 1 and kind(j) == kind(i): j += 1
         seg = run[i:j + 1]; A = np.array([[q[0], y, q[1]] for q, y in seg]); F = A.copy(); F[:, 1] = f; up = A[:, 1].mean() > f  # outside is higher: the wall faces into the plot
         if np.abs(A[:, 1] - f).max() < .012: i = j; continue
-        face = -n3 if up else n3; lo, hi2 = (F, A) if up else (A, F); d = A[-1] - A[0]; L = np.linalg.norm(d[[0, 2]]); u = np.linalg.norm((A - A[0])[:, [0, 2]], axis=1)
+        face = -n3 if up else n3; lo, hi2 = (F, A) if up else (A, F); hi2 = np.maximum(hi2, lo); d = A[-1] - A[0]; L = np.linalg.norm(d[[0, 2]]); u = np.linalg.norm((A - A[0])[:, [0, 2]], axis=1)
         if not hi:
-            M.mat('soil', (.46, .42, .34)); dh = np.maximum(hi2[:, 1] - lo[:, 1], 0)[:, None]; P0, P1 = lo + face * np.minimum(.05 + 1.3 * dh, .30) - [0, .012, 0], hi2 + [0, .003, 0] - face * .03  # a crumbled edge, not a cut
+            M.mat('concrete_old', (.62, .61, .58)) if town else M.mat('soil', (.46, .42, .34)); dh = np.maximum(hi2[:, 1] - lo[:, 1], 0)[:, None]; P0, P1 = lo + face * np.minimum(.05 + 1.3 * dh, .30) - [0, .012, 0], hi2 + [0, .003, 0] - face * .03  # a crumbled edge, not a cut
+            for k in (0, -1): ENDS.append((np.round(seg[k][0], 2), P0[k], P1[k], M.name, M.tint))
             for k in range(len(seg) - 1):
                 q = [P0[k], P0[k + 1], P1[k + 1], P1[k]]; q = q if np.cross(q[1] - q[0], q[3] - q[0]) @ face > 0 else q[::-1]; M.quad(*q, uv=(u[k], 0))
         else:

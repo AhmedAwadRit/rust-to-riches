@@ -133,7 +133,7 @@ def build(out):
                 V = np.stack([x[:, 0], y, x[:, 1]], 1); nn = N[u]
                 if name == 'slip_lane': nn = normals(x, .03)
                 M.V.append(V); M.N.append(nn); M.U.append(np.stack([lv, qv], 1)); M.D.append(roadmap.uv(np.full(len(u), sgm), qv, lv)); C = np.ones((len(u), 4)); C[:, 0] = KIND[r.surface]; C[:, 1] = np.clip((r.half(qv) - np.abs(lv)) / 2, 0, 1); C[:, 2] = r.fall(qv) * 10; M.C.append(C); M.T.append(inv.reshape(-1, 3) + M.n); M.n += len(u)
-            out.append((f'road_{name}_{k}', M, 'town_road', dict(col='mesh', surface=surf, grip=g, shadow=0)))
+            out.append((f'road_{name}_{k}', M, 'town_road', dict(col='mesh', surface=surf, grip=g, road=name, shadow=0)))
     # curbs and sidewalks
     for li, e in enumerate(lines):
         n = len(e['P']); w = e['w']; on = w > .02; yo = outer_height(e); Yg = e['Y']; hc = (CURB * (1 - e['drop']) + DROPPED * e['drop']) * smooth(w / 1.0); k = smooth(w / .8)
@@ -154,7 +154,7 @@ def build(out):
             for layer, A, B, face in prof:
                 M.mat(layer, (1, 1, 1)); a, b, c2, d = A[ids], A[j], B[j], B[ids]; sj = np.where(j == 0, wrap, S[j]); o3 = np.stack([O[:, 0], np.zeros(n), O[:, 1]], 1)
                 nrm = lambda i: unit(o3[i] * face + np.array([0, 1 - abs(face) if abs(face) < 1 else 0, 0])[None]) if face else np.tile([0., 1, 0], (len(i), 1))
-                wa = np.zeros(n) if face == -1 else np.linalg.norm((B - A), axis=1); oa = np.full(n, {'paving': 0.}.get(layer, .3)); tl = LAYERS[layer][1]; uv = [np.stack([S[ids], oa[ids]], 1), np.stack([sj, oa[j]], 1), np.stack([sj, oa[j] + wa[j]], 1), np.stack([S[ids], oa[ids] + wa[ids]], 1)]
+                wa = np.linalg.norm((B - A), axis=1); oa = np.full(n, {'paving': 0.}.get(layer, .3)); tl = LAYERS[layer][1]; uv = [np.stack([S[ids], oa[ids]], 1), np.stack([sj, oa[j]], 1), np.stack([sj, oa[j] + wa[j]], 1), np.stack([S[ids], oa[ids] + wa[ids]], 1)]
                 Vv = np.stack([a, b, c2, d], 1).reshape(-1, 3); Nn = np.stack([nrm(ids), nrm(j), nrm(j), nrm(ids)], 1).reshape(-1, 3); U = np.stack(uv, 1).reshape(-1, 2) / tl; q = np.arange(len(ids)) * 4; t = np.stack([np.stack([q, q + 1, q + 2], 1), np.stack([q, q + 2, q + 3], 1)], 1).reshape(-1, 3)
                 g3 = np.cross(Vv[t[:, 1]] - Vv[t[:, 0]], Vv[t[:, 2]] - Vv[t[:, 0]]); s = (g3 * Nn[t[:, 0]]).sum()
                 M.add(Vv, t if s > 0 else t[:, ::-1], Nn, U)

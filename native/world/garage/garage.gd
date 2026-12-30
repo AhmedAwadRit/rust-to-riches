@@ -18,7 +18,9 @@ const SUN := [
 	[15.0, Vector3(-0.70, 0.45, 0.55), Color("#ffe9cc"), Color("#c3d2e2"), 2.3, 0.95],
 	[17.0, Vector3(-0.96, 0.13, 0.24), Color("#ffb56b"), Color("#a9bbd2"), 1.3, 0.55],
 	[17.7, Vector3(-0.98, 0.03, 0.18), Color("#ff8a4a"), Color("#5a6a86"), 0.25, 0.22],
-	[18.4, Vector3(0.4, 0.6, 0.7), Color("#8fa6c4"), Color("#26344a"), 0.10, 0.06],
+	[18.05, Vector3(-0.98, 0.01, 0.18), Color("#b58a80"), Color("#4c5c80"), 0.08, 0.17],
+	[18.9, Vector3(0.4, 0.6, 0.7), Color("#8fa6c4"), Color("#34456a"), 0.10, 0.115],
+	[19.7, Vector3(0.4, 0.6, 0.7), Color("#8fa6c4"), Color("#26344a"), 0.10, 0.06],
 	[24.0, Vector3(0.4, 0.6, 0.7), Color("#8fa6c4"), Color("#1c2738"), 0.10, 0.045],
 ]
 const SLAT_BASE := 0.103
@@ -73,8 +75,24 @@ func _ready() -> void:
 		if v.name.begins_with("drawer") or v.name.contains("_drawer"): v.layers = 2
 	var fl := get_node_or_null("building/floor")
 	if fl: for m: Node in fl.find_children("*", "MeshInstance3D", true, false): (m as MeshInstance3D).layers = 2
+	_sign()
 	set_outside(show_outside); set_junk_2(junk_bay_2); set_junk_3(junk_bay_3)
 	set_shutters(shutters); set_own_sky(own_sky); set_time(time_of_day); set_lights(light_state)
+
+## The name on the board over the shutters.
+func _sign() -> void:
+	var board := find_child("sign_panel", true, false) as Node3D
+	if board == null or not ResourceLoader.exists("res://assets/garage/textures/sign_name.png"): return
+	var box := AABB()
+	for m: Node in [board] + board.find_children("*", "MeshInstance3D", true, false):
+		if m is MeshInstance3D:
+			var b := (global_transform.affine_inverse() * (m as MeshInstance3D).global_transform) * (m as MeshInstance3D).get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+	var paint := MeshInstance3D.new(); var quad := QuadMesh.new(); quad.size = Vector2(box.size.x, box.size.y); paint.mesh = quad; paint.name = "sign_name"
+	var mat := ShaderMaterial.new(); mat.shader = load("res://world/garage/sign_paint.gdshader")
+	mat.set_shader_parameter("mask", load("res://assets/garage/textures/sign_name.png")); mat.set_shader_parameter("grunge_tex", load("res://assets/materials/textures/grunge.png"))
+	mat.set_shader_parameter("size_m", quad.size); paint.material_override = mat; paint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	paint.position = Vector3(box.get_center().x, box.get_center().y, box.end.z + 0.0015); add_child(paint)
 
 ## Finds a path like building/office/hinge_door_office, also when the imported model kept a root of its own in between.
 func _n(path: String) -> Node:

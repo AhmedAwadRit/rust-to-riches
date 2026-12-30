@@ -86,7 +86,8 @@ func _come_over(who: Node3D) -> void:
 	var d := who.global_position - p
 	d.y = 0
 	if d.length() > 2.2:
-		await who.call("walk_to", _ground(p + d.normalized() * 1.7))
+		for q: Vector3 in round_car(_car, who.global_position, p + d.normalized() * 1.7):
+			await who.call("walk_to", _ground(q))
 	main.player.face(who.call("head_point"))
 	who.call("look_at_point", main.player.cam.global_position)
 	await get_tree().create_timer(0.35).timeout
@@ -94,41 +95,122 @@ func _come_over(who: Node3D) -> void:
 ## They look at the car, one place after another. `hit`: they found something there.
 func walk_round(who: Node3D, stops: Array) -> void:
 	var from: Transform3D = main.player.cam.global_transform
-	var away: Vector3 = (_car.global_position - from.origin)
-	away.y = 0.0
-	var eye := _car.global_position - away.normalized() * maxf(5.2, _car.size.z + 1.4) + Vector3.UP * 1.75
+	var eye := _clear_view(from.origin)
 	_camera.global_transform = Transform3D(Basis.looking_at(_car.global_position + Vector3.UP * 0.6 - eye), eye)
 	_camera.make_current()
 	if stops.is_empty():
 		stops = [{"at": "body", "text": "", "hit": false}]
 	for s: Dictionary in stops:
-		var at := _beside(s.at)
-		await who.call("walk_to", _ground(at))
-		who.call("look_at_point", _car.to_global(_car.spots.get(s.at, Vector3(0, 0.8, 0))))
-		who.call("pose", "crouch" if s.at in ["under", "exhaust", "wheel_fl", "wheel_rl"] else "thinking")
+		for p: Vector3 in round_car(_car, who.global_position, _beside(s.at)):
+			await who.call("walk_to", _ground(p))
 		if s.at == "engine":
-			_car.set_open("hood", true)
+			_car.set_open(_car.engine_lid(), true)
 		elif s.at == "cabin":
 			_car.set_open("door_l", true)
 		main.hud_call("progress", [s.text, -1.0] if s.text else ["", -1.0])
-		await get_tree().create_timer(1.1).timeout
-		if s.hit:
-			who.call("mood", "annoyed")
-			Sfx.play("ui_notify")
-			await get_tree().create_timer(0.5).timeout
-		who.call("pose", "neutral")
+		if who.has_method("look_over"):
+			if s.hit:
+				_finds(who)
+			await who.call("look_over", {"under": "wheel", "exhaust": "wheel", "engine": "window", "cabin": "window", "body": "panel"}.get(s.at, "wheel"), _eyes_on(s.at), 1.1)
+		else:
+			who.call("look_at_point", _eyes_on(s.at))
+			await get_tree().create_timer(1.6).timeout
+		if s.at == "cabin":
+			_car.set_open("door_l", false)
 	main.hud_call("progress", ["", -1.0])
 	_car.shut_all()
 	main.player.cam.make_current()
+
+## A place to watch from: where you stand if the car can be seen from there, otherwise the nearest way round it that has no wall between.
+func _clear_view(from: Vector3) -> Vector3:
+	var middle := _car.global_position + Vector3.UP * 0.9
+	var back := from - _car.global_position
+	back.y = 0.0
+	back = back.normalized() if back.length() > 0.1 else Vector3.LEFT
+	var far := maxf(5.2, _car.size.z + 1.4)
+	var best := middle + back * 2.0
+	var room := 0.0
+	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.2, -2.2, PI]:
+		var way := back.rotated(Vector3.UP, a)
+		var to := middle + way * (far + 0.3) + Vector3.UP * 0.85
+		var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(middle, to, 1))
+		var free := far if hit.is_empty() else middle.distance_to(hit.position) - 0.3
+		if free > room + 0.4:
+			room = free
+			best = middle + (to - middle).normalized() * free
+		if room >= far:
+			break
+	return best
+
+## Halfway through looking, they see it.
+func _finds(who: Node3D) -> void:
+	await get_tree().create_timer(1.3).timeout
+	if is_instance_valid(who):
+		who.call("mood", "annoyed")
+		Sfx.play("ui_notify")
+
+## What they look at, or knock on.
+func _eyes_on(id: String) -> Vector3:
+	match id:
+		"body": return _car.to_global(Vector3(-_car.size.x * 0.5 + 0.02, 0.72, _car.size.z * 0.25))
+		"cabin": return _car.to_global(Vector3(-0.25, 0.95, 0.1))
+	return _car.to_global(_car.spots.get(id, Vector3(0, 0.8, 0)))
+
+## The way on foot from here to there without going through the car: over its corners where it stands between.
+static func round_car(c: Car, from: Vector3, to: Vector3) -> PackedVector3Array:
+	var a := c.to_local(from)
+	var b := c.to_local(to)
+	var h := Vector2(c.size.x * 0.5 + 0.3, c.size.z * 0.5 + 0.3)
+	var far := Vector2(c.size.x * 0.5 + 0.62, c.size.z * 0.5 + 0.62)
+	var corners: Array[Vector2] = [Vector2(-far.x, -far.y), Vector2(far.x, -far.y), Vector2(far.x, far.y), Vector2(-far.x, far.y)]
+	var out := PackedVector3Array()
+	var p := Vector2(a.x, a.z)
+	var q := Vector2(b.x, b.z)
+	if _through(p, q, h):
+		var best := INF
+		var way: Array[Vector2] = []
+		# One corner or two, whichever way round is shorter.
+		for i in 4:
+			if not _through(p, corners[i], h) and not _through(corners[i], q, h):
+				var l := p.distance_to(corners[i]) + corners[i].distance_to(q)
+				if l < best:
+					best = l
+					way = [corners[i]]
+			for k: int in [(i + 1) % 4, (i + 3) % 4]:
+				if not _through(p, corners[i], h) and not _through(corners[k], q, h):
+					var l := p.distance_to(corners[i]) + corners[i].distance_to(corners[k]) + corners[k].distance_to(q)
+					if l < best:
+						best = l
+						way = [corners[i], corners[k]]
+		for w in way:
+			out.append(c.to_global(Vector3(w.x, 0.0, w.y)))
+	out.append(to)
+	return out
+
+## Does the straight line cross the car (half its size in h)?
+static func _through(p: Vector2, q: Vector2, h: Vector2) -> bool:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := q - p
+	for i in 2:
+		if absf(d[i]) < 0.0001:
+			if absf(p[i]) >= h[i]:
+				return false
+			continue
+		var x := (-h[i] - p[i]) / d[i]
+		var y := (h[i] - p[i]) / d[i]
+		t0 = maxf(t0, minf(x, y))
+		t1 = minf(t1, maxf(x, y))
+	return t1 - t0 > 0.001
 
 func _beside(id: String) -> Vector3:
 	var half := _car.size * 0.5
 	var p: Vector3 = _car.spots.get(id, Vector3(0, 0, 0))
 	match id:
-		"engine": return _car.to_global(Vector3(0.35, 0, -half.z - 0.6))
+		"engine": return _car.to_global(Vector3(0.35, 0, (half.z + 0.6) * (1.0 if p.z > 0.0 else -1.0)))
 		"exhaust": return _car.to_global(Vector3(p.x, 0, half.z + 0.6))
 		"cabin": return _car.to_global(Vector3(-half.x - 0.65, 0, 0.1))
-		"body": return _car.to_global(Vector3(-half.x - 1.5, 0, -0.8))
+		"body": return _car.to_global(Vector3(-half.x - 0.54, 0, _car.size.z * 0.25))
 	return _car.to_global(Vector3((half.x + 0.6) * (1.0 if p.x > 0.0 else -1.0), 0, p.z))
 
 func _talked(deal: bool, h: Dictionary) -> void:
@@ -159,7 +241,8 @@ func _leave(who: Node3D) -> void:
 func _drive_off(c: Car, who: Node3D) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	main.player.cam.make_current()
-	await who.call("walk_to", _ground(c.to_global(Vector3(-c.size.x * 0.5 - 0.6, 0, 0.1))), 1.6)
+	for q: Vector3 in round_car(c, who.global_position, c.to_global(Vector3(-c.size.x * 0.5 - 0.6, 0, 0.1))):
+		await who.call("walk_to", _ground(q), 1.6)
 	c.set_open("door_l", true)
 	await get_tree().create_timer(0.5).timeout
 	who.queue_free()

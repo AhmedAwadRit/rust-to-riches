@@ -5,6 +5,7 @@ uniform sampler2D sheet : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D normals : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float wind : hint_range(0.0, 3.0) = 1.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
+uniform float night : hint_range(0.0, 1.0) = 0.0;
 varying float v_shade; varying vec3 v_w;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float t = TIME; float gust = 0.55 + 0.45 * sin(t * 0.7 + w.x * 0.06 - w.z * 0.05) * sin(t * 0.31 + w.z * 0.03); float ph = UV2.x * 6.28 + w.x * 0.7 + w.z * 0.5;
@@ -13,6 +14,6 @@ void vertex() {
 }
 void fragment() {
 	vec4 a = texture(sheet, UV); float px = length(fwidth(UV)) * 2048.0; vec3 n = NORMAL; if (!FRONT_FACING) n = -n;
-	ALBEDO = a.rgb * pow(COLOR.rgb, vec3(2.2)) * mix(0.45, 1.05, v_shade); ALPHA = clamp(a.a * (1.0 + 0.18 * log2(max(px, 1.0))), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42; ALPHA_ANTIALIASING_EDGE = 0.3; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(sheet, 0));
-	NORMAL = n; NORMAL_MAP = texture(normals, UV).rgb; NORMAL_MAP_DEPTH = 0.7; ROUGHNESS = mix(0.62, 0.3, wet); SPECULAR = 0.28; AO = mix(0.35, 1.0, v_shade); AO_LIGHT_AFFECT = 0.5; BACKLIGHT = ALBEDO * vec3(0.75, 0.85, 0.35) * 0.8;
+	ALBEDO = a.rgb * pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * mix(0.62, 1.05, v_shade); ALPHA = clamp(a.a * (1.0 + 0.18 * log2(max(px, 1.0))), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42; ALPHA_ANTIALIASING_EDGE = 0.3; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(sheet, 0));
+	NORMAL = n; NORMAL_MAP = texture(normals, UV).rgb; NORMAL_MAP_DEPTH = 0.7; ROUGHNESS = mix(0.78, 0.35, wet); SPECULAR = mix(0.12, 0.35, wet); AO = mix(0.6, 1.0, v_shade); AO_LIGHT_AFFECT = 0.5; EMISSION = ALBEDO * vec3(0.095, 0.112, 0.150) * night; BACKLIGHT = ALBEDO * vec3(0.70, 0.80, 0.35) * 0.65;
 }

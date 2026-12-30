@@ -1,5 +1,6 @@
 // Roads. UV is meters across and along, UV2 finds the place in the road mask: patches, cracks, paint, dirt.
 shader_type spatial;
+#include "res://assets/town/materials/lamps.gdshaderinc"
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray detail_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
@@ -11,17 +12,18 @@ void fragment() {
 	int kind = int(COLOR.r * 10.0 + 0.5); vec2 w = v_world.xz; vec4 m = texture(mask_tex, UV2); vec4 g = texture(noise_tex, w * 0.13); vec4 g2 = texture(noise_tex, w * 0.021 + 0.4);
 	float l = abs(UV.x); vec2 dx = dFdx(w), dy = dFdy(w); bool hard = kind == 4 || kind == 5; int base = hard ? 2 : kind == 7 ? 6 : 0; float tile = hard ? 2.1 : kind == 7 ? 3.0 : 3.6;
 	vec4 a = textureGrad(albedo_tex, vec3(w / tile, float(base)), dx / tile, dy / tile); vec4 d = textureGrad(detail_tex, vec3(w / tile, float(base)), dx / tile, dy / tile);
-	float lane = kind == 7 ? 0.0 : 1.95; float track = exp(-pow((abs(l - lane) - 0.74) / 0.27, 2.0)); float oil = exp(-pow((l - lane) / 0.30, 2.0)) * (0.5 + 0.7 * g.r);
-	vec3 c = a.rgb; float rough = d.b; vec2 nn = d.rg; float depth = 0.9; float ao = d.a;
+	float lane = kind == 7 ? 0.0 : 1.95; float dt = (abs(l - lane) - 0.74) / 0.27; float dl = (l - lane) / 0.30; float track = exp(-dt * dt); float oil = exp(-dl * dl) * (0.5 + 0.7 * g.r);
+	// old asphalt is clearly darker than the sidewalk
+	vec3 c = a.rgb * (hard ? 0.86 : kind == 7 ? 1.0 : 0.64); float rough = d.b; vec2 nn = d.rg; float depth = 0.9; float ao = d.a;
 	if (kind == 2) { c *= 0.88; depth = 1.6; }
 	if (kind == 6) { // stone setts come through where wheels have worn the asphalt
 		vec2 q = vec2(UV.y, UV.x) / 1.9; vec4 sa = textureGrad(albedo_tex, vec3(q, 3.0), dx / 1.9, dy / 1.9); vec4 sd = textureGrad(detail_tex, vec3(q, 3.0), dx / 1.9, dy / 1.9);
 		float s = smoothstep(0.40, 0.62, 0.55 * g2.r + 0.32 * g.r + 0.24 * track + 0.10 * sa.a - 0.10); c = mix(c * 0.92, sa.rgb, s); rough = mix(rough, sd.b - 0.12 * track, s); nn = mix(nn, sd.rg, s); depth = mix(0.9, 1.3, s); ao = mix(ao, sd.a, s);
 	}
-	if (kind == 4) { float r = sin(UV.y * TAU / 0.10); c *= 0.93 + 0.05 * r; nn.y += 0.10 * cos(UV.y * TAU / 0.10); }
+	if (kind == 4) { float fine = 1.0 - smoothstep(0.015, 0.045, fwidth(UV.y)); float r = sin(UV.y * TAU / 0.10) * fine; c *= 0.93 + 0.05 * r; nn.y += 0.10 * cos(UV.y * TAU / 0.10) * fine; } // brushed grooves, gone before they shimmer
 	// patches of newer asphalt
 	float patch = smoothstep(0.42, 0.58, m.r + (g.a - 0.5) * 0.12);
-	if (patch > 0.01) { vec4 pa = textureGrad(albedo_tex, vec3(w / 2.0, 1.0), dx / 2.0, dy / 2.0); vec4 pd = textureGrad(detail_tex, vec3(w / 2.0, 1.0), dx / 2.0, dy / 2.0); float tone = smoothstep(0.55, 1.0, m.r); vec3 pc = pa.rgb * mix(1.55, 1.0, tone); c = mix(c, pc, patch); rough = mix(rough, pd.b, patch); nn = mix(nn, pd.rg, patch); }
+	if (patch > 0.01) { vec4 pa = textureGrad(albedo_tex, vec3(w / 2.0, 1.0), dx / 2.0, dy / 2.0); vec4 pd = textureGrad(detail_tex, vec3(w / 2.0, 1.0), dx / 2.0, dy / 2.0); float tone = smoothstep(0.55, 1.0, m.r); vec3 pc = pa.rgb * mix(1.35, 0.92, tone); c = mix(c, pc, patch); rough = mix(rough, pd.b, patch); nn = mix(nn, pd.rg, patch); }
 	c *= 0.86 + 0.28 * g2.r; c *= 1.0 + 0.10 * track - 0.26 * oil * (hard ? 0.8 : 1.0); rough = clamp(rough - 0.13 * track - 0.12 * oil, 0.2, 1.0);
 	// cracks and joints
 	float cr = 1.0 - smoothstep(0.03, 0.13, m.g + (g.a - 0.5) * 0.05); c = mix(c, vec3(0.022, 0.021, 0.020), cr * 0.85); rough = mix(rough, 0.75, cr);
@@ -32,5 +34,5 @@ void fragment() {
 	float stain = smoothstep(0.1, 0.9, m.a) * (0.6 + 0.5 * g.r); c *= 1.0 - 0.55 * stain; rough = mix(rough, 0.42, stain * 0.7);
 	float pud = wet * smoothstep(0.58, 0.70, g2.r * 0.6 + edge * 0.35 + 0.2 * m.a); c *= 1.0 - 0.38 * wet; rough = mix(rough, 0.35, wet * 0.7); rough = mix(rough, 0.03, pud); nn = mix(nn, vec2(0.5), pud);
 	ALBEDO = c; ROUGHNESS = rough; SPECULAR = 0.35; AO = ao; AO_LIGHT_AFFECT = 0.2; vec3 t = normalize(nn.xyy * 2.0 - 1.0);
-	vec2 b = (nn - 0.5) * 2.0 * depth; vec3 wn = normalize(NORMAL + (VIEW_MATRIX * vec4(b.x, 0.0, -b.y, 0.0)).xyz * 0.9); NORMAL = wn;
+	vec2 b = (nn - 0.5) * 2.0 * depth; vec3 wn = normalize(NORMAL + (VIEW_MATRIX * vec4(b.x, 0.0, -b.y, 0.0)).xyz * 0.9); NORMAL = wn; EMISSION = c * town_night(v_world, CAMERA_POSITION_WORLD, 1.0);
 }

@@ -133,4 +133,8 @@ def free_height(X):
         dx = np.maximum(np.maximum(p['x'][0] - X[:, 0], X[:, 0] - p['x'][1]), 0); dz = np.maximum(np.maximum(p['z'][0] - X[:, 1], X[:, 1] - p['z'][1]), 0); d = np.hypot(dx, dz); m = d < 3
         if m.any():
             C = np.stack([np.clip(X[m, 0], *p['x']), np.clip(X[m, 1], *p['z'])], 1); step = np.abs(lattice(C) - p['floor']); k = np.zeros(len(X)); k[m] = (step < STEP) | (p['build'] == 'far'); put(p['floor'], d, k)
-    f = smooth(near / 3.0); return np.where(near < 3, S / W * (1 - f) + Y * f, Y)
+    f = smooth(near / 3.0); y = np.where(near < 3, S / W * (1 - f) + Y * f, Y); off = np.abs(X[:, 1] + 209)
+    bed = smooth((3.4 - off) / 1.2) * np.clip((rd - side) / .8, 0, 1); return y + bed * (np.minimum(y, track_y(X[:, 0]) - .20) - y)  # the ground stays below the ballast of the railway
+def track_y(x):
+    """Top of the rails: level with the farm road where it crosses, clear of the ground elsewhere."""
+    return P['railway']['elevation'] - .10 + .30 * np.clip((np.abs(np.asarray(x, float) - 100) - 2.6) / 6, 0, 1)

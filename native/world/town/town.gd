@@ -17,7 +17,9 @@ const SUN := [
 	[15.0, Vector3(-0.70, 0.45, 0.55), Color("#ffe9cc"), Color("#c3d2e2"), 2.3, 0.95],
 	[17.0, Vector3(-0.96, 0.13, 0.24), Color("#ffb56b"), Color("#a9bbd2"), 1.3, 0.55],
 	[17.7, Vector3(-0.98, 0.03, 0.18), Color("#ff8a4a"), Color("#5a6a86"), 0.25, 0.22],
-	[18.4, Vector3(0.4, 0.6, 0.7), Color("#8fa6c4"), Color("#26344a"), 0.10, 0.06],
+	[18.05, Vector3(-0.98, 0.01, 0.18), Color("#b58a80"), Color("#4c5c80"), 0.08, 0.17],
+	[18.9, Vector3(0.4, 0.6, 0.7), Color("#8fa6c4"), Color("#34456a"), 0.10, 0.115],
+	[19.7, Vector3(0.4, 0.6, 0.7), Color("#8fa6c4"), Color("#26344a"), 0.10, 0.06],
 	[24.0, Vector3(0.4, 0.6, 0.7), Color("#8fa6c4"), Color("#1c2738"), 0.10, 0.045],
 ]
 const MATERIALS := ["town_solid", "town_glass", "town_road", "town_ground", "town_sea", "town_sign", "town_decal", "town_leaf", "town_far", "town_beacon"]
@@ -115,5 +117,5 @@ func seller(who: String) -> Dictionary:
 func surface_at(p: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p + Vector3.DOWN * 6.0, 1); var h := get_world_3d().direct_space_state.intersect_ray(q)
 	if h.is_empty(): return {"surface": "water", "grip": 0.0, "height": -3.0, "normal": Vector3.UP, "road": ""}
-	var n: Node = h.collider; var road := String(n.name).trim_prefix("body_road_") if String(n.name).begins_with("body_road_") else ""
-	return {"surface": n.get_meta("surface", "concrete"), "grip": n.get_meta("grip", 1.0), "height": h.position.y, "normal": h.normal, "road": road.left(road.rfind("_")) if road else ""}
+	var n: Node = h.collider
+	return {"surface": n.get_meta("surface", "concrete"), "grip": n.get_meta("grip", 1.0), "height": h.position.y, "normal": h.normal, "road": n.get_meta("road", "")}

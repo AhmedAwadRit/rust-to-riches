@@ -123,7 +123,7 @@ def storage(K):
                 M.mat('plain', TINT, decay=.3); M.box(-.1, h - .28, .0, w + .1, h + .02, .10, .01)
             for q, a in (('back', w), ('left', d), ('right', d)):
                 with K.face(q, w, d): M.mat('block', (.9, .89, .85)); wall(M, a, h, [], 'flat', base=-.05); decal(K, 'damp', a / 2, .5, .012, min(a * .95, 12), 1.3, a=.35); decal(K, 'moss', a * .3, .35, .013, 4, .9, a=.6)
-            M.mat('sheet', '#8C9596', decay=.45); sheet_slope(M, -w / 2 - .15, w / 2 + .15, h + .02, -d / 2 - .2, h + .22, d / 2 + .25, pitch=.17, amp=.03, seg=3, rib=True); K.box(-w / 2, 0, -d / 2, w / 2, h, d / 2); K.occlude(-w / 2 + .2, 0, -d / 2 + .2, w / 2 - .2, h - .1, d / 2 - .3); [porch_light(K, x, 2.45, d / 2 + .02, order=.25) for x in (-15, 3, 21)]
+            M.mat('sheet', '#6F7778', decay=.48); sheet_slope(M, -w / 2 - .15, w / 2 + .15, h + .02, -d / 2 - .2, h + .22, d / 2 + .25, pitch=.17, amp=.03, seg=3, rib=True); K.box(-w / 2, 0, -d / 2, w / 2, h, d / 2); K.occlude(-w / 2 + .2, 0, -d / 2 + .2, w / 2 - .2, h - .1, d / 2 - .3); [porch_light(K, x, 2.45, d / 2 + .02, order=.25) for x in (-15, 3, 21)]
         row += 1
     with K.at(0, f, 0):
         for a_, L_, ry in (((54, -193.6), 24, 0), ((86.5, -193.6), 23.5, 0), ((54, -150.3), 56, 0), ((54, -150.3), 43.3, 90), ((110, -150.3), 43.3, 90)):

@@ -28,10 +28,10 @@ def shade(M, least=.05):
 
 class Kit:
     """One building or place: solid parts, small parts that vanish at a distance, glass, collision boxes, lamps, occluders."""
-    def __init__(s, seed=1): s.M, s.F, s.G, s.N, s.S, s.D, s.W = (Mesh(seed + i) for i in range(7)); thin(s, s.F); thin(s, s.M); s.M.shade = Mesh(seed); s.col, s.occ, s.lamps = [], [], []; s.r = random.Random(seed); s.lit = 0.0
+    def __init__(s, seed=1): s.M, s.F, s.G, s.N, s.S, s.D, s.W = (Mesh(seed + i) for i in range(7)); s.C = Mesh(seed + 9); thin(s, s.F); thin(s, s.M); s.M.shade = Mesh(seed); s.col, s.occ, s.lamps = [], [], []; s.r = random.Random(seed); s.lit = 0.0
     @contextmanager
     def at(s, x=0, y=0, z=0, ry=0):
-        with s.M.at(x, y, z, ry), s.F.at(x, y, z, ry), s.G.at(x, y, z, ry), s.N.at(x, y, z, ry), s.S.at(x, y, z, ry), s.D.at(x, y, z, ry): yield s
+        with s.M.at(x, y, z, ry), s.F.at(x, y, z, ry), s.G.at(x, y, z, ry), s.N.at(x, y, z, ry), s.S.at(x, y, z, ry), s.D.at(x, y, z, ry), s.C.at(x, y, z, ry): yield s
     @contextmanager
     def ground(s, y):
         with s.M.ground(y), s.F.ground(y), s.D.ground(y): yield s
@@ -53,11 +53,17 @@ class Kit:
         if s.M.n: out.append((name, s.M, 'town_solid', dict(p, shadow=0 if sh else main_shadow)))
         if sh: out.append((name + '_shade', sh, 'town_solid', dict(shadow=2)))
         if s.F.n: out.append((name + '_fine', s.F, 'town_solid', dict(vis_end=fine, shadow=fine_shadow)))
+        if s.C.n: out.append((name + '_cloth', s.C, 'town_solid', dict(vis_end=90, shadow=0)))  # thin cloth would shade itself in stripes
         if s.G.n: out.append((name + '_glass', s.G, 'town_glass', dict(shadow=0, vis_end=150)))
         if s.W.n: out.append((name + '_wire', s.W, 'town_wire', dict(shadow=0, vis_end=max(fine, 90))))
         if s.N.n: out.append((name + '_mesh', s.N, 'town_net', dict(shadow=0, vis_end=90)))
         if s.S.n: out.append((name + '_sign', s.S, 'town_sign', dict(shadow=0)))
         if s.D.n: out.append((name + '_decal', s.D, 'town_decal', dict(shadow=0, vis_end=70)))
+
+def dusk(M, a, d, near=.15, deep=.72, b=None):
+    """Less sky light on everything added since piece number `a` (up to `b`): the inside of a barn, darker away from its open front (local z = d / 2). Written as a negative `lit`."""
+    R, o = M.x[:3, :3], M.x[:3, 3]
+    for i in range(a, b or len(M.V)): k = np.clip((d / 2 - ((M.V[i] - o) @ R)[:, 2]) / d, 0, 1) ** .6; M.D[i][:, 1] = np.where(M.D[i][:, 1] == 0, -(near + (deep - near) * k), M.D[i][:, 1])
 
 # ---------- walls
 def _gable(W, H, rise, peak):
@@ -106,7 +112,12 @@ def sheets(M, W, H, ops=(), rise=0, peak=.5, pitch=.076, amp=.018, seg=6, base=0
     if z > .02:  # sheets that stand off the frame: a folded strip closes the corner
         e = z + amp + .012
         for u0, u1 in ((-e + .002, .10), (W - .10, W + e - .002)): M.box(u0, base, 0, u1, H, e, .004, 'xXZ')
-def _sheets(M, W, H, ops=(), rise=0, peak=.5, pitch=.076, amp=.018, seg=6, base=0.0, z=0.0, rib=False, joint=2.4):
+def _sheets(M, *a, **k):
+    """Waves carry a mark in the light channel (.003 faces along x, .006 along z): from far away the shader takes the mean direction, or they shimmer in rings."""
+    o = M.lit; q = M.x[:3, :3] @ np.array([0, 0, 1.0]); M.lit = (.003 if abs(q[0]) > abs(q[2]) else .006) if o == 0 else o
+    try: _waves(M, *a, **k)
+    finally: M.lit = o
+def _waves(M, W, H, ops=(), rise=0, peak=.5, pitch=.076, amp=.018, seg=6, base=0.0, z=0.0, rib=False, joint=2.4):
     """Upright corrugated sheets, real waves. rib: the wide flat-topped kind for big sheds."""
     if rib: pitch, prof = pitch if pitch > .1 else .25, [(0, 0), (.42, 0), (.52, 1), (.90, 1), (1, 0)]
     n = max(1, round(W / pitch)); p = W / n; us, zs = [], []
@@ -252,7 +263,8 @@ def sheet_slope(M, x0, x1, y0, z0, y1, z1, pitch=.076, amp=.018, seg=5, rib=Fals
     """Corrugated roof slope, waves run down the slope."""
     L = math.hypot(y1 - y0, z1 - z0); s = 1 if z0 > z1 else -1; a = math.degrees(math.atan2(y1 - y0, abs(z0 - z1))); W = x1 - x0
     with M.at(x0 if s > 0 else x1, y0, z0, 0 if s > 0 else 180): 
-        with M.at(rx=-(90 - a)): sheets(M, W, L + over, pitch=pitch, amp=amp, seg=seg, rib=rib, joint=2.2)
+        with M.at(rx=-(90 - a)): sheets(M, W, L + over, pitch=pitch, amp=amp, seg=seg, rib=rib, joint=2.2); e = -amp - .003; M.quad((0, 0, e), (W, 0, e), (W, L + over, e), (0, L + over, e))
+        with M.at(rx=-(90 - a)), M.using('steel', '#3A3631', decay=.3, lit=-.85): M.quad((W, 0, e - .002), (0, 0, e - .002), (0, L + over, e - .002), (W, L + over, e - .002))  # waves seen from the side would let the sky through
 def gable_roof(K, w, d, H, rise, oe=.35, og=.3, kind='shingle', tint='#5A5C5E', trim=IVORY, lap=.30, gut=True, pipes=((-1, 1), (1, 1)), thick=.14, decay=.1, foot=0.0, sheet=None, soffit=True, floor=0.0):
     """Roof with the ridge along x. Gutter, fascia, bargeboards, ridge, soffit. pipes: (side in x, side in z) of the downpipes."""
     M, F = K.M, K.F; k = rise / (d / 2); ye, ze = H - oe * k, d / 2 + oe; yr = H + rise; X = w / 2 + og; up = .05
@@ -357,7 +369,7 @@ def drum(M, x, z, tint='#3E5A66', decay=.45, y=0, lid=True):
     with M.at(x, y, z, M.r.uniform(0, 360)): M.mat('plain', tint, decay=decay); M.lathe([(.29, 0), (.295, .012), (.285, .025), (.285, .28), (.296, .295), (.285, .31), (.285, .57), (.296, .585), (.285, .60), (.285, .86), (.295, .875), (.29, .885), (.275, .885), (.275, .865), (.0001, .865)], 22)
 def cloth(M, x, y, z, w, h, tint, ry=0, blow=.1, seed=0):
     """Laundry on a line."""
-    r = np.random.default_rng(seed); xs, ys = np.linspace(-w / 2, w / 2, 9), np.linspace(0, -h, 7); ph = r.uniform(0, 6)
+    r = np.random.default_rng(seed); xs, ys = np.linspace(-w / 2, w / 2, 29), np.linspace(0, -h, 13); ph = r.uniform(0, 6)
     with M.at(x, y, z, ry):
         G = np.array([[(a, b + .015 * math.cos(a / w * 6.28), blow * (b / h) ** 2 * -1 * (1 + .4 * math.sin(a * 7 + ph)) + .02 * math.sin(a * 14 + ph + b * 3)) for a in xs] for b in ys]); M.mat('fabric', tint); M.grid(G[::-1] + (0, 0, .003)); M.grid(G[::-1] - (0, 0, .003), flip=True)
         M.mat('wood_new'); [M.box(a - .008, -.03, -.008, a + .008, .05, .008, .002) for a in (-w / 2 + .03, w / 2 - .03)]

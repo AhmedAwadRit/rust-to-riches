@@ -52,14 +52,14 @@ func _stand(what: String, v: Array, man: Shape3D) -> void:
 func _drive(plan: Dictionary) -> void:
 	var slab := BoxShape3D.new(); slab.size = Vector3(1.9, 1.1, 2.0)
 	for r: Dictionary in plan.roads:
-		var p := _line(r); var len := 0.0; var worst := 0.0; var where := Vector3.ZERO; var steps := 0; var free := true; var ys: Array[float] = []; var last := Vector3.INF
+		var p := _line(r); var len := 0.0; var worst := 0.0; var where := Vector3.ZERO; var steps := 0; var free := true; var named := 0; var ys: Array[float] = []; var last := Vector3.INF
 		for i in p.size() - 1: len += p[i].distance_to(p[i + 1])
 		for lane: float in [float(r.width) * 0.25, float(r.width) * -0.25]:
 			ys.clear(); var d := 6.0
 			while d < len - 6.0:
 				var a := _along(p, d); var t := (_along(p, d + 0.5) - _along(p, d - 0.5)).normalized(); var q := a + Vector3(-t.z, 0, t.x) * lane; var h := _ray(Vector3(q.x, a.y + 2.0, q.z), Vector3(q.x, a.y - 3.0, q.z))
 				if not h: _fail("%s: no road at %.0f, %.0f" % [r.id, q.x, q.z]); break
-				ys.append(h.position.y); last = h.position
+				ys.append(h.position.y); last = h.position; named += int(String(h.collider.get_meta("road", "")) == r.id)
 				if ys.size() > 2:
 					var jump := absf(ys[-1] - 2.0 * ys[-2] + ys[-3]); steps += 1
 					if jump > worst: worst = jump; where = h.position
@@ -67,6 +67,7 @@ func _drive(plan: Dictionary) -> void:
 					var o := _touch(slab, Transform3D(Basis.looking_at(t, Vector3.UP), last + Vector3.UP * 0.95))
 					if o: _fail("%s: %s stands in the lane at (%.0f, %.0f)" % [r.id, o, last.x, last.z]); free = false; d += 6.0
 				d += 0.25
+		if named < steps * 0.8: _fail("%s: only %d of %d places know which road they are" % [r.id, named, steps])
 		print("%-16s %4.0f m  largest bend in 0.25 m: %.1f mm at (%.0f, %.0f)%s" % [r.id, len, worst * 1000.0, where.x, where.z, "" if free else "  BLOCKED"])
 
 func _line(r: Dictionary) -> PackedVector3Array:

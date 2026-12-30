@@ -52,6 +52,16 @@ void fragment() {
 		float away = dot(n, sun_dir);
 		if (dot(flat_n, sun_dir) < 0.0 && away > -0.3) NORMAL = normalize((VIEW_MATRIX * vec4(n - sun_dir * (away + 0.3), 0.0)).xyz);
 	}
+	{
+		// From far away a wave of the sheet is smaller than a pixel and shimmers in rings. Its middle direction takes over there.
+		float px = length(fwidth(w_pos));
+		float even = slats ? 0.0 : smoothstep(0.010, 0.036, px);
+		if (even > 0.0) {
+			vec3 n = FRONT_FACING ? w_normal : -w_normal;
+			vec3 mean_n = abs(n.y) > 0.75 ? normalize(vec3(0.0, n.y, n.z)) : (abs(n.x) > abs(n.z) ? vec3(sign(n.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(n.z)));
+			NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(mean_n, 0.0)).xyz, even));
+		}
+	}
 #endif
 	vec2 uv = UV / size_m;
 	vec4 g = texture(grunge_tex, UV * 0.8 + fract(NODE_POSITION_WORLD.xz * 0.37));

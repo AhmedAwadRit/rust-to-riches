@@ -1,9 +1,11 @@
-[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+[gd_resource type="ShaderMaterial" load_steps=7 format=3]
 
 [ext_resource type="Shader" path="res://assets/town/materials/town_ground.gdshader" id="s"]
 [ext_resource type="Texture2DArray" path="res://assets/town/textures/ground_a.webp" id="1"]
 [ext_resource type="Texture2DArray" path="res://assets/town/textures/ground_d.webp" id="2"]
 [ext_resource type="Texture2D" path="res://assets/town/textures/noise.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/lamps.png" id="9"]
+[ext_resource type="Texture2D" path="res://assets/town/textures/lot_mask.webp" id="10"]
 
 [resource]
 resource_name = "town_ground"
@@ -11,3 +13,5 @@ shader = ExtResource("s")
 shader_parameter/albedo_tex = ExtResource("1")
 shader_parameter/detail_tex = ExtResource("2")
 shader_parameter/noise_tex = ExtResource("3")
+shader_parameter/lamp_tex = ExtResource("9")
+shader_parameter/lot_tex = ExtResource("10")
