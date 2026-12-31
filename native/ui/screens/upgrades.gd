@@ -32,7 +32,7 @@ func build() -> void:
 			if not next and why == "" or why.ends_with("short") and not next:
 				why = "One step at a time"
 			var about := "Room for %s, rent %s a week." % [Look.count(b.bays, "car"), Look.money(b.rent)]
-			# An empty bay earns nothing. Taking one on too early is the surest way to go under.
+			# An empty bay earns nothing, and whoever has no money left for cars and refunds goes under.
 			if next and why == "":
 				about += " Leaves you %s for cars and the next rent." % Look.money(cash - b.get("price", 0))
 			l.add_child(_item(b.name, "garage", b.name, about, b.get("price", 0), why, now, why != "", "bay", {}))

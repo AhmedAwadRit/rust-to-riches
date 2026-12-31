@@ -30,8 +30,8 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
   of the parts alone. Now it grows with what the car is worth and takes 5 to 14 percent (`SimCar.stakes`, `test_a_fault_matters_on_dear_cars_too`). It works in both directions: more to win at the
   table and in the workshop, more to pay back for a fault you kept quiet about. This is the second rule that differs from the browser game on purpose, see `CHANGED` in `make_golden.mjs`.
 - Looking pays: somebody who buys without looking pays back about $2,200 for each car sold, somebody who tries everything about $340.
-- **Taking on more bays too early is what ruins people**, most of all those who keep faults quiet: 19 of 24 went broke, and 1 of 24 when the same people stayed in one bay. The garage page now says
-  what a bigger place leaves you for cars and the next rent.
+- **Growing too early ruins people who keep faults quiet.** Of 24 careers, 1 went broke without any upgrades, 12 with more bays, 9 with tools and 19 with both: the money is gone when the
+  refunds come. Honest people survive it, but it slows them down for the first month. The garage page now says what a bigger place leaves you for cars and the next rent.
 - Not solved: the tools for finding faults hardly pay for themselves. With all five as a gift the simulated player was no richer after 60 days than without, within the spread of 20 careers.
 
 **2026-12-31, close to midnight**
