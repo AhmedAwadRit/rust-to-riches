@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust to Riches for Windows</title>
+<meta name="description" content="Buy a rusty car, find out what is wrong with it, repair it with your own hands and sell it. A first-person game for Windows, free.">
+<meta name="theme-color" content="#17302a">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://ahmedawadrit.github.io/rust-to-riches/windows/">
+<meta property="og:title" content="Rust to Riches for Windows">
+<meta property="og:description" content="Buy a rusty car, find out what is wrong with it, repair it with your own hands and sell it.">
+<meta property="og:image" content="https://ahmedawadrit.github.io/rust-to-riches/windows/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header class="hero">
+  <div class="car" id="car">
+    <img src="found.webp" width="1920" height="1080" alt="A mustard yellow convertible from 1977 in a garage by the harbor. Rust has eaten into its fenders and trunk." fetchpriority="high">
+    <canvas id="work" aria-hidden="true"></canvas>
+  </div>
+  <a class="logo" href="../" aria-label="Rust to Riches, the browser game"><img src="logo.svg" width="838" height="374" alt=""></a>
+  <div class="offer">
+    <h1>Rub the rust off.</h1>
+    <p class="price"><output id="price">$2,650</output></p>
+    <p class="say" id="say">That is what this 1977 Magpie is worth as you find it.</p>
+    <button class="plain" id="finish" type="button" hidden>Finish it for me</button>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <p>Rust to Riches is a game about bad cars and good excuses. You start with $1,500, a garage with one bay, and a fridge magnet that knows where the filler is.</p>
+    <p><a class="go" href="#get">Is it out yet?</a></p>
+  </section>
+
+  <article>
+    <img src="visit.webp" width="1600" height="900" loading="lazy" alt="A white hatchback with a rusty front on a driveway, its seller standing beside it.">
+    <h2>Somebody wants it gone</h2>
+    <p>Go to their driveway and look the car over: under the hood, at the wheels, in the cabin, on your back underneath. Every look costs the seller some patience, and everything you find is a reason to pay less.</p>
+  </article>
+
+  <article>
+    <img src="gauge.webp" width="1600" height="900" loading="lazy" alt="A compression gauge on an engine and a card with four readings: 90, 93, 162 and 163.">
+    <h2>Two weak cylinders, two possible causes</h2>
+    <p>It may be the head gasket, it may be the piston rings. Squirt a spoonful of oil into the first cylinder and measure again: if the needle climbs, it is the rings. If you guess instead, you pay for a part that was fine.</p>
+  </article>
+
+  <article>
+    <img src="bolt.webp" width="1600" height="900" loading="lazy" alt="A rusty engine bay from above, with a wrench on one bolt and a dial showing how tight it is.">
+    <h2>Every bolt has a size</h2>
+    <p>Pick the socket, find the bolt, turn it. Rusty ones snap. The ones you forget to tighten come back a few nights later as a new fault. There are thirteen cars and four engines, and the engine comes out on a hoist if you want it to.</p>
+  </article>
+
+  <article>
+    <img src="buyer.webp" width="1600" height="900" loading="lazy" alt="A buyer in a pink sweater outside the garage, above a price scale from $1,250 to $2,250.">
+    <h2>What will you tell them?</h2>
+    <p>Mention the worn clutch and they pay less for the car. Keep quiet and they may be back with it, or see you in small claims court. The town talks about you either way.</p>
+  </article>
+
+  <section class="get" id="get">
+    <h2>Not yet, but nearly</h2>
+    <p>An early demo, 0.1, is on GitHub. Please skip it: inside the garage it does not hear your keyboard, so you cannot do any of the above. Version 0.2.1 has that repaired and will show up among the <a href="https://github.com/AhmedAwadRit/rust-to-riches/releases">releases on GitHub</a> once it is out.</p>
+    <p>Until then there is a smaller Rust to Riches that runs in your browser, with the same thirteen cars. Your career from there can move over later.</p>
+    <p><a class="go" href="../">Play it in the browser</a></p>
+
+    <dl>
+      <div><dt>Windows</dt><dd>10 or 11, 64 bit</dd></div>
+      <div><dt>Graphics card</dt><dd>With Direct3D 12 and 3 GB of video memory, better 4</dd></div>
+      <div><dt>Disk</dt><dd>2 GB</dd></div>
+      <div><dt>Controls</dt><dd>Keyboard and mouse, or a controller</dd></div>
+      <div><dt>Price</dt><dd>Free. No account, no internet</dd></div>
+    </dl>
+
+    <h3>Not finished</h3>
+    <p>People in town murmur instead of talking. Nobody has listened to the engine sounds with a critical ear yet, and the controller has only been played by a test program, not by a person on a sofa. On a big monitor the garage runs at 30 to 50 pictures a second with a graphics card from 2019.</p>
+  </section>
+</main>
+
+<footer>
+  <p><a href="https://github.com/AhmedAwadRit/rust-to-riches/tree/native/native">Source on GitHub</a></p>
+</footer>
+<script src="page.js" defer></script>
+</body>
+</html>
