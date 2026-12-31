@@ -4,15 +4,49 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 | Wave | What | State |
 |---|---|---|
-| 0 | Prototype kept safe, tools checked, plan and contract | closed. Tag `web-prototype`, browser game untouched in the root |
-| 1 | Native project: player, controls, settings, saves, menus | closed |
-| 2 | Art direction, interface, title | screens closed. Title needs its final camera and lighting |
-| 3 | Benchmark garage, car, engine | all three in the game together. Refinement running |
-| 4 | Repair by hand | bolts, parts, tools and cures work on the real engine. Lifting, meters and hands open |
-| 5 | Faults, economy, haggling, auction, orders, Rico | closed: same numbers as the browser game |
-| 6 and on | Town, people, more cars, sound mix, optimization, packaging | running or waiting |
+| 0 | The browser game kept safe, tools checked | closed. Tag `web-prototype`, browser game untouched in the root |
+| 1 | Research, art direction, structure | closed |
+| 2 | Native project, player, picture | closed |
+| 3 | Interface, title, settings | closed |
+| 4 | Benchmark garage and first car | closed |
+| 5 | Repair by hand, from the hood to the start of the engine | closed. Tested on all 13 cars (`tests/play/workshop.gd`, `tests/run.gd -- mech`) |
+| 6 | Everything the browser game could do | closed but for the list in [FEATURE_PARITY.md](FEATURE_PARITY.md) section 1 |
+| 7 | All cars, engines | closed. 13 cars with a body and a cabin of their own, four engines |
+| 8 | The town | in play. A lap of 1.2 km with every kind of car |
+| 9 | Sellers, buyers, Rico, auction, people in the street | in play. People murmur, nobody speaks words |
+| 10 | Materials, light, weather | day, night, overcast and rain, with a wet windshield and wipers |
+| 11 | Sound, moving things | in play. No person has listened to it yet |
+| 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
+| 13 | Independent review | closed. Two rounds; the last one found seven faults, all repaired |
+| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. The next build follows wave 13 |
 
 ## Log
+
+**2026-12-31, early morning**
+- **The graphics driver no longer resets.** In one and the same view Vulkan lost the card in 8 of 8 runs, Direct3D 12 in none. The game starts
+  with Direct3D 12 now.
+- The last cars are final: Goshawk, Cuneo, Nonna, Hauler, Brute, Quarry. Every cabin was looked at from the inside: no view out through a gap, no bare steel at
+  the doors. The engine of the Cuneo has its own air cleaner and covers.
+- In the driver's seat you work the turn signals, wipers and your own window. The wipers clear the rain from the glass in an arc.
+- Rain falls, the ground gets wet, puddles stand and dry again. People walk faster and open umbrellas.
+- The moped is a moped: a sun-bleached step-through with a crate from the garage on the rack. It used to be five boxes.
+- Ten signs of a fault can be seen on the car itself before you measure anything, among them creamy sludge under the oil cap, a crooked hood, torn seats, a wet
+  carpet, worn tires, scored discs and holes in the frame.
+- When you look a car over, you now see the tread from low in front of the wheel, and the frame past the sill.
+- Cabins have light. The simple model a car becomes at 14 m threw its shadow up close too, and kept every lamp and the sun out of the seats.
+- Bolts, brake rotors and brackets get dirty and rust. They were bare and beige between dirty parts on all 13 cars.
+- The multimeter's "OPEN" no longer runs through the first digit.
+- **The garage runs twice as fast while an engine runs, while you hold a tool and while you sit in a car.** The needles of the dash, the tool in the hand and
+  a car trembling on its springs each made all six lamps draw their shadows again in every picture: 3,681 draw calls became 1,151, with a tool 4,024 became
+  1,382, in the seat 4,172 became 799. A standing car now comes to rest (`play/car_body.gd`), and `tests/play/test_running_car.gd` watches over it on all cars.
+- **The first frame rates measured with nothing else running.** High takes 69 pictures a second in the garage and 83 while driving at 1920 x 1080, about 51 in the
+  garage once the card is warm. It now puts its picture together from several frames at that size too, which is faster and shows cleaner seams.
+- Under a car on the ramps, one look now takes in everything at the front on most cars. The flashlight had to swing from side to side.
+- An independent review of everything since the last commit found seven faults, all repaired. The two serious ones: whoever chose Vulkan was told at every start
+  that the game had crashed, and if Vulkan broke off while loading there was no way back into the game. The others: wipers that cleared only one half when you
+  got in at the wrong moment, and small things left behind by cars that are gone.
+- The V8's oil filler neck has a collar, so no gap shows with the cap off.
+- Building the finished game takes 13 minutes instead of 40, and the shaders for Direct3D 12 are prepared in it.
 
 **2026-12-31, first hours**
 - The last six cars have bodies of their own: Cuneo (V8 behind the seats, pop-up lamps), Brute, Kanzler, Goshawk with the new straight six, Magpie with a folding
@@ -30,6 +64,8 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 - With few frames a second, people in the street left their feet behind and sank. They walk properly at any frame rate.
 - The Magpie's roof folds without a jump, and its door glasses go down first.
 - The shutter, radio, compressor, tap, fridge, office door and light switches of the garage can be heard. So can the pressure washer.
+- Rain can be heard: on the shop roof, through an open gate, on your car, from wet tires, and dripping off the gates afterwards.
+- People murmur while their words are on screen, everybody in a voice of their own. The auctioneer chants. Settings > Sound > Voices.
 - The game notices when it broke off the last time, tells you what was saved, and can go another way through the graphics driver (Direct3D 12).
 - Every car says how long and wide it is. Buyers, photos, fender covers and the way out of the seat went by the Pico's size before.
 

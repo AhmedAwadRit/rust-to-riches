@@ -56,11 +56,12 @@ def mounts():
     """Arms from the frame to the right mount of the block and the foot of the gearbox; a hanger from the bulkhead to the mount on top of it."""
     m = MB(); x = FRAME['x']; pr = rpoly([(-.030, -.012, .005), (.030, -.012, .005), (.030, .012, .005), (-.030, .012, .005)], .1, arc=2); a = G(.196, .135, .060); f = G(.160, -.370, -.158)
     sweep(m, smooth_path([(x - .016, a[1] - .008, .590), (x - .070, a[1] - .006, .625), (a[0] + .050, a[1], a[2] - .030), a], n=11), pr, Z_, mat=BL, scale=np.linspace(1.3, .85, 11)); rbox(m, a, (.014, .062, .058), .003, 1, None, BL)
-    sweep(m, smooth_path([(x - .016, f[1], .580), (x - .075, f[1], .560), (f[0] + .060, f[1], f[2]), (f[0] - .035, f[1], f[2])], n=11), pr, Z_, mat=BL, scale=np.linspace(1.25, 1., 11))
+    # this one ends in a plate at the outer eye of the torque rod: the gearbox comes out to the rear and needs the room under itself
+    sweep(m, smooth_path([(x - .016, f[1], .580), (x - .060, f[1], .575), (.262, f[1], .578)], n=7), pr, Z_, mat=BL, scale=np.linspace(1.25, .95, 7)); rbox(m, (.2565, f[1], .578), (.009, .064, .058), .003, 1, None, BL)
     for y, z in ((a[1] - .008, .590), (f[1], .580)):
         F_ = xf((x - .022, y, z), -X_, Y_); plate(m, rpoly([(-.055, -.042, .010), (.055, -.042, .010), (.055, .042, .010), (-.055, .042, .010)], .1), .005, (), F_, .001, BL); [hexhead(m, F_ @ xf((u, v, .005)), .014, .008, ZN, True) for u in (-.043, .043) for v in (-.030, .030)]
-    k = G(.020, -.330, .125); y0 = FIRE + .003; sweep(m, smooth_path([(k[0], y0 + .004, .985), (k[0], y0 + .010, .920), (k[0], k[1] - .010, .862), (k[0], k[1], k[2] + .024)], n=9), rpoly([(-.030, -.004, .003), (.030, -.004, .003), (.030, .004, .003), (-.030, .004, .003)], .1, arc=2), Y_, mat=BL); rbox(m, (k[0], y0 + .003, .985), (.092, .006, .056), .003, 1, None, BL); [hexhead(m, xf((k[0] + u, y0 + .006, .985), Y_), .013, .007, ZN, False) for u in (-.034, .034)]
-    lathe(m, [(0, -.004), (.021, -.004), (.022, .012), (0, .012)], 16, xf(k + V(0, 0, .010)), 'rubber'); return m
+    k = G(.020, -.330, .125); y0 = FIRE + .003; sweep(m, smooth_path([(k[0], y0 + .004, .985), (k[0], y0 + .010, .920), (k[0], k[1] - .010, .866), (k[0], k[1], k[2] + .031)], n=9), rpoly([(-.030, -.004, .003), (.030, -.004, .003), (.030, .004, .003), (-.030, .004, .003)], .1, arc=2), Y_, mat=BL); rbox(m, (k[0], y0 + .003, .985), (.092, .006, .056), .003, 1, None, BL); [hexhead(m, xf((k[0] + u, y0 + .006, .985), Y_), .013, .007, ZN, False) for u in (-.034, .034)]
+    lathe(m, [(0, -.004), (.006, -.004), (.006, .009), (.021, .009), (.022, .019), (0, .019)], 16, xf(k + V(0, 0, .010)), 'rubber'); return m          # high enough for the top of the gearbox to pass under it
 def stickers():
     m = MB(); plate(m, rpoly([(-.055, -.014, .002), (.055, -.014, .002), (.055, .014, .002), (-.055, .014, .002)], .2), .0005, (), xf((.430, SUP + .112, ZS + .0003), Z_, -X_), .0001, 'label_vin', False); uvfit(m, .11, .028); return m
 def make():

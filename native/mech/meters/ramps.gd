@@ -7,8 +7,9 @@ const RUN := 1.30       ## how far back the car starts
 const SOLID := 1 | 1 << 1 | 1 << 4 ## walls, things to use, other cars
 const LOOK := 0.42      ## seconds of light until you have seen a thing
 
-## place: [eye, target] in the car's own space, eye heights over the floor
-const POSES := {"front": [Vector3(0.30, 0.19, -0.62), Vector3(-0.02, 0.36, -1.42)], "engine": [Vector3(-0.42, 0.19, -0.42), Vector3(-0.02, 0.30, -1.22)],
+## place: [eye, target] in the car's own space, eye heights over the floor. In front you look across to the right side, where rail, arm and fender
+## of Readings.UNDER are: from there one look takes in all four.
+const POSES := {"front": [Vector3(-0.30, 0.19, -0.62), Vector3(0.02, 0.36, -1.42)], "engine": [Vector3(-0.42, 0.19, -0.42), Vector3(-0.02, 0.30, -1.22)],
 	"middle": [Vector3(0.36, 0.19, 0.95), Vector3(-0.08, 0.20, 0.10)], "rear": [Vector3(0.10, 0.20, 0.42), Vector3(-0.42, 0.42, 1.22)]}
 
 var places: Array = Readings.UNDER.keys()

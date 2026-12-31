@@ -19,6 +19,8 @@ uniform float metal : hint_range(0.0, 1.0) = 1.0;
 uniform float rough : hint_range(0.0, 1.0) = 0.58;
 uniform float grain : hint_range(0.0, 1.0) = 0.6;       // sand casting 0.6, machined 0.05
 uniform float iron : hint_range(0.0, 1.0) = 0.0;        // 1 rusts, 0 goes dull and white
+uniform float take : hint_range(0.0, 1.0) = 1.0;        // how much of the dirt around it stays on it
+uniform float shade : hint_range(0.0, 1.0) = 0.0;       // how deep it sits in the shade of something else
 uniform bool vertex_mask = true;
 uniform bool road = false;                              // sits outside under the car, where road dirt gets on all sides
 instance uniform float dirt : hint_range(0.0, 1.0), instance_index(3) = 0.6;
@@ -47,12 +49,12 @@ void fragment() {
 	c = mix(c, bloom, share); m *= 1.0 - share; r = mix(r, 0.9, share);
 	slope += s_sand * 0.35 * old * iron;
 
-	float veil, wet, crust;
+	float veil, wet, crust, on = dirt * take;
 	if (road) {                                             // wheels, exhaust, tank: what the tires throw covers every side
-		veil = clamp(smoothstep(0.02, 0.85, dirt * (0.62 + (wide.a - 0.5) * 0.45 + (sand.a - 0.5) * 0.25)), 0.0, 0.90); wet = 0.0; crust = 0.0;
+		veil = clamp(smoothstep(0.02, 0.85, on * (0.62 + (wide.a - 0.5) * 0.45 + (sand.a - 0.5) * 0.25)), 0.0, 0.90); wet = 0.0; crust = 0.0;
 		c = mix(c, vec3(0.170, 0.142, 0.107) * (0.8 + 0.4 * sand.a), veil);
 	} else {
-		vec3 lies = settles(n, mask, dirt, wide.a, sand.a);
+		vec3 lies = settles(n, mask, on, wide.a, sand.a);
 		veil = lies.x; crust = lies.y; wet = lies.z;
 		c = mix(c, FILM_COLOR * (0.6 + 0.9 * sand.r), crust); m *= 1.0 - 0.9 * crust; r = mix(r, 0.62 + 0.2 * sand.r, crust);
 		c = mix(c, DUST_COLOR * (0.8 + 0.4 * sand.a), veil);
@@ -65,7 +67,7 @@ void fragment() {
 	METALLIC = m;
 	ROUGHNESS = clamp(r, 0.05, 1.0);
 	SPECULAR = sp;
-	AO = (1.0 - 0.75 * mask.b) * (1.0 - 0.45 * crust * (1.0 - sand.r)); AO_LIGHT_AFFECT = 0.3;
+	AO = (1.0 - shade) * (1.0 - 0.75 * mask.b) * (1.0 - 0.45 * crust * (1.0 - sand.r)); AO_LIGHT_AFFECT = 0.3;
 	vec3 base = NORMAL;
 	if (has_normal) {
 		vec3 t = texture(normal_tex, UV).xyz * 2.0 - 1.0;

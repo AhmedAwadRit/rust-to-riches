@@ -2,7 +2,7 @@ extends "res://tests/play/people_steps.gd"
 ## Pictures of the running game in any weather, and what the weather costs.
 ##   gd_copy.sh <mirror> -s res://tests/play/weather.gd -- <folder> [car=magpie] [cost] view ...
 ## seat:name|weather|hour|x,y,z|heading|km/h|wipers 0 to 2|pitch,yaw  is the view from the driver's seat of the car, after ten seconds there.
-## switch:ssao=0 (or gi, interior, shadow) between two views changes that for all that follow.
+## setting:graphics.fog=0 between two views changes a setting of the player's, switch:ssao=0 (or gi, interior, fog, leaf, probes, roofs) something of the scene for all views that follow.
 ## A view is  name|weather|hour|eye|target|fov , with points as x,y,z or a name from PLACES, for example  apron|rain|11|0,1.7,9|-20,1,14|60
 
 const SKIES := {
@@ -46,6 +46,7 @@ func switch(what: String, on: bool) -> void:
 			for n: Node in main.town.find_children("*_0_0", "MeshInstance3D", true, false):
 				if n.name in ["low_0_0", "bush_0_0"]:
 					(n as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_STATIC if on else GeometryInstance3D.GI_MODE_DISABLED
+		"roofs": main.weather.falling.set_physics_process(on) # 0: the map of roofs is not sent to the card any more
 		"probes":
 			for n: Node in main.garage.find_children("*", "ReflectionProbe", true, false):
 				(n as ReflectionProbe).visible = on
@@ -79,6 +80,54 @@ func seat(p: PackedStringArray) -> void:
 		get_tree().physics_frame.disconnect(go)
 	car.linear_velocity = Vector3.ZERO
 
+## stay:90 stands in the last view for so many seconds, price:90 switches the weather's parts there all that time as `cost` does. Either says every
+## five seconds how late it is and what is being done, so that a run the card did not survive tells how far it came. `measure` in the arguments
+## has the card's time measured without switching anything.
+func stay(seconds: float, switching: bool, measuring: bool) -> void:
+	var from := Time.get_ticks_msec()
+	var end := from + int(seconds * 1000.0)
+	_doing = "standing"
+	var beat := func() -> void:
+		var ms := (", %.1f ms on the card" % RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())) if measuring else ""
+		print("%s  %3d s, %s, %d pictures a second%s" % [Time.get_time_string_from_system(), roundi((Time.get_ticks_msec() - from) / 1000.0), _doing, Engine.get_frames_per_second(), ms])
+	var clock := Timer.new()
+	clock.wait_time = 5.0
+	clock.timeout.connect(beat)
+	add_child(clock)
+	clock.start()
+	beat.call()
+	while Time.get_ticks_msec() < end:
+		if switching:
+			await price("stay")
+		else:
+			await sec(0.5)
+	beat.call()
+	clock.queue_free()
+	_doing = ""
+
+var _doing := ""                 ## what price() has switched just now
+
+func meet(p: PackedStringArray) -> void:
+	sky(p[1], float(p[2]))
+	look(point("4,1.7,9"), point("-30,1.6,14"), 55.0)
+	await sec(4.0)
+	var with := 0
+	var all := 0
+	var who: Actor
+	for w: Crowd.Walker in main.life.crowd.walkers:
+		all += 0 if w.off else 1
+		if not w.off and w.body.touch != null:
+			with += 1
+			who = w.body if who == null or w.body.global_position.distance_to(cam.global_position) < who.global_position.distance_to(cam.global_position) else who
+	print("%s: %d people out, %d with an umbrella, they walk %.2f times as fast" % [p[0], all, with, main.life.crowd.haste])
+	if who == null:
+		return
+	var at := who.global_position
+	var front := -who.global_basis.z
+	look(at + front * float(p[3]) + who.global_basis.x * float(p[3]) * 0.35 + Vector3(0, 1.6, 0), at + front * 0.4 + Vector3(0, 1.25, 0), 50.0)
+	await sec(0.35)
+	await shot(p[0])
+
 ## The card's time for one picture in milliseconds: the middle of 45 pictures.
 func cost() -> float:
 	await sec(0.25)
@@ -92,13 +141,13 @@ func cost() -> float:
 ## What the falling water costs in this view: each time without it between two times with it. The same for the wet glass and the same view in dry air.
 func price(id: String) -> void:
 	var w: Weather = main.weather
-	var line := "cost %s:" % id
 	for what: String in ["rain", "splashes", "wet glass", "all of the weather"]:
 		if what == "wet glass" and w.glass.car == null:
 			continue
 		var sums := [0.0, 0.0]
 		for turn in 4:
 			for on: bool in [true, false]:
+				_doing = "%s %s" % [what, "on" if on else "off"]
 				match what:
 					"rain": w.falling.fall.visible = on
 					"splashes": w.falling.splash.layers = 1 if on else 0
@@ -112,8 +161,10 @@ func price(id: String) -> void:
 							w.glass.hangs = 0.0
 						await sec(0.5)
 				sums[0 if on else 1] += await cost()
-		line += "  %s %+.2f ms (%.2f with, %.2f without)" % [what, (sums[0] - sums[1]) / 4.0, sums[0] / 4.0, sums[1] / 4.0]
-	print(line)
+		w.falling.fall.visible = true
+		w.falling.splash.layers = 1
+		w.glass.process_mode = Node.PROCESS_MODE_INHERIT
+		print("cost %s: %s %+.2f ms (%.2f with, %.2f without)" % [id, what, (sums[0] - sums[1]) / 4.0, sums[0] / 4.0, sums[1] / 4.0]) # one by one: a card that gives up says where
 
 func _go() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -133,19 +184,32 @@ func _go() -> void:
 	cam.near = 0.05
 	if main.hud:
 		main.hud.set("visible", false)
-	if "cost" in a:
+	if "cost" in a or "measure" in a:    # measure: only that, for stay:
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	main.life.process_mode = Node.PROCESS_MODE_DISABLED if "nobody" in a else Node.PROCESS_MODE_INHERIT
 	for x in a.slice(1):
 		if x.begins_with("car="):
 			var c: Dictionary = SimCar.create(SimRng.make(5), x.trim_prefix("car="), "pictures", 0.35)
+			c.signs = {} # its wipers have to run
 			SimGame.buy(game.g, {"car": c, "sellerName": "a test"}, 100)
 			SimPlay.take_slot(game.g, c)
 			main.shop.place_cars()
 			await sec(0.6)
 		if x.begins_with("switch:"):
 			switch(x.get_slice(":", 1).get_slice("=", 0), x.ends_with("=1"))
+		if x.begins_with("setting:"):    # for example  setting:graphics.fog=0
+			var what := x.trim_prefix("setting:").get_slice("=", 0)
+			get_node("/root/Settings").set_value(what.get_slice(".", 0), what.get_slice(".", 1), str_to_var(x.get_slice("=", 1)))
+		if x.begins_with("fps:"):        # fps:30 limits the pictures a second. The player's own limit does not count in test runs
+			Engine.max_fps = int(x.get_slice(":", 1))
+			continue
+		if x.begins_with("stay:") or x.begins_with("price:"):
+			await stay(float(x.get_slice(":", 1)), x.begins_with("price:"), "cost" in a or "measure" in a)
+			continue
 		if not "|" in x:
+			continue
+		if x.begins_with("meet:"):       # meet:name|weather|hour|how far  somebody who walks with an umbrella
+			await meet(x.trim_prefix("meet:").split("|"))
 			continue
 		if x.begins_with("seat:"):
 			await seat(x.trim_prefix("seat:").split("|"))

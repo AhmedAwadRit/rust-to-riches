@@ -12,11 +12,13 @@ Everything is original and synthesized. No recordings were used and nothing was 
 | `audio/engine_voice.gd` | `EngineVoice`, a node for a car |
 | `audio/garage_sounds.gd` | what the garage sounds like when hands use it |
 | `audio/ears.gd` | what stands between you and a sound: shutters, car doors, hoods |
+| `audio/rain_sounds.gd` | the rain for where you are: how loud each bed has to be |
+| `audio/murmur.gd`, `audio/voices.json` | people murmuring while their words are on screen, and everybody's voice |
 | `audio/sound_bank.gd`, `audio/audio_buses.gd` | shared: the table and its variations; the mixer |
 | `audio/sounds.json`, `audio/engines.json` | written by the builder, do not edit by hand |
 | `assets/audio/` | the sounds. WAV, and Ogg Vorbis for beds and music |
-| `art/audio/` | the sources: `synth.py` (models), `foley_tools.py`, `foley_shop.py`, `ambience.py`, `music.py`, `engine.py`, `build.py`, `check.py`, `listen.py` |
-| `tests/audio/` | `test_audio.gd`, `test_walls.gd`, `test_garage.gd`, `garage_in_game.gd` (the real game: title, load, new career), and `record_engine.gd` and `record_walls.gd`, which record through Godot's mixer for `listen.py` and `walls.py` |
+| `art/audio/` | the sources: `synth.py` (models), `foley_tools.py`, `foley_shop.py`, `ambience.py`, `weather.py`, `people.py`, `voice.py` (the murmur; writes `voices.json`), `music.py`, `engine.py`, `build.py`, `check.py`, `listen.py` |
+| `tests/audio/` | `test_audio.gd`, `test_walls.gd`, `test_garage.gd`, `test_cabin.gd`, `test_rain.gd`, `test_murmur.gd`, `garage_in_game.gd` (the real game: title, load, new career), and `record_engine.gd`, `record_walls.gd` and `record_rain.gd`, which record through Godot's mixer for `listen.py` and `walls.py` |
 
 `project.godot` needs `Sfx="*res://audio/sfx.gd"` under `[autoload]`, after `Settings`.
 
@@ -102,6 +104,29 @@ lets half the power through. Open takes nothing, and the sound is then the same 
 
 `Sfx.stop(handle, fade, false)` ends a window without the sound of the glass arriving, for a hand that lets go halfway.
 
+## Rain
+`Sfx.weather(node)` once, and `rain_sounds.gd` reads `rain` and `wet` (0 to 1) from that node by itself. Nothing else has to be called. If the node is gone, the rain fades out.
+
+| What | Where | Id |
+|---|---|---|
+| the ground | outside, all around. In the shop with a gate open: from that gate, with three open mostly from the nearest. Gate shut: through the wall | `rain_ground` |
+| the roof | over your head in the shop, single taps up to `rain` 0.4, one drumming from 0.75, both layers in between. From the street 9 dB softer and gone after some steps | `rain_roof_light`, `rain_roof` |
+| your car | around your head in the driver's seat, not if the car stands in the shop, 14 dB softer with the soft top open | `rain_car` |
+| the edge | single drops along all three gates, about 4 a second right after the rain, none below `wet` 0.5 | `rain_drip` |
+| tires | on top of `road_loop`, grows twice as fast with speed as the tire itself | `tire_wet` |
+
+Rain ten times as hard is 15 dB louder. The files keep one even level from end to end, within 1 dB in half-second windows (3 dB for the taps). While somebody talks, the rain steps back 5 dB.
+
+## People
+`person.say(seconds, line)` moves the mouth and calls `Sfx.speak(person, seconds, line)`. The murmur is worked out on another thread at that moment: no words and no language, but the melody of the line.
+Syllables of 90 to 220 ms, a pause at every comma and full stop if there is time for it, falling at the end, rising before a question mark. Angry (`body.mood_now`) is higher, quicker, rougher and chopped.
+
+- One person at a time: whoever starts takes the word, the one before fades in 0.06 s. The second of a couple listens.
+- `voices.json` gives everybody pitch, size of the throat, tempo, roughness, breath and brightness. Pitch and size come from the sex, years, height and build in `art/people/cast.py`, the rest is drawn from the id.
+  Run `python art/audio/voice.py` after somebody new joins the cast. Rico's voice is set by hand.
+- `Sfx.chant(auctioneer, on)` every frame while the bidding is open. It is silent while anybody speaks and stops at the hammer.
+- `murmur.gd` is `voice.py` sample for sample, so that what is measured is what is played. Change both or neither; `test_murmur.gd` compares them.
+
 ## Things in the garage
 `garage_sounds.gd` is a child of the garage. It hears `thing_used` and then looks at the real thing, so it never plays a door that has not shut yet.
 
@@ -128,11 +153,13 @@ Every file needs its line in `ASSET_LICENSES.md` first.
 ## What was measured
 | | Result |
 |---|---|
-| Files | 164 ids and 182 engine loops, 720 files, 64 MB. All inside the length and brightness range written next to each recipe. **I chose those ranges from knowledge of the real sounds, not from reference recordings, and widened a few after the first try** |
+| Files | 190 ids and 182 engine loops, 790 files, 69 MB. All inside the length and brightness range written next to each recipe. **I chose those ranges from knowledge of the real sounds, not from reference recordings, and widened a few after the first try** |
 | Level | loudest peak -1.3 dBFS. Files are leveled to -20 dB (K-weighted), `db` in the table sets the mix |
 | Loops | largest step across a loop point is 0.95 of the ordinary steps in that file (over 1 would be a click). Ogg beds and songs, decoded by Godot across the loop point: at most 2.2 times the usual step, and that one is a note that starts there. The encoder spoiled the last samples at first (8 times, a tick), so `build.py` now encodes past the end and cuts the surplus packets off |
 | Idle, i4, heard 1.6 m from the wing | -32 dB before the 5 dB makeup on Master. Full throttle on the spot: -21 dB |
 | Script cost | 0.08 to 0.09 ms a frame for one engine with changing revs in a debug build, up to 0.7 ms while other programs used the whole processor. Only the script: the mixing itself runs on the audio thread and was not measured. Nor was the real game |
+| Rain, in the shop (K-weighted, like the idle above) | `rain` 0.4: -42 dB, 0.8: -36 dB, 1.0: -35 dB; the shop's air alone is -47 dB. An idling engine 1.6 m from the wing goes from -34 to -32 dB at `rain` 0.8, so the noises of faults keep nearly all of their distance. In the driver's seat outside -38 dB, on the road -38 dB (`record_rain.gd`) |
+| Murmur | -40 dB at 1.45 m, the distance of a negotiation. A ratchet at arm's length: -37 dB. All 70 voices within 4 dB of each other, highest peak below 0.87. 5 to 6.5 syllables a second, against 4 to 5 for a reading voice with the same four sentences; statements end 3 to 9 semitones below the middle of the line, questions 3 to 7 above (the reading voice: 3 to 4 below, up to 3.5 above). Muffled on purpose: 1 to 2.5 kHz lies 15 to 23 dB under the whole, against 8 to 10 dB. The reading voice was the one built into Windows, used to measure only. About 0.04 ms a frame on a quiet computer; a line of 2.6 s takes about 0.1 s on its own thread, so the voice starts that much after the mouth |
 
 Faults, recorded through Godot's mixer and compared with the healthy i4 at idle. The limits were written down before the first recording.
 
@@ -182,11 +209,12 @@ come out short (once a quarter of the real time), so judge timing only from a qu
 5. **`horn`**: right notes, may be too clean.
 6. **Doors, hood, heavy parts**: timing is right, weight is a guess.
 7. **`gull` and the radio's lead guitar**: right pitch and shape, possibly toy-like.
-8. **The mix as a whole**: levels between groups were set by numbers. Nobody has heard an engine, a radio and a ratchet together.
+8. **The murmur**: rhythm and melody are right in numbers. Whether it sounds like a person or like a toy, no number says.
+9. **Rain on the roof**: may hiss more than it drums.
+10. **The mix as a whole**: levels between groups were set by numbers. Nobody has heard an engine, a radio and a ratchet together.
 
 ## Still missing
 - Recordings. See "Real recordings" above. Candidates that a web search lists as CC0 on OpenGameArt: "68 Workshop Sounds" (bart), "Mechanical Sounds" (BMacZero), "100 CC0 metal and wood SFX" and
   "100 CC0 SFX #2" (rubberduck). The site refused automated reading, so **their license pages and sizes are not checked**. The owner of the project has to say yes before anything is downloaded.
-- Speech or mumbling for characters.
+- Words. People murmur, they never say anything.
 - The office wall, the houses in the town and the closed doors of cars you do not sit in block nothing.
-- The pressure washer: `play/bodywork.gd` asks for `pressure_washer_loop`, the sound is called `washer_loop`.

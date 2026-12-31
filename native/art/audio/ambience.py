@@ -53,15 +53,6 @@ def _(r, i):
         wh = sweep(np.tile(q.standard_normal(n), 1), lambda f, t: np.exp(-(np.log2(np.maximum(f, 1) / (420 + 260 * np.interp(t, tt, g))) / .22) ** 2)) * g ** 2; return low + .45 * norm(wh, 1)
     return wide(one, r, .45)
 
-@snd("rain_roof", db=-19, about="Rain on a corrugated steel roof, heard from inside.", **{**A, "cen": (400, 6000)})
-def _(r, i):
-    s = 24.0; n = n_(s); roof = SHUT.scale(.8, 1, .55)
-    def one(q): e = (1 + .25 * wander(n, q, .3)).clip(.2); return norm(around(roof, grit(n, 420, q, e, .00025, 3.0)), .8) + norm(shape(q.standard_normal(n), lambda f: np.maximum(f, 200) ** -.35 * band(f, 260, 6500)) * e, .75) + norm(bed(s, 60, 260, -1)(q), .25)
-    drip = [(unit(TRAY(hits(.3, 0, 1, .0003)) + 1.2 * put(.3, (bubble(r.uniform(1.6, 3), r, .1), .012, .3))), t, r.uniform(.7, 1.3), .55) for t in np.arange(.4, s, 1.09) + r.uniform(-.06, .06, len(np.arange(.4, s, 1.09)))]; return wide(one, r, .3) + at(s, *drip) * 3.5
-@snd("rain_street", db=-19, about="The same rain, outside.", **{**A, "cen": (900, 8000)})
-def _(r, i):
-    s = 24.0; n = n_(s); return wide(lambda q: norm(shape(q.standard_normal(n), lambda f: np.maximum(f, 300) ** -.45 * band(f, 450, 12000)) * (1 + .15 * wander(n, q, .4)), .9) + .5 * norm(hp(np.tile(grit(n, 900, q, width=.00012), 2), 900)[-n:], 1) + .25 * norm(glug(q, s, 40, .8, 2.6, True, 7000)[:n], 1), r, .25)
-
 def passing(r, s, speed, dist, engine=1.0, cut0=6500):
     """A car going by: tires, engine, distance and Doppler."""
     n = n_(s); t = np.arange(n) / SR - s * .48; d = np.sqrt(dist ** 2 + (speed * t) ** 2); vr = speed ** 2 * t / d; dop = 1 / (1 + vr / 343); src = np.cumsum(dop) / SR; near = dist / d

@@ -30,14 +30,20 @@ def tile(m):
 def hood():
     m = MB(); b = BROW; us = np.r_[-.692, -.680, -.664, -.645, W(-.62, -.40, 6), -b - .040, -b - .027, -b - .013, -b, W(-b + .028, b - .028, 9), b, b + .013, b + .027, b + .040, W(.40, .62, 6), .645, .664, .680, .692]
     panel(m, HOOD, hood_outline(), [(h, edge(gap=0, r=.004, fold=.012)) for h in SLOTS], us=us, vs=np.r_[W(.92, 1.86, 16), 1.91, 1.95, 1.99, 2.03, 2.07, 2.10, 2.125, 2.145, 2.165, 2.185, 2.205, 2.225, 2.245, 2.27, 2.29], e=edge(gap=.0023, r=.0035, fold=.016, hem=.014), back=.0012, warp=bow); return m
+def to_tip(ch, J, jq, a, b):
+    """The seam's last centimeter, on to the corner of the lid: a in the lid's chart, b in the side's. It has to belong to the seam: as the beginning of the open edge it would be folded on both sheets and leave a notch."""
+    q0 = ch.inv(J[-1:], np.array([[a[0] + .010, a[1]]])); t = A([.25, .5, .75])[:, None]; X = ch.raw(q0 + (a - q0) * t); return np.vstack([J, X, ch.raw(a[None])]), np.vstack([jq, SIDE.inv(X, jq[-1] + (b - jq[-1]) * t), b])
+def meet(q, o):
+    """The last point of q and the first of the open edge o are one and the same."""
+    if np.linalg.norm(q[-1] - o[0]) < 2e-4: q[-1] = o[0]
+    return q
 def strip(m, J, end, ch, us, vs, ei):
     """Top of a side: between the seam J in its rounding and an inner line, closed by `end` lines. All in the lid chart ch."""
-    q = ch.inv(J, np.stack([0 * J[:, 0] + .795, J[:, 1]], 1)); assert np.abs(ch.raw(q) - J).max() < 1e-4; panel(m, ch, [(q, BUTT)] + end(q), us=us, vs=vs, e=ei)
+    q = ch.inv(J, np.stack([0 * J[:, 0] + .795, J[:, 1]], 1)); assert np.abs(ch.raw(q) - J).max() < 1e-4; o = end(q); panel(m, ch, [(meet(q, o[0][0]), BUTT)] + o, us=us, vs=vs, e=ei)
 def corner(m, E, ch, sg, c0, us, vs):
     """Strip between lid and side with the tab under the corner of the lid. sg: 1 front, -1 rear."""
-    y1 = float(E.drop(E.hx, E.tip)[0]); J, jq = E.seam(); q = lambda g: np.asarray(g) * [1, sg]
+    y1 = float(E.drop(E.hx, E.tip)[0]); X = E.side(E.tip); J, jq = to_tip(ch, *E.seam(), A([E.hx, sg * y1]), A([float(E.wf(X[0], X[2])[0, 0]), X[2]])); q = lambda g: np.asarray(g) * [1, sg]
     def end(k): return [(q(np.stack([0 * E.edge(c0, y1) + E.hx, E.edge(c0, y1)[::-1]], 1)), e), (across(q([E.hx, c0]), k[0]), BUTT)]
-    g = np.stack(np.meshgrid(E.hx + A([.0046, .0085, .013, .019]), y1 + A([-.011, -.005, 0, .005, .011]), indexing='ij'), 2) * [1, sg]; P, N = ch(g.reshape(-1, 2), -.0005); grid(m, P.reshape(g.shape[:2] + (3,)), mat='paint_body', N=N.reshape(g.shape[:2] + (3,)), uv=g); face(m.p[-1], unit(N[0]))
     strip(m, J, end, ch, us, vs, e); return J, jq
 def face_line(E, xe, zl, n=12):
     """Edge of the side sheet on the end face: from the lid's corner out to x = xe and down to zl, in the side chart."""
@@ -52,7 +58,7 @@ def side(flap=False):
     """From the door to the tail in one pressing: sill, door frame, quarter window, hip, rear corner. The A pillar comes along."""
     m = MB(); E = REARLID; ld = float(-LID_FRONT(TX)); J, jq = corner(m, E, LIDC, -1, ld, W(.704, .766, 5), np.sort(-np.r_[W(ld + .03, 2.04, 9), 2.08, 2.105, 2.135, 2.165, 2.195, 2.225, 2.255])); n_ = face_line(E, XG, .470)
     d = door_loop(); r = rail(); dp = ribbed(door_part(d, float(zj(YD))), False); cs = c_seam(); a = arch(YR, LOW + .006, ZA, 36); dp[0] = [YD, float(zj(YD))]; up = np.stack(NF, 1)[::-1][1:]; yb = NS[::-1]
-    o = [(dp, e), (np.array([[YD, SILL], [YD, LOW + .006]]), under), (np.stack([W(YD, a[0, 0], 16), 0 * W(0, 1, 16) + LOW + .006], 1), under), (a, LIPE), (np.array([a[-1], [-1.95, ZA], [YW, ZA]]), under), (np.array([[YW, ZA], [YW, .40], [YW, .470]]), under), (np.stack([W(YW, n_[-1, 0], 10), 0 * W(0, 1, 10) + .470], 1), under), (n_[::-1], BUTT), (jq[::-1], BUTT), (cs, BUTT), (r[::-1], under), (np.vstack([r[:1], up]), BUTT), (np.stack([yb, zj(yb)], 1), BUTT)]
+    o = [(dp, e), (np.array([[YD, SILL], [YD, LOW + .006]]), under), (np.stack([W(YD, a[0, 0], 16), 0 * W(0, 1, 16) + LOW + .006], 1), under), (a, LIPE), (np.array([a[-1], [-1.95, ZA], [YW, ZA]]), under), (np.array([[YW, ZA], [YW, .40], [YW, .470]]), under), (np.stack([W(YW, n_[-1, 0], 10), 0 * W(0, 1, 10) + .470], 1), under), (n_[3:][::-1], BUTT), (n_[:4][::-1], e), (jq[::-1], BUTT), (cs, BUTT), (r[::-1], under), (np.vstack([r[:1], up]), BUTT), (np.stack([yb, zj(yb)], 1), BUTT)]
     holes = [(quarter_window(), edge(gap=0, r=.002, fold=.014))] + ([(flap_loop(), edge(gap=.0015, r=.0015, fold=.018))] if flap else []); i0, i1 = lines_of(o, 3)
     panel(m, SIDE, o, holes, us=np.r_[W(n_[:, 0].min() + .02, -2.12, 14), W(-2.09, .92, 76)], vs=LV(1.240), layers=[(i0, i1, LIP)] + layers_for(o, 9, [.007, .014, .022, .031]), e=e)
     P, N = foot(*pillar(PE, .955, 1.2325, 1.185)); grid(m, P[:, ::-1], mat='paint_body', N=N[:, ::-1], uv=puv(P, 3.0)); tile(m); return m, P, r, cs

@@ -53,8 +53,9 @@ func pose(_id: String) -> void:
 func mood(_id: String) -> void:
 	pass
 
-func say(sec: float) -> void:
+func say(sec: float, line := "") -> void:
 	_talk = sec
+	if is_inside_tree() and has_node("/root/Sfx"): get_node("/root/Sfx").call("speak", self, sec, line) # a murmur, as long as the mouth moves
 
 func head_point() -> Vector3:
 	return global_position + Vector3(0, 1.64, 0)

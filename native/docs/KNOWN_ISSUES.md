@@ -4,33 +4,46 @@ What is wrong or missing in the native game today. Newest state: 2026-12-31.
 
 ## Serious
 
-1. **The graphics driver resets, and the cause is not known.** Windows counted 22 resets on 2026-12-30 (15 of them between 10:44 and 14:05, the last at 22:49)
-   and three in the whole year before. The game then ends with `Vulkan device was lost`. What is known:
-   - Most came while several programs of this project were drawing at once. **That is not a condition for it:** on 2026-12-31 at 01:56:40 the card was lost with one
-     single game drawing (full screen at 3072 x 1920, changing between two ways of scaling). Two Blender and two test runs without a picture used the processor.
-   - The card's memory was not full: 3.1 of 4 GB, recorded every five seconds up to the reset.
-   - It does not follow the power supply: resets came on the charger with a full battery and with a nearly empty one.
-   - The breadcrumbs of three lost laps end in the same place, three frames back at a plain copy of the picture. Nothing had been built just before.
-   - The same laps with the same cars then ran seven times in a row without a reset, with up to four windows open.
-   - On 2026-12-31 at 00:50 a lap was lost in the same way, 80 seconds after the PC had come back from a sleep with an empty battery. Windows wrote down no
-     reset for that one, so it is probably a different case. The next laps were good.
-   - The driver is from November 2021 (27.20.14540.15002). A newer one has not been tried; that is the owner's decision.
-   - Direct3D 12 works on this card: one lap of 420 m with the Magpie came to its end, 6 good, 0 bad. One lap proves nothing about resets. It was driven in a
-     smaller window than the Vulkan lap before it, so the two cannot be compared for speed either.
-   - The finished demo .exe starts with `--rendering-driver d3d12` too and passed its own check (2026-12-31, 03:33). The first start took 91 s, because the shaders
-     are only prepared for Vulkan. Full screen, at the title 16 pictures a second, with other work running on the PC.
-   - What the game does about it: a run that broke off is noticed at the next start. The title says so, says when the career was last saved, and offers
-     Direct3D 12. The same choice is under Settings, Display, Graphics driver (`core/last_run.gd`).
-   - Not tried: an hour of play with nothing else running, with either of the two.
-2. **All 13 cars have a body of their own.** Some are shipped once more for small things: visors, levers, gaps at the strut towers. Engines: two, four and six in
-   a row, and the V8, which also stands in for the Cuneo's own dress.
-3. **No frame rate has been measured on a quiet PC.** See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+1. **With Vulkan this PC's graphics driver resets. The game now uses Direct3D 12.** Windows counted 36 resets between 2026-12-30 10:44 and 2026-12-31 05:23,
+   and three in the whole year before. Each one belongs to a run of this game, and the game is then gone at once. What was found on 2026-12-31:
+   - One view of the street, 1920 x 1080, a few people walking, nothing else drawing: **lost in 8 of 8 runs with Vulkan**, after 25 to 113 seconds.
+     It made no difference whether it rained, whether the card's time was measured, or whether the picture was limited to 30 a second. So it is not the rain,
+     not the measuring and not the heat of a card that works too hard.
+   - The same view with Direct3D 12 stood 3 minutes and then 7 minutes without a reset, at the same load. The picture is the same but for what moves.
+   - Smaller windows (1280 x 720) mostly lived for many minutes with Vulkan, which is why it took so long to find.
+   - The driver is from November 2021 (27.20.14540.15002, Radeon Pro 5500M). A newer one has not been tried; that is the owner's decision. Which part of the
+     picture the driver fails on is not known, and other cards have not been tried at all.
+   - Direct3D 12 takes more video memory: 2.3 GB for that view instead of 1.4 GB. Settings, Display, Graphics driver still offers Vulkan, and where Direct3D 12
+     cannot run the engine takes Vulkan by itself. Files saved by demo 0.1 say "Vulkan" though nobody chose it, so that word is not counted (`core/settings.gd`).
+   - The engine picks its driver before any script runs, so with Vulkan chosen the game starts twice. After a crash with Vulkan the next start stays with
+     Direct3D 12 and says what happened, so nobody is locked out. To try Direct3D 12 once while Vulkan is saved, start the game with
+     `--rendering-driver d3d12 -- --driver-tried`; without the second part it goes back to Vulkan.
+   - A run that broke off is noticed at the next start: the title says so, says when the career was last saved, and offers the other driver (`core/last_run.gd`).
+   - **Demo 0.1 on the releases page still uses Vulkan.**
+2. **High and Ultra do not reach 60 pictures a second everywhere on this PC** once the card is warm: about 51 and 30 in the garage at 1920 x 1080, 42 with High at
+   3072 x 1920. At 1920 x 1080 Low does everywhere and Medium just about (59 at worst). See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 
 ## Missing
 
-- Wipers, side windows and turn signals cannot be operated: the cars have the parts, but no key and no script moves or lights them. Their
-  sounds are ready ([AUDIO.md](AUDIO.md)) and stay silent until a script asks for them.
+- The passenger windows stay shut. The driver's own window, the wipers and the turn signals work (`play/seat_controls.gd`). The window is up again after loading.
 - Closed shutters, car doors and hoods muffle ([AUDIO.md](AUDIO.md)). Not covered: the office wall, houses in the town, and other cars' closed doors.
+
+## Small things
+
+What the people who built the parts say about their own work. None of it stops you from playing.
+What is weak in each car is in [VEHICLE_KIT.md](VEHICLE_KIT.md).
+
+- **Cabins:** sedan and Kanzler have a small red patch beside the parcel shelf, seen only from the back seat. The Brute has a slit of 2 cm between the roof lining
+  and the top of the windshield. The Goshawk's rear pillar has a jagged edge under the lining. On the Nonna, door steel shows through the card in narrow places.
+- **Wipers:** the arms were modeled too short, so they stretch a little while they sweep. The Sprint's touch the windshield seal.
+- **Work:** some bolts of the Kanzler are hard to see or to reach (suspension arms, rear shocks, fan). That every bolt can be reached is only tested on the Pico.
+- **Signs of a fault:** the hole in the frame is painted on, without depth. On the Quarry the wet carpet can hardly be seen. Only the hood or the right fender hangs crooked,
+  never the left one. The coolant tanks have no marks for full and empty.
+- **Rain:** on wet nights the edge of the garage's light shows faintly on the apron. In heavy rain Harbor Road is an even gray. Drops are not seen on the paint
+  of a car, nor in the mirrors.
+- **Moped:** its mirror is blotchy. It changes to the simpler model at 30 m without a fade.
+- **Sound:** the auctioneer's chant is one loop of 7.8 seconds. The murmur of people has no consonants. Settings, Sound, Voices turns it down.
+- **On this PC the card slows down** when it is warm, after about 45 seconds of full work, with either driver. The same picture then takes about 40 % longer.
 
 ## In the game, not yet played through by a person
 
@@ -47,4 +60,6 @@ What is wrong or missing in the native game today. Newest state: 2026-12-31.
 - Load scenes in the background without sub threads (see the performance report).
 - The finished game does not forgive what the development engine only reports: a missing file becomes a crash. `tools/make_exe.sh` runs the finished
   game's own check for that reason. Never hand out a build that did not pass it.
+- Nothing that moves all the time may throw a shadow in the garage. A lamp there draws its shadows again when something in its light moves, and with six
+  lamps that is 2,800 draw calls in every picture. Render layers and `shadow_caster_mask` do not prevent it, `cast_shadow` off does.
 - Never read from the graphics card inside the answer of another read. Use `call_deferred`.

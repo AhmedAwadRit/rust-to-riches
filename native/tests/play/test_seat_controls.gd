@@ -229,6 +229,7 @@ func test_window_goes_into_the_door() -> void:
 		var out := {}
 		var proud := -INF
 		var through := -INF
+		var worst := Vector3.ZERO      # x, how far under the slot, z
 		var p := s.pane
 		for step in 9:
 			var k := step / 8.0
@@ -252,11 +253,13 @@ func test_window_goes_into_the_door() -> void:
 						var b := t.intersect_ray(Vector3(-0.5, at.y, at.z), Vector3.RIGHT)
 						if b:
 							in_ = minf(in_, b.position.x)
-					through = maxf(through, at.x - in_)
-		print("  %-8s down %3.0f mm, surface off by %.1f mm, hangs at x %.3f, through the skin %.1f mm, through the card %.1f mm, outside %s, winder %s" % [id, p.drop * MM, p.rough * MM, p.inside, proud * MM, through * MM, out, s._winder != null])
+					if at.x - in_ > through:
+						through = at.x - in_
+						worst = Vector3(at.x, at.y - _belt(p, at.z), at.z)
+		print("  %-8s down %3.0f mm, surface off by %.1f mm, hangs at x %.3f, through the skin %.1f mm, through the card %.1f mm, outside %s, aside %.1f mm, winder %s" % [id, p.drop * MM, p.rough * MM, p.inside, proud * MM, through * MM, out, p.aside * MM, s._winder != null])
 		T.check(out.is_empty(), "%s: all of the glass is in the door: %s" % [id, out])
 		T.check(proud < 0.0, "%s: the glass never comes through the outside of the door, %.1f mm" % [id, proud * MM])
-		T.check(through < 0.0, "%s: nor through the inside, %.1f mm" % [id, through * MM])
+		T.check(through < 0.0, "%s: nor through the inside, %.1f mm at %s" % [id, through * MM, worst])
 		s.window = 0.0
 		s.place_window()
 		T.check(p.node.mesh == p._was and p.node.transform.is_equal_approx(p.node_home), "%s: shut again" % id)

@@ -45,6 +45,7 @@ var brake := 0.0       ## 0..1
 var lid := Callable()  ## () -> float: how far the lid over the engine is open, 0..1. Without one it counts as open
 var state := State.OFF
 
+static var wet := 0.0 ## the road, 0 to 1. The weather sets it
 static var _info := {}
 static var _cycles := {}
 
@@ -570,6 +571,7 @@ func _road() -> void:
 	var k := v / 15.0 # the loops are made at 15 m/s
 	var roll := linear_to_db(clampf(pow(k, 1.1), 0.0001, 2.0)) if v > 0.4 else -99.0
 	_hold("road_loop", "under", roll, clampf(pow(k, 0.35), 0.5, 1.6))
+	_hold("tire_wet", "under", 2.0 * roll + linear_to_db(sqrt(wet)) if v > 0.4 and wet > 0.02 else -99.0, clampf(pow(k, 0.2), 0.7, 1.2)) # water flies off faster than the tire rolls
 	_hold("bearing_loop", "wheel", roll + 1.0 if _on.has("bearing") else -99.0, maxf(k, 0.08))
 	_hold("tire_hum_loop", "wheel", roll if _on.has("howl") else -99.0, maxf(k, 0.08))
 	var press := linear_to_db(clampf(brake, 0.0001, 1.0)) if brake > 0.03 and v > 0.4 else -99.0

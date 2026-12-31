@@ -139,7 +139,7 @@ func _start(id: String) -> void:
 		p.call("mood", "neutral")
 		p.call("pose", "neutral")
 	line = "Next up, the %s. Who will give me %s?" % [SimModels.label(lot.car), Facts.money(lot.start)]
-	caller.call("say", 2.4)
+	caller.call("say", 2.4, line)
 	_hold = 2.3
 	main.stack.refresh("auction", Facts.auction_bid(g, a, line))
 	Game.save()
@@ -148,6 +148,7 @@ func _start(id: String) -> void:
 
 func _process(dt: float) -> void:
 	super(dt)
+	Sfx.chant(caller, not (a.is_empty() or a.over or over))
 	if a.is_empty() or a.over or over:
 		return
 	_hold -= dt * (4.0 if a.get("pass", false) else 1.0)
@@ -169,7 +170,7 @@ func _heard(e: Dictionary) -> void:
 			var cross: bool = e.who == "rival" and e.price > a.limits.rival
 			p.call("pose", "pointing")
 			p.call("mood", "angry" if cross else "neutral")
-			p.call("say", 0.9)
+			p.call("say", 0.9, Facts.money(e.price) + ("! You are not having it." if cross else ""))
 			main.hud_call("say", [Facts.bidder(e.who), "%s! You are not having it." % Facts.money(e.price) if cross else Facts.money(e.price), 1.8])
 			line = "%s, from %s." % [Facts.money(e.price), Facts.first(Facts.bidder(e.who))]
 			Sfx.play("crowd_react", p.global_position)
@@ -183,7 +184,7 @@ func _heard(e: Dictionary) -> void:
 			main.hud_call("say", [Facts.bidder(e.who), words[randi() % words.size()], 3.4])
 		"once", "twice":
 			line = "%s, anybody?" % Facts.money(a.price) if a.high == null else "Going %s, at %s." % [e.type, Facts.money(a.price)]
-			caller.call("say", 1.2)
+			caller.call("say", 1.2, line)
 
 func _hammer() -> void:
 	var g := Game.g

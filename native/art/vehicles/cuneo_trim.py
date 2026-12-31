@@ -98,12 +98,17 @@ def inserts():
     for t in (.24, .5, .76): a = [lerp(A([-.500, .690]), A([-.560, .372]), t), lerp(A([-.592, .690]), A([-.655, .372]), t)]; P, N = SIDE(lerp(A(a[0]), A(a[1]), W(.0, 1, 4)[:, None]), -.012); sweep(m, P, [(-.0035, -.040), (.0035, -.040), (.0045, .002), (-.0045, .002)], N, mat='plastic_black', caps=False, ang=40)
     g = MB(); panel(g, SIDE.shifted(-.0145), rpoly([(-.462, .822), (-.462, .995), (-.560, .985), (-.780, .905), (-.780, .822)], .08), cell=.06, e=BUTT, mat='black_void'); return m.join(g)
 # ---- glass
+def window_flap(m, dw, z0):
+    """Flap of the window rubber inside the frame of the door, above the waist: it covers the slit between glass and frame."""
+    k = dw[:, 1] > z0; i = int(np.argmax(k & ~np.roll(k, 1))); R = [np.roll(offset2(dw, e), -i, 0)[:k.sum()] for e in (-.0130, -.0055, -.0005)]
+    sheet(m, rows(*[SIDE(r, d)[0] for r, d in zip(R, (-.0125, -.0170, -.0175))]), V(-1, 0, 0), 0, 'rubber', 60)
 def seals():
     """name -> glass, and name -> rubber"""
     g = {}; s = {}; sl = screen_loop(.007); g['glass_windshield'] = pane(SCREEN, sl, W(-.74, .74, 25), W(.76, 1.02, 9), .0055, -.0040); m = MB(); P, N = SCREEN(screen_loop(.004), .001); sweep(m, P, SEALP(.0120, .0050), N, True, mat=RU); s['seal_windshield'] = m
     r = ccw(rear_window(.03)); g['glass_rear'] = pane(BACK, offset2(r, -.004), W(-.43, .43, 9), W(.93, 1.02, 3), .004, -.004); m = MB(); P, N = BACK(r, .0005); sweep(m, P, SEALP(.0095, .0050), N, True, mat=RU); s['seal_rear_glass'] = m
-    dw = ccw(door_window()); g['glass_door_r'] = pane(SIDE, offset2(dw, -.006), W(-.36, .19, 12), W(.81, .98, 6), .004, -.010); m = MB(); on_chart(m, SIDE, offset2(dw, .0015), rpoly([(-.0065, -.016), (-.0065, .0015, .002), (.003, .0012, .002), (.0065, -.006, .001), (.0065, -.016)], .1, arc=2), 0, True); s['seal_door_glass_r'] = m
-    y = W(dw[:, 0].max() - .030, dw[:, 0].min() + .010, 12); z = zs(y) + .0515; m = MB(); on_chart(m, SIDE, np.stack([y, z], 1), rpoly([(-.012, -.002), (-.012, .0035, .002), (.004, .0055, .003), (.010, -.004, .001), (.008, -.012)], .1, arc=2), mat='plastic_black'); s['seal_waist_r'] = m; return g, s
+    dw = ccw(door_window()); g['glass_door_r'] = pane(SIDE, offset2(dw, -.006), W(-.36, .19, 12), W(.81, .98, 6), .004, -.010); m = MB(); on_chart(m, SIDE, offset2(dw, .0015), rpoly([(-.0065, -.016), (-.0065, .0015, .002), (.003, .0012, .002), (.0065, -.006, .001), (.0065, -.016)], .1, arc=2), 0, True); window_flap(m, dw, float(zs(.19)) + .080); s['seal_door_glass_r'] = m
+    y = W(dw[:, 0].max() - .030, dw[:, 0].min() + .010, 12); z = zs(y) + .0515; m = MB(); on_chart(m, SIDE, np.stack([y, z], 1), rpoly([(-.012, -.002), (-.012, .0035, .002), (.004, .0055, .003), (.010, -.004, .001), (.008, -.012)], .1, arc=2), mat='plastic_black'); z_ = z          # with a rubber lip inside: it closes the slot between glass and door
+    zi = DR.z(.8985) + .0018; at = lambda d, h: np.stack([smooth_side(y, h) - d, y, h], 1); sheet(m, rows(at(.0262, 0 * y + zi), at(.0255, z_), at(.0215, z_ + .005), at(.0172, z_ + .004), at(.0170, z_ - .008)), V(-1, 0, .5), 0, 'rubber', 50); s['seal_waist_r'] = m; return g, s
 HANDLE = (-.330, .650)
 def handle():
     """Black flap in a black dish, a lock beside it. -> base, flap"""

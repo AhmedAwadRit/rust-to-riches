@@ -1,9 +1,78 @@
 # Performance
 
-Reference PC: i9-9880H, 15.9 GB, Radeon Pro 5500M with 4 GB, Windows 10, a 3072 x 1920 monitor. Godot 4.8, Forward+, Vulkan.
+Reference PC: i9-9880H, 15.9 GB, Radeon Pro 5500M with 4 GB, Windows 10, a 3072 x 1920 monitor. Godot 4.8, Forward+. Numbers up to 2026-12-31 05:30 are from Vulkan, later ones from Direct3D 12.
 
-**Every frame rate below was measured while other programs used the processor fully and the graphics card in part.** Counts (draw calls, triangles,
-memory) do not depend on that and can be compared. Frame rates cannot, and there is no measurement on a quiet PC yet.
+## Frame rates on the quiet PC, 2026-12-31
+
+`tests/play/frame_rates.gd` with Direct3D 12, a Magpie with its engine, nothing else running (processor 2 % busy), not waiting for the monitor. Every
+preset goes through all views in this order without a break. Pictures a second:
+
+**1920 x 1080**
+
+| View | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| A car in the garage | 95 | 67 | 69 | 30 |
+| Its engine, hood open | 91 | 62 | 69 | 30 |
+| The street | 193 | 81 | 95 | 62 |
+| The street, rain at night | 183 | 77 | 95 | 51 |
+| Driving | 141 | 72 | 83 | 49 |
+| Driving, rain at night | 128 | 69 | 78 | 48 |
+| The first view again, card warm | 114 | 59 | 51 | 30 |
+
+**3072 x 1920** (the picture is put together from smaller ones, at half the size)
+
+| View | Low | Medium | High |
+|---|---|---|---|
+| A car in the garage | 81 | 48 | 42 |
+| Its engine, hood open | 81 | 47 | 42 |
+| The street | 144 | 65 | 60 |
+| The street, rain at night | 123 | 57 | 56 |
+| Driving | 126 | 62 | 55 |
+| Driving, rain at night | 106 | 55 | 52 |
+| The first view again, card warm | 97 | 49 | 42 |
+
+Video memory in use: Low 2539 MB, Medium 2617 MB, High 2789 MB, Ultra 3109 MB; at 3072 x 1920 High 2977 MB.
+
+**The finished game** (`RustToRiches.exe -- --check`, first start of a new player, 3072 x 1920, High, waiting for the monitor): title 42, empty garage 53, a car in
+the bay 44, at work on its engine 41, in the driver's seat 44. The title comes up after 29 seconds the very first time and after 8 later on. With
+tests using the processor at the same time it was 23 to 30: the two share their cooling in this PC.
+
+- **The card gets slower when it is warm.** After some minutes at full load the same picture takes 40 % longer (High before the change below: 17.7 ms, then
+  24.8 ms). The presets ran one after the other, so Low had the coolest card and Ultra the warmest. High at 1920 x 1080 was measured again alone, after the change.
+- **High at 1920 x 1080 uses FSR 2 at 0.79 now** instead of MSAA 2x with SMAA in full. With a warm card the garage took 19.9 ms at 0.77 instead of 24.1 ms, and
+  seams and wires hold together better. SMAA alone is as fast but dots every thin edge. Up to 1600 x 900 High still draws in full.
+- Low is held back by the processor (6.6 ms on the card at 95 pictures a second), the others by the card.
+
+**Where the time goes**, High at 1920 x 1080 in full, one part switched off at a time (`tests/play/gpu_cost.gd`, `window`):
+
+| Part | Car, 17.7 ms | Engine, 18.9 ms | Hall, 23.9 ms | Street, 19.4 ms |
+|---|---|---|---|---|
+| Lamps | 29 % | 30 % | 17 % | 5 % |
+| Shadows of the lamps | 11 % | 12 % | 16 % | 1 % |
+| MSAA 2x | 19 % | 11 % | 18 % | 14 % |
+| Light volume | 12 % | 8 % | 12 % | 28 % |
+| Sun's shadow | 5 % | 6 % | 4 % | 7 % |
+| Ambient occlusion | 4 % | 4 % | 0 | 7 % |
+| Haze | 4 % | 4 % | 3 % | 3 % |
+| SMAA | 3 % | 3 % | 3 % | 6 % |
+
+### What moves in the light of a lamp
+
+A lamp draws all its shadows again as soon as something in its light moves that throws one. Six lamps in the garage have shadows. Draw calls in the same view:
+
+| | Before | Now | What moved |
+|---|---|---|---|
+| The engine runs | 3,681 | 1,151 | the needles on the dash, 2 cm long |
+| A tool in the hand | 4,024 | 1,382 | the tool follows the mouse |
+| Sitting in the car | 4,172 | 799 | the car trembled on its springs; now it comes to rest |
+
+`cast_shadow` off is what helps. Render layers with `shadow_caster_mask` do not: the lamp draws again all the same. `tests/play/test_running_car.gd` checks
+all 13 cars.
+
+## Before that
+
+**Every frame rate from here on was measured while other programs used the processor fully and the graphics card in part.** Counts (draw calls, triangles,
+memory) do not depend on that and can be compared. Frame rates cannot.
 
 ## Counts in the running game, 1280 x 720, preset high, 2026-12-30
 
@@ -82,8 +151,8 @@ three**: every file is a task, and all sixteen threads wait for each other. The 
 
 ## What the first start chooses
 
-`Settings.pick`: a card of its own gets "high", graphics inside the processor get "low". Up to about 1920 x 1200 the picture is drawn in full. On a bigger
-monitor "medium" and "high" draw 1.5 million pixels and put the picture together from several frames (FSR 2). A 3072 x 1920 monitor gets a render scale of
+`Settings.pick`: a card of its own gets "high", graphics inside the processor get "low". "Medium" draws up to about 1920 x 1200 in full, "high" up to 1600 x 900. On a bigger
+monitor they draw 1.5 and 1.3 million pixels and put the picture together from several frames (FSR 2). A 3072 x 1920 monitor gets a render scale of
 0.5. The scale follows the window, so a small window is drawn in full. What the player sets by hand stays.
 
 Until 2026-12-31 it was FSR 1 at 0.61 with MSAA 2x and SMAA. That one scales up single frames, and every thin seam on a car became a dotted line. Measured at
@@ -109,5 +178,4 @@ See [GRAPHICS_PIPELINE.md](GRAPHICS_PIPELINE.md): a stroke costs 0.2 to 0.3 ms o
 
 ## Still to do
 
-1. Measure everything again on a quiet PC, at 1920 x 1080, on all four presets.
-2. A long run (an hour) with nothing else drawing, to see whether the graphics driver still resets. See the first point in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+1. A long run (an hour) with nothing else drawing, to see whether the graphics driver still resets. See the first point in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

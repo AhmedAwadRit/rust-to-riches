@@ -40,7 +40,7 @@ def word(txt, M, h, mat='chrome', t=.002, kx=1.0, gap=.17):
 ANVIL = A([(-.46,-.50),(.46,-.50),(.46,-.34),(.22,-.24),(.17,-.02),(.30,.10),(.56,.14),(.56,.44),(-.40,.44),(-.62,.36),(-1.0,.27),(-.62,.10),(-.30,.05),(-.17,-.03),(-.22,-.24),(-.46,-.34)]) + [.20, .03]
 def anvil(M, h):
     """The maker's sign: an anvil in orange enamel with a bright rim. h is its height."""
-    m = MB(); o = ccw(ANVIL * h); plate(m, offset2(o, -.040 * h), .045 * h, (), M, .010 * h, 'chrome', False); T = M.copy(); T[:3, 3] += M[:3, 2] * .040 * h; plate(m, o, .022 * h, (), T, .006 * h, 'enamel_orange', False); return m
+    m = MB(); o = ccw(ANVIL * h); plate(m, offset2(o, -.040 * h), .045 * h, (), M, .010 * h, 'chrome', False); T = M.copy(); T[:3, 3] += M[:3, 2] * .040 * h; plate(m, o, max(.022 * h, .0024), (), T, .006 * h, 'enamel_orange', False); return m
 # ---- lamps
 def fixn(m, d):
     """Turns every patch of a flat piece to face d."""

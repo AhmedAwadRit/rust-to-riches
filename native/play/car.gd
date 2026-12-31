@@ -60,6 +60,8 @@ var _engine_ids := {}
 var _seen_now := {}
 const FAR := "res://assets/vehicles/%s_far.glb"
 const FAR_FROM := 14.0         ## meters
+var _far_body: Array[Node] = []
+var _far_shade := true
 var _turning := {}             ## wheel id: [[node, its basis at rest]]
 
 ## The big files a car of this model needs, body and engine. Whoever loads them ahead of time saves the picture a standstill of two seconds.
@@ -426,6 +428,8 @@ func _needle_nodes() -> void:
 		var n := find("needle_" + k)
 		if n:
 			_needles[k] = [n, n.transform]
+			for m in Hinge.meshes_of(n):
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # they tremble with the engine, see _cloud
 
 func _needle(k: String, share: float) -> void:
 	if _needles.has(k):
@@ -626,6 +630,7 @@ func _light_body(id: String) -> void:
 		far.free()
 		return
 	_only_near(model, FAR_FROM * 1.5) # the far body says when, this is only the end for what has moved out of the car
+	_far_body = bodies
 	far.name = "far"
 	model.add_child(far)
 	for m: MeshInstance3D in bodies:
@@ -636,6 +641,16 @@ func _light_body(id: String) -> void:
 	for n: Node in model.get_children():
 		if n is Node3D and n != far:
 			n.visibility_parent = n.get_path_to(bodies[0])
+
+## A body too far away to be drawn still throws its shadow. Its windows are painted on, so up close it kept every lamp and the sun out of the cabin.
+func _shade_of_far() -> void:
+	var eye := get_viewport().get_camera_3d()
+	var on := eye != null and eye.global_position.distance_to((_far_body[0] as Node3D).global_position) > FAR_FROM
+	if on == _far_shade:
+		return
+	_far_shade = on
+	for m: MeshInstance3D in _far_body:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## `only_new`: leaves the paint out if nobody touched it. Reading it back from the graphics card takes a moment.
 func remember(only_new := false) -> Dictionary:
@@ -723,6 +738,7 @@ func _cloud(at: Vector3, way: Vector3, spread: float, push: Vector2, lift: float
 	c.amount = amount
 	c.lifetime = 2.6
 	c.local_coords = false
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # what moves and throws a shadow makes every lamp in the garage draw its shadows again, in every picture: 2,800 draw calls
 	c.visibility_aabb = AABB(Vector3(-3, -1, -2), Vector3(6, 5, 8))
 	c.position = at
 	var p := ParticleProcessMaterial.new()
@@ -808,6 +824,8 @@ static func _puff() -> Texture2D:
 func _process(dt: float) -> void:
 	_clockwork += dt
 	_tidy()
+	if _far_body:
+		_shade_of_far()
 	if engine_on or rpm > 5.0:
 		if engine_model and _shiver > 0.0:
 			var a := _shiver * 0.0016 * clampf(1.6 - rpm / 3000.0, 0.25, 1.4)

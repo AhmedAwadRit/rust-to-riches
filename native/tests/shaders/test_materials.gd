@@ -23,6 +23,11 @@ func test_other_materials_are_left_alone() -> void:
 	for n: String in ["paint_body", "plastic_dash", "fabric_seat", "", "tire"]:
 		T.check(CarMaterials.of(_named(n)) == null, "'%s' keeps its own material" % n)
 
+## Bolts and rotors stood bare and beige between dirty parts, because nobody had put them on the list.
+func test_no_plain_metal_on_a_car() -> void:
+	for n: String in ["steel_zinc", "steel_disc", "steel_bare", "cast_iron", "steel_wheel"]:
+		T.check(CarMaterials.of(_named(n)) != null, "%s gets dirty and rusts" % n)
+
 func test_one_material_for_all_parts_of_a_kind() -> void:
 	var was := _named("rubber")
 	T.check(CarMaterials.of(was) == CarMaterials.of(was), "the same source gives the same material")

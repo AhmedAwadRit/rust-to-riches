@@ -2,6 +2,7 @@
 # Runs Godot on a private mirror of this project, so it never waits for the shared lock or disturbs anybody's import.
 #   bash tools/gd_copy.sh <mirror folder> [--import first] <godot arguments>
 # GD_KEEP=1 copies nothing: several tests in a row on one and the same state, while others go on exporting. GD_ALONE=1: the only window meanwhile.
+# GD_RUN=<finished .exe>: starts that instead of the engine, as a player would, but still waits for a place.
 # Only changed files are copied. Nothing comes back but .import files of new pictures and models: write results outside the mirror.
 here="$(cd "$(dirname "$0")/.." && pwd)"; to="$1"; shift; godot="${GODOT:-$HOME/Tools/Godot-4.8/Godot_v4.8-stable_win64_console.exe}"; limit="${GD_TIMEOUT:-540}"
 # The first copy takes the import cache along. After that the mirror keeps its own, or everything would be imported again each time.
@@ -37,4 +38,5 @@ held="$held $slot"
 held=""; trap 'for h in $held; do rm -f "$h/pid"; rmdir "$h" 2>/dev/null; done' EXIT
 # GD_ALONE=1: nobody else of us draws meanwhile. For measuring frame rates, and for telling whose fault a driver reset was.
 if [ -n "$GD_ALONE" ]; then take 1; take 2; else take "$places"; fi
+if [ -n "$GD_RUN" ]; then unset RTR_DEV; timeout -k 5 "$limit" "$GD_RUN" "$@"; exit $?; fi
 timeout -k 5 "$limit" "$godot" --path "$(cygpath -m "$to")" "${place[@]}" "$@"

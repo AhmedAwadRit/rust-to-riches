@@ -2,7 +2,8 @@ extends "res://tests/play/people_steps.gd"
 ## What each part of the picture costs the graphics card, full screen, in the views a player has. Everything is measured against the picture as the
 ## game draws it, by switching one thing off (or over). Only means something when nothing else runs and the battery is full: while it charges the
 ## card gets so little power that the same picture takes four times as long after 20 seconds. Each change is measured between two unchanged pictures,
-## so a card that slows down on the way does not spoil the comparison. gd_copy.sh <mirror> -s res://tests/play/gpu_cost.gd -- <folder> [magpie]
+## so a card that slows down on the way does not spoil the comparison. `window` keeps the window as it is and leaves out the scales.
+## gd_copy.sh <mirror> -s res://tests/play/gpu_cost.gd -- <folder> [magpie] [window]
 
 var v: Viewport
 
@@ -28,7 +29,9 @@ func _go() -> void:
 	await sec(3.0)
 	v = get_viewport()
 	RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
-	get_window().mode = Window.MODE_FULLSCREEN
+	var small := "window" in OS.get_cmdline_user_args()
+	if not small:
+		get_window().mode = Window.MODE_FULLSCREEN
 	await sec(1.0)
 	var g: Dictionary = get_node("/root/Settings").values.graphics
 	print("window %s, scale %.2f, %s, preset %s" % [get_window().size, g.render_scale, g.aa, g.preset])
@@ -39,7 +42,7 @@ func _go() -> void:
 	cam.near = 0.05
 	var model := "magpie"
 	for x in OS.get_cmdline_user_args().slice(1):
-		model = x
+		model = x if x != "window" else model
 	var c: Dictionary = SimCar.create(SimRng.make(5), model, "pictures", 0.55)
 	SimGame.buy(game.g, {"car": c, "sellerName": "a test"}, 100)
 	SimPlay.take_slot(game.g, c)
@@ -91,6 +94,8 @@ func _go() -> void:
 			line += " %s %d %%," % [what, roundi(100.0 * (1.0 - without / ((all + after) * 0.5)))]
 			all = after
 		print(line)
+		if small:
+			continue
 		line = "  time against now (fsr1 at %.2f):" % scale
 		for s: Array in [[0.5, 1], [0.7, 1], [0.5, 2], [0.59, 2], [0.67, 2]]:
 			v.scaling_3d_mode = s[1] as Viewport.Scaling3DMode

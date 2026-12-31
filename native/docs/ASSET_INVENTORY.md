@@ -4,21 +4,26 @@ Written by `python tools/inventory.py` from what is in `assets/`. Everything was
 
 | Folder | Files | Size | Made in | How |
 |---|---:|---:|---|---|
-| `assets/audio` | 731 | 64.0 MB | `art/audio` | calculated in Python: every sound is a formula, no recordings |
-| `assets/engines` | 36 | 30.3 MB | `art/engines` | modeled in Blender by script |
-| `assets/garage` | 103 | 41.0 MB | `art/garage` | modeled in Blender by script |
-| `assets/materials` | 137 | 45.5 MB | `art/garage, shaders/` | textures made in Python, materials for Godot |
-| `assets/people` | 143 | 50.1 MB | `art/people` | modeled in Blender by script |
-| `assets/town` | 46 | 171.5 MB | `art/town` | modeled in Blender by script |
+| `assets/audio` | 801 | 69.1 MB | `art/audio` | calculated in Python: every sound is a formula, no recordings |
+| `assets/engines` | 133 | 102.4 MB | `art/engines` | modeled in Blender by script |
+| `assets/garage` | 104 | 41.4 MB | `art/garage` | modeled in Blender by script |
+| `assets/materials` | 138 | 45.5 MB | `art/garage, shaders/` | textures made in Python, materials for Godot |
+| `assets/people` | 216 | 200.4 MB | `art/people` | modeled in Blender by script |
+| `assets/props` | 15 | 2.0 MB | `art/garage` | modeled in Blender by script |
+| `assets/town` | 56 | 213.6 MB | `art/town` | modeled in Blender by script |
 | `assets/ui` | 172 | 1.7 MB | `art/ui` | drawn as SVG; fonts from Google Fonts, see ASSET_LICENSES |
-| `assets/vehicles` | 16 | 15.8 MB | `art/vehicles` | modeled in Blender by script |
+| `assets/vehicles` | 251 | 222.2 MB | `art/vehicles` | modeled in Blender by script |
 
 ## Models
 
 | Model | Triangles | Surfaces | Named parts | Size |
 |---|---:|---:|---:|---:|
-| `engines/i4.glb` | 159,543 | 674 | 246 | 18.2 MB |
-| `engines/tools.glb` | 50,709 | 72 | 20 | 4.8 MB |
+| `engines/i2.glb` | 157,996 | 441 | 199 | 16.4 MB |
+| `engines/i4.glb` | 159,769 | 676 | 246 | 16.4 MB |
+| `engines/i6.glb` | 158,754 | 628 | 280 | 14.9 MB |
+| `engines/tools.glb` | 126,574 | 182 | 56 | 10.6 MB |
+| `engines/v8.glb` | 174,213 | 682 | 298 | 14.7 MB |
+| `engines/v8_cuneo.glb` | 25,268 | 35 | 8 | 1.8 MB |
 | `garage/props/batten.glb` | 2,324 | 7 | 4 | 0.2 MB |
 | `garage/props/bench_clutter.glb` | 8,196 | 13 | 2 | 0.5 MB |
 | `garage/props/bench_grinder.glb` | 2,588 | 10 | 4 | 0.2 MB |
@@ -116,20 +121,45 @@ Written by `python tools/inventory.py` from what is in `assets/`. Everything was
 | `garage/shell/window_high.glb` | 3,934 | 6 | 3 | 0.3 MB |
 | `garage/shell/window_high_broken.glb` | 4,306 | 7 | 3 | 0.3 MB |
 | `garage/shell/window_office.glb` | 2,080 | 6 | 3 | 0.2 MB |
-| `people/hands.glb` | 29,098 | 4 | 77 | 1.5 MB |
-| `town/coast.glb` | 69,684 | 14 | 14 | 2.8 MB |
-| `town/far.glb` | 8,133 | 2 | 2 | 0.3 MB |
-| `town/front.glb` | 105,743 | 44 | 44 | 5.1 MB |
-| `town/ground.glb` | 102,508 | 111 | 111 | 4.5 MB |
-| `town/houses.glb` | 310,088 | 32 | 32 | 16.0 MB |
-| `town/masses.glb` | 0 | 0 | 0 | 0.0 MB |
-| `town/plants.glb` | 4,428 | 22 | 22 | 1.1 MB |
-| `town/rail.glb` | 173,663 | 47 | 47 | 12.1 MB |
-| `town/roads.glb` | 32,254 | 80 | 80 | 2.8 MB |
-| `town/shops.glb` | 317,982 | 83 | 83 | 18.1 MB |
-| `town/street.glb` | 52,740 | 12 | 12 | 2.2 MB |
-| `town/works.glb` | 156,610 | 16 | 16 | 9.9 MB |
-| `vehicles/pico.glb` | 148,913 | 559 | 353 | 12.0 MB |
-| `vehicles/pico_far.glb` | 6,835 | 2 | 1 | 0.3 MB |
+| `people/hands.glb` | 29,330 | 4 | 77 | 1.5 MB |
+| `props/moped.glb` | 28,178 | 11 | 3 | 1.7 MB |
+| `town/coast.glb` | 81,674 | 48 | 53 | 3.3 MB |
+| `town/far.glb` | 128,355 | 14 | 14 | 5.3 MB |
+| `town/front.glb` | 164,502 | 43 | 49 | 6.5 MB |
+| `town/ground.glb` | 135,664 | 198 | 200 | 5.5 MB |
+| `town/houses.glb` | 399,398 | 30 | 40 | 21.3 MB |
+| `town/lots.glb` | 331,431 | 127 | 133 | 12.4 MB |
+| `town/plants.glb` | 10,402 | 36 | 36 | 2.2 MB |
+| `town/rail.glb` | 231,354 | 67 | 77 | 14.9 MB |
+| `town/roads.glb` | 32,270 | 42 | 42 | 2.9 MB |
+| `town/shops.glb` | 443,056 | 84 | 101 | 24.5 MB |
+| `town/street.glb` | 83,040 | 150 | 155 | 3.9 MB |
+| `town/works.glb` | 184,980 | 27 | 30 | 11.3 MB |
+| `vehicles/brute.glb` | 136,562 | 682 | 422 | 13.6 MB |
+| `vehicles/brute_far.glb` | 5,929 | 2 | 1 | 0.3 MB |
+| `vehicles/cuneo.glb` | 135,059 | 634 | 381 | 11.8 MB |
+| `vehicles/cuneo_far.glb` | 5,824 | 2 | 1 | 0.2 MB |
+| `vehicles/goshawk.glb` | 135,945 | 575 | 390 | 12.9 MB |
+| `vehicles/goshawk_far.glb` | 5,980 | 2 | 1 | 0.3 MB |
+| `vehicles/hauler.glb` | 132,665 | 639 | 402 | 12.2 MB |
+| `vehicles/hauler_far.glb` | 5,981 | 2 | 1 | 0.3 MB |
+| `vehicles/kanzler.glb` | 138,077 | 664 | 415 | 14.1 MB |
+| `vehicles/kanzler_far.glb` | 5,836 | 2 | 1 | 0.3 MB |
+| `vehicles/loaf.glb` | 136,909 | 580 | 356 | 13.0 MB |
+| `vehicles/loaf_far.glb` | 5,862 | 2 | 1 | 0.3 MB |
+| `vehicles/magpie.glb` | 136,672 | 629 | 379 | 12.7 MB |
+| `vehicles/magpie_far.glb` | 5,121 | 2 | 1 | 0.2 MB |
+| `vehicles/nonna.glb` | 143,245 | 585 | 376 | 11.4 MB |
+| `vehicles/nonna_far.glb` | 5,900 | 2 | 1 | 0.3 MB |
+| `vehicles/pico.glb` | 136,861 | 562 | 353 | 12.1 MB |
+| `vehicles/pico_far.glb` | 5,716 | 2 | 1 | 0.2 MB |
+| `vehicles/quarry.glb` | 128,641 | 693 | 425 | 12.9 MB |
+| `vehicles/quarry_far.glb` | 5,935 | 2 | 1 | 0.3 MB |
+| `vehicles/sedan.glb` | 137,288 | 661 | 410 | 14.1 MB |
+| `vehicles/sedan_far.glb` | 5,991 | 2 | 1 | 0.3 MB |
+| `vehicles/sprint.glb` | 136,099 | 603 | 381 | 12.8 MB |
+| `vehicles/sprint_far.glb` | 5,950 | 2 | 1 | 0.3 MB |
+| `vehicles/wagon.glb` | 135,297 | 651 | 402 | 13.7 MB |
+| `vehicles/wagon_far.glb` | 5,911 | 2 | 1 | 0.3 MB |
 
-114 models. Triangles count every placed copy.
+143 models. Triangles count every placed copy.

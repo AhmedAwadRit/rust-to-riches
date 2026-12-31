@@ -17,7 +17,7 @@ from multiprocessing import Pool
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
 import numpy as np
 from synth import SR, SOUNDS, finish, loudness, limit
-import foley_tools, foley_shop, ambience, music, engine, check
+import foley_tools, foley_shop, ambience, weather, people, music, engine, check
 NATIVE = HERE.parent.parent; OUT = NATIVE / "assets" / "audio"; TABLES = NATIVE / "audio"; REC = HERE / "recordings"
 BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"); LONG = 10.0
 
@@ -29,7 +29,7 @@ EVENTS = {
     "garage_day": [dict(id="gull", every=[20, 60], db=-9), dict(id="car_pass", every=[25, 70], db=-13)],
     "garage_night": [dict(id="ship_horn", every=[120, 300], db=-10)],
     "crowd": [dict(id="cough", every=[6, 25], db=-3), dict(id="crowd_react", every=[25, 70], db=-9)],
-    "wind": [], "traffic": [], "rain_roof": [], "rain_street": [],
+    "wind": [], "traffic": [],
 }
 
 def write(path, x, loop=False):

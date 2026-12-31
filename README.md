@@ -2,6 +2,9 @@
 
 A browser game about flipping bad cars. Play it at **https://ahmedawadrit.github.io/rust-to-riches/**
 
+There is a version for Windows as well, in first person and with every bolt to turn yourself: [native/](native/README.md), on the branch `native`. Early builds are on the
+[releases page](https://github.com/AhmedAwadRit/rust-to-riches/releases).
+
 ![The garage](public/cover.jpg)
 
 You have $1,500, one garage bay and a fridge magnet. Buy a damaged car, work out what is wrong with it, fix it (or hide it), and sell it for more than you put in.

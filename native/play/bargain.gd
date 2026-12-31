@@ -64,7 +64,7 @@ func _frame() -> void:
 func _speak() -> void:
 	var line: String = h.line if h.line else ""
 	if line and line != "...":
-		who.call("say", minf(2.6, line.length() * 0.05))
+		who.call("say", minf(2.6, line.length() * 0.05), line)
 
 func _react(effect: String) -> void:
 	var m: Array = REACT.get(effect, ["neutral", "neutral"])

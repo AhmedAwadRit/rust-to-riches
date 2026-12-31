@@ -70,6 +70,7 @@ func meet(id: String) -> void:
 	main.hands(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	who.set_meta("kind", "")
+	who.call("say", 1.6, HI[int(_visit.price) % HI.size()])
 	main.hud_call("say", [_visit.name, HI[int(_visit.price) % HI.size()], 2.2])
 	await walk_round(who, _visit.findings.map(func(f: Dictionary) -> Dictionary: return {"at": _place_of(f), "text": "", "hit": true}))
 	await _come_over(who)
@@ -288,7 +289,7 @@ func hand_over(o: Dictionary, car: Dictionary) -> void:
 	if r.get("done", false):
 		who.call("mood", "happy")
 		who.call("pose", "handshake")
-		who.call("say", 2.0)
+		who.call("say", 2.0, client.thanks)
 		main.hud_call("say", [o.name, client.thanks])
 		Sfx.play("cash")
 		await get_tree().create_timer(2.4).timeout
@@ -299,7 +300,7 @@ func hand_over(o: Dictionary, car: Dictionary) -> void:
 		return
 	who.call("mood", "angry")
 	who.call("pose", "crossed")
-	who.call("say", 2.0)
+	who.call("say", 2.0, "I told you what I need. %s?" % r.refused[0].label)
 	main.hud_call("say", [o.name, "I told you what I need. %s?" % r.refused[0].label])
 	Sfx.play("ui_refuse")
 	await get_tree().create_timer(2.6).timeout

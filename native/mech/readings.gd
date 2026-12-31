@@ -257,7 +257,7 @@ static func _thousands(n: int) -> String:
 ## A point names what it may sit on. The first of these the car has is the one: a car with a live axle in front has no lower arm.
 const UNDER := {
 	"front": {"name": "Front end", "points": [["radiator", ["part_radiator"], ["radiator"], "Radiator dry"], ["rail", ["part_rail_r"], ["bentFrame"], "Rail straight"],
-		["arm", ["part_arm_fl", "part_axle_front"], ["bushes", "alignment"], "Rubber good, thread even"], ["fender", ["fender_l"], ["sloppyFit", "respray"], "Factory bolts, factory paint"]]},
+		["arm", ["part_arm_fr", "part_axle_front"], ["bushes", "alignment"], "Rubber good, thread even"], ["fender", ["fender_r"], ["sloppyFit", "respray"], "Factory bolts, factory paint"]]},
 	"engine": {"name": "Engine and transmission", "points": [["block", ["oil_pan"], ["rockerGasket"], "Block dry"], ["bell", ["clutch", "flywheel", "gearbox"], ["rearMain"], "Bell housing dry"],
 		["gearbox", ["gearbox"], ["clutchCable", "synchro"], "Cable has room, oil clean"]]},
 	"middle": {"name": "Exhaust and rails", "points": [["exhaust", ["part_exhaust_mid"], ["exhaust"], "Pipe solid"], ["sill", ["part_rail_l"], ["frameRot"], "Rail solid"]]},

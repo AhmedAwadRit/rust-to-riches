@@ -98,18 +98,18 @@ func _lcd() -> void:
 	for i in 8: # the shade the frame throws on the glass
 		draw_rect(Rect2(0, 0, size.x, 10 - i), Color(0, 0, 0, 0.018))
 	var v: String = data.get("value", "")
-	var h := size.y * 0.58
+	var h := size.y * 0.52
 	var digits := v.replace(".", "")
 	var x := size.x * 0.80 - digits.length() * h * 0.66
 	for i in v.length():
 		if v[i] == ".":
-			draw_circle(Vector2(x - h * 0.075, size.y * 0.16 + h * 0.96), h * 0.062, LCD_INK)
+			draw_circle(Vector2(x - h * 0.075, size.y * 0.23 + h * 0.96), h * 0.062, LCD_INK)
 			continue
-		_digit(v[i], Vector2(x, size.y * 0.16), h, LCD_INK)
+		_digit(v[i], Vector2(x, size.y * 0.23), h, LCD_INK)
 		x += h * 0.66
 	_text("strong", Vector2(size.x * 0.83, size.y * 0.72), data.get("unit", "V"), int(size.y * 0.30), LCD_INK)
 	_text("strong", Vector2(size.x * 0.83, size.y * 0.36), data.get("mode", "DC"), int(size.y * 0.16), LCD_INK)
-	_text("strong", Vector2(size.x * 0.05, size.y * 0.36), data.get("note", ""), int(size.y * 0.15), LCD_INK)
+	_text("strong", Vector2(size.x * 0.05, size.y * 0.185), data.get("note", ""), int(size.y * 0.14), LCD_INK)     # above the digits, four of them take the whole width
 	var n := 40
 	for i in n:
 		var bx := size.x * (0.06 + 0.88 * i / (n - 1))

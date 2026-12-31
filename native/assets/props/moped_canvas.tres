@@ -1,0 +1,30 @@
+[gd_resource type="ShaderMaterial" load_steps=8 format=3]
+
+[ext_resource type="Shader" path="res://assets/props/moped.gdshader" id="0"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/canvas_albedo.jpg" id="1"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/canvas_normal.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/canvas_orm.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/grunge.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/rust_albedo.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://shaders/tex/water_detail.png" id="6"]
+
+[resource]
+resource_name = "moped_canvas"
+shader = ExtResource("0")
+shader_parameter/albedo_tex = ExtResource("1")
+shader_parameter/normal_tex = ExtResource("2")
+shader_parameter/orm_tex = ExtResource("3")
+shader_parameter/grunge_tex = ExtResource("4")
+shader_parameter/rust_tex = ExtResource("5")
+shader_parameter/water_tex = ExtResource("6")
+shader_parameter/size_m = 0.35
+shader_parameter/rough_add = 0.05
+shader_parameter/edge_wear = 0.25
+shader_parameter/scratches = 0.0
+shader_parameter/grime = 0.8
+shader_parameter/dust = 0.35
+shader_parameter/normal_depth = 1.0
+shader_parameter/porous = 1.0
+shader_parameter/under_metallic = 0.0
+shader_parameter/under_rough = 1.0
+shader_parameter/under_albedo = Color(0.54, 0.52, 0.45, 1)

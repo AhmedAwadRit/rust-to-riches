@@ -82,19 +82,18 @@ func test_people_stay_home() -> void:
 ## The picture that says when a blade passes: for a blade that turns round one end from flat to upright, a point halfway up its way must say so.
 func test_wiper_map() -> void:
 	var w := Blade.new()
-	var map: Array = WetGlass.paint([w], Vector3.RIGHT, Vector3.UP)
-	var img: Image = (map[0] as ImageTexture).get_image()
+	var map: Array = WetGlass.paint(WetGlass.lines_of([w], Vector3.RIGHT, Vector3.UP))
 	for a: float in [15.0, 45.0, 75.0]:
 		for r: float in [0.2, 0.35, 0.5]:
 			var p := Vector3(cos(deg_to_rad(a)), sin(deg_to_rad(a)), 0.0) * r
-			var c := _read(img, map, p)
+			var c := _read(map, p)
 			T.check(c.b > 0.7 and absf(c.r - a / 90.0) < 0.05, "at %.0f degrees, %.2f m out: says %.2f, covered %.2f" % [a, r, c.r, c.b])
-	T.check(_read(img, map, Vector3(0.5, 0.5, 0.0)).b < 0.1, "and past the end of the blade it says nothing")
+	T.check(_read(map, Vector3(0.5, 0.5, 0.0)).b < 0.1, "and past the end of the blade it says nothing")
 	w.bones.free()
 
-func _read(img: Image, map: Array, p: Vector3) -> Color:
-	var q := Vector4(p.x, p.y, p.z, 1.0)
-	return img.get_pixel(clampi(int((map[1] as Vector4).dot(q) * img.get_width()), 0, img.get_width() - 1), clampi(int((map[2] as Vector4).dot(q) * img.get_height()), 0, img.get_height() - 1))
+func _read(map: Array, p: Vector3) -> Color:
+	var at := (Vector2(p.x, p.y) - (map[1] as Rect2).position) / (map[1] as Rect2).size * Vector2(WetGlass.MAP)
+	return (map[0] as Image).get_pixel(clampi(int(at.x), 0, WetGlass.MAP.x - 1), clampi(int(at.y), 0, WetGlass.MAP.y - 1))
 
 class Blade extends SeatControls.Wiper:
 	func line(k: float) -> PackedVector3Array:

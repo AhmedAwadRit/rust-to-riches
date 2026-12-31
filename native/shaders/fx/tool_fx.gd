@@ -27,6 +27,7 @@ func _ready() -> void:
 		if n is GPUParticles3D:
 			_parts.append(n)
 			n.emitting = false
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # see Car._cloud
 		elif n is OmniLight3D:
 			_light = n
 			n.visible = false

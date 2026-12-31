@@ -13,7 +13,8 @@ var _panes: Array = []              ## [mesh, surface, its own material, the wet
 var _run := Vector4.ZERO
 var _wiping := -1.0                 ## seconds since the wipers were switched on. -1: they rest
 var _rested := 999.0                ## seconds since they last moved, before that
-var _maps := {}                     ## car: [picture, from the car to the picture]
+var _maps := {}                     ## car: what paint() gives, or the job that works on it
+var _wants: ShaderMaterial           ## the windshield that waits for its map
 var _left := {}                     ## car: how wet it was when you got out, and when
 
 func _init() -> void:
@@ -28,6 +29,14 @@ func sit_in(c: Car) -> void:
 	hangs = 0.0
 	_wiping = -1.0
 	_rested = 999.0
+	for id: int in _maps.keys() + _left.keys(): # cars that are gone
+		if not is_instance_id_valid(id):
+			if _maps.get(id, {}).has("task"):
+				if not WorkerThreadPool.is_task_completed(_maps[id].task):
+					continue
+				WorkerThreadPool.wait_for_task_completion(_maps[id].task)
+			_maps.erase(id)
+			_left.erase(id)
 	if car:
 		var was: Array = _left.get(car.get_instance_id(), [0.0, 0])
 		hangs = maxf(float(was[0]) - (Time.get_ticks_msec() - int(was[1])) / 240000.0, 0.0)
@@ -68,7 +77,7 @@ func _wear() -> void:
 			var v := n.cross(u).normalized()
 			m.set_shader_parameter("along_v", v if v.y > 0.0 else -v)
 			if String(g.name) == "glass_windshield":
-				_wipers(m, g)
+				_wipers(m)
 			g.set_surface_override_material(k, m)
 			_panes.append([g, k, own, m, side])
 
@@ -77,6 +86,7 @@ func _dry() -> void:
 		if is_instance_valid(p[0]):
 			(p[0] as MeshInstance3D).set_surface_override_material(p[1], p[2])
 	_panes.clear()
+	_wants = null
 
 ## Which way a pane faces, in the car's space.
 func _faces(g: MeshInstance3D) -> Vector3:
@@ -88,50 +98,83 @@ func _faces(g: MeshInstance3D) -> Vector3:
 		sum += c if c.dot(sum) >= 0.0 else -c
 	return sum.normalized()
 
-## Paints once for each car at which part of its way each blade passes every point of the glass.
-func _wipers(m: ShaderMaterial, g: MeshInstance3D) -> void:
+## Once for each car somebody works out at which part of its way each blade passes every point of the glass. That takes a tenth of a second, so it
+## is done on another thread, and until then the wipers clear nothing.
+func _wipers(m: ShaderMaterial) -> void:
 	var c := car.get_node_or_null("SeatControls") as SeatControls
 	if c == null or c.wipers.is_empty():
 		return
-	if not _maps.has(car.get_instance_id()):
-		_maps[car.get_instance_id()] = paint(c.wipers.filter(func(w: SeatControls.Wiper) -> bool: return not String(w.node.name).ends_with("rear")), m.get_shader_parameter("along_u"), m.get_shader_parameter("along_v"))
-	var map: Array = _maps[car.get_instance_id()]
-	m.set_shader_parameter("has_wipers", true)
-	m.set_shader_parameter("swept", map[0])
-	m.set_shader_parameter("map_u", map[1])
-	m.set_shader_parameter("map_v", map[2])
+	var id := car.get_instance_id()
+	if not _maps.has(id):
+		var front := c.wipers.filter(func(w: SeatControls.Wiper) -> bool: return not String(w.node.name).ends_with("rear"))
+		var job := {"lines": lines_of(front, m.get_shader_parameter("along_u"), m.get_shader_parameter("along_v"))}
+		job.task = WorkerThreadPool.add_task(func() -> void: job.done = paint(job.lines))
+		_maps[id] = job
+	_wants = m
 
-static func paint(wipers: Array, u: Vector3, v: Vector3) -> Array:
-	const POSES := 90
-	const FINE := 5
-	var lines: Array = []
-	var box := Rect2()
-	for w: SeatControls.Wiper in wipers.slice(0, 2):
-		var all: Array[PackedVector2Array] = []
-		for p in POSES + 1:
+## The picture is there: the pane that waits for it gets it.
+func _hand_over() -> void:
+	var job: Dictionary = _maps[car.get_instance_id()]
+	if job.has("task"):
+		if not WorkerThreadPool.is_task_completed(job.task):
+			return
+		WorkerThreadPool.wait_for_task_completion(job.task)
+		job.erase("task")
+		job.map = ImageTexture.create_from_image(job.done[0])
+	var u: Vector3 = _wants.get_shader_parameter("along_u") / (job.done[1] as Rect2).size.x
+	var v: Vector3 = _wants.get_shader_parameter("along_v") / (job.done[1] as Rect2).size.y
+	_wants.set_shader_parameter("swept", job.map)
+	_wants.set_shader_parameter("map_u", Vector4(u.x, u.y, u.z, -job.done[1].position.x / job.done[1].size.x))
+	_wants.set_shader_parameter("map_v", Vector4(v.x, v.y, v.z, -job.done[1].position.y / job.done[1].size.y))
+	_wants.set_shader_parameter("has_wipers", true)
+	_wants = null
+
+func _exit_tree() -> void:
+	for job: Dictionary in _maps.values():
+		if job.has("task"):
+			WorkerThreadPool.wait_for_task_completion(job.task)
+			job.erase("task")
+
+## [blade][pose]: the blade's line on the glass, in meters along u and v.
+static func lines_of(wipers: Array, u: Vector3, v: Vector3) -> Array:
+	const POSES := 60
+	return wipers.slice(0, 2).map(func(w: SeatControls.Wiper) -> Array:
+		return range(POSES + 1).map(func(p: int) -> PackedVector2Array:
 			var l := PackedVector2Array()
 			for q: Vector3 in w.line(float(p) / POSES):
 				l.append(Vector2(q.dot(u), q.dot(v)))
-				box = Rect2(l[-1], Vector2.ZERO) if box.size == Vector2.ZERO and box.position == Vector2.ZERO else box.expand(l[-1])
-			all.append(l)
-		lines.append(all)
+			return l))
+
+## -> [the picture, which part of the glass it shows]. R and G: at which part of its way blade 1 and 2 pass here. B and A: whether they do.
+static func paint(lines: Array) -> Array:
+	var box := Rect2(lines[0][0][0], Vector2.ZERO)
+	for all: Array in lines:
+		for l: PackedVector2Array in all:
+			for q in l:
+				box = box.expand(q)
 	box = box.grow(0.05)
+	var cell := box.size / Vector2(MAP)
 	var img := Image.create_empty(MAP.x, MAP.y, false, Image.FORMAT_RGBAF)
 	for b in lines.size():
+		var all: Array = lines[b]
 		var sum := PackedFloat32Array()
 		var many := PackedFloat32Array()
 		sum.resize(MAP.x * MAP.y)
 		many.resize(MAP.x * MAP.y)
-		var all: Array[PackedVector2Array] = lines[b]
-		for p in POSES + 1:
-			var l := all[p]
-			for s in (l.size() - 1) * FINE * 2 + 1:
-				var f := s / (FINE * 2.0)
-				var i := mini(int(f), l.size() - 2)
-				var at := (l[i].lerp(l[i + 1], f - i) - box.position) / box.size * Vector2(MAP)
-				var k := clampi(int(at.y), 0, MAP.y - 1) * MAP.x + clampi(int(at.x), 0, MAP.x - 1)
-				sum[k] += float(p) / POSES
-				many[k] += 1.0
+		for p in all.size() - 1:
+			var l: PackedVector2Array = all[p]
+			var m: PackedVector2Array = all[p + 1]
+			for i in l.size() - 1:             # the little field between two poses and two points of the blade, without holes
+				var along := ceili(((l[i + 1] - l[i]) / cell).length() * 1.5) + 1
+				var across := ceili(maxf(((m[i] - l[i]) / cell).length(), ((m[i + 1] - l[i + 1]) / cell).length()) * 1.5) + 1
+				for x in along:
+					var from := (l[i].lerp(l[i + 1], x / float(along)) - box.position) / cell
+					var to := (m[i].lerp(m[i + 1], x / float(along)) - box.position) / cell
+					for y in across:
+						var at := from.lerp(to, y / float(across))
+						var k := int(at.y) * MAP.x + int(at.x)
+						sum[k] += (p + y / float(across)) / (all.size() - 1)
+						many[k] += 1.0
 		# Beyond the edge it goes on as it was, so that nothing between two points of the picture is half a number.
 		var on := many.duplicate()
 		for again in 3:
@@ -145,27 +188,23 @@ static func paint(wipers: Array, u: Vector3, v: Vector3) -> Array:
 						if had[k + o] > 0.0:
 							sum[k] += sum[k + o] / had[k + o]
 							many[k] += 1.0
-		for y in MAP.y:
-			for x in MAP.x:
+		for y in range(1, MAP.y - 1):
+			for x in range(1, MAP.x - 1):
 				var k := y * MAP.x + x
 				var c := img.get_pixel(x, y)
 				c[b] = sum[k] / maxf(many[k], 1.0)
-				var near := 0.0        # a softer edge than the squares it is painted in
-				for dy in range(-1, 2):
-					for dx in range(-1, 2):
-						near += minf(on[clampi(y + dy, 0, MAP.y - 1) * MAP.x + clampi(x + dx, 0, MAP.x - 1)], 1.0)
+				var near := 0.0                # a softer edge than the squares it is painted in
+				for o: int in [0, -1, 1, -MAP.x, MAP.x, -MAP.x - 1, -MAP.x + 1, MAP.x - 1, MAP.x + 1]:
+					near += minf(on[k + o], 1.0)
 				c[b + 2] = near / 9.0
 				img.set_pixel(x, y, c)
 	img.convert(Image.FORMAT_RGBAH)
-	var a := u / box.size.x
-	var d := v / box.size.y
-	return [ImageTexture.create_from_image(img), Vector4(a.x, a.y, a.z, -box.position.x / box.size.x), Vector4(d.x, d.y, d.z, -box.position.y / box.size.y)]
+	return [img, box]
 
 func _process(dt: float) -> void:
-	if car == null:
-		return
-	if not is_instance_valid(car):
+	if not is_instance_valid(car): # nobody sits in one, or it is gone: then it also counts as null
 		_panes.clear()
+		_wants = null
 		car = null
 		return
 	var falls := weather.rain if weather.rain > 0.0 and _open() else 0.0
@@ -183,8 +222,10 @@ func _process(dt: float) -> void:
 		if _panes:
 			_dry()
 		return
-	if _panes.is_empty():
+	if _panes.is_empty() and (c == null or c._todo.is_empty()): # it finds its wipers one by one, and the map needs all of them
 		_wear()
+	if _wants:
+		_hand_over()
 	# Falling water runs down. From about 40 km/h on the wind pushes it up the windshield and back along the sides.
 	var v := maxf(car.speed, 0.0)
 	var up := lerpf(-0.10, 0.42, smoothstep(6.0, 24.0, v)) * (0.35 + 0.65 * falls)

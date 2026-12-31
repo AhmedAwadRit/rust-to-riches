@@ -10,7 +10,7 @@ extends RefCounted
 ##   panelGap    the hood or the right front fender hangs crooked, so its gap runs from narrow to wide.
 ##   unevenTire  one edge of the tread is gone on the axle the fault is about. baldTires: all of it, on all four.
 ##   scoredDisc  grooves and a rusty lip on the front rotors, on the car and in your hand.
-##   rottenRail  a hole in the left chassis rail.
+##   rottenRail  two holes in the left chassis rail.
 ## The rules decide what a car shows, `follow` makes it look like that. Call it when the signs or the parts have changed; it does only what is new.
 ##
 ## What it costs: whatever is painted on is projected (decals), so it takes the shape of what is there and is no draw call. Coolant and tires are
@@ -56,6 +56,7 @@ var _oil := {}                     ## fault: its Decals
 var _prints := {}                  ## sign, or fault with its place: its Decals
 var _tires := {}                   ## wheel: [its tire, the mesh it came with]
 var _crooked := {}                 ## the panel that hangs crooked: {"node", "home"}
+var _door := INF                   ## where the opening of the driver's door ends, once seats are torn
 var _full: Mesh                    ## the tank as it came, filled
 var _in_cap: MeshInstance3D
 var _in_neck: MeshInstance3D
@@ -251,59 +252,104 @@ static func _seams(seat: Mesh) -> Array:
 			out.append([e[0].lerp(e[1], (k + 0.5) / maxi(1, int(l / 0.015))), (e[1] - e[0]) / maxf(l, 1e-6), e[2]])
 	return out
 
-## From where you look into the car: beside the open driver's door.
-func _at_the_door() -> Vector3:
-	return Vector3(-car.size.x * 0.5 - 0.55, 1.2, car.spots.eye.z - 0.15)
+## Is this place on a seat, facing this way, well in the picture when you look in at the open driver's door? play/look_over.gd stands there.
+func _from_the_door(seat: Transform3D, at: Vector3, out: Vector3, steep: float) -> bool:
+	var eye := Vector3(-car.size.x * 0.5 - 0.55, 1.2, car.spots.eye.z - 0.15)
+	var look := Basis.looking_at(Vector3(-0.1, 0.65, car.spots.eye.z - 0.4) - eye)
+	var p := seat * at - eye
+	var q := look.inverse() * p
+	if eye.z + p.z * (0.55 + 0.08) / maxf(p.x, 0.1) > _door - 0.06: # past the rear edge of the door you look at the pillar
+		return false
+	return q.z < 0.0 and absf(q.x) < 0.56 * -q.z and absf(q.y) < 0.36 * -q.z and (seat.basis * out).dot(-p.normalized()) > steep
+
+## Where the opening of the driver's door ends toward the rear.
+func _door_end() -> float:
+	var h: Hinge = car.hinges.get("door_l")
+	var n := car.find("hinge_door_l")
+	if h == null or n == null:
+		return INF
+	var end := -INF
+	for m in Hinge.meshes_of(n):
+		end = maxf(end, ((h._home * Hinge._seen_from(m, n)) * m.get_aabb()).end.z)
+	return end if end > -INF else INF
+
+## Nothing of the two seats is in the way of it from there. The cloth of a cushion goes on under the backrest.
+func _in_sight(seat: Transform3D, at: Vector3, along: Vector3, out: Vector3) -> bool:
+	var eye := Vector3(-car.size.x * 0.5 - 0.55, 1.2, car.spots.eye.z - 0.15)
+	for id: String in ["part_seat_l", "part_seat_r"]:
+		var n := car.find(id) as MeshInstance3D
+		if n == null:
+			continue
+		var back := car._to_model(n).affine_inverse()
+		var solid := n.mesh.generate_triangle_mesh()
+		for way: float in [-0.045, 0.0, 0.045]:
+			if not solid.intersect_segment(back * eye, back * (seat * (at + along * way + out * 0.012))).is_empty():
+				return false
+	return true
+
+## One of these places, by chance, that you really see: [point, along, way out].
+func _pick(seat: Transform3D, good: Array, r: RandomNumberGenerator) -> Array:
+	while not good.is_empty():
+		var i := r.randi() % good.size()
+		if _in_sight(seat, good[i][0], good[i][1], good[i][2]):
+			return good[i]
+		good.remove_at(i)
+	return []
 
 func _tears() -> Array:
 	var r := _dice(11)
 	var out: Array = []
+	_door = _door_end()
 	var mine := car.find("part_seat_l") as MeshInstance3D
 	var other := car.find("part_seat_r") as MeshInstance3D
-	out.append(_tear(mine, r))
-	out.append(_tear(other, r) if r.randf() < 0.5 else _split(mine, r))
+	var first := _tear(mine, r)
+	out.append(first)
+	var second := _tear(other, r) if r.randf() < 0.5 else null
+	if second == null:
+		second = _split(mine, r)
+	if second == null:                         # little skin beside the cloth: the other seat, or another seam of this one
+		second = _tear(other, r)
+	if second == null and first:
+		second = _tear(mine, r, first.position)
+	out.append(second)
 	return out.filter(func(d: Decal) -> bool: return d != null)
 
-func _tear(seat: MeshInstance3D, r: RandomNumberGenerator) -> Decal:
+func _tear(seat: MeshInstance3D, r: RandomNumberGenerator, not_at := Vector3.INF) -> Decal:
 	if seat == null:
 		return null
-	var eye := car._to_model(seat).affine_inverse() * _at_the_door()
+	var to := car._to_model(seat)
 	var all := _seams(seat.mesh)
 	var good := all.filter(func(s: Array) -> bool:
-		if (eye - s[0]).normalized().dot(s[2]) < 0.42:
+		if not _from_the_door(to, s[0], s[2], 0.45) or not_at.distance_to(s[0]) < 0.17:
 			return false
 		for way: float in [-0.055, 0.055]: # it has to run straight for the length of the tear
 			var q: Vector3 = s[0] + s[1] * way
 			if not all.any(func(o: Array) -> bool: return o[0].distance_to(q) < 0.013 and absf(o[1].dot(s[1])) > 0.9 and o[2].dot(s[2]) > 0.75):
 				return false
 		return true)
-	if good.is_empty():
-		return null
-	var s: Array = good[r.randi() % good.size()]
-	return _on_seat(seat, "sign_tear", s[0], s[1], s[2], r)
+	var s := _pick(to, good, r)
+	return _on_seat(seat, "sign_tear", s[0], s[1], s[2], r) if s else null
 
 ## The skin beside the seam, where you slide in and out.
 func _split(seat: MeshInstance3D, r: RandomNumberGenerator) -> Decal:
 	var f := _faces(seat.mesh, ["vinyl"])
-	var eye := car._to_model(seat).affine_inverse() * _at_the_door()
+	var to := car._to_model(seat)
 	var box := seat.get_aabb()
 	var good: Array = []
 	for i in range(0, f.size(), 3):
 		var n := _normal(f, i)
 		var p := (f[i] + f[i + 1] + f[i + 2]) / 3.0
 		var out := n.normalized()
-		if n.length() > 0.0008 and p.x < box.position.x + box.size.x * 0.24 and out.dot((eye - p).normalized()) > 0.5 and p.y > box.position.y + box.size.y * 0.16:
-			good.append([p, out])
-	if good.is_empty():
-		return null
-	var s: Array = good[r.randi() % good.size()]
-	return _on_seat(seat, "sign_split", s[0], (Vector3.BACK if absf(s[1].z) < 0.6 else Vector3.UP), s[1], r)
+		if n.length() > 0.0008 and p.x < box.position.x + box.size.x * 0.24 and _from_the_door(to, p, out, 0.5) and p.y > box.position.y + box.size.y * 0.16:
+			good.append([p, Vector3.BACK if absf(out.z) < 0.6 else Vector3.UP, out])
+	var s := _pick(to, good, r)
+	return _on_seat(seat, "sign_split", s[0], s[1], s[2], r) if s else null
 
 func _on_seat(seat: Node3D, picture: String, at: Vector3, along: Vector3, out: Vector3, r: RandomNumberGenerator) -> Decal:
 	var x := (along - out * along.dot(out)).normalized()
 	if x.cross(out).y > 0.0:           # the lip that throws the shadow is the upper one
 		x = -x
-	var size := r.randf_range(0.95, 1.25)
+	var size := r.randf_range(1.15, 1.45)
 	var d := _decal(picture, Transform3D(Basis(x, out, x.cross(out)), at), Vector3(0.16 * size, 0.07, 0.08 * size))
 	d.normal_fade = 0.12
 	seat.add_child(d)
@@ -330,10 +376,8 @@ func _pads() -> Array:
 		for v in f:
 			box = box.expand(b.inverse() * v)
 		var top := box.end.y
-		if id == "pedal_clutch":           # the left foot wears the other corner
-			b = b * Basis(Vector3.UP, PI)
 		var c := box.get_center()
-		var d := _decal("sign_pedal", Transform3D(b, Basis(x, n, x.cross(n)) * Vector3(c.x, top - 0.004, c.z)), Vector3(box.size.x, 0.022, box.size.z))
+		var d := _decal("sign_pedal", Transform3D(b, b * Vector3(c.x, top - 0.004, c.z)), Vector3(box.size.x, 0.022, box.size.z))
 		d.normal_fade = 0.3
 		p.add_child(d)
 		out.append(d)
@@ -389,30 +433,43 @@ func _rotors() -> Array:
 		out.append(d)
 	return out
 
-## On the lower outer edge of the left rail, where the road throws its water: you see it from beside the car and from underneath.
+## Two places on the left rail: its lower outer edge behind the middle, where you see it from beside the car, and its underside farther forward,
+## where you see it from below with the car up. Rust like this never comes alone.
 func _rot() -> Array:
 	var rail := car.find("part_rail_l") as MeshInstance3D
 	if rail == null:
 		return []
 	var r := _dice(31)
 	var to := car._to_model(rail)
-	var z := r.randf_range(0.28, 0.46)
-	var low := Vector3(9, 9, 0)
-	for f in [_faces(rail.mesh, ["paint_under", "steel_black"])]:
-		for i in range(0, f.size(), 3):
-			var a: Vector3 = to * f[i]
-			var b: Vector3 = to * f[i + 1]
-			var c: Vector3 = to * f[i + 2]
-			if minf(a.z, minf(b.z, c.z)) < z and maxf(a.z, maxf(b.z, c.z)) > z:
-				low.x = minf(low.x, minf(a.x, minf(b.x, c.x)))
-				low.y = minf(low.y, minf(a.y, minf(b.y, c.y)))
-	if low.x > 8.0:
-		return []
-	var out := Vector3(-0.74, -0.67, 0).normalized()
-	var d := _decal("sign_rot", to.affine_inverse() * Transform3D(Basis(Vector3.BACK.cross(out).cross(out) * -1.0, out, Vector3.BACK.cross(out)), Vector3(low.x + 0.012, low.y + 0.012, z)), Vector3(0.22, 0.10, 0.11))
-	d.normal_fade = 0.0
-	rail.add_child(d)
-	return [d]
+	var box := to * rail.get_aabb()
+	var out: Array = []
+	for row: Array in [[r.randf_range(0.28, 0.46), Vector3(-0.74, -0.67, 0).normalized()], [maxf(r.randf_range(-0.62, -0.46), box.position.z + 0.12), Vector3.DOWN]]:
+		var z: float = row[0]
+		var way: Vector3 = row[1]
+		var low := _under_edge(rail.mesh, to, z)
+		if low.size() < 3:
+			continue
+		var at := Vector3(low[0] + 0.012, low[2] + 0.012, z) if way.x < 0.0 else Vector3((low[0] + low[1]) * 0.5, low[2], z)
+		var d := _decal("sign_rot", to.affine_inverse() * Transform3D(Basis(Vector3.BACK.cross(way).cross(way) * -1.0, way, Vector3.BACK.cross(way)), at), Vector3(0.22, 0.10 if way.x < 0.0 else 0.05, 0.11))
+		d.normal_fade = 0.0
+		rail.add_child(d)
+		out.append(d)
+	return out
+
+## The rail cut across at `z`: its left side, its right side, its lowest point. Empty where there is no rail.
+static func _under_edge(rail: Mesh, to: Transform3D, z: float) -> PackedFloat32Array:
+	var f := _faces(rail, ["paint_under", "steel_black"])
+	var out := PackedFloat32Array()
+	for i in range(0, f.size(), 3):
+		var q := [to * f[i], to * f[i + 1], to * f[i + 2]]
+		if minf(q[0].z, minf(q[1].z, q[2].z)) < z and maxf(q[0].z, maxf(q[1].z, q[2].z)) > z:
+			for p: Vector3 in q:
+				if out.is_empty():
+					out = PackedFloat32Array([p.x, p.x, p.y])
+				out[0] = minf(out[0], p.x)
+				out[1] = maxf(out[1], p.x)
+				out[2] = minf(out[2], p.y)
+	return out
 
 # ---------- tires ----------
 
@@ -480,11 +537,9 @@ static func _worn(tire: Mesh, how: Variant) -> Mesh:
 						to = full - 0.0008
 				elif v[i].x * float(how) > from:
 					to = minf(r, ground + 0.0004)
-				if to != r:
+				if to != r:                # the walls of the cuts lie flat now, so they face outward like the rest
 					v[i] = Vector3(v[i].x, v[i].y * to / r, v[i].z * to / r)
-					var up := Vector3(0, v[i].y, v[i].z) / to
-					if n[i].dot(up) > 0.5 or how is String:
-						n[i] = up
+					n[i] = Vector3(0, v[i].y, v[i].z) / to
 			a[Mesh.ARRAY_VERTEX] = v
 			a[Mesh.ARRAY_NORMAL] = n
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
@@ -519,17 +574,26 @@ func _panel(on: bool) -> void:
 		_crooked.clear()
 	_tell("panelGap", on)
 
-## How it hangs. The hood is turned about its middle: wide in front on one side, wide behind on the other. The fender stands off at its upper rear
-## corner, so its gap to the hood opens toward the windshield. It only ever moves away from its neighbors.
+## How it hangs. The hood sits up in front, as after a bump, and is turned a little, so the gap you see from the passenger's side is narrow at the
+## windshield and wide at the lamps. The fender stands off at its upper rear corner, so its gap to the hood opens toward the windshield.
+## 3 to 6 mm and 0.3 to 0.6 degrees. The gaps are 4 to 6 mm: turned as far as that allows, lifted and pushed out as far as it still looks like a car.
 static func _off(box: AABB, hood: bool, r: RandomNumberGenerator) -> Transform3D:
 	var turn: Basis
 	var about: Vector3
+	var push := Vector3.ZERO
 	if hood:
-		turn = Basis(Vector3.UP, deg_to_rad(r.randf_range(0.30, 0.36)) * (1.0 if r.randf() < 0.5 else -1.0))
+		var half := box.size * 0.5
+		var flat := clampf(minf(0.0038 / half.z, 0.0046 / half.x), deg_to_rad(0.29), deg_to_rad(0.35)) * r.randf_range(0.92, 1.0)
+		turn = Basis(Vector3.UP, -flat)
 		about = box.get_center()
-	else:
-		turn = Basis(Vector3.BACK, -deg_to_rad(r.randf_range(0.27, 0.32))) * Basis(Vector3.UP, deg_to_rad(r.randf_range(0.10, 0.13)))
-		about = Vector3(box.get_center().x, box.position.y, box.position.z)
+		push.z = maxf(0.0, flat * half.x - 0.0038)      # a wide one would touch its lamps with one corner
+		var up := minf(r.randf_range(0.0048, 0.0056) / box.size.z, 0.0085)
+		var hinge := Vector3(0, box.position.y, box.end.z)
+		var lift := Basis(Vector3.RIGHT, up)
+		return Transform3D(lift, hinge - lift * hinge) * Transform3D(turn, about - turn * about + push)
+	var roll := deg_to_rad(r.randf_range(0.29, 0.31))
+	turn = Basis(Vector3.BACK, -roll) * Basis(Vector3.UP, minf(clampf(0.0058 - roll * box.size.y, 0.0, 0.0030) / box.size.z, 0.0032))
+	about = Vector3(box.get_center().x, box.position.y, box.position.z)
 	return Transform3D(turn, about - turn * about)
 
 func _hang(off: Transform3D) -> void:

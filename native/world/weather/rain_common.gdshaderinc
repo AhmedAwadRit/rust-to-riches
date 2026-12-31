@@ -33,7 +33,7 @@ vec3 light_on(vec3 p) {
 	vec3 l = sky_light;
 	if (night > 0.02) {
 		vec4 t = textureLod(lamp_tex, (p.xz - vec2(-232.0, -256.0)) / vec2(464.0, 344.0), 0.0);
-		l += (t.rgb * t.rgb * 1.6 + vec3(1.0, 0.66, 0.36) * t.a * t.a) * night;
+		l += (t.rgb * t.rgb * 0.8 + vec3(1.0, 0.66, 0.36) * 0.5 * t.a * t.a) * night;
 	}
 	if (beam_at.w > 0.0) {
 		vec3 d = p - beam_at.xyz; float r = length(d);

@@ -107,7 +107,7 @@ func _display() -> void:
 	_row(r)
 	_onoff("display", "vsync", "Vertical sync", "Stops the picture from tearing. Turn it off for the shortest delay between your hand and the screen.")
 	_pick("display", "max_fps", "Frame limit", [["No limit", 0], ["30", 30], ["60", 60], ["90", 90], ["120", 120], ["144", 144], ["165", 165], ["240", 240]], "A lower limit keeps the computer cooler and quieter.")
-	_pick("display", "driver", "Graphics driver", [["Vulkan", "vulkan"], ["Direct3D 12", "d3d12"]], "If the game keeps crashing, try the other one. It counts from the next start, and the first start with it takes a minute or two. Direct3D 12 needs more video memory.")
+	_pick("display", "driver", "Graphics driver", [["Direct3D 12", "d3d12"], ["Vulkan", "vulkan"]], "If the game keeps crashing, try the other one. It counts from the next start, and the first start with it takes a minute or two. Vulkan needs less video memory, but crashes with some older AMD drivers.")
 	_pick("display", "ui_scale", "Interface size", [["85%", 0.85], ["Normal", 1.0], ["115%", 1.15], ["130%", 1.3], ["140%", 1.4]], "Makes all words and controls larger or smaller.")
 	_row(OptionRow.slider("Field of view", 75, 110, 1, wide_angle(_val("display", "fov")), func(h: float) -> void: _s.set_value("display", "fov", tall_angle(h)),
 		"How much you see to the left and right, measured across a 16:9 screen. Wider can help against motion sickness.", func(v: float) -> String: return "%d°" % roundi(v)))
@@ -180,7 +180,7 @@ func _again(key: String) -> void:
 # ---------- sound ----------
 
 func _sound() -> void:
-	for l: Array in [["master", "Everything", ""], ["engines", "Engines", "What you listen to when something is wrong. Keep it up."], ["tools", "Tools and parts", "Ratchets, bolts, metal on concrete."], ["voices", "People", ""],
+	for l: Array in [["master", "Everything", ""], ["engines", "Engines", "What you listen to when something is wrong. Keep it up."], ["tools", "Tools and parts", "Ratchets, bolts, metal on concrete."], ["voices", "Voices", "People murmur while their words are on screen. All the way down: they only move their mouths."],
 			["ambience", "The place around you", "Wind, gulls, the neighbor's radio."], ["music", "Music", ""], ["interface", "Menus and notes", ""]]:
 		_slide("audio", l[0], l[1], 0, 1, 0.05, l[2])
 	_onoff("audio", "mute_unfocused", "Quiet in the background", "No sound while you use another program.")

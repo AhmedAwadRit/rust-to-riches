@@ -1,6 +1,6 @@
 """Outside sheet metal of the Quarry, cut out of the surface in quarry_shape. The same way of working as hauler_skin.py, with one body from nose to tail."""
 from common_skin import puv
-from hauler_skin import strip, across, ribbed, pillar_foot, cowl_tile, W, e, under, LIPE
+from hauler_skin import strip, to_tip, across, ribbed, pillar_foot, cowl_tile, W, e, under, LIPE
 from hauler_kin import *
 from car import *
 from kit import *
@@ -13,11 +13,11 @@ def hood():
     panel(m, HOOD, hood_outline(), us=us, vs=np.r_[W(.81, 1.58, 14), 1.605, 1.632, 1.654, 1.672, 1.688, 1.702, 1.714, 1.728, 1.742, 1.756, 1.776, 1.80, 1.82], e=edge(gap=.0023, r=.0035, fold=.016, hem=.014), back=.0012); return m
 def fender():
     m = MB(); J, jq = fender_top(); a = arch(YF, .640, LOW + .006, 36); zl = .790; wl = float(w_face(HX, zl)[0, 0]); zz = W(ZF, zl, 12)[1:-1]; hs = [hood_side(z) for z in (TIP, TIP - .004, TIP - .008, ZF)]; nose_ = np.vstack([[[float(w_face(p[0], p[2])[0, 0]), p[2]] for p in hs], [[float(w_face(x, ZF)[0, 0]), ZF] for x in W(hs[-1][0], HX, 4)[1:]], [[float(w_face(HX, z)[0, 0]), z] for z in zz], [[wl, zl]]])
+    y1 = float(drop(HOOD, HX, TIP, *DR_)[0]); J, jq = to_tip(HOOD, J, jq, A([HX, y1]), nose_[0])
     yl = 1.690; back = np.linspace(YD, C0, 5)[:-1]; top = np.stack([back, zj(back)], 1)
     o = [(top, under), (jq, BUTT), (nose_, e), (np.stack([W(wl, yl, 9), 0 * W(0, 1, 9) + zl], 1), under), (np.array([[yl, zl], [yl, .70], [yl, .640]]), under), (np.array([[yl, .640], [a[0, 0], .640]]), under), (a, LIPE), (np.array([a[-1], [.71, LOW + .006], [YD, LOW + .006]]), under), (ribbed([[YD, z] for z in (LOW + .006, SILL, .70, .82, .90, 1.02, 1.09, float(zj(YD)))], False), e)]
     i0, i1 = lines_of(o, 6); panel(m, SIDE, o, [(ind_loop(), edge(gap=0, r=.002, fold=.014))], us=np.r_[W(YD + .03, 1.60, 28), W(1.63, 1.86, 13)], vs=LV(), layers=[(i0, i1, LIP)], e=e); y1 = float(drop(HOOD, HX, TIP, *DR_)[0])
     def end(q): return [(np.stack([0 * hood_edge(C0, y1) + HX, hood_edge(C0, y1)[::-1]], 1), e), (across([HX, C0], q[0]), under)]
-    g = np.stack(np.meshgrid(HX + A([.0046, .0085, .013, .019]), y1 + A([-.011, -.005, 0, .005, .011]), indexing='ij'), 2); P, N = HOOD(g.reshape(-1, 2), -.0005); grid(m, P.reshape(g.shape[:2] + (3,)), mat='paint_body', N=N.reshape(g.shape[:2] + (3,)), uv=g); face(m.p[-1], unit(N[0]))
     strip(m, J, end, HOOD, [.716, .734, .752, .772], np.r_[W(C0 + .02, 1.58, 18), 1.63, 1.66, 1.70, 1.73, 1.76, 1.79], e); return m
 PE = .370
 def side(flap=False):

@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "moped_glass"
+transparency = 1
+albedo_color = Color(0.80, 0.84, 0.80, 0.20)
+roughness = 0.08
+metallic_specular = 0.7

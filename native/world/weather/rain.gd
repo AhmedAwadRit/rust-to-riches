@@ -35,6 +35,7 @@ var _eye := Vector3.INF
 var _speed := Vector3.ZERO
 var rehearsing := false            ## drawn whatever the weather is, see Weather.rehearse
 var car: Car                       ## whose driver you are, or null: nothing falls inside it
+var _boxed := false              ## the shader keeps the rain out of that car
 
 func _init() -> void:
 	name = "rain"
@@ -111,6 +112,7 @@ func _tell(what: String, v: Variant) -> void:
 ## The car whose driver you are, or null.
 func sit_in(c: Car) -> void:
 	car = c
+	_boxed = c != null
 	if c == null:
 		_tell("car_box", Vector4.ZERO)
 		return
@@ -141,7 +143,7 @@ func _process(dt: float) -> void:
 	_mats[0].set_shader_parameter("ahead", Vector3(f.x, 0, f.z).limit_length(1.0))
 	_mats[0].set_shader_parameter("eye_speed", _speed)
 	_mats[0].set_shader_parameter("edge", edge)
-	if car and not is_instance_valid(car):
+	if _boxed and not is_instance_valid(car): # a car that is gone counts as null, so ask what was set up
 		sit_in(null)
 	if car:
 		var i := car.get_global_transform_interpolated().affine_inverse()

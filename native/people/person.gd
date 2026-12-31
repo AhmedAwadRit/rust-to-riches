@@ -81,8 +81,9 @@ func mood(m: String) -> void:
 	if friend:
 		friend.mood(m)
 
-func say(sec: float) -> void:
+func say(sec: float, line := "") -> void:
 	body.say(sec)
+	if is_inside_tree() and has_node("/root/Sfx"): get_node("/root/Sfx").call("speak", self, sec, line) # a murmur, as long as the mouth moves
 
 func act(what: String, sec := 1.1) -> void:
 	await body.act(what, sec)

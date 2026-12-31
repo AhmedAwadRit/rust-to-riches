@@ -195,6 +195,11 @@ func keys(list := [], seconds := 10.0) -> void:
 	_keys.modulate.a = 1.0
 	Kit.enter(_keys, Vector2(16, 0), 0.4)
 
+## The same list with other words, if it is still there: the engine that F started is now one that F stops.
+func keys_again(list: Array) -> void:
+	if _keys.visible and _keys_t > 0.0:
+		keys(list, _keys_t)
+
 ## {size ("13 mm"), turn (0 out, 1 all the way in), tight (1 is right, above is too much), torque (Nm now), target (Nm), state, loosen, stop (0..1, how far this round goes), at (Vector2 on screen or Vector3 in the world)}. {} takes it away.
 ## Takes what WorkMode.turning sends as it is; size, target and place then come from the last work_hover. Goes away by itself when nothing turns.
 func fastener(d := {}) -> void:

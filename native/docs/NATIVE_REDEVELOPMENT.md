@@ -8,7 +8,7 @@ A standalone, offline Windows game. First person. You buy damaged cars, find out
 bolt, decide what to admit, and sell them. The rules of the prototype stay: faults are never shown, only their symptoms; evidence is
 bargaining power; what you hide can come back.
 
-- Godot 4.8, Forward+, Vulkan, GDScript. Windows x86_64. No browser, no web server, no Electron.
+- Godot 4.8, Forward+, GDScript. Direct3D 12 since 2026-12-31, Vulkan as the second choice: with Vulkan the reference PC's driver resets ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Windows x86_64. No browser, no web server, no Electron.
 - Reference PC: i9-9880H, Radeon Pro 5500M 4 GB, 16 GB RAM. High preset at 1920x1080 has to hold 60 fps on it.
 
 ## Folders and who owns them

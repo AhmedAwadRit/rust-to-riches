@@ -6,8 +6,12 @@ extends Node
 ##   var h := Sfx.loop("grinder_free", tool.global_position); Sfx.swap(h, "grinder_loop"); Sfx.stop(h)
 ##   Sfx.footstep("wood", 0.6)      Sfx.ambience("garage_night")      Sfx.space("garage")
 ##   Sfx.building(garage, room)     Sfx.sit_in(car)                   walls, shutters and car doors then muffle by themselves, see ears.gd
+##   Sfx.speak(person, 2.4, "How much?")                              a murmur from that head, as long as the mouth moves, see murmur.gd
+##   Sfx.weather(node)                                                rain on the road, the roof and the car, see rain_sounds.gd
 
 const Ears := preload("res://audio/ears.gd")
+const Rain := preload("res://audio/rain_sounds.gd")
+const Murmur := preload("res://audio/murmur.gd")
 const WORLD_VOICES := 28
 const FLAT_VOICES := 12
 const PER_ID := 5          ## one id never takes more than this many voices
@@ -25,6 +29,8 @@ var _place := {"id": "", "player": null, "events": []}
 var _leaving: Array[Dictionary] = []
 var _room := {}     ## what the garage sounds like by itself, while the street is shut out
 var _look := 0.0
+var _rain: Node      ## what the weather sounds like, once there is any
+var _talk: Node      ## who is murmuring
 var _music := 0
 var _warm := false
 var _space := "outside"
@@ -40,6 +46,9 @@ func _ready() -> void:
 	_flat = Node.new()
 	_flat.name = "Flat"
 	add_child(_flat)
+	_talk = Murmur.new()
+	_talk.name = "Talk"
+	add_child(_talk)
 	var s := get_node_or_null("/root/Settings")
 	if s and s.has_signal("changed"):
 		s.connect("changed", _on_setting)
@@ -216,6 +225,18 @@ func stop_all(fade := 0.3) -> void:
 	for h: int in _loops.keys():
 		_loops[h].gain = minf(_loops[h].gain, 0.2) # no run-down sounds
 		stop(h, fade)
+	_talk.hush(fade)
+
+# ---------- people ----------
+
+## Somebody talks for `sec` seconds: a murmur with the melody and the pauses of `line`, in the voice that belongs to this person.
+## Who spoke before falls silent.
+func speak(who: Node3D, sec: float, line := "") -> void:
+	_talk.speak(who, sec, line)
+
+## The auctioneer between two bids. Call it every frame; it stops at once when `on` is false or nobody calls any more.
+func chant(who: Node3D, on := true) -> void:
+	_talk.chant(who, on)
 
 # ---------- places and music ----------
 
@@ -293,6 +314,14 @@ func building(node: Node3D, room: AABB) -> void:
 func sit_in(car: Node3D) -> void:
 	Ears.sit_in(car)
 	_look = 0.0
+
+## The weather: `node` has `rain` and `wet`, 0 to 1 each. From then on the rain is heard by itself. See rain_sounds.gd.
+func weather(node: Node) -> void:
+	if _rain == null:
+		_rain = Rain.new()
+		_rain.name = "Rain"
+		add_child(_rain)
+	_rain.of = node
 
 func _walls(dt: float) -> void:
 	_look -= dt

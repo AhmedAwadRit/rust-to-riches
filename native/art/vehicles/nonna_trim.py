@@ -103,7 +103,8 @@ def seals():
     r = ccw(rear_window(.028)); g['glass_rear'] = pane(BACK, offset2(r, -.005), W(-.39, .39, 13), W(.94, 1.21, 7), .004, -.004); m = MB(); P, N = BACK(r, .0005); sweep(m, P, SEALP(.0112, .0066), N, True, mat=RU); sweep(m, P, ccw(A(bead)), N, True, mat=CH, ang=50); s['seal_rear_glass'] = m
     q = ccw(quarter_window()); g['glass_quarter_r'] = pane(SIDE, offset2(q, -.005), W(-.80, -.50, 8), W(.93, 1.2, 6), .004, -.004); m = MB(); on_chart(m, SIDE, q, SEALP(.0098, .0055), .0005, True); s['seal_quarter_r'] = m
     dw = ccw(door_window()); g['glass_door_r'] = pane(SIDE, offset2(dw, -.006), W(-.38, .50, 15), W(.915, 1.21, 6), .004, -.012); m = MB(); on_chart(m, SIDE, offset2(dw, .002), rpoly([(-.006, -.018), (-.006, .0015, .002), (.003, .001, .002), (.006, -.007, .001), (.006, -.018)], .1, arc=2), 0, True); s['seal_door_glass_r'] = m
-    y = W(dw[:, 0].max() - .022, dw[:, 0].min() + .004, 14); m = MB(); on_chart(m, SIDE, np.stack([y, 0 * y + .899], 1), rpoly([(-.009, -.002), (-.009, .004, .002), (.0035, .0065, .003), (.009, -.004, .001), (.007, -.012)], .1, arc=2), mat=CH, ang=55); s['seal_waist_r'] = m; return g, s
+    y = W(dw[:, 0].max() - .022, dw[:, 0].min() + .004, 14); m = MB(); on_chart(m, SIDE, np.stack([y, 0 * y + .899], 1), rpoly([(-.009, -.002), (-.009, .004, .002), (.0035, .0065, .003), (.009, -.004, .001), (.007, -.012)], .1, arc=2), mat=CH, ang=55); z_ = 0 * y + .899          # with a rubber lip inside: it closes the slot between glass and door
+    zi = DR.z(.8985) + .0018; at = lambda d, h: np.stack([smooth_side(y, h) - d, y, h], 1); sheet(m, rows(at(.0262, 0 * y + zi), at(.0255, z_), at(.0215, z_ + .005), at(.0172, z_ + .004), at(.0170, z_ - .008)), V(-1, 0, .5), 0, 'rubber', 50); s['seal_waist_r'] = m; return g, s
 def gutter():
     """Drip rail over the doors and on round the brow over the rear window."""
     from nonna_skin import skins

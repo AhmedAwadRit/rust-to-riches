@@ -60,7 +60,7 @@ static func on(c: Car) -> SeatControls:
 
 ## What the keys do in this seat, for the list on the screen.
 static func keys(c: Car) -> Array:
-	var out := [["inspect", "Start the engine"], ["flashlight", "Headlights"], ["signal_left", "Turn signal left"], ["signal_right", "Turn signal right"], ["wipers", "Wipers"]]
+	var out := [["inspect", "Stop the engine" if c.engine_on else "Start the engine"], ["flashlight", "Headlights"], ["signal_left", "Turn signal left"], ["signal_right", "Turn signal right"], ["wipers", "Wipers"]]
 	if c.find("glass_door_l"):
 		out.append(["window", "Your window, hold"])
 	return out + [["horn", "Horn"], ["interact", "Get out"]]
@@ -724,13 +724,14 @@ class Chart:
 ## A door glass. It goes down along its own slope. Inside the door it bends upright, because the door is no thicker than a hand.
 class Pane:
 	const ROWS := 12
-	const COLS := 3
+	const COLS := 5
 	const UNDER := 0.006           ## how far its highest point ends below where its lowest one was
 	const FLOOR := 0.045           ## room left at the bottom of the door
 	const LEAD := 0.035            ## it goes on straight that far, until it is past the slot
 	const LEVEL := 0.02            ## below the slot its way is known every two centimeters
 	const CLEAR := 0.010           ## what it keeps from the skin, and from the panel inside
 	const THICK := 0.005
+	const ENDS := 0.008            ## what its front and rear edge keep from the ends of the door
 
 	var node: MeshInstance3D
 	var node_home := Transform3D.IDENTITY
@@ -746,6 +747,7 @@ class Pane:
 	var _fit := PackedFloat64Array()
 	var _floor := 0.0
 	var _room: Array[PackedFloat32Array] = [] ## [column][level below the slot]: where the glass runs
+	var aside := 0.0               ## how far its rail takes it forward or back, where an end of the door stands in its way
 
 	static func build(n: MeshInstance3D, door: Node3D, inner: Array) -> Pane:
 		if n == null or door == null or n.mesh == null or n.get_parent() != door:
@@ -782,12 +784,13 @@ class Pane:
 	## Where a point of the glass is after it went down that far.
 	func _way(p: Vector3, c: int, down: float) -> Vector3:
 		var y := p.y - down
+		var z := p.z + aside * smoothstep(0.0, 0.06, down)
 		var belt := _belt[c]
 		if y >= belt:
-			return Vector3(_surface(y, p.z), y, p.z)
+			return Vector3(_surface(y, p.z), y, z)
 		var f := (belt - y) / LEVEL
 		var i := mini(int(f), _room[c].size() - 2)
-		return Vector3(lerpf(_room[c][i], _room[c][i + 1], minf(f - i, 1.0)), maxf(y, _floor), p.z)
+		return Vector3(lerpf(_room[c][i], _room[c][i + 1], minf(f - i, 1.0)), maxf(y, _floor), z)
 
 	func _surface(y: float, z: float) -> float:
 		var t := _terms(y, z)
@@ -868,7 +871,6 @@ class Pane:
 		var cards := inner.map(func(m: MeshInstance3D) -> TriangleMesh: return _faces(m, m.transform) if m else null).filter(func(t: TriangleMesh) -> bool: return t != null)
 		var bottom := INF
 		for c in COLS:
-			var z := _box.position.z + _box.size.z * clampf(float(c) / (COLS - 1), 0.08, 0.92)
 			var at := _box.position.z + _box.size.z * c / (COLS - 1)
 			var slope := (_surface(_belt[c] + 0.01, at) - _surface(_belt[c] - 0.01, at)) / 0.02
 			var way := PackedFloat32Array([_surface(_belt[c], at)])
@@ -878,16 +880,17 @@ class Pane:
 				var y := _belt[c] - i * LEVEL
 				var a := -INF
 				var b := INF
-				for side: float in [-0.05, 0.0, 0.05]:
-					var from := Vector3(-0.4, y, z + side)
-					var h := skin.intersect_ray(from, Vector3.RIGHT) if skin else {}
-					if h:
-						a = maxf(a, h.position.x)
-						bottom = minf(bottom, y)
-					for t: TriangleMesh in cards:
-						h = t.intersect_ray(from, Vector3.RIGHT)
+				for side: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+					for up: float in ([0.0] if i > 4 else [-0.5, 0.0, 0.5]):   # right under the slot everything is round
+						var from := Vector3(-0.4, y + up * LEVEL, clampf(at + side * _box.size.z / (COLS - 1), _box.position.z + 0.02, _box.end.z - 0.02))
+						var h := skin.intersect_ray(from, Vector3.RIGHT) if skin else {}
 						if h:
-							b = minf(b, h.position.x)
+							a = maxf(a, h.position.x)
+							bottom = minf(bottom, y)
+						for t: TriangleMesh in cards:
+							h = t.intersect_ray(from, Vector3.RIGHT)
+							if h:
+								b = minf(b, h.position.x)
 				low.append(a + CLEAR)
 				high.append(b - CLEAR - THICK)
 				if low[i] > high[i]:           # tight there: through the middle
@@ -901,6 +904,21 @@ class Pane:
 				for i in range(2, way.size() - 1):
 					way[i] = clampf((was[i - 1] + was[i] * 2.0 + was[i + 1]) * 0.25, low[i], high[i])
 			_room.append(way)
+		var ends := [INF, INF]                 # what is left before the front edge and behind the rear one
+		for i in range(2, _room[0].size() * 2 - 3):          # every half level, at both of its faces
+			for e: int in [0, 1]:
+				var c := (COLS - 1) * e
+				for thick: float in [0.0, THICK]:
+					var x := (_room[c][i / 2] + _room[c][(i + 1) / 2]) * 0.5 + thick
+					var from := Vector3(x, _belt[c] - i * LEVEL * 0.5, _box.get_center().z)
+					for t: TriangleMesh in cards + ([skin] if skin else []):
+						var h := t.intersect_ray(from, Vector3.BACK if e else Vector3.FORWARD)
+						if h:
+							var left: float = h.position.z - _box.end.z if e else _box.position.z - h.position.z
+							if left > -0.04:       # farther in it is not the end of the door
+								ends[e] = minf(ends[e], left)
+		var push := [maxf(ENDS - ends[0], 0.0), maxf(ENDS - ends[1], 0.0)]
+		aside = push[0] - push[1] if push[0] == 0.0 or push[1] == 0.0 else (ends[1] - ends[0]) * 0.5
 		inside = _room[COLS / 2][-1]
 		_floor = (bottom if bottom < INF else _box.position.y - 0.5) + FLOOR
 		# --- bones and the mesh that follows them

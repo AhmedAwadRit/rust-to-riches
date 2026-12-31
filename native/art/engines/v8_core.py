@@ -219,7 +219,7 @@ def valve_cover():
     fl = extrude(rect(-236.6, -87, 236.6, 75, 9), 'z', 334, 335.7, .3, holes=[rect(-221, -73, 221, 61, 14)] + hs, mat=PAINT)
     lip = extrude(rect(-236.6, -87, 236.6, 75, 9), 'z', 331.3, 335.2, .3, holes=[rect(-235.3, -85.7, 235.3, 73.8, 8)], mat=PAINT)
     pads = [extrude(rect(-24, -5.5, 24, 5.5, 4, 2), 'z', 335.7, 339, 0, holes=[circle((0, 0), 3.4, 8)], mat=ZINC).move((f.seat[0], f.seat[1], 0)) for f in FL if f.part == 'valve_cover_l']
-    neck = lathe([(19, 398), (20.2, 398), (20.2, 412.6), (21.6, 414), (19, 414)], (L.CAPX, L.CAPV, 0), Z, 22, ZINC, closed=True)
+    neck = lathe([(19, 398), (20.2, 398), (20.2, 409.3), (27.4, 408.9), (27.4, 410.2), (26.8, 410.7), (20.2, 410.7), (20.2, 412.6), (21.6, 414), (19, 414)], (L.CAPX, L.CAPV, 0), Z, 22, ZINC, closed=True)      # its collar lies on the edge of the sheet
     q = join(p, fl, lip, *pads, neck)
     store.save('valve_cover_l', tob(q), L.world((0, 0, 336)))
 

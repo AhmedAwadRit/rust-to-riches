@@ -14,10 +14,10 @@ void vertex() {
 	c += wide * ivec2(round(vec2(e - c) / float(wide)));                    // the one of all cells with this number that is nearest to the eye
 	vec4 roof = cell_at(c); vec3 p = vec3((float(c.x) + roof.g) * CELL, roof.r, (float(c.y) + roof.b) * CELL);
 	if (UV2.x < much && roof.a > 0.5 && !in_garage(p) && !in_car(p + vec3(0.0, 0.05, 0.0))) {
-		vec3 to = eye - p; float d = length(to), px = d * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-		vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to)), up = normalize(cross(to, side)); float s = 0.050 + 0.045 * hash(seed + 0.3);
+		vec3 to = eye - p; float d = length(to), px = d * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to) + vec3(1e-6)), up = normalize(cross(to, side)); float s = 0.050 + 0.045 * hash(seed + 0.3);
 		VERTEX = p + side * UV.x * s + mix(up, vec3(0.0, 1.0, 0.0), 0.7) * (UV.y * s * 1.1 - s * 0.12);
-		v_c = vec4(light_on(p), 0.70 * smoothstep(12.0, 8.0, d) * smoothstep(0.3, 0.8, d)); v_t = vec3(f, hash(seed + 0.9), clamp(px / s, 0.0, 1.0));
+		v_c = vec4(light_on(p), 0.52 * smoothstep(12.0, 8.0, d) * smoothstep(0.3, 0.8, d)); v_t = vec3(f, hash(seed + 0.9), clamp(px / s, 0.0, 1.0));
 	} else { VERTEX = vec3(0.0, -900.0, 0.0); v_c = vec4(0.0); v_t = vec3(0.0); }
 	v_uv = UV;
 }

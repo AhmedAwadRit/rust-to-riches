@@ -95,6 +95,7 @@ func run(k: String, c: Car, from_cam: Camera3D) -> bool:
 	set_process(true)
 	set_process_input(true)
 	await job.begin()
+	MyHands.mine(held)
 	lamp.visible = true
 	while not _away and not (auto and job.done()):
 		await get_tree().process_frame

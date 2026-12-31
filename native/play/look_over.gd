@@ -103,7 +103,12 @@ func _wheels() -> void:
 	await _go(_pose(f + Vector3(0.85, 0.25, -0.35), f), 0.8, 40.0)
 	await _wait(0.7)
 	await _go(_pose(f + Vector3(0.55, 0.1, 0.15), f + Vector3(-0.1, 0.02, 0)), 0.8, 36.0)
+	# The tread shows from low in front of it: one worn edge is bad alignment.
+	await _go(_pose(Vector3(f.x + 0.1, 0.1, f.z - 0.95), Vector3(f.x, f.y * 0.55, f.z - 0.1)), 0.8, 26.0)
+	await _wait(0.6)
 	await _go(_pose(r + Vector3(-0.95, 0.35, 0.4), r), 1.1, 40.0)
+	await _wait(0.4)
+	await _go(_pose(Vector3(r.x - 0.1, 0.1, r.z + 0.95), Vector3(r.x, r.y * 0.55, r.z + 0.1)), 0.8, 26.0)
 	await _wait(0.6)
 
 func _cabin() -> void:
@@ -149,7 +154,12 @@ func _under(lift: float) -> void:
 	else:
 		var side := -_car.size.x * 0.5 - 0.42
 		await _go(_pose(Vector3(side, 0.17, -0.9), Vector3(0.1, 0.2, -0.8)), 0.9, 58.0)
-		await _go(_pose(Vector3(side, 0.15, 0.7), Vector3(0.2, 0.22, 0.9)), 2.0, 58.0)
+		var rail := _car.model.find_child("part_rail_l", true, false) as MeshInstance3D
+		if rail: # past the sill at the frame, where it rots first
+			var box := _car.global_transform.affine_inverse() * rail.global_transform * rail.get_aabb()
+			await _go(_pose(Vector3(side + 0.17, 0.08, 0.36), Vector3(box.position.x, box.position.y + 0.02, 0.36)), 1.3, 40.0)
+			await _wait(0.6)
+		await _go(_pose(Vector3(side, 0.15, 0.7), Vector3(0.2, 0.22, 0.9)), 1.2, 58.0)
 	if lift > 0.0:
 		_car.global_position = home
 	_car.from_below = false

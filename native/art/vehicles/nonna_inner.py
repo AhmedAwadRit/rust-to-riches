@@ -193,5 +193,21 @@ def lid_hinges():
     for (hx, hy, hz), x, d in ((HINGE_HOOD, .335, -1), (HINGE_ENGINE, .30, 1)):
         for s in (-1, 1): c = V(s * x, hy, hz - .026); lathe(m, [(.0045, -.017), (.0065, -.017), (.0065, .017), (.0045, .017)], 12, xf(c, (1, 0, 0)), PB); lathe(m, [(0, -.0185), (.0045, -.018), (.0045, .018), (0, .0185)], 10, xf(c, (1, 0, 0)), 'steel_zinc'); rbox(m, c + V(0, d * .010, -.010), (.030, .022, .004), .001, 1, None, PB)
     return m
+def door_lip(m, z0):
+    """Lip of the door seal above the waist: from the tube out to the frame of the door. Between the two one saw the skin from behind."""
+    L = DGAP(); n = normals2(L); k = L[:, 1] > z0; i = int(np.argmax(k & ~np.roll(k, 1))); L, n, k = (np.roll(a, -i, 0) for a in (L, n, k)); L, n = L[k], n[k]; xs = smooth_side(L[:, 0], L[:, 1]); at = lambda e, d: np.column_stack([xs - d, L + n * e])
+    for t in (1, -1): sheet(m, rows(at(.0215, .067), at(.0205, .052), at(.0232, .0335)), V(-t * .3, 0, -t), 0, 'rubber', 60)
+    return m
+def behind_card(m, ys, zs, d=.0780):
+    """The inner face of the door is made of long flat pieces and stood through the door card where the side is round. Under the card it stays `d` inside the skin."""
+    w = np.array([(a, b, 1 - a - b) for a in W(0, 1, 6) for b in W(0, 1, 6) if a + b < 1.001])
+    for q in m.p:
+        P = A(q['P']).copy(); F = A(q['F'], int); T = F if F.shape[1] == 3 else np.vstack([F[:, [0, 1, 2]], F[:, [0, 2, 3]]])
+        for _ in range(12):
+            S = np.einsum('kj,tjc->tkc', w, P[T]); over = smooth_side(S[..., 1], S[..., 2]) - S[..., 0] - d; ok = (S[..., 1] > ys[0]) & (S[..., 1] < ys[1]) & (S[..., 2] > zs[0]) & (S[..., 2] < zs[1]) & (over < .03); g = np.where(ok, over, 0).max(1)
+            if g.max() < 1e-4: break
+            push = np.zeros(len(P)); [np.maximum.at(push, T[:, j], g) for j in range(3)]; P[:, 0] += push * .8
+        q['P'] = P
+    return m
 def build():
-    o = {}; o['jamb'], o['jseal'] = I.jamb(); o['door'] = door_in(); o['latch_d'], o['latch_b'] = I.latch(); o['sill'] = I.sills(); o['hood'] = hood_frame(); o['lid'] = lid_frame(); o['trunk'], o['trunk_u'], o['trunk_s'] = trunk(); o['house'] = housings(); o['belly'] = bellies(); o['floor'], o['pan'] = floor(); o['bulk'] = bulkhead(); o['rear'] = rear_wall(); o['bay'], o['bay_u'], o['bay_s'] = engine_bay(); o['hinges'] = lid_hinges(); return o
+    o = {}; o['jamb'], o['jseal'] = I.jamb(); door_lip(o['jseal'], DR.z(.93)); o['door'] = behind_card(door_in(), (DR.y(-.480) + .010, DR.y(.605) - .010), (DR.z(.305) + .010, DR.z(.868) - .002)); o['latch_d'], o['latch_b'] = I.latch(); o['sill'] = I.sills(); o['hood'] = hood_frame(); o['lid'] = lid_frame(); o['trunk'], o['trunk_u'], o['trunk_s'] = trunk(); o['house'] = housings(); o['belly'] = bellies(); o['floor'], o['pan'] = floor(); o['bulk'] = bulkhead(); o['rear'] = rear_wall(); o['bay'], o['bay_u'], o['bay_s'] = engine_bay(); o['hinges'] = lid_hinges(); return o

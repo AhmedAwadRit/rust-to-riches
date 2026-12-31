@@ -6,10 +6,10 @@ signal device_changed(pad: bool)
 
 const PATH := "user://settings.cfg"
 const DEFAULTS := {
-	"display": {"mode": "borderless", "width": 0, "height": 0, "screen": 0, "vsync": true, "max_fps": 0, "driver": "vulkan", "ui_scale": 1.0, "fov": 60.0},
+	"display": {"mode": "borderless", "width": 0, "height": 0, "screen": 0, "vsync": true, "max_fps": 0, "driver": "d3d12", "ui_scale": 1.0, "fov": 60.0},
 	"graphics": {"preset": "high", "render_scale": 1.0, "sharpness": 0.2, "aa": "msaa2", "shadows": 2, "gi": 1, "ssao": 1, "ssil": 0, "ssr": 0, "fog": 1, "glow": true,
 		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0},
-	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.9, "mute_unfocused": true},
+	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.8, "mute_unfocused": true},
 	"controls": {"sensitivity": 1.0, "pad_sensitivity": 1.0, "invert_y": false, "crouch_toggle": true, "sprint_toggle": false, "bindings": {}},
 	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "hold_time": 1.0, "reduced_motion": false, "skin": 2, "gloves": false},
 }
@@ -24,7 +24,10 @@ const PRESETS := {
 
 ## How many pixels each preset draws in full, and how many it draws on a bigger monitor, where the picture is put together from several smaller ones
 ## (FSR 2). A big monitor is what costs most. At half the size FSR 2 looks cleaner than single frames at 70 %, and takes about half the time.
-const PIXELS := {"low": [1.2e6, 1.2e6], "medium": [2.2e6, 1.5e6], "high": [2.2e6, 1.5e6], "ultra": [6.0e6, 3.0e6]}
+## "High" does it from 1920 x 1080 on: thin seams and wires hold together better than with MSAA, and the garage takes 20 ms instead of 24.
+const PIXELS := {"low": [1.2e6, 1.2e6], "medium": [2.2e6, 1.5e6], "high": [1.3e6, 1.3e6], "ultra": [6.0e6, 3.0e6]}
+
+const FORMAT := 2  ## of the saved file. Until 2 it named a graphics driver nobody had chosen
 
 var values := {}
 var _picked := false  ## the game has looked at this PC once, or the player has chosen
@@ -41,7 +44,14 @@ func _init() -> void:
 				if typeof(v) == typeof(DEFAULTS[s][k]) or (v is float and DEFAULTS[s][k] is int) or (v is int and DEFAULTS[s][k] is float):
 					values[s][k] = v
 		_picked = f.get_value("start", "picked", false) or values.graphics != DEFAULTS.graphics
+		values.display.driver = driver_of(f)
 	Controls.install(values.controls.bindings)
+
+## Vulkan was the standard up to demo 0.1 and is in every file saved with it. On an AMD card with an old driver it broke off within a minute or two
+## (docs/KNOWN_ISSUES.md), so only a choice made since then counts.
+static func driver_of(f: ConfigFile) -> String:
+	var v: Variant = f.get_value("display", "driver", DEFAULTS.display.driver)
+	return v if v is String and int(f.get_value("start", "format", 1)) >= 2 else str(DEFAULTS.display.driver)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -130,6 +140,7 @@ func save() -> void:
 		for k: String in values[s]:
 			f.set_value(s, k, values[s][k])
 	f.set_value("start", "picked", true)
+	f.set_value("start", "format", FORMAT)
 	f.save(PATH)
 
 func reset(section: String) -> void:

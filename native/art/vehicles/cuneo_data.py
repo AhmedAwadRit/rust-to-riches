@@ -41,6 +41,7 @@ def finish(D, part, fst):
         else: D['wheels'][k]['width'] = __import__('cuneo_numbers').TIRE_WR
     by['exhaust_front']['fasteners'] = [fst(f'exhaust_front_{i+1}', 'bolt', 13, 24, 1.25, 24) for i in range(4)]; by['exhaust_mid']['fasteners'] = [fst(f'exhaust_mid_{i+1}', 'clamp', 13, 26, 1.25, 20) for i in range(2)]
     part('crossmember', 'Gearbox crossmember', 'Four bolts, and the end of the gearbox lies on it. Put a jack under there first.', 'chassis', 3.8, 90, [0, -1, 0], .14, 'under', [fst(f'crossmember_{i+1}', 'bolt', 17, 30, 1.5, 55) for i in range(4)], ['exhaust_front'])
+    D['engine_dress'] = 'v8_cuneo'          # oval air cleaner, ribbed covers, final drive in the gearbox: assets/engines/v8_cuneo.glb
     D['engine_lid'], D['engine_ties'], D['engine_without'] = 'engine', ['crossmember'], ['cooling_fan']; D['lamps_up'] = {'nodes': ['hinge_lamp_l', 'hinge_lamp_r'], 'axis': [1, 0, 0], 'degrees': 55}
     H = D['hinges']; D['hinges'] = {('engine' if k == 'hatch' else k): ({**v, 'node': 'hinge_engine'} if k == 'hatch' else v) for k, v in H.items()}
     n = D['paint']['nodes']; n[n.index('hinge_hatch')], n[n.index('hatch_inner')] = 'hinge_engine', 'engine_lid_inner'; n += ['body_floor', 'hinge_lamp_l', 'hinge_lamp_r', 'body_lamp_wells']

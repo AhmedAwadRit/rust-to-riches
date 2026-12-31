@@ -1,0 +1,39 @@
+RUST TO RICHES for Windows
+
+Buy damaged cars, find out what is wrong with them, repair them, haggle and sell them for a profit.
+
+START
+  Unpack the whole zip, then start RustToRiches.exe. Both big files have to stay in the same folder.
+  Windows may warn you about an unknown publisher, because the game is not signed. Choose "More info", then "Run anyway".
+  The first start takes about half a minute longer. Nothing is installed, and the game does not need the internet.
+
+YOU NEED
+  Windows 10 or 11 (64 bit), a graphics card with Direct3D 12 (or Vulkan) and at least 3 GB of video memory (4 is better), 2 GB of free disk space.
+  If it runs slowly: Settings, Graphics, Low. If it crashes, or the card has little memory: Settings, Display, Graphics driver, Vulkan.
+
+ON FOOT
+  W A S D       walk                 E             use what you look at
+  Mouse         look around          Left mouse    work the tool in your hand
+  Shift         run                  Mouse wheel   next or previous tool
+  Ctrl or C     crouch               Tab           open the toolbox
+  F             look closely         L             flashlight
+  R             turn a part          N             notebook
+  Esc           back, or pause
+
+IN THE CAR
+  W, S          gas, brake           A, D          steer
+  F             start or stop        Space         handbrake
+  L             headlights           H             horn
+  Z, X          turn signals         V             wipers
+  B (hold)      your window          E             get out
+  Both turn signals at once are the hazard lights.
+
+  You can change every key in the settings. A controller is supported, but nobody has tried one yet.
+
+GOOD TO KNOW
+  - The first paper has one car marked as a good first buy, and a short list takes you through the first sale.
+  - The game saves by itself. Your saves are in %APPDATA%\Rust to Riches.
+  - A career from the browser game can be brought along: "Load career", then "Bring a garage from the browser game". The paint of its cars stays behind.
+  - The game is still being worked on. A later version may not be able to read your saves.
+
+Licenses of the engine, fonts and pictures are in the folder "licenses".

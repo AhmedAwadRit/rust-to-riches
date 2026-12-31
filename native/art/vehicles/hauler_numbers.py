@@ -39,6 +39,6 @@ PLACE = {}
 # frame: half distance of the rails; their line from front to rear as (y, middle height, height of the section); crossmembers; rubber mounts (y, top) of cab and bed
 FRAME = dict(x=.430, rail=[(2.480, .560, .105), (2.250, .548, .115), (1.980, .510, .135), (1.300, .500, .150), (-.650, .500, .150), (-1.000, .555, .135), (-1.300, .622, .120), (-1.720, .624, .115), (-2.020, .588, .110), (-2.520, .585, .105)],
              cross=[(2.405, 'hat'), (-1.690, 'tube'), (-2.490, 'hat')], bridge=(-.475, .672), mounts=[(2.330, .640), (.860, .606), (-.300, .606), (-.660, .716), (-1.980, .716)],
-             front='arms', lower=(.330, .160, .318), upper=(.478, .125, .602), spring=(.532, .296, .560), rear_eye=(.620, .720, .500), leaf=(.522, .064, 5), shaft=(.500, -.500), gearbox=(.86, .70), link=(1.655, .335), box=(-.365, 1.530, .475),
+             front='arms', lower=(.330, .160, .318), upper=(.478, .125, .572), spring=(.532, .296, .560), rear_eye=(.620, .720, .500), leaf=(.522, .064, 5), shaft=(.500, -.500), gearbox=(.86, .70), link=(1.655, .335), box=(-.365, 1.530, .475),
              exhaust=-.250, tank=((.240, -.560, .5475), (.145, .440, .0925)), spare=(0, -2.100, .555))
 WHEEL_BOLTS, BOLT_R = 5, .070        # bolts and the radius of their circle

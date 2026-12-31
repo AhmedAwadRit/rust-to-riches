@@ -25,6 +25,7 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://assets/people/hands.glb"):
 		hands = (load("res://people/hands.gd") as GDScript).new()
 		add_child(hands)
+		mine(hands)
 		hands.call("look", {"skin": Settings.get_value("gameplay", "skin", 2), "gloves": Settings.get_value("gameplay", "gloves", false)})
 		Settings.changed.connect(_settings)
 
@@ -43,6 +44,12 @@ func to(cam: Camera3D, body: Node3D = null) -> void:
 	transform = Transform3D.IDENTITY
 	cam.near = minf(cam.near, NEAR)
 	let_go()
+
+## What you hold moves with every breath. A lamp draws all its shadows again as soon as something moves that throws one into them, for the lamps
+## of the garage that is 2,650 draw calls in every picture. So nothing in your hands does.
+static func mine(n: Node) -> void:
+	for m: Node in n.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Something quick with the right hand: press, door, key, money, handshake.
 func act(what: String) -> void:
@@ -68,6 +75,7 @@ func hold(id: String) -> void:
 	if TOOL.has(id):
 		var m := _model(TOOL[id][1])
 		if m:
+			mine(m)
 			hands.call("grip", m)
 			_holds = true
 

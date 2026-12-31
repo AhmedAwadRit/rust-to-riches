@@ -4,6 +4,7 @@ class_name LastRun
 
 const MARK := "user://still_running"
 const TRIED := "--driver-tried"   ## this start already asked for the other one: whatever came out of it stays
+const FIRST := "d3d12"              ## what the engine takes by itself, as project.godot says
 const NAMES := {"vulkan": "Vulkan", "d3d12": "Direct3D 12"}
 
 static var mark := MARK
@@ -27,15 +28,25 @@ static func end() -> void:
 static func other(driver: String) -> String:
 	return "vulkan" if driver == "d3d12" else "d3d12"
 
-## What has to be added to the start for this driver. Empty: it runs already, or it was tried.
-static func start_with(driver: String, running: String, args: PackedStringArray, user: PackedStringArray) -> PackedStringArray:
-	if driver == running or not NAMES.has(driver) or TRIED in user or "--rendering-driver" in args:
+## What has to be added to the start for this driver. Empty: it runs already, or it was tried. The engine keeps --rendering-driver to itself, so
+## nobody here can see that somebody typed it. Who has the other one saved and wants to try this one adds  -- --driver-tried  by hand.
+static func start_with(driver: String, running: String, user: PackedStringArray) -> PackedStringArray:
+	if driver == running or not NAMES.has(driver) or TRIED in user:
 		return PackedStringArray()
 	return PackedStringArray(["--rendering-driver", driver, "--"]) + user + PackedStringArray([TRIED])
 
-## The engine picks its driver before any script runs. So the game ends and starts again by itself. True if it does.
+## At a plain start: whether the saved driver needs another one. The engine's own choice does not, it was tried already: where something else runs
+## after that, this PC cannot do it. And after a crash the game stays with that one until the player has read what happened. It would break off
+## again before it could say so.
+static func wanted(driver: String) -> bool:
+	return driver != FIRST and not FileAccess.file_exists(mark)
+
+## The engine picks its driver before any script runs. So the game ends and starts again by itself. True if it does. What is still set up until
+## the end of this picture has to look at OS.is_restart_on_exit_set().
 static func use(tree: SceneTree, driver: String, again := false) -> bool:
-	var with := start_with(driver, RenderingServer.get_current_rendering_driver_name(), PackedStringArray() if again else OS.get_cmdline_args(), PackedStringArray() if again else OS.get_cmdline_user_args())
+	if not again and not wanted(driver):
+		return false
+	var with := start_with(driver, RenderingServer.get_current_rendering_driver_name(), PackedStringArray() if again else OS.get_cmdline_user_args())
 	if with.is_empty():
 		return false
 	end()

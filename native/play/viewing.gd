@@ -26,6 +26,7 @@ func _ready() -> void:
 	magnet.fell.connect(func(_c: Car, n: int) -> void: Game.tell("It fell off. There is no steel there." if n == 1 else "Off again. Somebody filled this and painted over it.", "warn" if n == 1 else "bad"))
 	magnet.done.connect(_magnet_done)
 	driver.did.connect(_driven)
+	driver.key_turned.connect(_key_turned)
 	driver.prompt.connect(func(d: Dictionary) -> void: main.hud_call("prompt", [d]))
 	Game.used_thing.connect(_used)
 
@@ -193,6 +194,8 @@ func sit(car: Car) -> void:
 	busy = false
 	if driver.active: # or somebody was out again before the picture came back
 		await driver.left
+	if not car.is_inside_tree(): # the game ends while somebody sits in it
+		return
 	busy = true
 	main.hud_call("keys", [])
 	main.hud_call("checklist", [[], ""])
@@ -231,6 +234,10 @@ func _drive_list(car: Car) -> Array:
 	return out
 
 ## You put the car through something. If you have not noticed what it shows yet, you do now.
+func _key_turned(_on: bool) -> void:
+	if driver.car:
+		main.hud_call("keys_again", [SeatControls.keys(driver.car)])
+
 func _driven(id: String) -> void:
 	var car := driver.car
 	if car.car.known.checks.has(id):

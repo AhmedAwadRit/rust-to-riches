@@ -39,6 +39,10 @@ func hold(tool: String, size := 0.0, head := "hex", reach := REACH) -> void:
 	if key == id:
 		return
 	id = key
+	_make(tool, size, head, reach)
+	MyHands.mine(self)
+
+func _make(tool: String, size: float, head: String, reach: float) -> void:
 	data = MechTools.tool_data(tool)
 	for c in get_children():
 		c.queue_free()
@@ -129,6 +133,7 @@ func _make_jet(tool: String) -> void:
 	_jet.lifetime = 0.16
 	_jet.emitting = false
 	_jet.local_coords = true
+	_jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var p := ParticleProcessMaterial.new()
 	p.direction = Vector3.LEFT
 	p.spread = 7.0

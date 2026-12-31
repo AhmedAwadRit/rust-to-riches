@@ -61,7 +61,7 @@ func greet() -> void:
 	var line: String = p.hello[int(l.car.seed) % p.hello.size()]
 	if l.get("rico", false) and l.get("before"):
 		line = "Remember this one? Look what a bit of paint does." if l.car.get("paid", 0) > 0 else "You again. It looks better now, no?"
-	who.call("say", minf(2.6, line.length() * 0.05))
+	who.call("say", minf(2.6, line.length() * 0.05), line)
 	main.hud_call("say", [l.sellerName, line])
 	if l.minutes == l.left:
 		main.hud_call("checklist", [Facts.first_day(Game.g), "Your first flip"])
@@ -99,7 +99,9 @@ func take_magnet() -> void:
 		Game.tell(r.why, "warn")
 
 func _after_drive(_c: Car) -> void:
-	main.hud_call("say", [l.sellerName, "So? Goes well, does it not." if SimPeople.SELLERS[l.seller].honest < 0.5 else "Well? Anything I should know about?"])
+	var line := "So? Goes well, does it not." if SimPeople.SELLERS[l.seller].honest < 0.5 else "Well? Anything I should know about?"
+	who.call("say", 1.7, line)
+	main.hud_call("say", [l.sellerName, line])
 
 # ---------- talking ----------
 

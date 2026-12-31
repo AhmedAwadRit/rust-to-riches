@@ -38,6 +38,9 @@ var _next := 0
 var _clock := 0.0
 var _steer := 0.0
 var _phase := 0.0
+var _still := 0.0      ## seconds it has stood where it stands
+var _still_at := Vector3.ZERO
+var _still_steer := 0.0
 
 func _init() -> void:
 	can_sleep = false
@@ -111,6 +114,12 @@ func _physics_process(dt: float) -> void:
 	_engine(dt)
 	if freeze:
 		return
+	if _still > 1.0:
+		if sleeping and _held() and absf(_steer - _still_steer) < 0.004 and global_position.distance_squared_to(_still_at) < 0.0001:
+			return
+		_still = 0.0
+		can_sleep = false
+		sleeping = false
 	_clock += dt
 	var fwd := -global_basis.z
 	speed = linear_velocity.dot(fwd)
@@ -120,9 +129,22 @@ func _physics_process(dt: float) -> void:
 		if _wheel(id, dt):
 			grounded += 1
 	shake = lerpf(shake, clampf(feel.judder * brake * clampf(absf(speed) / 12.0, 0.0, 1.0), 0.0, 1.0), 1.0 - exp(-10.0 * dt))
-	if grounded > 0 and absf(speed) < 0.35 and throttle < 0.02 and (brake > 0.05 or handbrake > 0.05 or gear == 0):
+	if grounded > 0 and absf(speed) < 0.35 and _held():
 		linear_velocity = linear_velocity.lerp(Vector3(0, linear_velocity.y, 0), 0.3)
 		angular_velocity *= 0.7
+	# A car on its springs always moves by a hair, and then every lamp near it draws its shadows again in every picture. So one that stands comes to rest.
+	var rests := grounded > 2 and _held() and linear_velocity.length() < 0.03 and angular_velocity.length() < 0.03 and absf(_steer - _still_steer) < 0.0005
+	_still = _still + dt if rests else 0.0
+	_still_steer = _steer
+	if _still > 1.0:
+		_still_at = global_position
+		speed = 0.0
+		can_sleep = true
+		sleeping = true
+
+## Nothing asks it to move.
+func _held() -> bool:
+	return throttle < 0.02 and (brake > 0.05 or handbrake > 0.05 or gear == 0)
 
 func _engine(dt: float) -> void:
 	if _shift > 0.0:

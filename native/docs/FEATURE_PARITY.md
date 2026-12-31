@@ -627,7 +627,7 @@ Status: **in play**. The browser keeps one save under `rtr-save-1`. The native g
 | Loops while you hold a tool: grinder, washer, primer, paint. And the road | `audio.js hold` | in play | `audio/sfx.gd` |
 | Engine by kind of engine, with starter, idle, revs and six signs you can hear (section 6) | `audio.js engineOn` | in play | `audio/engine_voice.gd` |
 | Wind and gulls | `ambience` | in play | `audio/sfx.gd`, `assets/audio/ambience` |
-| People mumble while their words are on screen | `murmur`, `speak` | not started | They move their mouths while they talk, without a sound. Being made |
+| People mumble while their words are on screen | `murmur`, `speak` | in play | `audio/murmur.gd`: everybody has a voice of their own, and it follows the sentence |
 | Sound off, remembered | `rtr-mute` | in play | sound settings |
 | Drag to look, wheel or pinch to zoom, Escape to go back, arrows and Enter on the price line, Space for bolts | `app.js input` | not needed | First person, with mouse and keyboard or controller (`core/controls.gd`) |
 | Phones and tablets | CSS, `PRESS` | not needed | |

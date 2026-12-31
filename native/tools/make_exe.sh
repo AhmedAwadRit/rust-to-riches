@@ -9,10 +9,13 @@ GD_TIMEOUT="${GD_TIMEOUT:-2400}" bash "$here/tools/gd_copy.sh" "$m" --import --h
 grep "files," "$out/../compile.log"; grep -q ", 0 do not load" "$out/../compile.log" || { grep -A3 "ERROR" "$out/../compile.log" | head -30; exit 1; }
 python "$here/tools/check_import.py" "$m" || exit 1
 mkdir -p "$out"; rm -f "$out"/RustToRiches.*
-timeout "${GD_TIMEOUT:-2400}" "$godot" --headless --path "$(cygpath -m "$m")" --export-release "Windows" "$(cygpath -m "$out")/RustToRiches.exe" > "$out/../export.log" 2>&1
+# Not headless: the export also translates the shaders for Direct3D 12, and that only works while the engine draws. Without it a player's PC has to
+# do that at the first start.
+GD_KEEP=1 GD_TIMEOUT="${GD_TIMEOUT:-2400}" bash "$here/tools/gd_copy.sh" "$m" --export-release "Windows" "$(cygpath -m "$out")/RustToRiches.exe" > "$out/../export.log" 2>&1
+grep -i "shader baker\|Unable to\|Failed to compile" "$out/../export.log" | head -5
 [ -s "$out/RustToRiches.pck" ] || { grep -A3 "ERROR" "$out/../export.log" | head -30; exit 1; }
 ls -la "$out" | grep Rust
 rm -rf "$out/check"; mkdir -p "$out/check"
-timeout 600 "$out/RustToRiches.exe" --windowed --resolution 1600x900 -- --check "$(cygpath -m "$out/check")" > "$out/check/console.txt" 2>&1; echo "the game ended with $?"
+GD_KEEP=1 GD_ALONE=1 GD_TIMEOUT=900 GD_RUN="$out/RustToRiches.exe" bash "$here/tools/gd_copy.sh" "$m" --windowed --resolution 1600x900 -- --check "$(cygpath -m "$out/check")" > "$out/check/console.txt" 2>&1; echo "the game ended with $?"
 cat "$out/check/check.txt"; grep -c "ERROR" "$out/check/console.txt"
 grep -q "all good" "$out/check/check.txt"

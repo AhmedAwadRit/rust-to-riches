@@ -94,11 +94,11 @@ def write(name, thick, film, rng, to, n):
     broad = noise(rng, n, 7)
     bead = step(.06, .30, thick)                                       # it stands there, and mirrors
     wet = np.maximum(bead, step(.18, .62, film))                       # a film the light still catches
-    near = blur(wet, 2.6, n // 8) * (1 - wet)                                  # just outside the wet
-    crust = np.clip(near * 2.8, 0, 1) * step(-1.1, .6, broad + .5 * soft) * (.80 + .18 * grit)
+    near = blur(wet, 3.6, n // 8) * (1 - wet)                                  # just outside the wet
+    crust = np.clip(near * 3.0, 0, 1) * step(-1.1, .6, broad + .5 * soft) * (.80 + .18 * grit)
     old = np.clip(blur(wet, 7, n // 8) * 1.5, 0, 1) * (1 - wet) * step(-1.2, .8, broad)     # what earlier leaks left
-    a = wet * (.86 + .11 * bead) + (1 - wet) * np.maximum(crust * .80, old * .48)
-    oil, film_c, stain, dust = np.array([.050, .034, .020]), np.array([.092, .066, .042]), np.array([.13, .105, .078]), np.array([.40, .345, .275])
+    a = wet * .985 + (1 - wet) * np.maximum(crust * .92, old * .60)
+    oil, film_c, stain, dust = np.array([.050, .034, .020]), np.array([.100, .066, .036]), np.array([.13, .105, .078]), np.array([.37, .30, .22])
     share = np.clip(crust * 1.3 - .08, 0, 1)[..., None]
     c = stain * (1 + .12 * soft)[..., None] * (1 - share) + dust * (1 + .16 * grit + .08 * soft)[..., None] * share
     w = film_c * (1 + .10 * broad + .06 * soft)[..., None] * (1 - bead[..., None]) + oil * bead[..., None]

@@ -19,6 +19,9 @@ const LIST := {
 	"cast_iron": ["cast_metal", {"grain": 0.7, "iron": 1.0}], "cast_iron_painted": ["cast_metal", {"grain": 0.5, "iron": 1.0}],
 	"wheel_rim": ["cast_metal", {"grain": 0.03, "iron": 0.6, "road": true}], "steel_wheel": ["cast_metal", {"grain": 0.03, "iron": 0.6, "road": true}],
 	"exhaust_steel": ["cast_metal", {"grain": 0.08, "iron": 1.0, "road": true}], "tank_steel": ["cast_metal", {"grain": 0.05, "iron": 0.8, "road": true}],
+	# Bolts, rotors, brackets. Tools and brake pads keep them barer than what is around them (take), and a rotor sits in the shade of its wheel.
+	"steel_zinc": ["cast_metal", {"grain": 0.02, "iron": 0.45, "take": 0.55}], "steel_bare": ["cast_metal", {"grain": 0.05, "iron": 0.8, "take": 0.8}],
+	"steel_disc": ["cast_metal", {"grain": 0.03, "iron": 1.0, "take": 0.6, "shade": 0.6}],
 	"iron_raw": ["cast_metal", {"grain": 0.6, "iron": 1.0}], "iron_machined": ["cast_metal", {"grain": 0.05, "iron": 1.0}],
 }
 const DETAIL := ["rust", "paint", "fine", "water"]

@@ -6,9 +6,16 @@ from kit import *
 W = lambda lo, hi, n: np.linspace(lo, hi, n)
 e = edge(gap=.0023, r=.0028, fold=.014); under = edge(gap=.001, r=.002, fold=.010); LIPE = edge(gap=0, r=.004, fold=.024, hem=.012)
 LV = lambda hi=None, low=(.433, .450): zlevels(.500, hi, low, 1.197, RIBS)
+def to_tip(ch, J, jq, a, b):
+    """The seam's last centimeter, on to the corner of the lid: a in the lid's chart, b in the side's. It has to belong to the seam: as the beginning of the open edge it would be folded on both sheets and leave a notch."""
+    q0 = ch.inv(J[-1:], np.array([[a[0] + .010, a[1]]])); t = A([.25, .5, .75])[:, None]; X = ch.raw(q0 + (a - q0) * t); return np.vstack([J, X, ch.raw(a[None])]), np.vstack([jq, SIDE.inv(X, jq[-1] + (b - jq[-1]) * t), b])
+def meet(q, o):
+    """The last point of q and the first of the open edge o are one and the same."""
+    if np.linalg.norm(q[-1] - o[0]) < 2e-4: q[-1] = o[0]
+    return q
 def strip(m, J, end, ch, us, vs, ei):
     """Top of a side: between the seam J in its rounding and an inner line, closed by `end` lines. All in the lid chart ch."""
-    g = np.stack([np.minimum(np.abs(J[:, 0]), .95), J[:, 1]], 1); q = ch.inv(J, g); panel(m, ch, [(q, BUTT)] + end(q), us=us, vs=vs, e=ei)
+    g = np.stack([np.minimum(np.abs(J[:, 0]), .95), J[:, 1]], 1); q = ch.inv(J, g); o = end(q); panel(m, ch, [(meet(q, o[0][0]), BUTT)] + o, us=us, vs=vs, e=ei)
 def across(a, b, n=9): return np.stack([W(a[0], b[0], n), W(a[1], b[1], n)], 1)          # over the rounding of a shoulder one needs points in between
 RL = sorted(c + d for c in RIBS for d in (-.0158, -.0085, .0085, .0158))
 def ribbed(o, closed=True):
@@ -32,11 +39,12 @@ def hood():
     panel(m, HOOD, hood_outline(), us=us, vs=np.r_[W(1.18, 2.28, 18), 2.32, 2.35, 2.375, 2.395, 2.41, 2.422, 2.434, 2.445, 2.46, 2.475, 2.50, 2.525], e=edge(gap=.0023, r=.0035, fold=.016, hem=.014), back=.0012); return m
 def fender():
     m = MB(); J, jq = fender_top(); a = arch(YF, .52, LOW + .006); zl = .700; wl = float(w_face(HX, zl)[0, 0]); zz = W(ZF, zl, 12)[1:-1]; hs = [hood_side(z) for z in (TIP, 1.082, 1.074, ZF)]; nose_ = np.vstack([[[float(w_face(p[0], p[2])[0, 0]), p[2]] for p in hs], [[float(w_face(x, ZF)[0, 0]), ZF] for x in W(hs[-1][0], HX, 4)[1:]], [[float(w_face(HX, z)[0, 0]), z] for z in zz], [[wl, zl]]])      # a tab goes on under the corner of the hood
+    y1 = float(drop(HOOD, HX, TIP, 2.33, 2.595)[0]); J, jq = to_tip(HOOD, J, jq, A([HX, y1]), nose_[0])
     yl = 2.262; back = np.linspace(YD, 1.128, 5)[:-1]; top = np.stack([back, zj(back)], 1)
     o = [(top, under), (jq, BUTT), (nose_, e), (np.stack([W(wl, yl, 12), 0 * W(0, 1, 12) + zl], 1), under), (np.array([[yl, zl], [yl, .60], [yl, .52]]), under), (np.array([[yl, .52], [a[0, 0], .52]]), under), (a, LIPE), (np.array([a[-1], [1.18, LOW + .006], [YD, LOW + .006]]), under), (ribbed([[YD, z] for z in (LOW + .006, SILL, .60, .75, .85, .97, 1.04, float(zj(YD)))], False), e)]
     i0, i1 = lines_of(o, 6); panel(m, SIDE, o, [(ind_loop(), edge(gap=0, r=.002, fold=.014))], us=np.r_[W(YD + .03, 2.30, 34), W(2.335, 2.56, 12)], vs=LV(), layers=[(i0, i1, LIP)], e=e)
     def end(q): y1 = float(drop(HOOD, HX, TIP, 2.33, 2.595)[0]); return [(np.stack([0 * hood_edge(1.128, y1) + HX, hood_edge(1.128, y1)[::-1]], 1), e), (across([HX, 1.128], q[0]), under)]
-    y1 = float(drop(HOOD, HX, TIP, 2.33, 2.595)[0]); g = np.stack(np.meshgrid(HX + A([.0046, .0085, .013, .019]), y1 + A([-.011, -.005, 0, .005, .011]), indexing='ij'), 2); P, N = HOOD(g.reshape(-1, 2), -.0005); grid(m, P.reshape(g.shape[:2] + (3,)), mat='paint_body', N=N.reshape(g.shape[:2] + (3,)), uv=g); face(m.p[-1], unit(N[0]))      # closes the notch where three edges meet
+    y1 = float(drop(HOOD, HX, TIP, 2.33, 2.595)[0])
     strip(m, J, end, HOOD, [.865, .885, .905, .925], np.r_[W(1.15, 2.28, 24), 2.33, 2.37, 2.41, 2.45, 2.48, 2.51], e); return m
 PE = .690
 def side():

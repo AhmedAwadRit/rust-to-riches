@@ -32,12 +32,15 @@ bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/run.gd -- [test_
 ## Making the game
 
 ```bash
-~/Tools/Godot-4.8/Godot_v4.8-stable_win64_console.exe --headless --path . --export-release "Windows" build/windows/RustToRiches.exe
+~/Tools/Godot-4.8/Godot_v4.8-stable_win64_console.exe --path . --export-release "Windows" build/windows/RustToRiches.exe
 build/windows/RustToRiches.exe -- --check <folder>
 ```
 
-The second line is the proof: the finished game opens the title, walks into the garage, buys a car, works on it, starts it, saves and reads the save, and writes
+Not `--headless`: the shaders for Direct3D 12 are only prepared while the engine can draw. The second line is the proof: the finished game opens the title, walks into the garage, buys a car, works on it, starts it, saves and reads the save, and writes
 `check.txt` and pictures. The game is `RustToRiches.exe` and `RustToRiches.pck` side by side. Saves and settings are in `%APPDATA%/Rust to Riches`.
+
+`bash tools/make_exe.sh <mirror folder> <output folder>` does all of it, from the import to that check. `bash tools/package.sh <output folder> <version> <zip folder>`
+packs the game with `tools/package/READ ME.txt` and all licenses for handing out.
 
 ## Traps that cost us time
 
@@ -48,7 +51,13 @@ The second line is the proof: the finished game opens the title, walks into the 
 - EEVEE crashes without a window on this PC. Use Cycles or Workbench in scripts.
 - New textures need `python tools/compress_textures.py`, or they stay uncompressed in video memory.
 - When an engine model or its data changes, run `tools/bury.gd` again. It decides which parts cannot be seen until a cover is off.
-- Committing: `git add` folder by folder while others are writing files. All at once has crashed.
+- Committing while others save files: never `git add`. It reads the sizes first and the files half a minute later, and commit 2f1dc86 got seven files cut off
+  at their old length. `python tools/stage.py <list of paths> <mirror the tests ran in>` stages what was tested, and refuses code that asks for missing files.
+
+- What moves all the time in the garage must not throw a shadow, or every lamp there draws all of its shadows again in every picture. The layer masks do not help.
+  `tests/play/test_running_car.gd` checks the cars.
+- `*_far.glb` is out of sight up close but still in the light: `Car._shade_of_far` switches its shadow.
+- `tests/play/frame_rates.gd` measures all presets, `tests/play/gpu_cost.gd` the parts of the picture. Alone on the card (`GD_ALONE=1`), or the numbers mean nothing.
 
 ## A new car
 

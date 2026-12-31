@@ -9,6 +9,7 @@ def finish(D, part, fst):
     by = hauler_parts.change(D, part, fst, solid_front=True, electric_fan=True, single=True, wheel='Five bolts, and heavier than it looks. Pressed steel, 15 inches, 235/75 tire. The same as on the Hauler.',
         tank='52 liters behind the transfer case, held by two straps. It has been to more rivers than you.', leaf='Five leaves. They came from the Hauler and nobody told them the car is lighter.')
     D['drive'].update(power_kw=66, peak_rpm=5000, torque_nm=148, torque_rpm=2800, idle=800, redline=5900, gears=[3.95, 2.15, 1.38, 1.0], reverse=4.0, final=4.30, drag_area=1.32, travel=.22, spring_hz=1.75, damping=.30, grip=.84, steer=32, brake_g=.78)
+    D['hide_when']['far'].append('speaker_*')
     N = D['paint']['nodes']; N[:] = [n for n in N if 'hatch' not in n] + ['hinge_tailgate', 'tailgate_inner', 'drip_rail_l', 'drip_rail_r']
     del D['hinges']['hatch']; D['hinges']['tailgate'] = {'node': 'hinge_tailgate', 'axis': [0, 1, 0], 'degrees': -105}; D['structure']['bentFrame']['nodes'] = ['body_front', 'part_rail_l', 'part_rail_r']
     for k, nm in (('l', "Driver's seat"), ('r', "Passenger's seat")): by('seat_' + k).update(name=nm, about='Four bolts in the floor. A box with a cushion on it, and it knows every pothole by name.' if k == 'l' else 'Four bolts in the floor. The handle on the dashboard is there for a reason.', kg=17, price=95, fasteners=[fst(f'seat_{k}_{i+1}', 'bolt', 17, 26, 1.5, 40) for i in range(4)])

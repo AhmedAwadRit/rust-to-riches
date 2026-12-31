@@ -70,7 +70,7 @@ vec3 running(vec2 q, float lane, float seed, float much, float gone, float way, 
 // All of it. Returns how much of what you see goes through water, and where that is bent to.
 float drops_on(vec3 p, inout float film, out vec2 shift, out float blur) {
 	vec2 q = vec2(dot(p, along_u), dot(p, along_v)); float age = since_wiped(p), rest = hangs; bool clean = age < 900.0;
-	if (clean) rest = min(1.0 - exp(-age * falls * 0.85), max(hangs, falls));
+	if (clean) rest = min(1.0 - exp(-age * falls * 0.42), max(hangs, falls));
 	film *= 1.0 - 0.85 * max(hangs, falls); shift = vec2(0.0); blur = 0.0;
 	if (rest <= 0.002) return 0.0;
 	vec3 a = sitting(q, 0.0052, 3.0, rest * 1.05), b = sitting(q * mat2(vec2(0.96, 0.28), vec2(-0.28, 0.96)), 0.0105, 11.0, rest * 0.95), d = sitting(q, 0.019, 23.0, rest * rest * 0.62);

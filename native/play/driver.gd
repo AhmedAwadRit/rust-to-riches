@@ -271,11 +271,11 @@ func _wheel_way() -> float:
 
 ## The doors of the car you sit in keep the world out.
 func _ears(c: Car) -> void:
-	var s := get_node_or_null("/root/Sfx")
+	var s := get_node_or_null("/root/Sfx") if is_inside_tree() else null
 	if s:
 		s.call("sit_in", c)
 
 func _sound(id: String) -> void:
-	var s := get_node_or_null("/root/Sfx")
+	var s := get_node_or_null("/root/Sfx") if is_inside_tree() else null
 	if s:
 		s.call("play", id, camera.global_position)

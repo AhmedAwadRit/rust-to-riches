@@ -31,6 +31,9 @@ var _was_mouse := Input.MOUSE_MODE_VISIBLE
 var _broke_off := false       ## the game before this one never came to its end
 
 func _ready() -> void:
+	if OS.is_restart_on_exit_set(): # the settings want another graphics driver: this game is already on its way out
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = false
 	_broke_off = LastRun.counts() and LastRun.begin()
@@ -262,7 +265,7 @@ func _say_it_broke_off() -> void:
 	if mode != Mode.TITLE:
 		return
 	var save: Dictionary = _title_data().save
-	var driver := RenderingServer.get_current_rendering_driver_name()
+	var driver: String = Settings.get_value("display", "driver", LastRun.FIRST) # the one that broke off. After that the engine's own choice runs
 	if await stack.ask(LastRun.words(int(save.get("saved_at", 0)), driver)):
 		Settings.set_value("display", "driver", LastRun.other(driver))
 		Settings.save()

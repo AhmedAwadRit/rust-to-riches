@@ -65,7 +65,8 @@ func _many(mi: MeshInstance3D, root: Node, e: Dictionary, list: Array) -> void:
 	var cells := {}; var size: float = e.get("cell", 60.0)
 	for t: Array in list: cells.get_or_add(Vector2i(floori(t[0] / size + 0.5), floori(t[2] / size + 0.5)), []).append(t)
 	if e.has("bake"):
-		for k: Vector2i in cells: (_joins.get_or_add([e.bake, k], []) as Array).append([mi.mesh, cells[k], mi.cast_shadow, mi.visibility_range_end])
+		for k: Vector2i in cells:
+			for part: Array in _round_garage(cells[k]): (_joins.get_or_add([e.bake, k, part[0]], []) as Array).append([mi.mesh, part[1], mi.cast_shadow, mi.visibility_range_end])
 		return
 	for k: Vector2i in cells:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mi.mesh; mm.instance_count = cells[k].size(); var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.name = "%s_%d_%d" % [mi.name, k.x, k.y]
@@ -77,6 +78,15 @@ func _many(mi: MeshInstance3D, root: Node, e: Dictionary, list: Array) -> void:
 			buf.append_array([q.x.x, q.y.x, q.z.x, p.x, q.x.y, q.y.y, q.z.y, p.y, q.x.z, q.y.z, q.z.z, p.z]); box = tr * own if i == 0 else box.merge(tr * own)
 		mm.custom_aabb = box.grow(0.3); o.set_meta("places", buf); o.add_to_group("town_many", true)
 		o.cast_shadow = mi.cast_shadow; o.visibility_range_end = mi.visibility_range_end; o.visibility_range_end_margin = mi.visibility_range_end_margin; o.visibility_range_begin = mi.visibility_range_begin; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; _own(o, mi.get_parent(), root)
+
+## The garage's light grid (garage.tscn, "gi") blackens whatever touches its box but lies outside of it, as soon as the sun is off. One mesh over the whole
+## square touches it. So the grass around it comes in four pieces that do not: in front, behind, left and right.
+const GRID := Rect2(-8.3, -10.65, 16.6, 14.6)
+func _round_garage(list: Array) -> Array:
+	var near := GRID.grow(0.36); var parts := {}
+	if not list.any(func(t: Array) -> bool: return near.grow(12.0).has_point(Vector2(t[0], t[2]))): return [["", list]]
+	for t: Array in list: parts.get_or_add("s" if t[2] > near.end.y else "n" if t[2] < near.position.y else "w" if t[0] < near.position.x else "e" if t[0] > near.end.x else "in", []).append(t)
+	return parts.keys().map(func(k: String) -> Array: return [k, parts[k]])
 
 ## [x, y, z, kind, order]: street lamps and house lights. town.gd switches them.
 ## Energy, reach, angle and color of each kind of lamp. The same numbers stand in art/town/lampmap.py, which paints their light for the distance.
@@ -112,5 +122,5 @@ func _join_all(root: Node) -> void:
 		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_TEX_UV] = u; arr[Mesh.ARRAY_TEX_UV2] = u2; arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_INDEX] = ix
 		var st := SurfaceTool.new(); st.create_from_arrays(arr); st.generate_tangents(); var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, mat, group)
 		if group in ["wood", "rocks", "track", "poles", "bits"]: im.generate_lods(25.0, 60.0, [])
-		var o := MeshInstance3D.new(); o.mesh = im.get_mesh(); o.name = "%s_%d_%d" % [group, key[1].x, key[1].y]; o.cast_shadow = shadow as GeometryInstance3D.ShadowCastingSetting; o.visibility_range_end = far; o.visibility_range_end_margin = minf(8.0, far * 0.1); o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; _own(o, root, root)
+		var o := MeshInstance3D.new(); o.mesh = im.get_mesh(); o.name = "%s_%d_%d%s" % [group, key[1].x, key[1].y, key[2]]; o.cast_shadow = shadow as GeometryInstance3D.ShadowCastingSetting; o.visibility_range_end = far; o.visibility_range_end_margin = minf(8.0, far * 0.1); o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; _own(o, root, root)
 	_joins.clear()
