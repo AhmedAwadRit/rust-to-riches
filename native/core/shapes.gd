@@ -8,10 +8,13 @@ extends RefCounted
 static func exact(m: Mesh) -> Shape3D:
 	return _kept(m, &"shape_exact", func() -> Shape3D: return m.create_trimesh_shape())
 
-## Shrink-wrapped, with few corners. The engine can leave corners out by itself, with create_convex_shape(true, true), but breaks off when the mesh
-## it gets is nonsense (see `made`). So the corners are picked here.
+## Wrapped, with few corners. While importing, the engine leaves corners out by itself. Its shapes are one to three centimeters too big all around,
+## and that is welcome: they close the gaps between the panels, so nobody looks past the edge of a hood. In the running game that way breaks off
+## when the mesh it gets is nonsense (see `made`), so there the corners are picked here.
 static func hull(m: Mesh) -> Shape3D:
 	return _kept(m, &"shape_hull", func() -> Shape3D:
+		if Engine.is_editor_hint():
+			return m.create_convex_shape(true, true)
 		var s := m.create_convex_shape(true, false)
 		if s: s.points = outermost(s.points)
 		return s)
