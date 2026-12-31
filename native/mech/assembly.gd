@@ -359,11 +359,18 @@ func can_remove(part: String) -> Dictionary:
 	if not r.bolts.is_empty():
 		r.why = "%s still in." % count_text(r.bolts)
 		return r
-	if float(parts[part].get("kg", 1)) > HAND_LIFT and not state.get("hoist", false):
-		r.why = "%d kg. Hook up the hoist first." % int(parts[part].kg)
+	if too_heavy(part) and not state.engine_out and not jacked_down(part):
+		r.why = "%d kg. Nobody lifts that out by hand." % int(parts[part].kg)
 		return r
 	r.ok = true
 	return r
+
+func too_heavy(part: String) -> bool:
+	return float(parts[part].get("kg", 1)) > HAND_LIFT
+
+## With the car on stands the floor jack is free, and lets the gearbox of a V8 down.
+func jacked_down(part: String) -> bool:
+	return too_heavy(part) and not state.engine_out and parts[part].get("where", "bay") == "under" and state.raised in ["jack_stands", "lift"]
 
 func removable() -> Array[String]:
 	var out: Array[String] = []
@@ -394,7 +401,7 @@ func can_turn(fid: String) -> Dictionary:
 	return {"ok": true, "why": ""}
 
 func _in_the_way(ids: Array) -> String:
-	return _cap("%s %s in the way." % [list_text(ids), "is" if ids.size() == 1 else "are"])
+	return about(ids[0], "The {name} {is} in the way.") if ids.size() == 1 else _cap("%s are in the way." % list_text(ids))
 
 func list_text(ids: Array) -> String:
 	var n := PackedStringArray()
@@ -432,7 +439,7 @@ func can_hoist() -> Dictionary:
 			left.append(id)
 	if left.is_empty():
 		return {"ok": true, "why": "", "parts": left}
-	return {"ok": false, "why": _cap("%s still connected to the car." % (list_text(left) + (" is" if left.size() == 1 else " are"))), "parts": left}
+	return {"ok": false, "why": about(left[0], "The {name} {is} still connected to the car.") if left.size() == 1 else _cap("%s are still connected to the car." % list_text(left)), "parts": left}
 
 func hoist(out: bool) -> Dictionary:
 	var r := can_hoist()
@@ -901,7 +908,7 @@ func can_fit(part: String) -> Dictionary:
 		r.why = _cap("%s %s in first." % [list_text(first), "goes" if first.size() == 1 else "go"])
 	elif not loose.is_empty():
 		r.parts = loose
-		r.why = _cap("%s %s not tight yet, and you will not reach %s after this." % [list_text(loose), "is" if loose.size() == 1 else "are", "it" if loose.size() == 1 else "them"])
+		r.why = about(loose[0], "The {name} {is} not tight yet, and you will not reach {it} after this.") if loose.size() == 1 else _cap("%s are not tight yet, and you will not reach them after this." % list_text(loose))
 	elif not stubs(part).is_empty():
 		r.why = "There is still a snapped bolt in its hole."
 	elif float(s.get("face", 0.0)) > STUCK:
@@ -1267,7 +1274,7 @@ func ready() -> Dictionary:
 	elif off.size() > 3:
 		why = "%d parts are still off." % off.size()
 	elif not off.is_empty():
-		why = _cap("%s %s still off." % [list_text(off), "is" if off.size() == 1 else "are"])
+		why = about(off[0], "The {name} {is} still off.") if off.size() == 1 else _cap("%s are still off." % list_text(off))
 	elif not dry.is_empty():
 		why = "There is no %s in it." % " or ".join(dry)
 	return {"ok": why == "", "why": why, "parts": off, "fluids": dry}

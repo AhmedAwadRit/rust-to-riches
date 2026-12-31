@@ -33,6 +33,7 @@ const MINUTES := 1.0 ## of game time per second here, for oil and heat
 const HOP := 0.13 ## seconds to move the tool to the next bolt
 const RUB := 3.2 ## how many times across a part it takes to get it clean
 const SCRAPE := 4.0 ## and to get an old gasket off, which sits tighter
+const FEELER := 12.0 ## how far beside the pointer something thin is still found, in pixels of a picture 1080 high
 
 var view: AssemblyView
 var asm: Assembly
@@ -458,7 +459,22 @@ func _point() -> void:
 		target = {"kind": "part", "id": asm.fasteners[target.id].part}
 	elif _on_the_loose_one() and (target.kind != "fastener" or not asm.can_turn(target.id).ok or view.touch(camera, cursor).id == _loose): # a bolt behind it has to wait
 		target = {"kind": "part", "id": _loose}
+	elif target.kind != "fastener" and view.held == "" and _brush() == "":
+		target = _thin_one(target)
 	aim(target.kind, target.id, was != target)
+
+## Ignition leads, hoses and what is left of a gasket are as wide as the pointer. What you could pull or scrape off right now wins over what is stuck behind it.
+func _thin_one(there: Dictionary) -> Dictionary:
+	if there.kind == "face" or there.kind == "part" and (not asm.is_on(there.id) or asm.can_remove(there.id).ok):
+		return there
+	var scale_ := get_viewport().get_visible_rect().size.y / 1080.0
+	for i in 8:
+		var near := view.touch(camera, cursor + Vector2.from_angle(i * TAU / 8.0) * FEELER * scale_)
+		if near.kind == "part" and asm.is_on(near.id) and asm.can_remove(near.id).ok:
+			return {"kind": "part", "id": near.id}
+		if near.kind == "face" and asm.can_scrape(near.id).ok:
+			return {"kind": "face", "id": near.id}
+	return there
 
 ## The part whose last bolt just came out stays under your fingers: a plug at the bottom of its hole, or a clamp as thin as a wire, is hard to hit with the mouse.
 func _on_the_loose_one() -> bool:
@@ -477,7 +493,7 @@ func _on_the_loose_one() -> bool:
 	if mid.distance_to(cursor) < maxf(wide, 34.0 * scale_):
 		return true
 	for i in 8: # eight rubber rings in a row have their middle where none of them is, and each is smaller than the pointer
-		if view.touch(camera, cursor + Vector2.from_angle(i * TAU / 8.0) * 12.0 * scale_).id == _loose:
+		if view.touch(camera, cursor + Vector2.from_angle(i * TAU / 8.0) * FEELER * scale_).id == _loose:
 			return true
 	return false
 
@@ -1035,9 +1051,12 @@ func _pull(dt: float) -> void:
 	view.pull(part, smoothstep(0.0, 1.0, _progress))
 	if _progress >= 1.0:
 		doing = Doing.NOTHING
+		var jack := asm.jacked_down(part)
 		var r := view.take_off(part)
 		if not r.ok:
 			_refuse(r.why)
+		elif jack:
+			_say(asm.about(part, "The jack lets the {name} down. {It} weigh{s} %d kg.") % int(asm.parts[part].kg))
 
 func _treat(dt: float) -> void:
 	var t := MechTools.tool_data(tool)
@@ -1379,13 +1398,16 @@ func _best_view(part: String, at: Vector3, yaw: float, pitch: float, far: float)
 	for s in view.skin(part, 10):
 		own.append(home * s)
 	var first: Array[Vector3] = []
-	var heads: Array[Transform3D] = []
+	var tips: Array[Vector3] = [] # of the bolts, and the way they face
+	var faces: Array[Vector3] = []
 	var front := asm.path_to(part).filter(func(id: String) -> bool: return asm.blockers(id).is_empty()).slice(0, 4)
 	for q: String in front:
 		first.append_array(view.skin(q, 24 / front.size()))
 		var bolts := asm.bolts_in(q)
 		for i in range(0, bolts.size(), maxi(1, bolts.size() * front.size() / 10)): # ten of them say enough
-			heads.append(view.seat_of(bolts[i]))
+			var h := view.seat_of(bolts[i])
+			tips.append(h.origin + h.basis.y * 0.003)
+			faces.append(h.basis.y)
 	if not asm.is_on(part): # you want to see where it goes
 		first = own
 	var best := {"cost": INF}
@@ -1403,22 +1425,34 @@ func _best_view(part: String, at: Vector3, yaw: float, pitch: float, far: float)
 			break
 		var to := Vector3(sin(w.y) * cos(w.z), sin(w.z), cos(w.y) * cos(w.z))
 		var eye := at + to * far
-		var seen := func(s: Vector3) -> bool: return (eye - s).normalized().dot(to) > 0.92 and view.shows(eye, s) # in the picture, and nothing before it
 		if not view.shows(eye, eye - to * far * 0.25): # something hangs in front of your nose
 			cost += 1.5
 		if cost >= best.cost:
 			continue
-		var begin := first.filter(seen).size()
-		if begin == 0:
-			continue
-		cost += 2.0 * (1.0 - float(begin) / first.size())
-		if heads and cost < best.cost:
-			cost += 3.0 * (1.0 - float(heads.filter(func(h: Transform3D) -> bool: return (eye - h.origin).normalized().dot(h.basis.y) > 0.1 and seen.call(h.origin + h.basis.y * 0.003)).size()) / heads.size())
+		var begin := _seen_from(eye, to, first, [], best.cost - cost, 2.0)
+		if begin >= 1.0:
+			continue # none of it, or no longer worth it
+		cost += 2.0 * begin
+		if tips and cost < best.cost:
+			cost += 3.0 * _seen_from(eye, to, tips, faces, best.cost - cost, 3.0)
 		if cost < best.cost:
-			cost += 1.0 - float(own.filter(seen).size()) / maxf(1.0, own.size())
+			cost += _seen_from(eye, to, own, [], best.cost - cost, 1.0)
 		if cost < best.cost:
-			best = {"cost": cost, "yaw": w.y, "pitch": w.z, "dist": far, "open": float(begin) / first.size()}
+			best = {"cost": cost, "yaw": w.y, "pitch": w.z, "dist": far, "open": 1.0 - begin}
 	return best
+
+## Which share of these points an eye there does not see: outside of the picture, or with something before them. `faces`: which way each has to be looked at.
+## Stops with 1 as soon as `weight` times that share is more than there is `room` for. Most directions are out after a few points.
+func _seen_from(eye: Vector3, to: Vector3, points: Array[Vector3], faces: Array[Vector3], room: float, weight: float) -> float:
+	var hidden := 0
+	for i in points.size():
+		var d := (eye - points[i]).normalized()
+		if d.dot(to) > 0.92 and (faces.is_empty() or d.dot(faces[i]) > 0.1) and view.shows(eye, points[i]):
+			continue
+		hidden += 1
+		if weight * hidden / points.size() >= room:
+			return 1.0
+	return float(hidden) / points.size() if points else 1.0
 
 ## An engine under the rear shelf cannot be looked at from above. When bodywork is in the way, the nearest direction without any is better.
 ## Bolts are worked from above or from the side they face: a view along the metal is no use for turning them.

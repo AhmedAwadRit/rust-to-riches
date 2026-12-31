@@ -10,6 +10,8 @@ What is wrong or missing in the native game today. Newest state: 2026-12-31.
    controller's buttons only, and the finished game presses its own keys in `main/self_check.gd`.
    Version 0.2.1 was not handed out either: the garage worked, but many repairs could not be finished (see [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md),
    2026-12-31, midday). Repaired in 0.2.2, and `tests/play/fix.gd` plays whole repairs with real keys.
+   Version 0.2.2 was not handed out either: on the four cars with a V8 the gearbox (41 kg) could not be taken out, and with it no clutch, no synchromesh and no
+   rear main seal. Repaired in 0.2.3: on stands, the floor jack lets it down.
 2. **With Vulkan this PC's graphics driver resets. The game now uses Direct3D 12.** Windows counted 36 resets between 2026-12-30 10:44 and 2026-12-31 05:23,
    and three in the whole year before. Each one belongs to a run of this game, and the game is then gone at once. What was found on 2026-12-31:
    - One view of the street, 1920 x 1080, a few people walking, nothing else drawing: **lost in 8 of 8 runs with Vulkan**, after 25 to 113 seconds.

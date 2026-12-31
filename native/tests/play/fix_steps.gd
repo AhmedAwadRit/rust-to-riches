@@ -174,6 +174,7 @@ func _from_the_shelf(car: Car, p: String) -> bool:
 	if not await until(func() -> bool: return w.active, "bending over the %s" % car.asm.name_of(p), 10):
 		return false
 	await sec(1.2)
+	await _settled("part", p)
 	await shot("%s_begin_%s" % [car.car.model, p])
 	var first: Array = w.asm.path_to(p).filter(func(q: String) -> bool: return w.asm.blockers(q).is_empty())
 	var seen := first.filter(func(q: String) -> bool: return _shown(w.camera, "part", q).is_finite() or w.asm.bolts_in(q).any(func(b: String) -> bool: return _shown(w.camera, "fastener", b).is_finite()))
@@ -202,10 +203,8 @@ func _spots(kind: String, id: String) -> Array:
 		return [w.view.seat_of(id).origin]
 	if kind == "ghost":
 		return [w.view.ghost_center()]
-	if kind == "part" and id == w._loose: # it is under your fingers
-		return [w.view.part_center(id)]
-	var skin: Array = []
-	for m: MeshInstance3D in w.view._own.get(id, []) if kind == "part" else []:
+	var skin: Array = [w.view.part_center(id)] if kind == "part" and id == w._loose else [] # it is under your fingers
+	for m: MeshInstance3D in w.view._own.get(id, []) if kind == "part" else w.view._faces[id].find_children("*", "MeshInstance3D", true, false) if kind == "face" and w.view._faces.has(id) else []:
 		var f := m.mesh.get_faces()
 		for i in range(0, f.size() - 2, maxi(3, f.size() / 90 * 3)):
 			skin.append(m.global_transform * ((f[i] + f[i + 1] + f[i + 2]) / 3.0))
@@ -226,9 +225,11 @@ func _shown(cam: Camera3D, kind: String, id: String) -> Vector2:
 		var p := cam.unproject_position(at)
 		if not Rect2(Vector2(40, 40), full - Vector2(80, 80)).has_point(p):
 			continue
-		if kind == "ghost" or id == w._loose and w.asm.can_remove(id).ok:
+		if kind == "ghost":
 			return p
 		var got := w.view.pick(cam, p)
+		if kind == "part" and id == w._loose and at == w.view.part_center(id) and w.asm.can_remove(id).ok and (got.kind != "fastener" or not w.asm.can_turn(got.id).ok or w.view.touch(cam, p).id == id):
+			return p # as in WorkMode._point: only a bolt that turns is in front of it
 		if got.kind == kind and got.id == id:
 			return p
 	return Vector2.INF
@@ -236,8 +237,12 @@ func _shown(cam: Camera3D, kind: String, id: String) -> Vector2:
 ## Turns the view with the other hand until the thing can be pointed at, and points at it.
 func see(kind: String, id: String, again := 0) -> bool:
 	var there := await _settled(kind, id)
+	if there.is_finite() and await _on_it(kind, id, there):
+		return true
 	if there.is_finite():
-		return await _on_it(kind, id, there)
+		if again > 1:
+			return false
+		again = 2 # too thin to be hit from here: then closer
 	var best := []
 	var least := INF
 	for dist: float in [w._dist, 0.45, 0.3, 0.7, 1.0, 1.4, 2.0] if again < 2 else [0.45, 0.3, 0.23, 0.7]:
@@ -329,9 +334,9 @@ func _through_a_wall() -> bool:
 	return _eye.global_position.y < main.player.global_position.y + 0.04
 
 func _settled(kind: String, id: String) -> Vector2:
-	for i in 40:
+	for i in 200: # the ride there takes up to 1.6 s
 		await frames(2)
-		if absf(angle_difference(w._now.yaw, w._yaw)) < 0.004 and absf(w._now.pitch - w._pitch) < 0.004 and absf(w._now.dist - w._dist) < 0.004 and w._now.focus.distance_to(w._focus) < 0.003 and w._blend >= 1.0:
+		if (w._way.is_empty() or w._gone >= 1.0) and absf(angle_difference(w._now.yaw, w._yaw)) < 0.004 and absf(w._now.pitch - w._pitch) < 0.004 and absf(w._now.dist - w._dist) < 0.004 and w._now.focus.distance_to(w._focus) < 0.003 and w._blend >= 1.0:
 			break
 	return _shown(w.camera, kind, id)
 
@@ -493,9 +498,11 @@ func _scrape(q: String) -> bool:
 		await sec(0.5)
 	var t := Time.get_ticks_msec()
 	while float(asm.ps(q).get("face", 0.0)) > 0.0 and Time.get_ticks_msec() - t < 150000:
+		var looking := Time.get_ticks_msec()
 		if not await see("face", q):
 			ok(false, "a view shows what is left of the %s" % asm.name_of(q))
 			return false
+		t += Time.get_ticks_msec() - looking # finding a view is not scraping
 		hand("use", 1.0)
 		await frames(3)
 		var mid := w.cursor
@@ -550,7 +557,7 @@ func _brush_off(q: String) -> bool:
 			mid += Vector2(randf_range(-60, 60), randf_range(-60, 60))
 	await press(JOY_BUTTON_Y)
 	await sec(0.5)
-	ok(float(w.asm.ps(q).dirt) <= 0.0, "brushed clean: %s" % w.asm.name_of(q))
+	ok(float(w.asm.ps(q).dirt) <= 0.0, "brushed clean: %s, %.2f left after %.0f s, %d pictures a second" % [w.asm.name_of(q), w.asm.ps(q).dirt, (Time.get_ticks_msec() - t) / 1000.0, Engine.get_frames_per_second()])
 	return float(w.asm.ps(q).dirt) <= 0.0
 
 func _on(q: String) -> bool:

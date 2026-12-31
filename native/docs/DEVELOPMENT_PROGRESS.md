@@ -18,9 +18,23 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 | 11 | Sound, moving things | in play. No person has listened to it yet |
 | 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
 | 13 | Independent review | closed. Two rounds; the last one found seven faults, all repaired |
-| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; 0.2.2 can (log, 2026-12-31, midday). Publishing it is up to the owner. Open: acceptance by a person |
+| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; most can in 0.2.2, and 0.2.3 has the V8 gearbox too (log, 2026-12-31, evening). Publishing it is up to the owner. Open: acceptance by a person |
 
 ## Log
+
+**2026-12-31, evening**
+- **The repairs inside the V8, the straight-six and the two-cylinder played from start to finish**, with real keys. Until then that was only done on the
+  four-cylinder. It found:
+  - The gearbox of a V8 weighs 41 kg, one more than a person lifts, and the game asked for a hoist that nothing in the game ever hooks up. So the Hauler, the
+    Brute, the Cuneo and the Kanzler could never get a new clutch, synchromesh or rear main seal by hand. The check of the part lists had not noticed, because it
+    switched that hoist on for itself. Now the floor jack lets heavy parts down when the car is on stands, and `test_every_repair_is_possible_with_the_car_on_stands_or_the_engine_out`
+    takes all 13 cars apart with nothing switched on.
+  - Ignition leads, thin hoses and the remains of a gasket had to be hit to about 3 pixels. What you can pull or scrape off right now wins within 12 pixels
+    over what is stuck behind it.
+  - Whoever walked against the gap between the drain pan and the jack stand in the garage stopped dead. The pan lies 40 cm further away now.
+  - Choosing the view for the next step takes a quarter to a third less time, with the same view for all 190 parts compared.
+  - "The ignition leads is in the way", and three more sentences like it.
+- git had left 4 GB of temporary files in this folder ([HANDOVER.md](HANDOVER.md)).
 
 **2026-12-31, midday and afternoon**
 - **Every repair played from start to finish for the first time**, with real keys and with a controller: buy the part, raise the car, unbolt what is in the way,

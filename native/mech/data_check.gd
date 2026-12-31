@@ -125,7 +125,6 @@ static func _apart_and_back(d: Dictionary, r: Dictionary) -> void:
 	var a := Assembly.create(d, {"seed": 7, "rust": 0.1, "signs": r.cures.keys()})
 	var box := MechTools.fresh(true)
 	a.state.engine_out = true
-	a.state.hoist = true
 	a.state.pan = true
 	var order: Array[String] = []
 	var moved := true

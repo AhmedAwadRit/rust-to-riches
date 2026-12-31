@@ -83,15 +83,57 @@ func test_below_and_on_the_stand() -> void:
 	ok(a.hoist(true).ok, "out")
 	ok(a.reach("head_gasket").ok, "now it can")
 
+func test_one_part_can_be_many() -> void:
+	var d := data.duplicate(true)
+	d.parts[0].name = "Ignition leads"
+	var a := Assembly.create(d, {"seed": 1})
+	eq(a._in_the_way(["air_box"]), "The ignition leads are in the way.", "leads are, not is")
+
 func test_heavy_things_need_the_hoist() -> void:
 	var d := data.duplicate(true)
 	d.parts[0].kg = 90
 	var a := Assembly.create(d, {"seed": 1})
 	for f in a.bolts_in("air_box"):
 		a.turn(f, "hand", -9999.0)
-	eq(a.can_remove("air_box").why, "90 kg. Hook up the hoist first.", "too heavy")
-	a.state.hoist = true
-	ok(a.can_remove("air_box").ok, "hoisted")
+	eq(a.can_remove("air_box").why, "90 kg. Nobody lifts that out by hand.", "too heavy")
+	a.state.engine_out = true
+	ok(a.can_remove("air_box").ok, "it hangs on the hoist")
+	a.state.engine_out = false
+	a.parts.air_box["where"] = "under"
+	a.raise("jack_stands")
+	ok(a.can_remove("air_box").ok and a.jacked_down("air_box"), "from below, the jack takes it")
+
+## The V8's gearbox weighs 41 kg. For a while nothing in the game could get it out, and with it went every clutch.
+func test_every_repair_is_possible_with_the_car_on_stands_or_the_engine_out() -> void:
+	for f in DirAccess.get_files_at("res://vehicles/data"):
+		if f.get_extension() != "json":
+			continue
+		var car: Node3D = load("res://play/car.gd").make(SimCar.create(SimRng.make(7), f.get_basename(), "bench", 0.8), {})
+		tree().root.add_child(car)
+		car.add_engine()
+		var a: Assembly = car.asm
+		a.raise("jack_stands")
+		var stuck := []
+		for last: bool in [false, true]:
+			a.state.engine_out = last
+			var moved := true
+			while moved:
+				moved = false
+				for id: String in a.part_ids:
+					if not a.is_on(id) or not a.blockers(id).is_empty() or not a.reach(id).ok:
+						continue
+					for fid: String in a.ps(id).fasteners:
+						a.fs(fid).merge({"turn": 0.0, "tight": 0.0, "state": "ok"}, true)
+					var r := a.remove(id)
+					if r.ok:
+						moved = true
+					elif last or not a.parts[id].get("cures", []).is_empty() or a.parts[id].get("where", "bay") == "under":
+						stuck.append("%s: %s" % [id, r.why])
+			if not stuck.is_empty():
+				break
+		var left := a.part_ids.filter(func(id: String) -> bool: return a.is_on(id))
+		ok(stuck.is_empty() and left.is_empty(), "%s comes apart without a trick: %s %s" % [f.get_basename(), stuck, left])
+		car.free()
 
 # ---------- one fastener ----------
 

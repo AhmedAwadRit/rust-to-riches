@@ -1112,9 +1112,12 @@ func toll(a: Vector3, b: Vector3) -> float:
 	var v := d.cross(u)
 	return 0.0 if [u, -u, v, -v].all(func(o: Vector3) -> bool: return _ray(a + o * 0.4, b + o).is_empty()) else 0.5
 
+var _query := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, LAYER) ## one for all: choosing a view asks thousands of times
+
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER)
-	return get_world_3d().direct_space_state.intersect_ray(q)
+	_query.from = from
+	_query.to = to
+	return get_world_3d().direct_space_state.intersect_ray(_query)
 
 ## Everything the interface wants to say about a thing: {kind, id, part, name, size, head, state, trouble, why, can, verb, at, ...}
 func info(kind: String, id: String) -> Dictionary:
