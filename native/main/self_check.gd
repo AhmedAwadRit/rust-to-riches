@@ -58,8 +58,29 @@ func tap(action: String, hold := 0.06, over := Callable()) -> void:
 func shot(id: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_tree().root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.9)
+	var t := Time.get_ticks_msec()
+	var p: Image
+	var black := true
+	while black and Time.get_ticks_msec() - t < 60000:
+		await RenderingServer.frame_post_draw
+		p = get_tree().root.get_texture().get_image()
+		black = _black(p)
+		if black:
+			say("      %s is black after %.1f s" % [id, (Time.get_ticks_msec() - t) / 1000.0])
+			await sec(2.0)
+	p.save_jpg(out.path_join(id + ".jpg"), 0.9)
+	ok(not black, "there is something on the picture " + id)
+
+## A graphics card that gives up hands out a picture with nothing on it, and on a Mac nobody says so.
+static func _black(p: Image) -> bool:
+	if p == null or p.is_empty():
+		return true
+	var small := p.duplicate() as Image
+	small.convert(Image.FORMAT_L8)
+	for v in small.get_data():
+		if v > 40:
+			return false
+	return true
 
 func pace(what: String) -> void:
 	var slow := 0.0
