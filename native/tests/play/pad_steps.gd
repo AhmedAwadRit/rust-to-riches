@@ -900,6 +900,8 @@ func point(w: WorkMode, p: Vector2) -> bool:
 var _held := {}
 
 ## The button of an action, held as far as `v`.
+var _lost := {}
+
 func hand(action: String, v: float) -> void:
 	if is_equal_approx(_held.get(action, 0.0), v):
 		return
@@ -926,12 +928,14 @@ func follow(who: HandsOn, next: Callable, over: Callable, most: float) -> bool:
 		if step.has("at") and not who.camera.is_position_behind(step.at):
 			var p := who.camera.unproject_position(step.at)
 			var d: Vector2 = p - who.get("cursor")
-			there = d.length() < 24.0 or step.get("drag", false)
+			there = d.length() < 24.0 or step.get("drag", false) or step.get("sweep", false)
 			if keys:
 				if d.length() > 2.0:
 					move_mouse(p, (d * 0.25).limit_length(60.0) * get_tree().root.size.y / who.camera.get_viewport().get_visible_rect().size.y)
 			else:
 				var v := Vector2.ZERO if d.length() < 9.0 else d.normalized() * clampf(0.27 + d.length() / 500.0, 0.0, 1.0)
+				if step.get("sweep", false): # a person keeps moving
+					v = Vector2.ZERO if d.length() < 2.0 else d.normalized() * clampf(0.34 + d.length() / 90.0, 0.0, 1.0)
 				stick(JOY_AXIS_RIGHT_X, v.x)
 				stick(JOY_AXIS_RIGHT_Y, v.y)
 		var hold: Dictionary = step.get("hold", {})
@@ -939,6 +943,10 @@ func follow(who: HandsOn, next: Callable, over: Callable, most: float) -> bool:
 			var want: Variant = hold.get(a, false)
 			if want is String:
 				want = 1.0 if (Time.get_ticks_msec() - t) % 450 > 120 else 0.0
+			_lost[a] = _lost.get(a, 0) + 1 if _held.get(a, 0.0) > 0.5 and not Input.is_action_pressed(a) else 0
+			if _lost[a] > 5: # another window came to the front, and the engine let go of everything
+				hand(a, 0.0)
+				continue
 			hand(a, float(want) if there else 0.0)
 		if OS.has_environment("PAD_TRACE") and who is Lifting and Engine.get_process_frames() % 120 == 0:
 			print("    ", ((Time.get_ticks_msec() - t) / 1000), " s ", (who as Lifting).corner, " ", step.get("prompt"), " ", (who as Lifting).state.to_dict(), " handle ", (who as Lifting)._handle)

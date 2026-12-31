@@ -16,8 +16,8 @@ extends HandsOn
 signal read_off(id: String, text: String) ## a value you have read, for the notebook
 
 const KINDS := ["multimeter", "compression", "stethoscope", "scanner", "ramps"]
-const SETTING := ["panel", "align"] ## not to measure with: work that sets something right, step by step in the same way
-const TITLES := {"panel": "Hang the panel", "align": "Wheel alignment", "multimeter": "Multimeter", "compression": "Compression test", "stethoscope": "Stethoscope", "scanner": "Engine analyser", "ramps": "On the ramps"}
+const SETTING := ["panel", "align", "weld", "pull"] ## not to measure with: work that sets something right, step by step in the same way
+const TITLES := {"panel": "Hang the panel", "align": "Wheel alignment", "weld": "Plate the rail", "pull": "Pull the frame straight", "multimeter": "Multimeter", "compression": "Compression test", "stethoscope": "Stethoscope", "scanner": "Engine analyser", "ramps": "On the ramps"}
 const SMALL := 0.4 ## what you hold is this much smaller and nearer, so that it does not stick into a fender
 const APART := 1.2 ## meters from the engine: a place this far off is at the other end of the car
 const NEAR := 58.0 ## pixels at 1080p from which the hand finds a place by itself
@@ -57,6 +57,8 @@ static func _job(k: String) -> MeterJob:
 		"ramps": return preload("res://mech/meters/ramps.gd").new()
 		"panel": return preload("res://mech/meters/panel.gd").new()
 		"align": return preload("res://mech/meters/align.gd").new()
+		"weld": return preload("res://mech/meters/weld.gd").new()
+		"pull": return preload("res://mech/meters/pull.gd").new()
 	return null
 
 ## Why this cannot be measured on this car now, or "". Ask before you take the player's hands off.
@@ -67,6 +69,10 @@ func refusal(k: String, c: Car) -> String:
 		return preload("res://mech/meters/panel.gd").refusal(c)
 	if k == "align":
 		return preload("res://mech/meters/align.gd").refusal(c)
+	if k == "weld":
+		return preload("res://mech/meters/weld.gd").refusal(c)
+	if k == "pull":
+		return preload("res://mech/meters/pull.gd").refusal(c)
 	if k == "ramps":
 		return "It is up on stands already." if c.asm and c.asm.state.get("raised", "") != "" else ""
 	c.add_engine()
@@ -350,7 +356,7 @@ func _sticks(step: Dictionary, dt: float) -> void:
 		if held_down("alt") and job.turns():
 			_turn(v * dt * 90.0)
 		else:
-			_move_hand(v * v.length() * 900.0 * u * dt)
+			_move_hand(v * v.length() * 900.0 * job.calm() * u * dt)
 	elif step.has("at") and not step.get("drag", false) and not camera.is_position_behind(step.at) and _setting_pad():
 		var to := camera.unproject_position(step.at) # a stick lets go a little beside the place: the hand finds it
 		if cursor.distance_to(to) < NEAR * 2.2 * u:
@@ -373,7 +379,7 @@ func _beyond(at: Vector3, e: Vector2) -> bool:
 	var p := camera.unproject_position(at) / _screen()
 	return e.x < 0.0 and p.x < 0.02 or e.x > 0.0 and p.x > 0.98 or e.y < 0.0 and p.y < 0.02 or e.y > 0.0 and p.y > 0.98
 
-## The hands do what `next` says.
+## The hands do what `next` says. "sweep": the button stays down on the way to the next place. "drag": and the hand has hold of something.
 func _play(step: Dictionary, dt: float) -> void:
 	if step.has("at"):
 		if camera.is_position_behind(step.at):
@@ -381,7 +387,7 @@ func _play(step: Dictionary, dt: float) -> void:
 		var to := camera.unproject_position(step.at)
 		var u := _screen().y / 1080.0
 		cursor = cursor.lerp(to, 1.0 - exp(-7.0 * dt)).move_toward(to, 240.0 * u * dt).clamp(Vector2(30, 30), _screen() - Vector2(30, 30)) # no further than your own hand
-		if cursor.distance_to(to) > 24.0 * u and not step.get("drag", false) or _blend < 1.0 or walking():
+		if cursor.distance_to(to) > 24.0 * u and not step.get("drag", false) and not step.get("sweep", false) or _blend < 1.0 or walking():
 			return
 	_taps += dt
 	for a: String in step.get("hold", {}): # "tap": a press, and another one if the first came to nothing

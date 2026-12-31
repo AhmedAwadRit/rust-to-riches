@@ -635,7 +635,7 @@ func _order(part: String, grade: String) -> void:
 		_said(r, "%s fitted: %s and %s. Check it again to be sure." % [SimFaults.FAULTS[f].part, Facts.money(r.cost), Facts.hours(r.hours)] if r.ok else "", "register")
 	main.stack.refresh("parts_catalog", Facts.parts(node.car, node, part))
 
-## A panel to hang, wheels to set. You do it yourself, and what you learn on the way counts even when nothing comes right.
+## A panel to hang, wheels to set, a rail to weld, a frame to pull. You do it yourself, and what you learn on the way counts even when nothing comes right.
 func set_right(c: Car, fault: String) -> void:
 	var g := Game.g
 	var kind: String = Repair.BY_HAND[fault]
@@ -678,11 +678,13 @@ func _set_right(c: Car, fault: String, cost: int, result: String, care: float) -
 		SimGame.spend(g, cost, "%s for the %s" % [f.part, SimModels.MODELS[c.car.model].name])
 		c.car.spent += cost
 		SimGame.fit_part(g, c.car, fault, "new", care, {"cost": cost, "hours": hours})
+		if fault == "frameRot":
+			c.extra.plated = care # the plates stay on it, for whoever looks underneath
 		c.set_condition(c.signs(), int(c.car.get("seed", 1)))
 		if c.asm:
 			c.asm.set_faults(c.car.signs.keys())
 		SimGame.found(g, c.car, [], [fault]) # you watched it come right
-		Game.tell("%s: %s and %s. That is in order now." % ["Panel hung" if fault == "sloppyFit" else "Wheels aligned", Facts.money(cost), Facts.hours(hours)], "good")
+		Game.tell("%s: %s and %s. That is in order now." % [Repair.DONE[fault], Facts.money(cost), Facts.hours(hours)], "good")
 		Sfx.play("register")
 		return
 	# Nothing was set, so nothing is paid. But the car has told you something.

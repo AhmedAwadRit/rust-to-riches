@@ -8,7 +8,8 @@ signal found(result: Dictionary)          ## same shape as a check: {seen, prove
 signal cured(fault: String, part: String)
 
 ## Repairs without a part in a box: you set something right yourself, step by step (mech/meters/). fault: which work it is
-const BY_HAND := {"sloppyFit": "panel", "alignment": "align"}
+const BY_HAND := {"sloppyFit": "panel", "alignment": "align", "frameRot": "weld", "bentFrame": "pull"}
+const DONE := {"sloppyFit": "Panel hung", "alignment": "Wheels aligned", "frameRot": "Rail plated and sealed", "bentFrame": "Frame pulled straight"}
 
 var work := WorkMode.new()
 var tools: MechTools

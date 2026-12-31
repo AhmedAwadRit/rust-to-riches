@@ -298,3 +298,22 @@ func test_repair_takes_the_others_away() -> void:
 	c.free()
 	game.g = was[0]
 	game.extra = was[1]
+
+## Plates somebody has welded on are still there when the career is loaded again, over the same two places.
+func test_welded_plates_stay() -> void:
+	for id: String in ["pico", "hauler", "cuneo"]:
+		var d := SimCar.create(SimRng.make(7), id, "bench", 0.5)
+		d.signs = {}
+		var c := Car.make(d, JSON.parse_string(JSON.stringify({"plated": 0.8})))
+		tree().root.add_child(c)
+		c.add_engine()
+		ok(c.visible_signs.shown.has("plated") or c.visible_signs._prints.has("plated"), "%s: the plates are there" % id)
+		eq(c.find_children("bead", "MultiMeshInstance3D", true, false).size(), 2, "%s: welded round" % id)
+		var plates := c.find_children("plate", "MeshInstance3D", true, false)
+		var places := c.visible_signs.rot_places()
+		eq(plates.size(), places.size(), "%s: one for each hole" % id)
+		for i in mini(plates.size(), places.size()):
+			var n: MeshInstance3D = plates[i]
+			var at := c.to_local(n.to_global(n.get_aabb().get_center()))
+			ok(absf(at.z - float(places[i][0])) < 0.03, "%s: over the hole at %.2f, not at %.2f" % [id, places[i][0], at.z])
+		c.free()

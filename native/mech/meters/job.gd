@@ -7,6 +7,7 @@ var car: Car
 var r: Readings
 var ready := false
 var made: Array[Node] = [] ## nodes to clear away
+var _drones := {}         ## sound that goes on: {h: its handle, left: seconds}
 var result := ""          ## of work that sets something right: what came of it
 
 func begin() -> void:
@@ -44,6 +45,10 @@ func view() -> Transform3D:
 func via() -> Vector3:
 	return Vector3.INF
 
+## How far a stick moves the hand, 1 as always. Less for work that needs an even pace.
+func calm() -> float:
+	return 1.0
+
 func turns() -> bool:
 	return true
 
@@ -55,7 +60,29 @@ func add(n: Node, to: Node = null) -> Node:
 	made.append(n)
 	return n
 
+## A sound that goes on as long as `on` is true, every frame. It takes a moment to die down, so that a hand that slips for a blink is not heard.
+func drone(id: String, at: Vector3, on: bool, dt: float) -> void:
+	var s := m.get_node_or_null("/root/Sfx")
+	if s == null:
+		return
+	var l: Dictionary = _drones.get_or_add(id, {"h": 0, "left": 0.0})
+	l.left = 0.25 if on else l.left - dt
+	if l.left > 0.0 and l.h == 0:
+		l.h = s.call("loop", id, at)
+	elif l.left <= 0.0 and l.h != 0:
+		s.call("stop", l.h)
+		l.h = 0
+	elif l.h != 0:
+		s.call("move", l.h, at)
+
+func hush() -> void:
+	for id: String in _drones:
+		if _drones[id].h != 0:
+			m.get_node("/root/Sfx").call("stop", _drones[id].h)
+	_drones.clear()
+
 func clear() -> void:
+	hush()
 	for n in made:
 		if is_instance_valid(n):
 			n.queue_free()

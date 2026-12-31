@@ -104,7 +104,7 @@ func _by_hand(model: String, has_: String, f: String) -> void:
 			stage.film += 1
 			shot.call_deferred("%s_%s_%s_film%02d" % [model, has_, f, stage.film])
 		return m.job == null or m.job.done()
-	ok(await follow(m, func() -> Dictionary: return m.job.next() if m.job else {}, over, 120), "the work is done")
+	ok(await follow(m, func() -> Dictionary: return m.job.next() if m.job else {}, over, 400), "the work is done")
 	await shot("%s_%s_%s_end" % [model, has_, f])
 	await until(free_hands, "hands free after it", 20)
 	await sec(1.2)

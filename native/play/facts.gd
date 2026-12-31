@@ -343,7 +343,9 @@ static func talk(h: Dictionary, car: Dictionary, offer: float, note := "") -> Di
 # ---------- parts ----------
 
 const YOURSELF := {"sloppyFit": "Undo it, lever it until the gap is even, do it up. On a bent frame it will not come right.",
-	"alignment": "The price rents the gauge and the ramps. On a bent frame the thread ends too early."}
+	"alignment": "The price rents the gauge and the ramps. On a bent frame the thread ends too early.",
+	"frameRot": "The price is steel, wire, gas and sealer. Grind it bright, weld a plate over it, seal it.",
+	"bentFrame": "The price rents the tower and the chain. Pull it past zero, hammer the crease, let go, read."}
 
 ## Parts you fit with your own hands come from the engine's data. For the rest there is one line per fault, and the job is done in one go.
 static func parts(car: Dictionary, node: Car, part := "", system := "") -> Dictionary:

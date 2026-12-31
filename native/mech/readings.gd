@@ -6,7 +6,7 @@ extends RefCounted
 
 const CYLINDERS := {"i2": 2, "i4": 4, "i6": 6, "v8": 8}
 const GOOD := {"rest": [12.4, 12.8], "crank": [9.6, 11.2], "charge": [13.8, 14.5], "fuse": [12.2, 12.8], "loom": [12.2, 12.8], "compression": [145.0, 185.0],
-	"mixture": [14.0, 15.4], "vacuum": [17.0, 21.0], "temp": [82.0, 95.0], "spark": [8.0, 13.0], "pressure": [14.0, 15.5], "toe": [0.0, 2.0]}
+	"mixture": [14.0, 15.4], "vacuum": [17.0, 21.0], "temp": [82.0, 95.0], "spark": [8.0, 13.0], "pressure": [14.0, 15.5], "toe": [0.0, 2.0], "frame": [-1.5, 1.5]}
 const HOT := 118.0 ## where the temperature trace stops climbing on a stuck thermostat, degrees C
 
 var car := {}
@@ -58,6 +58,10 @@ func toe(wheel: String) -> float:
 ## Where the thread of its tie rod ends before the wheel stands straight, or INF. Only a frame that is bent takes it that far.
 func thread(wheel: String) -> float:
 	return between("thread", 4.0, 5.5) if has("bentFrame") and wheel == "fr" else INF
+
+## Millimeters the right frame rail has been pushed back, against the left one.
+func bend() -> float:
+	return between("bend", 8.0, 10.0) if has("bentFrame") else between("bend", -0.4, 0.8)
 
 # ---------- multimeter ----------
 

@@ -6,7 +6,6 @@ extends "res://mech/meters/ramps.gd"
 const SPAN := 12.0        ## the gauge goes this far to either side, millimeters
 const STUCK := 1.2        ## seconds you push against the end of the thread before you believe it
 const SHOWN := 2.0        ## the wheel turns this much further than it should, or nobody would see it
-const OWN := 1 << 15      ## the layer of what you hold in your hand here
 const BESIDE := [0.30, -0.30, 0.42, -0.42, 0.55, -0.55, 0.70, -0.70, 0.85, -0.85]
 
 var toe := {}             ## wheel: millimeters, in front narrower than behind
@@ -15,8 +14,6 @@ var tight := {}           ## wheel: its lock nut, 1 is tight
 var set_ := {}            ## wheel: finished
 var turning := false
 var worst := 0.0
-var _swing := 0.0
-var _swing_v := 0.0
 var _held_at_end := 0.0
 var _look := {}           ## wheel: the view of its tie rod
 var _rod := {}            ## wheel: {at, along (world), r}
@@ -25,8 +22,7 @@ var _nut := {}
 var _read_for := 0.0
 var _grip: Grip
 var _spanner: Node3D
-var _gauge: Node3D
-var _needle: Node3D
+var _dial: HandDial
 var _was_turning := false
 
 ## Why this car cannot be set now, or "".
@@ -57,25 +53,8 @@ func begin() -> void:
 	await super()
 
 func _build() -> void:
-	_gauge = add(Node3D.new(), m.held) as Node3D
-	_gauge.position = Vector3(0.205, -0.075, -0.40)
-	_gauge.rotation_degrees = Vector3(6, -14, 0)
-	var ring := MechShapes.new()
-	ring.to(Vector3.ZERO, Vector3(90, 0, 0)).lathe([Vector2(0, -0.022), Vector2(0.050, -0.022), Vector2(0.054, -0.018), Vector2(0.054, 0.002), Vector2(0.052, 0.005), Vector2(0.0485, 0.005), Vector2(0.0475, 0.001)], 48)
-	ring.to(Vector3(0, -0.066, -0.010)).block(Vector3(0.020, 0.034, 0.010), 0.001, 0.002)
-	shape(_gauge, ring, mat("3f5f78", 0.2, 0.42))
-	var face := add(GaugeFace.panel("toe", Vector2i(640, 640), Vector2(0.095, 0.095)), _gauge) as Node3D
-	face.position.z = 0.0012
-	_needle = add(Node3D.new(), _gauge) as Node3D
-	_needle.position.z = 0.0034
-	var s := MechShapes.new()
-	s.to(Vector3.ZERO, Vector3(90, 0, 0)).prism([Vector2(-0.0016, 0.012), Vector2(0.0016, 0.012), Vector2(0.0005, -0.036), Vector2(-0.0005, -0.036)], -0.0004, 0.0004, 0.0001)
-	s.to(Vector3.ZERO, Vector3(90, 0, 0)).lathe([Vector2(0.0042, -0.0006), Vector2(0.0042, 0.0012), Vector2(0, 0.0018)], 20)
-	shape(_needle, s, mat("b3271e", 0.0, 0.4))
-	_gauge.visible = false
-	for i: GeometryInstance3D in _gauge.find_children("*", "GeometryInstance3D", true, false):
-		i.layers = OWN # the lamp on the rod is right behind it, and burned it white
-	_light.light_cull_mask = 0xFFFFF & ~OWN
+	_dial = HandDial.new(self, "toe", SPAN)
+	_light.light_cull_mask = 0xFFFFF & ~HandDial.OWN
 	_spanner = add(Node3D.new()) as Node3D
 	var o := MechShapes.new() # an open-ended spanner on the flats of the sleeve
 	o.to(Vector3(0, 0, 0.115), Vector3(0, 0, 0)).block(Vector3(0.018, 0.005, 0.165), 0.0012, 0.003)
@@ -94,7 +73,7 @@ func _find(_place_: String) -> void:
 			_find_rod(w)
 			_look[w] = _best_eye(w, metal)
 	points[_place()] = [{"id": "rod", "at": _rod[_place()].at}]
-	_gauge.visible = true
+	_dial.node.visible = true
 	_read_for = 0.0
 
 ## The straight middle of the rod, cut out of its own mesh.
@@ -227,7 +206,7 @@ func tick(dt: float) -> void:
 	var w := _place()
 	points[w] = [{"id": "rod", "at": _rod[w].at}]
 	_shine(dt)
-	_dial(dt, toe[w])
+	_dial.show_value(dt, toe[w])
 	_steer(w)
 	if done() or m.walking():
 		_grip.put_down()
@@ -324,12 +303,6 @@ func _spanner_at(w: String, on: bool) -> void:
 	if (_spanner.global_basis.determinant()) < 0.0:
 		_spanner.global_transform.basis.x = -_spanner.global_transform.basis.x
 
-## The needle hangs on a spring.
-func _dial(dt: float, to: float) -> void:
-	_swing_v += ((to - _swing) * 240.0 - _swing_v * 19.0) * minf(dt, 0.03)
-	_swing += _swing_v * minf(dt, 0.03)
-	_needle.rotation.z = GaugeFace.needle_angle(clampf((_swing + SPAN) / (SPAN * 2.0), 0.0, 1.0))
-
 ## The wheel itself: toe-in turns its front edge toward the middle.
 func _steer(w: String) -> void:
 	var n: Node3D = car.wheels[w].node
@@ -376,7 +349,7 @@ func sway() -> float:
 func end() -> void:
 	_grip.put_down()
 	_spanner.visible = false
-	_gauge.visible = false
+	_dial.node.visible = false
 	for w: String in ["fl", "fr"]:
 		if _sleeve.has(w):
 			(_sleeve[w] as Node3D).get_parent_node_3d().visible = false

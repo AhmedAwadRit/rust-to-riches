@@ -48,13 +48,15 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	m.hud.connect(func(method: String, args: Array) -> void:
 		if method == "checklist":
 			step.text = str(args[0]))
-	var sump := {"on_ramps": false, "drawn": false}
+	var sump := {"on_ramps": false, "drawn": false, "chain": true}
 	var clock := {"t": 0.0} # what the instrument has lived through, however slow the PC is
 	var tick := func() -> void:
 		clock.t += minf(m.get_process_delta_time(), 0.1)
 		if kind == "ramps" and not sump.on_ramps and m.job and m.job.get("up") == 1.0 and m.job.get("_settle") == 0:
 			sump.on_ramps = true
 			sump.drawn = car.engine._own.oil_pan.all(func(n: MeshInstance3D) -> bool: return n.layers != 0)
+		if kind == "pull" and m.job:
+			sump.chain = m.job.get("clear_way")
 		if clock.t > LIMIT and not m._away:
 			ok(false, "%s hangs at %s" % [kind, step.text])
 			m._away = true
@@ -66,6 +68,7 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	Engine.time_scale = 1.0
 	if kind == "ramps" and stop_after == 0.0:
 		ok(sump.on_ramps and sump.drawn, "from under the car you see the engine, though the hood is shut")
+	ok(sump.chain, "%s: nothing of the car is in the way of the chain" % model)
 	ok(not car.from_below, "%s: nobody lies under it any more" % kind)
 	await tree().process_frame
 	var moved := []
@@ -78,7 +81,7 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	ok(cam.current, "%s: you have your eyes back" % kind)
 	if hung:
 		hung_ones[String((hung.node as Node3D).name)] = true
-		var goal: Transform3D = hung.home if m.result == "right" else hangs
+		var goal: Transform3D = hung.home if m.result == "right" and kind == "panel" else hangs
 		await tree().create_timer(1.0).timeout # its hood closes again
 		var is_: Transform3D = (hung.node as Node3D).transform
 		ok(is_.origin.distance_to(goal.origin) < 0.0004 and (is_.basis.x - goal.basis.x).length() + (is_.basis.z - goal.basis.z).length() < 0.0005, "%s: %s hangs %s" % [kind, (hung.node as Node3D).name, "straight" if m.result == "right" else "as before"])
@@ -284,23 +287,26 @@ func test_every_plug_is_in_sight() -> void:
 
 # ---------- work that sets something right ----------
 
-const SET := [["panel", "sloppyFit", "right"], ["panel", "bentFrame", "frame"], ["align", "alignment", "right"], ["align", "bentFrame", "frame"], ["align", "shocks", "fine"]]
+const SET := [["panel", "sloppyFit", "right"], ["panel", "bentFrame", "frame"], ["align", "alignment", "right"], ["align", "bentFrame", "frame"], ["align", "shocks", "fine"],
+	["weld", "frameRot", "right"], ["weld", "shocks", "fine"], ["pull", "bentFrame", "right"], ["pull", "shocks", "fine"]]
 var dice := 0     ## the car's own number, if it matters
 var hung_ones := {} ## what hung crooked
 const FEW := ["pico", "cuneo", "brute"] ## engine in front, engine in the tail, a big one. All of them take a quarter of an hour: RTR_ALL=1
+var kinds: Array = [] ## and which work, for the same
 var only: Array = [] ## models, for whoever looks into one of them
 
 ## Every car: the panel comes straight, the wheels come into line, and on a bent frame neither does and the job says so.
 func test_set_right_on_every_car() -> void:
 	for id: String in only if only else SimModels.MODELS.keys() if OS.has_environment("RTR_ALL") else FEW:
 		model = id
-		for row: Array in SET:
+		for row: Array in SET.filter(func(x: Array) -> bool: return kinds.is_empty() or x[0] in kinds):
 			for n: int in [2, 4] if row[0] == "panel" else [0]: # one of the two hangs its hood crooked, the other one its fender
 				dice = n
 				await _sets_right(id, row)
 	dice = 0
 	model = "pico"
-	eq(hung_ones.size(), 2, "hoods and fenders: %s" % [hung_ones])
+	if kinds.is_empty():
+		eq(hung_ones.size(), 2, "hoods and fenders: %s" % [hung_ones])
 
 func _sets_right(id: String, row: Array) -> void:
 	var r := await _use(row[0], [row[1]])
@@ -312,7 +318,7 @@ func _sets_right(id: String, row: Array) -> void:
 
 func test_set_right_put_away_halfway() -> void:
 	model = "pico"
-	for row: Array in [["panel", "sloppyFit"], ["align", "alignment"]]:
+	for row: Array in [["panel", "sloppyFit"], ["align", "alignment"], ["weld", "frameRot"], ["pull", "bentFrame"]]:
 		var r := await _use(row[0], [row[1]], 3.0)
 		ok(not r.done and r.result == "", "%s: put away, so nothing was set right" % row[0])
 

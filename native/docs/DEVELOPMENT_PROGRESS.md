@@ -18,9 +18,16 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 | 11 | Sound, moving things | in play. No person has listened to it yet |
 | 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
 | 13 | Independent review | closed. Two rounds; the last one found seven faults, all repaired |
-| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; most can in 0.2.2, 0.2.3 has the V8 gearbox too, and 0.2.4 hangs panels and aligns wheels by hand (log, 2026-12-31). Publishing it is up to the owner. Open: acceptance by a person |
+| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; most can in 0.2.2, 0.2.3 has the V8 gearbox too, 0.2.4 hangs panels and aligns wheels by hand, and with 0.2.5 no repair is a click any more (log, 2026-12-31). Publishing it is up to the owner. Open: acceptance by a person |
 
 ## Log
+
+**2026-12-31, late night**
+- **The last two one-click repairs are done by hand.** *Weld a rotten rail*: up on the ramps, grind both holes bright, put a plate over each, weld round it with the mask down, spray
+  sealer over it. The plates stay on the car. *Pull a bent frame*: a clamp on the rail, a chain to a tower, pump until the needle is a little past zero, hammer the crease while the chain is
+  tight, open the valve and read what is left. If you only pump, it springs back.
+- **A fault in every job on the ramps, also in 0.2.4:** whoever still held the button while the car rolled down again sent it back up, and the job set itself up a second time.
+- Tested on all 13 cars (`test_set_right_on_every_car` with `RTR_ALL=1`), and played with real keys and a controller (`tests/play/fix.gd`, `fix=frameRot,bentFrame`).
 
 **2026-12-31, night**
 - **Two more repairs by hand.** *Hang a panel*: undo the two bolts of the crooked hood or fender, shut the hood, lever the gap even to half a millimeter at

@@ -41,7 +41,7 @@ static func panel(kind_: String, px: Vector2i, size_m: Vector2, glow := 0.0) -> 
 		mat.emission_enabled = true
 		mat.emission_texture = port.get_texture()
 		mat.emission_energy_multiplier = glow
-	if kind_ in ["psi", "toe"]: # round
+	if kind_ in ["psi", "toe", "frame"]: # round
 		port.transparent_bg = true
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.material_override = mat
@@ -64,6 +64,7 @@ func _draw() -> void:
 		"lcd": _lcd()
 		"psi": _dial(0, 300, 50, 10, "PSI", "COMPRESSION", Readings.GOOD.compression)
 		"toe": _dial(-12, 12, 4, 1, "mm", "TOE", Readings.GOOD.toe)
+		"frame": _dial(-12, 12, 4, 1, "mm", "FRAME", Readings.GOOD.frame)
 		"vu": _vu()
 		"card": _card()
 		"tube": _tube()

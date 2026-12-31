@@ -15,6 +15,7 @@ const POSES := {"front": [Vector3(-0.30, 0.19, -0.62), Vector3(0.02, 0.36, -1.42
 
 var places: Array = Readings.UNDER.keys()
 var here := 0
+var _leaving := false      ## it comes down again: a button that is still held must not send it back up
 var _settle := 0
 var up := 0.0           ## 0 on the floor behind the ramps, 1 on top
 var points := {}        ## place: [{id, at, kind, text, faults}]
@@ -220,6 +221,8 @@ func _open() -> Array:
 	return points.get(_place(), []).filter(func(p: Dictionary) -> bool: return not seen.has(_place() + "/" + p.id))
 
 func next() -> Dictionary:
+	if _leaving:
+		return {}
 	if up < 1.0:
 		return {"id": "roll", "hold": {"use": true}, "prompt": {"action": "use", "verb": "roll", "name": "it up the ramps", "hold": 1.0}}
 	var o := _open()
@@ -231,6 +234,8 @@ func next() -> Dictionary:
 	return {}
 
 func tick(dt: float) -> void:
+	if _leaving:
+		return
 	if _settle > 0:
 		_settle -= 1
 		if _settle == 0:
@@ -419,6 +424,7 @@ func turns() -> bool:
 	return false
 
 func end() -> void:
+	_leaving = true
 	if up >= 1.0 and not m._setting("reduced_motion", false): # out from under it first, then it comes down
 		up = 0.999
 		var t := 0.0

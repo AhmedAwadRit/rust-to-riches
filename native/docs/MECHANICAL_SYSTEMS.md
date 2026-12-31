@@ -129,11 +129,17 @@ that clamps it. `soil` takes up to 55% off its quality, so it lowers `care`, and
 
 ## Meters, and work that sets something right
 
-Besides the five instruments there are two repairs without a part in a box, `Meters.SETTING`: `panel` (a crooked hood or fender) and `align` (toe-in of the front
-wheels). They run the same way, but end by themselves, and say in `meters.result` what came of it and in `meters.care` how well: `right`, `fine` (nothing was
+Besides the five instruments there are four repairs without a part in a box, `Meters.SETTING`: `panel` (a crooked hood or fender), `align` (toe-in of the front
+wheels), `weld` (plates over a rotten rail) and `pull` (a bent frame). They run the same way, but end by themselves, and say in `meters.result` what came of it and in `meters.care` how well: `right`, `fine` (nothing was
 wrong) or `frame` (it cannot come right, the frame is bent). `Shop.set_right` turns that into money, hours and knowledge. What they share is in `meters/grip.gd`: a tool on a nut, metal
 that follows the hand by the millimeter, rays that hit the metal you see, and the search for a place to look from. A step with `"drag": true` in `next()` is one
-where the hand goes along while the button is held.
+where the hand goes along while the button is held, `"sweep": true` one where the button stays down on the way to the next place.
+
+- `weld` (`meters/weld.gd`): two holes, one after the other, each ground bright, covered with a plate, welded round and sealed. Every drop of the bead keeps its own heat: too
+  fast leaves a gap, too slow burns a hole, and both lower `care`. The surfaces are in `meters/rail_patch.gd`: they lie on the real metal of the car's rail. The plates
+  stay on the car, and in the save (`car.extra.plated`), and are drawn again by `VisibleSigns`.
+- `pull` (`meters/pull.gd`): a clamp on the rail, a chain to a tower with a ram, a hand pump, a gauge that compares both rails. The rail springs back when the valve opens, unless
+  the crease was hammered while the chain was tight. `perm` is the bend that stays, `pull` what the chain does right now, `shown()` what the gauge says.
 
 ```gdscript
 var meters := Meters.new(); add_child(meters)

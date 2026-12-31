@@ -10,7 +10,7 @@ extends RefCounted
 ##   panelGap    the hood or the right front fender hangs crooked, so its gap runs from narrow to wide.
 ##   unevenTire  one edge of the tread is gone on the axle the fault is about. baldTires: all of it, on all four.
 ##   scoredDisc  grooves and a rusty lip on the front rotors, on the car and in your hand.
-##   rottenRail  two holes in the left chassis rail.
+##   rottenRail  two holes in the left chassis rail. Somebody who has welded plates over them has left those there: `plated` in the car's extra.
 ## The rules decide what a car shows, `follow` makes it look like that. Call it when the signs or the parts have changed; it does only what is new.
 ##
 ## What it costs: whatever is painted on is projected (decals), so it takes the shape of what is there and is no draw call. Coolant and tires are
@@ -72,6 +72,7 @@ func follow() -> void:
 	_print_on("wornPedals", "wornPedals" in signs, _pads)
 	_print_on("scoredDisc", "scoredDisc" in signs, _rotors)
 	_print_on("rottenRail", "rottenRail" in signs, _rot)
+	_print_on("plated", car.extra.has("plated"), _plates)
 	for fault: String in ["heaterCore", "screenSeal"]:
 		_print_on(fault, _shows(fault, "dampCarpet"), _wet.bind(fault))
 	_tell("dampCarpet", _prints.has("heaterCore") or _prints.has("screenSeal"))
@@ -439,21 +440,35 @@ func _rot() -> Array:
 	var rail := car.find("part_rail_l") as MeshInstance3D
 	if rail == null:
 		return []
-	var r := _dice(31)
 	var to := car._to_model(rail)
-	var box := to * rail.get_aabb()
 	var out: Array = []
-	for row: Array in [[r.randf_range(0.28, 0.46), Vector3(-0.74, -0.67, 0).normalized()], [maxf(r.randf_range(-0.62, -0.46), box.position.z + 0.12), Vector3.DOWN]]:
+	for row: Array in rot_places():
 		var z: float = row[0]
 		var way: Vector3 = row[1]
 		var low := _under_edge(rail.mesh, to, z)
-		if low.size() < 3:
-			continue
 		var at := Vector3(low[0] + 0.012, low[2] + 0.012, z) if way.x < 0.0 else Vector3((low[0] + low[1]) * 0.5, low[2], z)
 		var d := _decal("sign_rot", to.affine_inverse() * Transform3D(Basis(Vector3.BACK.cross(way).cross(way) * -1.0, way, Vector3.BACK.cross(way)), at), Vector3(0.22, 0.10 if way.x < 0.0 else 0.05, 0.11))
 		d.normal_fade = 0.0
 		rail.add_child(d)
 		out.append(d)
+	return out
+
+## [[z, which way it looks]], in the order of `_rot`. Whoever welds a plate on asks here too.
+func rot_places() -> Array:
+	var rail := car.find("part_rail_l") as MeshInstance3D
+	if rail == null:
+		return []
+	var r := _dice(31)
+	var to := car._to_model(rail)
+	var box := to * rail.get_aabb()
+	var out := [[r.randf_range(0.28, 0.46), Vector3(-0.74, -0.67, 0).normalized()], [maxf(r.randf_range(-0.62, -0.46), box.position.z + 0.12), Vector3.DOWN]]
+	return out.filter(func(row: Array) -> bool: return _under_edge(rail.mesh, to, row[0]).size() == 3)
+
+## Plates over those places, once somebody has welded them on. How well it was done shows in the bead.
+func _plates() -> Array:
+	var out := []
+	for row: Array in rot_places():
+		out.append(RailPatch.finished(car, row[0], row[1], float(car.extra.get("plated", 1.0)), _dice(37)).root)
 	return out
 
 ## The rail cut across at `z`: its left side, its right side, its lowest point. Empty where there is no rail.
