@@ -1,12 +1,40 @@
 # Rust to Riches
 
-A browser game about flipping bad cars. Play it at **https://ahmedawadrit.github.io/rust-to-riches/**
+Buy damaged cars, find out what is wrong with them, repair them with your own hands, haggle, and sell them for a profit. A first-person game for Windows, free.
 
-![The garage](public/cover.jpg)
+### [Download for Windows](https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.2.7/RustToRiches-demo-0.2.7-windows.zip)
 
-There is also a bigger version for Windows in the making, in first person, where you turn every bolt yourself. [See what it looks like](https://ahmedawadrit.github.io/rust-to-riches/windows/). Its source is on the [`native` branch](https://github.com/AhmedAwadRit/rust-to-riches/tree/native/native).
+Demo 0.2.7, a zip of 891 MB. Unpack all of it and start `RustToRiches.exe`. Windows may warn you about an unknown publisher, because the game is not signed: choose **More info**, then **Run anyway**. The first start can take up to two minutes. What is new is on the [release page](https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.2.7).
 
-You have $1,500, one garage bay and a fridge magnet. Buy a damaged car, work out what is wrong with it, fix it (or hide it), and sell it for more than you put in.
+![A rusty yellow convertible in the garage, the harbor behind it](public/windows/found.webp)
+
+You start with $1,500, a garage with one bay, and a fridge magnet that knows where the filler is.
+
+- **Look before you pay.** Open the hood, crawl underneath, take it for a test drive. Every look costs the seller some patience, and everything you find is a reason to pay less.
+- **Turn every bolt yourself.** Pick the socket, find the bolt, turn it. Rusty ones snap, and the ones you forget to tighten come back as a new fault. Thirteen cars and four engines come apart piece by piece.
+- **Measure instead of guessing.** A compression gauge, a multimeter, a stethoscope and a set of ramps tell two faults with the same symptom apart.
+- **Get the rust out.** Wash, grind, prime and spray. Or spray straight over it and hope it stays hidden until the car is sold.
+- **Decide what to tell the buyer.** Honesty lowers the price. A lie may bring them back, or take you to small claims court.
+- **Outbid Rico** at the auction, take orders, rent more bays, and save up to buy the whole place.
+
+| | |
+| --- | --- |
+| ![A wrench on a bolt in a rusty engine bay](public/windows/bolt.webp) | ![A compression gauge on an engine, with the four readings on a card](public/windows/gauge.webp) |
+| ![A seller next to their car on a driveway](public/windows/visit.webp) | ![Haggling with a buyer over the price](public/windows/buyer.webp) |
+
+**You need** Windows 10 or 11 (64 bit), a graphics card with Direct3D 12 and at least 3 GB of video memory (4 is better), and 2 GB of disk space. Keyboard and mouse, or a controller. No account, no internet.
+
+**It is a demo.** No person has played it from start to finish yet, and nobody has judged the sounds by ear. If something goes wrong, please [say so](https://github.com/AhmedAwadRit/rust-to-riches/issues).
+
+It is made with Godot 4.8 and Blender. The source is in the folder [`native`](https://github.com/AhmedAwadRit/rust-to-riches/tree/native/native) on the branch `native`.
+
+---
+
+# The browser version
+
+This is where the game began: smaller, seen from outside, and playable right away at **https://ahmedawadrit.github.io/rust-to-riches/**. The Windows game can load your career from there. This branch, `main`, holds its source.
+
+![The garage in the browser version](public/cover.jpg)
 
 ## How it plays
 
