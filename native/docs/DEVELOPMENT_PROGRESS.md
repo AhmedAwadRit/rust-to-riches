@@ -22,6 +22,17 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-01, the Mac version**
+- Demo 0.2.7 for Windows was published on 2026-12-31: https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.2.7
+- The game runs on a Mac with an Apple chip, on Metal. On a virtual Mac with three cores it passed its own check at about 60 pictures a second with full graphics (Low, 1024 x 768).
+  The title takes three to four minutes there the first time. The Mac parts are in `tools/mac`, how to use them in [HANDOVER.md](HANDOVER.md).
+- **It stood still while loading.** Files and shaders wait for the same threads, and with three cores none was left for the shaders. At most half of the threads load now.
+- **It crashed while loading.** For the shape of a fuel flap the game asked the graphics card for the mesh. A card that is busy making shaders did not answer in time ("timeout
+  waiting for fence"), the engine went on with an unfinished copy, asked for minus four bytes of memory and was gone. No car makes a shape in the running game any more
+  (`Shapes.made`, `tests/play/test_shapes_ready.gd`).
+- Shapes that fit exactly are worse. The engine's own are one to three centimeters too big and close the gaps between the panels. With exact ones the eyes went past the edge of the hood
+  and E did nothing. The finished game's check noticed, no test did.
+
 **2026-12-31, around midnight**
 - **Whole careers played by simulated people with different habits**, on the rules alone, 24 careers of 90 days for each habit. They are careful in ways a person is not, so only
   compare them with each other. Whoever puts cars right and is honest never goes broke, not even a beginner who looks three times and pays too much. Whoever sells every car

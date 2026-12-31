@@ -1,0 +1,33 @@
+name: Publish the Mac version
+# Runs only on this temporary branch: puts the app together and packs it, unpacks it again as a player would, lets the game check itself on a real
+# Mac, and only then adds the zip to the release.
+on:
+  push:
+    branches: [mac-publish]
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 110
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ZIP: RustToRiches-demo-0.2.7-mac.zip
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e; mkdir -p ~/result ~/work; git clone -q --depth 1 -b mac-data "https://github.com/${GITHUB_REPOSITORY}.git" ~/data; cd ~/data; cat part_* > game.zip; shasum -a 256 -c SHA256.txt; unzip -qo game.zip -d ~/work; cd -; rm -rf ~/data
+          python3 delta.py apply "$(ls ~/work/*.pck)" change.bin ~/new.pck; rm -rf ~/work
+          bash app.sh ~/new.pck ~/out > ~/result/build.txt 2>&1 || { tail -40 ~/result/build.txt; exit 1; }
+          bash package.sh ~/out/"Rust to Riches.app" . ~/"$ZIP" 2>&1 | tee ~/result/package.txt; rm -rf ~/out; mkdir ~/player; ditto -x -k ~/"$ZIP" ~/player
+      - run: bash check.sh ~/player/"Rust to Riches for Mac/Rust to Riches.app" ~/result/check arm64 3600
+      - run: |
+          set -e; cd ~; shasum -a 256 "$ZIP" | tee SHA256-mac.txt ~/result/sha.txt
+          gh release upload demo-0.2.7 "$ZIP" SHA256-mac.txt --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit demo-0.2.7 --notes-file "$GITHUB_WORKSPACE/notes.md" --repo "$GITHUB_REPOSITORY"
+          gh release view demo-0.1 --json body -q .body --repo "$GITHUB_REPOSITORY" > old.md
+          grep -q "demo-0.2.7" old.md || { cat "$GITHUB_WORKSPACE/note-0.1.md" old.md > new.md; gh release edit demo-0.1 --notes-file new.md --repo "$GITHUB_REPOSITORY"; }
+      - if: always()
+        run: |
+          cd ~/result; git init -q -b mac-result-publish .; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A; git commit -qm "What the Mac said"; git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" mac-result-publish

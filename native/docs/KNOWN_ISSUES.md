@@ -1,6 +1,6 @@
 # Known issues
 
-What is wrong or missing in the native game today. Newest state: 2026-12-31.
+What is wrong or missing in the native game today. Newest state: 2027-01-01.
 
 ## Serious
 
@@ -30,6 +30,14 @@ What is wrong or missing in the native game today. Newest state: 2026-12-31.
    - **Demo 0.1 on the releases page still uses Vulkan.**
 3. **High and Ultra do not reach 60 pictures a second everywhere on this PC** once the card is warm: about 51 and 30 in the garage at 1920 x 1080, 42 with High at
    3072 x 1920, and 28 to 33 there in the finished game after a while. Since 0.2.2 the game draws the world a little smaller by itself when that happens. At 1920 x 1080 Low does everywhere and Medium just about (59 at worst). See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+
+4. **Windows demo 0.2.7 can stand still while it loads on a PC with few processor cores, for good.** Every file loads on a thread of its own and then waits for its
+   shaders, which need a free thread too. With all of them loading, none is left. Proven here with three threads, Vulkan and an empty shader cache: the old version stood still
+   at 46 seconds of processor time, the new one reaches the title. With Direct3D 12, which demo 0.2.7 uses, the shaders come finished with the game, so there it is unlikely, but
+   nobody has tried it on such a PC. Repaired in the source (`main/main.gd`, `_load_world`), not in the published Windows version.
+5. **In Windows demo 0.2.7, paint, clothes and beards fail with OpenGL**, which the engine falls back to on a PC without Direct3D 12 and Vulkan. Repaired in the source.
+6. **The Mac version has only been tried on a virtual Mac with an Apple chip.** Intel Macs are open: the virtual one at GitHub has no real graphics card, and even an empty game
+   crashes there.
 
 ## Missing
 

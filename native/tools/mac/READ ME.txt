@@ -11,7 +11,8 @@ START
   Nothing is installed, and the game does not need the internet.
 
 YOU NEED
-  A Mac with an Apple chip, or with an Intel chip and a graphics card of its own with 4 GB of video memory. 2 GB of free disk space.
+  A Mac with an Apple chip and 2 GB of free disk space. It may also run on an Intel Mac with a graphics card of its own with 4 GB of
+  video memory, but nobody has been able to try that yet.
   If it runs slowly: Settings, Graphics, Low.
   A mouse is much better than a trackpad: at work on a car you hold a button and move at the same time.
 

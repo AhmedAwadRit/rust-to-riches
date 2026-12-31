@@ -46,6 +46,20 @@ Not `--headless`: the shaders for Direct3D 12 are only prepared while the engine
 `bash tools/make_exe.sh <mirror folder> <output folder>` does all of it, from the import to that check. `bash tools/package.sh <output folder> <version> <zip folder>`
 packs the game with `tools/package/READ ME.txt` and all licenses for handing out.
 
+## The Mac version
+
+A Mac is needed to put the app together and to check it. There is none here, so one of GitHub's does it (`macos-latest`, a virtual Mac with an Apple chip and three cores).
+
+1. Here, from the mirror: `Godot ... --headless --path <mirror> --export-pack "Mac data" game.pck`. That is all of the game but the program, about 1.1 GB.
+2. The data goes up on a temporary branch `mac-data`: zipped, cut into pieces below 100 MB, with `SHA256.txt`. After a change only the difference has to follow:
+   `python tools/mac/delta.py make <old.pck> <new.pck> change.bin`, 48 MB instead of 800 when all cars were made again.
+3. A temporary branch `mac-publish` holds the files of `tools/mac`, `licenses/`, `notes.md`, `note-0.1.md` and `change.bin`, with `publish.yml` in `.github/workflows/`. Pushing it starts
+   the job: `app.sh` takes the engine's official Mac program and puts the data in, `package.sh` packs it, `check.sh` unpacks it like a player and lets the game check itself.
+   Only after "all good" the zip goes to the release. The Mac's answers come back on the branch `mac-result-publish`. Afterwards delete all three branches.
+
+The app is not signed by Apple (that takes a paid account), so macOS stops it once: System Settings, Privacy & Security, Open Anyway. GitHub's Intel Mac is of no use: its
+graphics card is a stand-in on which even an empty game crashes.
+
 ## The page
 
 `public/windows/` on branch `main` (`git worktree add <folder> main`), online under `https://ahmedawadrit.github.io/rust-to-riches/windows/`. `npm run deploy` there builds the
@@ -62,6 +76,11 @@ The two pictures you rub are `tests/play/page.gd`, the others come from `tests/p
 - A controller is not always number 0. New `InputEventJoypad…` have `device = 0` and hear only the first one: use `-1`. The engine's menus have no
   controller button for yes and back (`core/controls.gd`, `MENUS`).
 - **Never read from the graphics card inside the answer to an earlier read.** `buffer_get_data` inside a `buffer_get_data_async` callback crashes Godot 4.8. Answers go through `call_deferred`.
+- **Do not ask a mesh for its triangles while the game loads** (`create_convex_shape`, `get_faces`, `surface_get_arrays`). That reads from the graphics card, and on a Mac a busy card
+  gives back an unfinished copy. Make shapes in the import script (`vehicles/model_import.gd`).
+- **Threads that load files must leave some free for shaders**, or everything waits for everything (`main/main.gd`, `_load_world`). To try it: `threading/worker_pool/max_threads=3` in
+  `override.cfg`, Vulkan, and an empty shader cache.
+- `textureQueryLod` does not exist in OpenGL. Shaders that use it need the stand-in, see `shaders/car_paint.gdshader`.
 - Scripts run with `-s` start before the autoloads. Load anything that uses `Game`, `Settings` or `Sfx` at run time.
 - Do not sort the keys of the rules' state when saving. Weighted picks walk through it in order.
 - A car's nose is -Z of its model. In a bay it is turned by 180 degrees.
