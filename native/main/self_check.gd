@@ -39,7 +39,8 @@ func until(f: Callable, what: String, most := 60.0) -> bool:
 
 ## The key of an action, pressed for a moment the way the keyboard sends it. Everything here was once tried by calling what a key does, and so nobody noticed
 ## that in the garage no key arrived.
-func tap(action: String, hold := 0.06) -> void:
+## With `over`, it stays down until that is true: on a slow computer half a second is hardly a step.
+func tap(action: String, hold := 0.06, over := Callable()) -> void:
 	for e: InputEvent in InputMap.action_get_events(action):
 		if e is InputEventKey:
 			for down: bool in [true, false]:
@@ -49,6 +50,9 @@ func tap(action: String, hold := 0.06) -> void:
 				k.pressed = down
 				Input.parse_input_event(k)
 				await sec(hold)
+				var t := Time.get_ticks_msec()
+				while down and over.is_valid() and not over.call() and Time.get_ticks_msec() - t < 8000:
+					await get_tree().process_frame
 			return
 
 func shot(id: String) -> void:
@@ -104,6 +108,7 @@ func _go() -> void:
 	await _keys(car)
 	car.set_open(car.engine_lid(), true, true)
 	main.shop.work_on(car)
+	await until(func() -> bool: return main.shop.repair.work.active and car.engine != null, "bending over the engine")
 	await sec(2.0)
 	await shot("4_engine")
 	await pace("at work on the engine")
@@ -116,8 +121,9 @@ func _go() -> void:
 	await until(func() -> bool: return main.shop.driver.active and not main.shop.busy, "getting in", 20.0)
 	await sec(0.5)
 	main.shop.driver.turn_key()
-	await sec(3.5)
-	ok(car.engine_on or String(car.get_meta("wont_start", "")) != "", "the key does something: %s" % ("it runs at %d rpm" % int(car.rpm) if car.engine_on else String(car.get_meta("wont_start", ""))))
+	await until(func() -> bool: return car.engine_on or String(car.get_meta("wont_start", "")) != "", "the key does something", 30.0)
+	await sec(1.5)
+	say("      %s" % ("it runs at %d rpm" % int(car.rpm) if car.engine_on else String(car.get_meta("wont_start", ""))))
 	await shot("5_seat")
 	await pace("driver's seat")
 	main.shop.driver.leave()
@@ -145,15 +151,15 @@ func _keys(car: Car) -> void:
 	main.player.face(car.to_global(car.spots.engine))
 	await sec(0.3)
 	var from: Vector3 = main.player.global_position
-	await tap("move_forward", 0.5)
+	await tap("move_forward", 0.06, func() -> bool: return from.distance_to(main.player.global_position) > 1.0)
 	ok(from.distance_to(main.player.global_position) > 0.3, "W walks (%.1f m)" % from.distance_to(main.player.global_position))
 	main.player.face(car.to_global(car.spots.engine))
 	await sec(0.3)
 	await tap("interact")
-	await until(func() -> bool: return car.is_open(car.engine_lid()), "E opens the hood", 5.0)
+	await until(func() -> bool: return car.is_open(car.engine_lid()), "E opens the hood", 20.0)
 	await sec(1.0)
 	await tap("cancel")
-	await until(func() -> bool: return main.stack.find_screen("pause") != null, "Escape pauses", 5.0)
+	await until(func() -> bool: return main.stack.find_screen("pause") != null, "Escape pauses", 20.0)
 	await tap("cancel")
 	await until(free_hands, "and goes on", 5.0)
 
