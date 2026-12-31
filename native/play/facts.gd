@@ -356,12 +356,12 @@ static func parts(car: Dictionary, node: Car, part := "", system := "") -> Dicti
 	var out: Array = []
 	var used := {}
 	for f: Dictionary in SimFaults.FAULTS.values():
-		if not f.fixable or f.benign:
+		var by_hand: Array = node.asm.cure_parts(f.id) if node and node.asm else []
+		if not f.fixable or f.benign and by_hand.is_empty(): # a rattling heat shield does no harm, but it scares buyers, and it is a part like any other
 			continue
 		used[f.sys] = true
 		var state := "proven" if k.proven.has(f.id) else "suspected" if maybe.has(f.id) else ""
 		var note: String = {"proven": "It needs this: %s.", "suspected": "It may be this: %s.", "": "Cures %s."}[state] % low(f.id)
-		var by_hand: Array = node.asm.cure_parts(f.id) if node and node.asm else []
 		for p: String in by_hand:
 			if real.has(p):
 				if rank[state] < rank[real[p].state]:

@@ -402,7 +402,9 @@ static func fit_part(g: Dictionary, car: Dictionary, id: String, source: String,
 		spend(g, cost, "%s for the %s" % [f.part, SimModels.MODELS[car.model].name])
 		car.spent += cost
 	car.hours += hours
-	var dud: bool = with_rng(g, func(r: SimRng) -> bool: return r.chance(SOURCES[source].dud + (0.12 if care < 0.25 else 0.0)))
+	# Whoever fits a part by hand works on it for minutes. A new one is good then: nobody tells you about the one in thirty that is not, and it looked like a mistake in the game.
+	var bad: float = 0.0 if paid and source == "new" else SOURCES[source].dud
+	var dud: bool = with_rng(g, func(r: SimRng) -> bool: return r.chance(bad + (0.12 if care < 0.25 else 0.0)))
 	if not dud:
 		car.signs.erase(id)
 	# Whatever you just changed, you have to look again to know if it worked.

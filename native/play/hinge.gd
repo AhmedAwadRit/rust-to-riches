@@ -16,6 +16,7 @@ var time := 0.7       ## seconds from shut to open
 var sound_open := "door_open"
 var sound_shut := "door_close"
 var blocked := Callable() ## () -> String: why it cannot move now
+var _shut := AABB()
 var _home := Transform3D.IDENTITY
 
 static func make(n: Node3D, id_: String, label: String, axis_: Vector3, limit_: float, shapes: Array = []) -> Hinge:
@@ -75,6 +76,15 @@ static func meshes_of(n: Node) -> Array[MeshInstance3D]:
 		if not (k is Hinge) and not k.name.begins_with("col_"):
 			out.append_array(meshes_of(k))
 	return out
+
+## The room it takes when it is shut, in the space of `car`, also while it is open.
+func shut_box(car: Node3D) -> AABB:
+	if not _shut.has_volume():
+		var back := car.global_transform.affine_inverse() * (node.get_parent() as Node3D).global_transform * _home * node.global_transform.affine_inverse()
+		for m in meshes_of(node):
+			var b := back * m.global_transform * m.get_aabb()
+			_shut = _shut.merge(b) if _shut.has_volume() else b
+	return _shut
 
 func prompt(_player: Node) -> Dictionary:
 	return {"verb": "Close" if open else "Open", "blocked": blocked.call() if blocked.is_valid() else ""}

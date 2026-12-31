@@ -374,7 +374,8 @@ static func _springs(c: Car, lows: Dictionary, led: Dictionary, bones: Dictionar
 				var t := clampf((p.z - eyes.x) / (seat - eyes.x) if p.z < seat else (eyes.y - p.z) / (eyes.y - seat), 0.0, 1.0)
 				return t * (3.0 - t * t) * 0.5], [h.origin.y - (led[end] * h.origin).y])
 			continue
-		elif (id.begins_with("shock_") or id.begins_with("spring_")) and (led.has(end) or end.begins_with("f") and v._box.has("arm_" + end) and not v._box.has("strut_" + end)): # the foot goes with the axle or the arm, the top stays
+		elif id.begins_with("strut_f") and not String((v._up[id] as Node).name).begins_with("knuckle") or (id.begins_with("shock_") or id.begins_with("spring_")) \
+				and (led.has(end) or end.begins_with("f") and v._box.has("arm_" + end) and not v._box.has("strut_" + end)): # the foot goes with the axle or the arm, the top stays
 			var top := h.origin.y + box.end.y
 			var d: Vector3 = (led[end] if led.has(end) else bones[end].lower if bones.has(end) else _wishbone(v, "arm_" + end, low)) * h.origin - h.origin
 			var tall := maxf(top - h.origin.y, 0.05)
@@ -391,7 +392,7 @@ static func _springs(c: Car, lows: Dictionary, led: Dictionary, bones: Dictionar
 			move = _about(h * Vector3(out, 0, 0), Basis(Vector3.BACK, -side * asin(clampf(low / maxf(absf(out), 0.05), 0.0, 0.9))))
 		elif id == "beam":
 			move = _about(h.origin, Basis(Vector3.RIGHT, asin(clampf(tail / maxf(box.end.z - 0.06, 0.1), 0.0, 0.9))))
-		elif id.begins_with("strut_f") or id.begins_with("spring_f"): # the top is bolted to the car, the bottom goes with the wheel
+		elif id.begins_with("strut_f") or id.begins_with("spring_f"): # it hangs on the upright and has gone down with it: only its top goes back up to where it is bolted to the car
 			var leg := "strut_" + end
 			if not v._box.has(leg):
 				continue

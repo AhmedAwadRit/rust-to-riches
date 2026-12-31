@@ -6,10 +6,10 @@ extends RefCounted
 const IDS := ["fl", "fr", "rl", "rr"]
 const NAMES := {"fl": "front left", "fr": "front right", "rl": "rear left", "rr": "rear right"}
 const STAND := 0.26    ## how far the car is up when it sits on a stand
-const JACK_MAX := 0.34
+const JACK_MAX := 0.46 ## with 0.34 the Cuneo and the Goshawk could never be put on stands: their jacking points are far from where the stands go
 const STROKE := 0.055  ## what one stroke of the handle lifts
-const OVER := 0.285    ## the jack has to be this high to slide a stand under
 const POST := 900.0    ## stiffness of a post against 1 for the weight of the car
+const LEVEL := 0.05    ## a little pull toward level. On three stands the weight lies exactly over the line between two of them, and the free corner would jump up
 
 var stands := {"fl": 0.0, "fr": 0.0, "rl": 0.0, "rr": 0.0} ## how high each stand holds, 0 when there is none
 var jack := ""         ## the corner the jack is at
@@ -73,6 +73,9 @@ func can_place(id: String) -> Dictionary:
 		return _no("Engine off first.")
 	if jack != "" and jack_up > 0.0 and jack != id:
 		return _no("The jack is holding the %s corner. Let it down first." % NAMES[jack])
+	var after: Array = IDS.filter(func(c: String) -> bool: return (stands[c] > 0.0) != (c == id))
+	if after == ["fl", "rr"] or after == ["fr", "rl"]:
+		return _no("Then it would stand on two opposite corners and tip over. Do the corner beside it first.")
 	return _yes()
 
 func place(id: String) -> Dictionary:
@@ -169,8 +172,8 @@ func settle() -> void:
 		mid += (wheel[id] as Vector3) / 4.0
 	var x := plane
 	for step in 40:
-		var g := Vector3(1.0, mid.x, mid.z)
-		var h := Basis(Vector3(1e-4, 0, 0), Vector3(0, 1e-4, 0), Vector3(0, 0, 1e-4))
+		var g := Vector3(1.0, mid.x, mid.z) + Vector3(0, x.y, x.z) * LEVEL
+		var h := Basis(Vector3(1e-4, 0, 0), Vector3(0, 1e-4 + LEVEL, 0), Vector3(0, 0, 1e-4 + LEVEL))
 		for id: String in IDS:
 			var v := Vector3(1, wheel[id].x, wheel[id].z)
 			var press := droop - x.dot(v)

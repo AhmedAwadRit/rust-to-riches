@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="Rust to Riches"
-config/version="0.2.1"
+config/version="0.2.2"
 config/description="Buy damaged cars, find out what is wrong, fix them by hand and sell them."
 run/main_scene="res://main/main.tscn"
 config/icon="res://assets/ui/icon.png"

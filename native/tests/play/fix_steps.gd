@@ -1,0 +1,631 @@
+extends "res://tests/play/pad_steps.gd"
+## A repair from the catalog to the last bolt, with nothing but keys, or a controller. It knows what a player knows: what was found to be wrong, and what
+## can be seen. A bolt that no view shows, a part nobody can point at, is a fault of the game.
+
+const FIXES := ["thermostat", "airFilter", "battery", "plugs", "waterPump", "discs", "rockerGasket"]
+const PER := 0.0055          ## radians of view for a pixel, as in work_mode.gd
+var w: WorkMode
+var _eye := Camera3D.new()   ## tries out views without moving anything
+var _tries := {}
+var _asks := 0               ## how often that took the key that shows what comes next
+var _looks := 0              ## how often the view had to be turned
+
+func todo() -> Array:
+	return ["fix"]
+
+func _menus() -> void:
+	await press(JOY_BUTTON_A if main.stack.top().data.get("intro", false) else JOY_BUTTON_DPAD_DOWN)
+	await sec(0.8)
+	await choose("new_career")
+	await until(func() -> bool: return has("new_career"), "the new career", 5)
+	await sec(0.5)
+	await choose("suggest") # nobody starts without a name
+	await choose("start")
+	await until(free_hands, "walking in the garage", 60)
+
+func _fix() -> void:
+	if main.shop == null:
+		ok(false, "in the garage")
+		return
+	_eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF # or it is still where it was a moment ago
+	main.add_child(_eye)
+	for m: String in (opts.get("car", "pico") as String).split(","):
+		await _all_of(m)
+
+func _all_of(model: String) -> void:
+	for f: String in (opts.fix as String).split(",") if opts.has("fix") else FIXES:
+		var began := Time.get_ticks_msec()
+		_looks = 0
+		_asks = 0
+		var was := bad.size()
+		await _cure(model, f)
+		print("    %s %s: %.0f s, %d times another view, asked %d times, %s" % [model, f, (Time.get_ticks_msec() - began) / 1000.0, _looks, _asks, "good" if bad.size() == was else "BAD"])
+		if w and w.active:
+			w.leave()
+		main.stack.close_all()
+		main.hands(true)
+		await sec(0.5)
+
+## A car that has this fault, and you have already found it out.
+func _with(model: String, f: String) -> Car:
+	for c: Dictionary in game.g.cars.duplicate():
+		game.g.cars.erase(c)
+	main.shop.place_cars()
+	game.g.cash = 5000.0
+	for i in 4000:
+		var c: Dictionary = SimCar.create(SimRng.make(i), model, "fix%d" % i, 0.45)
+		if c.signs.has(f) and SimCar.true_worth(c).value > SimCar.scrap_value(c) * 1.3: # a wreck is worth its weight, whatever you repair
+			SimGame.buy(game.g, {"car": c, "sellerName": "a test"}, 100)
+			SimPlay.take_slot(game.g, c)
+			c.known.checks.append_array(["hood", "cabin", "wheels", "under", "panels", "start"])
+			c.known.proven.append(f)
+			break
+	main.shop.place_cars()
+	await sec(0.6)
+	return first_car()
+
+func _cure(model: String, f: String) -> void:
+	print("- %s, %s" % [model, SimFaults.FAULTS[f].name])
+	var g: Dictionary = game.g
+	var car: Car = await _with(model, f)
+	var all := MechTools.fresh(true)
+	game.extra.toolbox = {"owned": all.owned.duplicate(), "sets": all.sets.duplicate(), "uses": all.uses.duplicate()}
+	w = main.shop.repair.work
+	car.add_engine()
+	var asm: Assembly = car.asm
+	var need: Array = asm.cure_parts(f)
+	if need.is_empty():
+		ok(false, "there is a part to touch for it")
+		return
+	if f in asm.data.get("cure_any", []):
+		need = need.slice(0, 1)
+	var worth: float = SimCar.true_worth(car.car).value
+	var seals: Array = [] # a gasket is squashed once. The game says so, and whoever listens buys a new one
+	for p: String in need:
+		for q: String in asm.path_to(p):
+			if asm.is_gasket(q) and not need.has(q) and not seals.has(q):
+				seals.append(q)
+	# the catalog, from the clipboard beside the car
+	await walk(car.to_global(Vector3(-1.6, 0, -0.3)), 0.4)
+	await press(JOY_BUTTON_DPAD_LEFT)
+	await until(func() -> bool: return has("clipboard"), "the clipboard", 5)
+	await sec(0.3)
+	await choose("parts")
+	if not await until(func() -> bool: return has("parts_catalog"), "the catalog", 5):
+		return
+	await sec(0.3)
+	for p: String in need + seals:
+		var cash: float = g.cash
+		await _pick_part("part part:" + p)
+		await choose("buy new")
+		await sec(0.3)
+		ok(g.cash < cash and (game.extra_of(car.car).get("shelf", []) as Array).any(func(x: Dictionary) -> bool: return x.part == p), "bought: %s for %d" % [asm.name_of(p), cash - g.cash])
+	await shot("fix_catalog")
+	await press(JOY_BUTTON_B)
+	await until(free_hands, "hands free after the catalog", 5)
+	if need.any(func(p: String) -> bool: return asm.path_to(p).any(func(q: String) -> bool: return asm.parts[q].get("where", "bay") in ["under", "wheel"])):
+		if not await _raise(car):
+			return
+	for p: String in need:
+		if not (game.extra_of(car.car).get("shelf", []) as Array).any(func(x: Dictionary) -> bool: return x.part == p):
+			continue # it went in with another one
+		if not await _from_the_shelf(car, p):
+			return
+		if not await _as_told():
+			return
+		await shot("%s_done_%s" % [car.car.model, f])
+		await _out()
+	ok(not car.car.signs.has(f), "%s: cured" % SimFaults.FAULTS[f].name)
+	var now: float = SimCar.true_worth(car.car).value
+	ok(now > worth or now == worth and SimFaults.FAULTS[f].get("benign", false), "the car is worth %d, it was %d" % [now, worth])
+	var left: Array = asm.risks().map(func(r: Dictionary) -> String: return r.why)
+	ok(left.is_empty(), "and nothing will come undone %s" % [left])
+
+## Does what the game says comes next, until it says that nothing is left.
+func _as_told() -> bool:
+	var asm := w.asm
+	var again := 0
+	var was := ""
+	for i in 400:
+		var n := w.what_next()
+		if n.is_empty():
+			await press(JOY_BUTTON_RIGHT_STICK)
+			ok(asm.part_ids.all(func(q: String) -> bool: return asm.is_on(q) or asm.ps(q).get("gone", false)), "the game says it is done, and nothing is left over")
+			return true
+		var now := "%s %s %d" % [n.part, asm.is_on(n.part), asm.bolts_in(n.part).size()]
+		again = again + 1 if now == was else 0
+		was = now
+		if again > 2:
+			ok(false, "getting on with the %s: %s" % [asm.name_of(n.part), n.say])
+			return false
+		var out_: bool = asm.is_on(n.part) and asm.ps(n.part).get("job", "") != "up"
+		if again > 0 or OS.has_environment("PAD_TRACE"):
+			print("      it says: %s (%s, %s)" % [n.say, "on" if asm.is_on(n.part) else "off", asm.ps(n.part).get("job", "")])
+		if not (await _off(n.part) if out_ else await _on(n.part)):
+			return false
+	ok(false, "done in 400 steps")
+	return false
+
+func _pick_part(k: String) -> void:
+	if keys:
+		await choose(k)
+	else:
+		await to(k)
+
+func _raise(car: Car) -> bool:
+	if car.asm.state.get("raised", "") != "":
+		return true
+	await walk(car.to_global(Vector3(-1.7, 0, 0.0)), 0.4)
+	var l: Lifting = main.shop.lifting
+
+	if not await take("lift:up") or not await until(func() -> bool: return l.doing != Lifting.Doing.NOTHING, "kneeling at the car", 10):
+		return false
+	await sec(1.2)
+	await follow(l, l.next, func() -> bool: return l.doing == Lifting.Doing.NOTHING, 150)
+	await until(free_hands, "hands free after the jack", 15)
+	return car.asm.state.get("raised", "") != ""
+
+func _from_the_shelf(car: Car, p: String) -> bool:
+	if not await go_use("shelf"):
+		return false
+	await until(func() -> bool: return has("parts_shelf"), "the shelf", 5)
+	await sec(0.3)
+	await choose("take %s|%s" % [car.car.id, p])
+	if not await until(func() -> bool: return w.active, "bending over the %s" % car.asm.name_of(p), 10):
+		return false
+	await sec(1.2)
+	await shot("%s_begin_%s" % [car.car.model, p])
+	var first: Array = w.asm.path_to(p).filter(func(q: String) -> bool: return w.asm.blockers(q).is_empty())
+	var seen := first.filter(func(q: String) -> bool: return _shown(w.camera, "part", q).is_finite() or w.asm.bolts_in(q).any(func(b: String) -> bool: return _shown(w.camera, "fastener", b).is_finite()))
+	ok(not seen.is_empty(), "the first look shows where to begin: %s of %s" % [seen, first])
+	return true
+
+## Out of the work, with everything put down.
+func _out() -> void:
+	for i in 4:
+		if not w.active:
+			break
+		await press(JOY_BUTTON_START)
+		await sec(0.3)
+	await until(free_hands, "done at the engine", 10)
+
+# ---------- seeing ----------
+
+func _view(yaw: float, pitch: float, dist: float) -> void:
+	var d := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	_eye.fov = 46.0
+	_eye.near = 0.015
+	_eye.global_transform = Transform3D(Basis.IDENTITY, w._focus + d * dist).looking_at(w._focus, Vector3.UP)
+
+func _spots(kind: String, id: String) -> Array:
+	if kind == "fastener":
+		return [w.view.seat_of(id).origin]
+	if kind == "ghost":
+		return [w.view.ghost_center()]
+	if kind == "part" and id == w._loose: # it is under your fingers
+		return [w.view.part_center(id)]
+	var skin: Array = []
+	for m: MeshInstance3D in w.view._own.get(id, []) if kind == "part" else []:
+		var f := m.mesh.get_faces()
+		for i in range(0, f.size() - 2, maxi(3, f.size() / 90 * 3)):
+			skin.append(m.global_transform * ((f[i] + f[i + 1] + f[i + 2]) / 3.0))
+	if skin:
+		return skin
+	var box := w.view.face_bounds(id) if kind == "face" else AABB(w.view.part_center(id) - Vector3.ONE * w.view.part_radius(id) * 0.5, Vector3.ONE * w.view.part_radius(id))
+	var out_: Array = [box.get_center()]
+	for i in 40:
+		out_.append(box.position + box.size * Vector3(fposmod(i * 0.618, 1.0), fposmod(i * 0.414, 1.0), fposmod(i * 0.732, 1.0)))
+	return out_
+
+## Where on the picture of this camera the thing can be pointed at, or INF.
+func _shown(cam: Camera3D, kind: String, id: String) -> Vector2:
+	var full := cam.get_viewport().get_visible_rect().size
+	for at: Vector3 in _spots(kind, id):
+		if cam.is_position_behind(at):
+			continue
+		var p := cam.unproject_position(at)
+		if not Rect2(Vector2(40, 40), full - Vector2(80, 80)).has_point(p):
+			continue
+		if kind == "ghost" or id == w._loose and w.asm.can_remove(id).ok:
+			return p
+		var got := w.view.pick(cam, p)
+		if got.kind == kind and got.id == id:
+			return p
+	return Vector2.INF
+
+## Turns the view with the other hand until the thing can be pointed at, and points at it.
+func see(kind: String, id: String, again := 0) -> bool:
+	var there := await _settled(kind, id)
+	if there.is_finite():
+		return await _on_it(kind, id, there)
+	var best := []
+	var least := INF
+	for dist: float in [w._dist, 0.45, 0.3, 0.7, 1.0, 1.4, 2.0] if again < 2 else [0.45, 0.3, 0.23, 0.7]:
+		for pitch: float in [0.1, 0.35, 0.6, 0.85, 1.1, 1.35, -0.2, -0.5, -0.9]:
+			for i in 24:
+				var yaw := w._yaw + TAU * i / 24.0
+				var cost := absf(angle_difference(yaw, w._yaw)) + absf(pitch - w._pitch) + absf(log(dist / w._dist)) * 0.7
+				if cost >= least:
+					continue
+				_view(yaw, pitch, dist)
+				if _through_a_wall() or not _shown(_eye, kind, id).is_finite():
+					continue
+				for d: Vector2 in [Vector2(0.06, 0), Vector2(-0.06, 0), Vector2(0, 0.06), Vector2(0, -0.06)]: # nobody holds a view to the degree
+					_view(yaw + d.x, pitch + d.y, dist)
+					cost += 0.0 if _shown(_eye, kind, id).is_finite() else 1.5
+				if cost >= least:
+					continue
+				least = cost
+				best = [yaw, pitch, dist]
+	if best.is_empty() and again == 0:
+		await _ask(id)
+		return await see(kind, id, 1)
+	if best.is_empty() and again == 1:
+		await _over_to(_spots(kind, id)[0])
+		return await see(kind, id, 2)
+	if best.is_empty():
+		_why_not(kind, id)
+		return false
+	_looks += 1
+	await _turn_view(best[0], best[1], best[2])
+	there = await _settled(kind, id)
+	if not there.is_finite():
+		print("      wanted to look at %s %s from %s, got yaw %.2f pitch %.2f dist %.2f, eye %.2f %.2f %.2f, focus %s, looking %s" % [kind, id, best, w._yaw, w._pitch, w._dist, w._now.yaw, w._now.pitch, w._now.dist, w._focus, w._look])
+		if again < 2: # it was hardly to be seen from there. Then another view
+			await _ask(id)
+			return await see(kind, id, again + 1)
+	return there.is_finite() and await _on_it(kind, id, there)
+
+## "What comes next?" The game turns the view there, and your fingers find what is hidden.
+func _ask(id: String) -> void:
+	_looks += 1
+	_asks += 1
+	var part: String = w.asm.fasteners[id].part if w.asm.fasteners.has(id) else id
+	await press(JOY_BUTTON_RIGHT_STICK)
+	await sec(0.5)
+	if w.view.feel != part and w.view.held == "":
+		print("      asked what comes next for the %s, the game says the %s" % [w.asm.name_of(part) if w.asm.parts.has(part) else id, w.asm.name_of(w.view.feel) if w.asm.parts.has(w.view.feel) else "nothing"])
+
+## Along the car with the walking keys, until the place is in the middle.
+func _over_to(at: Vector3) -> void:
+	_looks += 1
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 6000:
+		var off := at - w._focus
+		var v := Vector2(off.dot(w.camera.global_basis.x), off.dot(w.camera.global_basis.y))
+		if v.length() < 0.05:
+			break
+		var s := v.limit_length(0.3) / 0.3
+		if keys:
+			s = Vector2(signf(v.x) if absf(v.x) > 0.03 else 0.0, signf(v.y) if absf(v.y) > 0.03 else 0.0)
+		stick(JOY_AXIS_LEFT_X, s.x)
+		stick(JOY_AXIS_LEFT_Y, -s.y)
+		await get_tree().process_frame
+	stick(JOY_AXIS_LEFT_X, 0.0)
+	stick(JOY_AXIS_LEFT_Y, 0.0)
+
+## What is there instead, from every side, for whoever has to find out why.
+func _why_not(kind: String, id: String) -> void:
+	var full := _eye.get_viewport().get_visible_rect().size
+	var got := {}
+	for dist: float in [0.45, 0.8, 1.4]:
+		for pitch: float in [0.1, 0.35, 0.6, 0.85, 1.1, 1.35]:
+			for i in 24:
+				_view(TAU * i / 24.0, pitch, dist)
+				var at: Vector3 = _spots(kind, id)[0]
+				var p := _eye.unproject_position(at)
+				var what := "behind" if _eye.is_position_behind(at) else "outside" if not Rect2(Vector2(40, 40), full - Vector2(80, 80)).has_point(p) else ""
+				if what == "":
+					var o := w.view.pick(_eye, p)
+					what = "%s %s" % [o.kind, o.id]
+					if o.kind == "":
+						var hit: Dictionary = w.view._ray(_eye.global_position, at)
+						what = "through " + str(hit.collider.get_path()).get_slice("Main/", 1) if hit else "nothing"
+				got[what] = got.get(what, 0) + 1
+	print("      no view of %s %s in a picture of %s, can turn: %s, instead: %s" % [kind, id, full, w.asm.can_turn(id) if kind == "fastener" else w.asm.is_on(id), got])
+
+## From inside the floor or behind a wall nobody looks.
+func _through_a_wall() -> bool:
+	return _eye.global_position.y < main.player.global_position.y + 0.04
+
+func _settled(kind: String, id: String) -> Vector2:
+	for i in 40:
+		await frames(2)
+		if absf(angle_difference(w._now.yaw, w._yaw)) < 0.004 and absf(w._now.pitch - w._pitch) < 0.004 and absf(w._now.dist - w._dist) < 0.004 and w._now.focus.distance_to(w._focus) < 0.003 and w._blend >= 1.0:
+			break
+	return _shown(w.camera, kind, id)
+
+func _on_it(kind: String, id: String, p: Vector2) -> bool:
+	for i in 12:
+		await point(w, p + Vector2.from_angle(i * 2.4) * i * 1.5)
+		await frames(3)
+		if kind == "ghost" or w.target.kind == kind and w.target.id == id:
+			return true
+	print("      pointing at %s %s, at %s of %s, but the hand is on %s, tool %s, held %s, doing %s, view %.2f %.2f %.2f, wanted %.2f %.2f %.2f" % [kind, id, w.cursor, p, w.target, w.tool, w.view.held, w.doing, w._now.yaw, w._now.pitch, w._now.dist, w._yaw, w._pitch, w._dist])
+	return false
+
+func _turn_view(yaw: float, pitch: float, dist: float) -> void:
+	hand("alt", 1.0)
+	await frames(3)
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 9000:
+		var d := Vector2(-angle_difference(w._yaw, yaw), pitch - w._pitch) / PER
+		if d.length() < 3.0:
+			break
+		if keys:
+			move_mouse(w.cursor, d.limit_length(70.0))
+		else:
+			var v := d.normalized() * clampf(0.27 + d.length() / 500.0, 0.0, 1.0)
+			stick(JOY_AXIS_RIGHT_X, v.x)
+			stick(JOY_AXIS_RIGHT_Y, v.y)
+		await get_tree().process_frame
+	still_eyes()
+	for i in 24:
+		if absf(log(dist / w._dist)) < 0.07:
+			break
+		await _wheel(1 if dist < w._dist else -1)
+	hand("alt", 0.0)
+	await frames(3)
+
+func still_eyes() -> void:
+	if not keys:
+		stick(JOY_AXIS_RIGHT_X, 0.0)
+		stick(JOY_AXIS_RIGHT_Y, 0.0)
+
+func _wheel(up: int) -> void:
+	if keys:
+		var b := MOUSE_BUTTON_WHEEL_UP if up > 0 else MOUSE_BUTTON_WHEEL_DOWN
+		mouse(b, true, w.cursor)
+		await frames(1)
+		mouse(b, false, w.cursor)
+		await frames(1)
+	else:
+		await press(JOY_BUTTON_RIGHT_SHOULDER if up > 0 else JOY_BUTTON_LEFT_SHOULDER)
+
+# ---------- tools ----------
+
+func _want(tool: String, socket: float) -> bool:
+	var wrench: bool = MechTools.tool_data(tool).get("group", "") == "socket" and socket > 0.0
+	for i in 40:
+		if w.tool == tool:
+			break
+		await _wheel(1)
+	for i in 40:
+		if not wrench or absf(w.socket - socket) < 0.05:
+			break
+		await press(JOY_BUTTON_DPAD_RIGHT if w.socket < socket else JOY_BUTTON_DPAD_LEFT)
+	return w.tool == tool and (not wrench or absf(w.socket - socket) < 0.05)
+
+## Holds the button and pushes the handle round until the bolts are done or something stops it.
+func _push_on(over: Callable, most := 20.0) -> void:
+	hand("use", 1.0)
+	await frames(3)
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < most * 1000.0 and not over.call() and not w._halt and w.doing in [WorkMode.Doing.TURNING, WorkMode.Doing.TREATING]:
+		if w._bolt and w.doing == WorkMode.Doing.TURNING:
+			var a := w._round().normalized() * (1.0 if w.loosen else -1.0)
+			if keys:
+				move_mouse(w.cursor, a * 14.0)
+			else:
+				stick(JOY_AXIS_RIGHT_X, a.x)
+				stick(JOY_AXIS_RIGHT_Y, a.y)
+		await get_tree().process_frame
+	still_eyes()
+	hand("use", 0.0)
+	await frames(3)
+
+func _undo(q: String) -> bool:
+	var asm := w.asm
+	var t := Time.get_ticks_msec()
+	while not asm.bolts_in(q).is_empty():
+		if Time.get_ticks_msec() - t > 150000:
+			ok(false, "undoing the %s in time, left: %s" % [asm.name_of(q), asm.bolts_in(q)])
+			return false
+		var fid := ""
+		for b: String in asm.bolts_in(q):
+			if await see("fastener", b):
+				fid = b
+				break
+		if fid == "":
+			ok(false, "a view shows %s on the %s, focus %.2f m away" % [asm.bolts_in(q), asm.name_of(q), w._focus.distance_to(w.view.part_center(q))])
+			await shot("%s_lost_%s" % [game.g.cars[0].model, q])
+			return false
+		if not w.loosen:
+			await press(JOY_BUTTON_X)
+		var b := w.best_tool(fid)
+		if b.tool == "":
+			ok(false, "something undoes %s: %s" % [fid, b.why])
+			return false
+		if not await _want(b.tool, b.socket):
+			ok(false, "%s %s for %s, it is %s %s" % [b.tool, b.socket, fid, w.tool, w.socket])
+			return false
+		var before: Dictionary = asm.fs(fid).duplicate()
+		var tries: int = _tries.get(fid, 0) + 1
+		_tries[fid] = tries
+		await _push_on(func() -> bool: return asm.bolts_in(q).is_empty())
+		if tries > 3 and tries < 9:
+			print("      try %d at %s with %s %s: %s -> %s, the hand is on %s, %s" % [tries, fid, b.tool, b.socket, before, asm.fs(fid), w.target, b.why])
+		if MechTools.tool_data(b.tool).kind == "treat" and b.tool == "penetrating_oil":
+			await sec(10.5)
+	return true
+
+func _off(q: String) -> bool:
+	var asm := w.asm
+	if not asm.is_on(q):
+		return true
+	if not asm.bolts_in(q).is_empty() and await see("fastener", asm.bolts_in(q)[0]):
+		await shot("%s_bolt_%s" % [game.g.cars[0].model, q])
+	if not await _undo(q):
+		return false
+	if not await see("part", q):
+		ok(false, "a view shows the %s to pull it out" % asm.name_of(q))
+		await shot("%s_lost_%s" % [game.g.cars[0].model, q])
+		return false
+	ok(_drawn(q), "it is there to see: %s" % asm.name_of(q)) # and not only to be felt
+	hand("use", 1.0)
+	var t := Time.get_ticks_msec()
+	while asm.is_on(q) and Time.get_ticks_msec() - t < 3000:
+		await get_tree().process_frame
+	hand("use", 0.0)
+	await sec(0.6)
+	ok(not asm.is_on(q), "off: %s%s" % [asm.name_of(q), "" if not asm.is_on(q) else ", " + asm.can_remove(q).why])
+	if w.view.held != "":
+		await press(JOY_BUTTON_A)
+		await sec(0.6)
+	for s: String in asm.stubs(q):
+		if not await see("fastener", s) or not await _want("extractor_set", 0.0):
+			ok(false, "getting at the rest of a snapped bolt, %s" % s)
+			return false
+		await _push_on(func() -> bool: return asm.stubs(q).find(s) < 0)
+		ok(asm.stubs(q).find(s) < 0, "the rest of a snapped bolt is out: %s" % asm.fastener_name(s))
+	return not asm.is_on(q)
+
+## Under a shut hood nothing is drawn. The first pictures of this run showed an empty car, while every step of it was good.
+func _drawn(q: String) -> bool:
+	return w.view._own[q].any(func(m: MeshInstance3D) -> bool: return m.is_visible_in_tree() and m.layers & w.camera.cull_mask != 0)
+
+func _scrape(q: String) -> bool:
+	var asm := w.asm
+	if float(asm.ps(q).get("face", 0.0)) <= 0.0:
+		return true
+	if w.view.held != "":
+		await press(JOY_BUTTON_A)
+		await sec(0.5)
+	var t := Time.get_ticks_msec()
+	while float(asm.ps(q).get("face", 0.0)) > 0.0 and Time.get_ticks_msec() - t < 150000:
+		if not await see("face", q):
+			ok(false, "a view shows what is left of the %s" % asm.name_of(q))
+			return false
+		hand("use", 1.0)
+		await frames(3)
+		var mid := w.cursor
+		var s := Time.get_ticks_msec()
+		while w.doing == WorkMode.Doing.CLEANING and not w._halt and Time.get_ticks_msec() - s < 6000:
+			var k := (Time.get_ticks_msec() - s) / 1000.0
+			var to_ := mid + Vector2(sin(k * 9.0) * 70.0, sin(k * 1.7) * 40.0)
+			if keys:
+				move_mouse(to_, to_ - w.cursor)
+			else:
+				var v := (to_ - w.cursor).limit_length(60.0) / 60.0
+				stick(JOY_AXIS_RIGHT_X, v.x)
+				stick(JOY_AXIS_RIGHT_Y, v.y)
+			await get_tree().process_frame
+		still_eyes()
+		hand("use", 0.0)
+		await frames(3)
+		if OS.has_environment("PAD_TRACE"):
+			print("      scraping the %s: %.2f left after %.1f s, %d pictures a second" % [q, asm.ps(q).get("face", 0.0), (Time.get_ticks_msec() - t) / 1000.0, Engine.get_frames_per_second()])
+	ok(float(asm.ps(q).get("face", 0.0)) <= 0.0, "scraped: %s" % asm.name_of(q))
+	return true
+
+## Turns the part in your hand before your eyes and brushes it, because the game says that its dirt would spoil the gasket under it.
+func _brush_off(q: String) -> bool:
+	await press(JOY_BUTTON_Y)
+	await sec(0.8)
+	if w.tool != "parts_brush":
+		ok(false, "the brush in your hand, it is the %s" % w.tool)
+		return false
+	await shot("%s_dirty_%s" % [game.g.cars[0].model, q])
+	var mid := w.camera.unproject_position(w.view.part_center(q))
+	var t := Time.get_ticks_msec()
+	while float(w.asm.ps(q).dirt) > 0.0 and Time.get_ticks_msec() - t < 45000:
+		await point(w, mid)
+		hand("use", 1.0)
+		await frames(3)
+		var s := Time.get_ticks_msec()
+		while w.doing == WorkMode.Doing.CLEANING and not w._halt and Time.get_ticks_msec() - s < 6000:
+			var k := (Time.get_ticks_msec() - s) / 1000.0
+			var to_ := mid + Vector2(sin(k * 9.0) * 70.0, sin(k * 1.7) * 40.0)
+			if keys:
+				move_mouse(to_, to_ - w.cursor)
+			else:
+				var v := (to_ - w.cursor).limit_length(60.0) / 60.0
+				stick(JOY_AXIS_RIGHT_X, v.x)
+				stick(JOY_AXIS_RIGHT_Y, v.y)
+			await get_tree().process_frame
+		still_eyes()
+		hand("use", 0.0)
+		await frames(6)
+		if w.doing == WorkMode.Doing.NOTHING and s + 100 > Time.get_ticks_msec(): # beside it
+			mid += Vector2(randf_range(-60, 60), randf_range(-60, 60))
+	await press(JOY_BUTTON_Y)
+	await sec(0.5)
+	ok(float(w.asm.ps(q).dirt) <= 0.0, "brushed clean: %s" % w.asm.name_of(q))
+	return float(w.asm.ps(q).dirt) <= 0.0
+
+func _on(q: String) -> bool:
+	var asm := w.asm
+	if asm.is_on(q) and asm.settled(q) and asm.next_to_tighten(q).is_empty():
+		return true
+	if not await _scrape(q):
+		return false
+	if not asm.is_on(q) and not await _put_in(q):
+		return false
+	await until_quiet()
+	var t := Time.get_ticks_msec()
+	var loose := func() -> Array:
+		if asm.ordered(q):
+			var next := asm.next_to_tighten(q)
+			return [next.id] if next else []
+		return asm.ps(q).fasteners.keys().filter(func(b: String) -> bool: return Assembly.total(asm.fs(b)) < 0.88)
+	while (not asm.settled(q) or loose.call()) and Time.get_ticks_msec() - t < 150000:
+		var open: Array = loose.call()
+		if open.is_empty():
+			break
+		var fid := ""
+		for b: String in open:
+			if await see("fastener", b):
+				fid = b
+				break
+		if fid == "":
+			ok(false, "a view shows %s on the %s" % [open, asm.name_of(q)])
+			await shot("%s_lost_%s" % [game.g.cars[0].model, q])
+			return false
+		if w.loosen:
+			await press(JOY_BUTTON_X)
+		var b := w.best_tool(fid)
+		if b.tool == "" or not await _want(b.tool, b.socket):
+			ok(false, "something does up %s: %s %s, it is %s %s. %s" % [fid, b.tool, b.socket, w.tool, w.socket, b.why])
+			return false
+		var clicks: bool = MechTools.tool_data(w.tool).get("clicks", false)
+		await _push_on(func() -> bool: return loose.call().is_empty() if clicks else Assembly.total(asm.fs(fid)) > 0.93)
+	if asm.ps(q).fasteners.is_empty(): # what goes over it holds it
+		ok(asm.is_on(q), "in its place: %s" % asm.name_of(q))
+		return asm.is_on(q)
+	ok(asm.settled(q), "on and tight: %s" % asm.name_of(q))
+	return asm.settled(q)
+
+func _put_in(q: String) -> bool:
+	var asm := w.asm
+	for i in 9: # the hand finds what goes on next, and another one after that
+		if w.view.held == q:
+			break
+		await press(JOY_BUTTON_A)
+		await sec(0.6)
+	if w.view.held != q:
+		ok(false, "taking the %s from the bench, in the hand: %s" % [asm.name_of(q), w.view.held])
+		return false
+	if "dirty" in asm.can_fit(q).why and not await _brush_off(q):
+		return false
+	await shot("%s_held_%s" % [game.g.cars[0].model, q])
+	if not await see("ghost", q):
+		ok(false, "a view shows where the %s goes" % asm.name_of(q))
+		return false
+	for i in 2: # once more when it is only a warning
+		hand("use", 1.0)
+		await frames(3)
+		hand("use", 0.0)
+		await frames(6)
+		if asm.is_on(q):
+			break
+		print("      ", asm.can_fit(q).why)
+	if not asm.is_on(q):
+		ok(false, "it goes on: %s" % asm.can_fit(q).why)
+	return asm.is_on(q)
+
+func until_quiet() -> void:
+	for i in 200:
+		await get_tree().process_frame
+		if not w.view.busy():
+			break
+	await sec(0.2)

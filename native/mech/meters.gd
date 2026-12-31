@@ -69,7 +69,7 @@ func refusal(k: String, c: Car) -> String:
 	for what: String in need[k]:
 		for id in c.asm.both(what):
 			if not c.asm.is_on(id):
-				return "Not while the %s is off." % c.asm.name_of(id)
+				return c.asm.about(id, "Not while the {name} {is} off.")
 	return ""
 
 func run(k: String, c: Car, from_cam: Camera3D) -> bool:

@@ -18,9 +18,47 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 | 11 | Sound, moving things | in play. No person has listened to it yet |
 | 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
 | 13 | Independent review | closed. Two rounds; the last one found seven faults, all repaired |
-| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 is repaired; publishing it is up to the owner. Open: acceptance by a person |
+| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; 0.2.2 can (log, 2026-12-31, midday). Publishing it is up to the owner. Open: acceptance by a person |
 
 ## Log
+
+**2026-12-31, midday and afternoon**
+- **Every repair played from start to finish for the first time**, with real keys and with a controller: buy the part, raise the car, unbolt what is in the way,
+  fit the new one, tighten, put everything back (`tests/play/fix.gd`). Until then only the rules of a repair had been tested. That found all of this:
+  - Work on the engine began under a shut hood, and what is under a shut hood is not drawn: an empty engine bay. Lids over the part, over its bolts and over
+    what comes off before it open by themselves now.
+  - The jack did not go high enough for the stands under the Cuneo and the Goshawk. Neither car could be raised at all.
+  - The first look often showed the carpet, a fender or the wrong side. Now it looks for the side from which the first step can be seen.
+  - Rusted bolts could be a dead end: rounded ones, screws that nothing held, and hub nuts of 27 mm, a size no socket set had. Every kind of bolt on every car
+    now comes out one way or another, however rusted (`test_no_bolt_is_a_dead_end`).
+  - The warning about dirt on a new gasket came after the gasket was spoiled. Now it comes before, with the brush ready in your hand.
+  - With the head on the bench, the hand took the ignition leads instead of the valve that belongs into it.
+  - The front shocks of the Cuneo grew through the paint of the fenders as soon as its wheels hung.
+  - A hard crash when the car under the jack disappeared.
+  - The clamp of a rattling heat shield could not be bought anywhere, although it scares buyers away. It is in the catalog now.
+- **The days between the repairs are played with real keys too** (`tests/play/days.gd`): an order, the auction, Rico across the road, letters, nights,
+  the engine on the hoist, saving and loading.
+  - At the auction the light of a controller jumped from "Bid" to "Let it go" as soon as you had the highest bid, and it stayed there when somebody outbid
+    you. One more press gave the car away. It stays on the bid now.
+  - Under the hoods at the auction and at a seller's there was nothing until you had paid for a look, so the gaze fell through to the road. The engine is there
+    from the start.
+  - In the parts catalog the list jumped back up while you turned the wheel.
+- Sentences about parts of which there are several are right: "The wishbones are loose. Pull them out."
+- **Q, or a press on the right stick, shows what comes next:** what is not tight yet, what goes back on, or the first thing in the way of what waits on the shelf.
+  The repair test does nothing but what this key says, so it is known to lead to the end.
+- **Bolts you cannot see glow through the metal** once you are at work on their part, and your hand finds them there.
+- W, A, S and D, or the left stick, move the view along the car while you work.
+- The list of keys stands on the left, no longer over the part in your hand.
+- **The view goes round the car, never through it.** It used to fly in a straight line to the next part, through doors, seats and the engine. It now travels
+  like somebody who walks round, over the hood or past the corner, and backs out of a wheel arch before it turns away (`mech/view_route.gd`, tested on all 13 cars
+  with 146 ways in `tests/mech/route.gd`). Whoever turned "Reduced motion" on is simply there.
+- The spray gun could not be picked for a car in its first color. Nobody could paint such a car.
+- Grinder, filler, sander, primer and polisher reach 2 m, and "Step closer." says why nothing happens beyond that. They used to do nothing without a word.
+- A new part that you fit yourself is never a dud. Three in a hundred were, which looked like a mistake of your own. Scrap parts keep the risk they announce.
+- Dirt spoiled a gasket a little before the game warned about it. Warning and damage now begin at the same amount.
+- Small things that are due, such as valve stem seals, are found by the hand a few pixels around the pointer.
+- A tap on the toolbox key opened the toolbox and closed it at once when the picture stalled for a third of a second meanwhile, as it does the first time.
+- **Faster where it matters** ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)): 400 MB less video memory, and the game keeps itself at 60 pictures a second.
 
 **2026-12-31, morning**
 - **The garage takes keys again.** The jack had kept E, the mouse buttons and Escape for itself since before demo 0.1. Found when the game was played with real

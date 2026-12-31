@@ -6,7 +6,9 @@ extends "res://tests/play/career_steps.gd"
 const SIDES := {SIDE_LEFT: JOY_BUTTON_DPAD_LEFT, SIDE_RIGHT: JOY_BUTTON_DPAD_RIGHT, SIDE_TOP: JOY_BUTTON_DPAD_UP, SIDE_BOTTOM: JOY_BUTTON_DPAD_DOWN}
 var seen_screens := {}   ## screen: true once all of it was checked
 var keys := false        ## keyboard and mouse instead of the controller
+var opts := {}           ## what came along as name=value
 var _down := {}          ## keys held for a stick or a trigger
+var _mine := ""          ## where this run saves
 
 # ---------- the controller ----------
 
@@ -27,7 +29,7 @@ func _key(b: JoyButton) -> int:
 		return {JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT, JOY_BUTTON_DPAD_UP: KEY_UP, JOY_BUTTON_DPAD_DOWN: KEY_DOWN,
 			JOY_BUTTON_START: KEY_ESCAPE, JOY_BUTTON_RIGHT_SHOULDER: KEY_PAGEDOWN}[b]
 	var seat := seated()
-	return {JOY_BUTTON_A: KEY_E, JOY_BUTTON_B: KEY_C, JOY_BUTTON_Y: KEY_F, JOY_BUTTON_X: KEY_R, JOY_BUTTON_START: KEY_ESCAPE, JOY_BUTTON_DPAD_UP: KEY_TAB, JOY_BUTTON_DPAD_LEFT: KEY_Z if main.shop and main.shop.repair.work.active else KEY_N,
+	return {JOY_BUTTON_A: KEY_E, JOY_BUTTON_B: KEY_C, JOY_BUTTON_Y: KEY_F, JOY_BUTTON_X: KEY_R, JOY_BUTTON_RIGHT_STICK: KEY_Q, JOY_BUTTON_START: KEY_ESCAPE, JOY_BUTTON_DPAD_UP: KEY_TAB, JOY_BUTTON_DPAD_LEFT: KEY_Z if main.shop and main.shop.repair.work.active else KEY_N,
 		JOY_BUTTON_DPAD_RIGHT: KEY_V if seat else KEY_X}.get(b, 0)
 
 func key(k: int, down: bool) -> void:
@@ -52,7 +54,28 @@ func move_mouse(to_: Vector2, by := Vector2.ZERO) -> void:
 	e.relative = by
 	Input.parse_input_event(e)
 
+## Turns the wheel over a list until this line of it is there to be clicked.
+func _into_view(c: Control) -> void:
+	var list: Node = c.get_parent()
+	while list and not list is ScrollContainer:
+		list = list.get_parent()
+	if list == null:
+		return
+	var box := (list as Control).get_global_rect()
+	for i in 80:
+		var y := c.get_global_rect().get_center().y
+		if y > box.position.y + 4.0 and y < box.end.y - 4.0:
+			return
+		var p := c.get_viewport().get_final_transform() * box.get_center()
+		var b := MOUSE_BUTTON_WHEEL_DOWN if y > box.get_center().y else MOUSE_BUTTON_WHEEL_UP
+		move_mouse(p, Vector2(1, 0))
+		mouse(b, true, p)
+		mouse(b, false, p)
+		await frames(3)
+	ok(false, "%s: the wheel brings %s into view" % [top(), key_of(c)])
+
 func click(c: Control) -> void:
+	await _into_view(c)
 	var p := c.get_viewport().get_final_transform() * c.get_global_rect().get_center()
 	move_mouse(p, Vector2(3, 0))
 	await frames(2)
@@ -208,7 +231,7 @@ func choose(id: String) -> bool:
 ## Everything on the open screen that can be used must be within reach of the D-pad.
 func all_in_reach(what := "") -> void:
 	await sec(0.6)
-	var s: Control = main.stack.top()
+	var s: Control = shown()
 	if s == null:
 		ok(false, "a screen is open: %s" % what)
 		return
@@ -231,6 +254,30 @@ func all_in_reach(what := "") -> void:
 			if not reached.has(c):
 				lost.append(key_of(c))
 	ok(lost.is_empty(), "%s: all %d things in reach%s" % [name_, all, "" if lost.is_empty() else ", but not " + ", ".join(lost)])
+	if keys:
+		await _wheel_goes_all_the_way(s, name_)
+
+## A list must not jump back while you turn the wheel, as the parts did when the text beside them changed.
+func _wheel_goes_all_the_way(s: Control, name_: String) -> void:
+	for l: ScrollContainer in s.find_children("*", "ScrollContainer", true, false):
+		var bar := l.get_v_scroll_bar()
+		if not l.is_visible_in_tree() or bar.max_value <= bar.page + 1.0:
+			continue
+		var p := l.get_viewport().get_final_transform() * l.get_global_rect().get_center()
+		for b: MouseButton in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
+			var end := func() -> bool: return is_instance_valid(l) and (l.scroll_vertical <= 0 if b == MOUSE_BUTTON_WHEEL_UP else l.scroll_vertical >= bar.max_value - bar.page - 1.0)
+			var back := 0
+			for i in 120:
+				if not is_instance_valid(l) or end.call():
+					break
+				var was := l.scroll_vertical
+				move_mouse(p, Vector2(1, 0))
+				mouse(b, true, p)
+				mouse(b, false, p)
+				await frames(3)
+				if is_instance_valid(l) and (l.scroll_vertical <= was if b == MOUSE_BUTTON_WHEEL_DOWN else l.scroll_vertical >= was) and not end.call():
+					back += 1
+			ok(back == 0 and end.call(), "%s: the wheel turns the list %s%s" % [name_, "down" if b == MOUSE_BUTTON_WHEEL_DOWN else "up", "" if back == 0 else ", but it stuck or jumped back %d times" % back])
 
 # ---------- walking ----------
 
@@ -269,7 +316,7 @@ func route(goal: Vector3, near: float, what: Node = null) -> Array:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.27
-	cap.height = 1.2
+	cap.height = 1.3 # from 33 cm up: what is lower you step over
 	q.shape = cap
 	q.collision_mask = main.player.collision_mask
 	q.exclude = [main.player.get_rid()]
@@ -290,7 +337,7 @@ func route(goal: Vector3, near: float, what: Node = null) -> Array:
 			var n := c + d
 			if before.has(n):
 				continue
-			q.transform = Transform3D(Basis.IDENTITY, from + Vector3(n.x * CELL, 1.0, n.y * CELL))
+			q.transform = Transform3D(Basis.IDENTITY, from + Vector3(n.x * CELL, 0.98, n.y * CELL))
 			if space.intersect_shape(q, 1).is_empty():
 				before[n] = c
 				line.append(n)
@@ -337,7 +384,10 @@ func walk(p: Vector3, near := 1.2, what: Node = null, most := 40.0) -> bool:
 			await get_tree().process_frame
 		still()
 		await get_tree().process_frame
-	ok(false, "walking to %s, stuck at %s" % [p, main.player.global_position])
+	var by: Array = []
+	for i in main.player.get_slide_collision_count():
+		by.append(main.player.get_slide_collision(i).get_collider())
+	ok(false, "walking to %s, stuck at %s against %s" % [p, main.player.global_position, by.map(func(n: Node) -> String: return str(n.get_path()))])
 	return false
 
 ## The middle of what can be hit of a thing.
@@ -374,6 +424,10 @@ func go_use(kind: String) -> bool:
 	ok(false, "getting a %s in view (%.1f m away, looking at %s)" % [kind, flat(main.player.global_position, p), main.player.looking_at])
 	return false
 
+## Where you stand to look at the engine. Two of the cars carry it in the back.
+func before_the_engine(car: Car) -> Vector3:
+	return Vector3(0.5, 0, (car.size.z * 0.5 + 0.75) * signf(car.spots.engine.z))
+
 ## Looks for the spot of a car where the prompt is about this zone, from this side, and presses A.
 func go_car(car: Car, zone: String, from: Vector3, spot: Vector3) -> bool:
 	await walk(car.to_global(from), 0.4)
@@ -405,12 +459,15 @@ func _go() -> void:
 			parts = x.trim_prefix("only=").split(",")
 		elif x == "keys":
 			keys = true
+		elif "=" in x:
+			opts[x.get_slice("=", 0)] = x.get_slice("=", 1)
 		else:
 			out = x
 			DirAccess.make_dir_recursive_absolute(out)
 	if out == "":
 		get_tree().root.size = Vector2i(1920, 1080)
-	get_node("/root/Saves").set("folder", "user://test_saves_pad")
+	_mine = "user://test_saves_%d" % OS.get_process_id() # several of these run at the same time
+	get_node("/root/Saves").set("folder", _mine)
 	main = (load(MAIN) as PackedScene).instantiate()
 	get_tree().root.add_child(main)
 	get_tree().current_scene = main
@@ -418,14 +475,20 @@ func _go() -> void:
 	await until(func() -> bool: return main.mode == 1, "the title", 240)
 	await sec(1.0)
 	await _menus()
-	for part: String in ["flip", "drive", "engine", "jack", "measure"]:
+	for part: String in todo():
 		if parts.is_empty() or part in parts:
 			await call("_" + part)
 	print("controller: %d good, %d bad" % [good, bad.size()])
 	for b in bad:
 		print("  BAD ", b)
 	print("flow done")
+	for f in DirAccess.get_files_at(_mine):
+		DirAccess.remove_absolute(_mine.path_join(f))
+	DirAccess.remove_absolute(_mine)
 	get_tree().quit(1 if bad else 0)
+
+func todo() -> Array:
+	return ["flip", "drive", "engine", "jack", "measure"]
 
 func _menus() -> void:
 	print("- the menus")
@@ -495,7 +558,7 @@ func _flip() -> void:
 	var z: float = car.size.z * 0.5
 	await _look(car, "body", Vector3(-2.2, 0, 0.6), Vector3(-0.7, 0.75, 0.9), "panels")
 	await _look(car, "wheel_fl", Vector3(-1.45, 0, car.spots.wheel_fl.z), car.spots.wheel_fl, "wheels")
-	await _look(car, "engine", Vector3(0.5, 0, -z - 0.75), car.spots.engine, "hood")
+	await _look(car, "engine", before_the_engine(car), car.spots.engine, "hood")
 	await _look(car, "cabin", Vector3(-1.45, 0, car.spots.eye.z + 0.25), Vector3(-0.35, 0.6, car.spots.eye.z), "cabin")
 	await press(JOY_BUTTON_B)
 	await sec(0.5)
@@ -747,7 +810,7 @@ func _engine() -> void:
 	if not car.car.known.checks.has("hood"):
 		car.car.known.checks.append("hood")
 	game.extra.toolbox = {"owned": MechTools.fresh(true).owned.duplicate(), "sets": MechTools.fresh(true).sets.duplicate(), "uses": {}}
-	if not await go_car(car, "engine", Vector3(0.5, 0, -car.size.z * 0.5 - 0.75), car.spots.engine):
+	if not await go_car(car, "engine", before_the_engine(car), car.spots.engine):
 		return
 	var w: WorkMode = main.shop.repair.work
 	if not await until(func() -> bool: return w.active, "leaning over the engine", 20):
@@ -877,7 +940,9 @@ func follow(who: HandsOn, next: Callable, over: Callable, most: float) -> bool:
 			if want is String:
 				want = 1.0 if (Time.get_ticks_msec() - t) % 450 > 120 else 0.0
 			hand(a, float(want) if there else 0.0)
-		if OS.has_environment("PAD_TRACE") and Engine.get_process_frames() % 60 == 0:
+		if OS.has_environment("PAD_TRACE") and who is Lifting and Engine.get_process_frames() % 120 == 0:
+			print("    ", ((Time.get_ticks_msec() - t) / 1000), " s ", (who as Lifting).corner, " ", step.get("prompt"), " ", (who as Lifting).state.to_dict(), " handle ", (who as Lifting)._handle)
+		elif OS.has_environment("PAD_TRACE") and Engine.get_process_frames() % 60 == 0:
 			print("    ", step.get("id"), " at ", who.camera.unproject_position(step.at) if step.has("at") else null, " behind " if step.has("at") and who.camera.is_position_behind(step.at) else "", who.get("cursor"), _held, " patience ", who.get("_patience"), " size ", get_tree().root.size, who.camera.get_viewport().get_visible_rect().size)
 		await get_tree().process_frame
 	hands_off()

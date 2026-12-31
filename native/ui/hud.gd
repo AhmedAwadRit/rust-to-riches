@@ -17,6 +17,7 @@ var _gauge := Gauge.new()
 var _tool := PanelContainer.new()
 var _tool_t := 0.0
 var _keys := PanelContainer.new()
+var _keys_left := false
 var _keys_t := 0.0
 var _status := VBoxContainer.new()
 var _status_t := 0.0
@@ -184,13 +185,18 @@ func tool(d := {}) -> void:
 
 ## The list of keys stands on top of the tool in your hand, not in front of it.
 func _over_tool() -> void:
-	var up := EDGE + (_tool.get_combined_minimum_size().y + 10.0 if _tool.visible else 0.0)
+	var up := EDGE + (_tool.get_combined_minimum_size().y + 10.0 if _tool.visible and not _keys_left else 0.0)
+	_keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if _keys_left else Control.PRESET_BOTTOM_RIGHT)
+	_keys.grow_horizontal = Control.GROW_DIRECTION_END if _keys_left else Control.GROW_DIRECTION_BEGIN
+	_keys.offset_left = EDGE if _keys_left else -EDGE
+	_keys.offset_right = _keys.offset_left
 	_keys.offset_bottom = -up
 	_keys.offset_top = -up
 	_keys.reset_size()
 
-## What the keys do here, for a while: [["horn", "Horn"], ...]. [] takes it away.
-func keys(list := [], seconds := 10.0) -> void:
+## What the keys do here, for a while: [["horn", "Horn"], ...]. [] takes it away. `left`: at a car the part in your hand is on the right, and it would lie under this.
+func keys(list := [], seconds := 10.0, left := false) -> void:
+	_keys_left = left
 	_keys.visible = not list.is_empty()
 	_keys_t = seconds
 	for k in _keys.get_children():
@@ -201,12 +207,12 @@ func keys(list := [], seconds := 10.0) -> void:
 	_keys.add_child(Kit.col(list.map(func(h: Array) -> Control: return Kit.hints([h])), 6))
 	_over_tool()
 	_keys.modulate.a = 1.0
-	Kit.enter(_keys, Vector2(16, 0), 0.4)
+	Kit.enter(_keys, Vector2(-16 if left else 16, 0), 0.4)
 
 ## The same list with other words, if it is still there: the engine that F started is now one that F stops.
 func keys_again(list: Array) -> void:
 	if _keys.visible and _keys_t > 0.0:
-		keys(list, _keys_t)
+		keys(list, _keys_t, _keys_left)
 
 ## {size ("13 mm"), turn (0 out, 1 all the way in), tight (1 is right, above is too much), torque (Nm now), target (Nm), state, loosen, stop (0..1, how far this round goes), at (Vector2 on screen or Vector3 in the world)}. {} takes it away.
 ## Takes what WorkMode.turning sends as it is; size, target and place then come from the last work_hover. Goes away by itself when nothing turns.
@@ -321,7 +327,7 @@ func money(n: float) -> void:
 		return
 	if is_equal_approx(was, n):
 		return
-	_delta.text = Look.money(n - was, true)
+	_delta.text = Look.money(n - was, true) if absf(n - was) >= 0.5 else "" # a stroke of primer costs cents
 	_delta.add_theme_color_override("font_color", Look.GREEN if n > was else Look.RED_TEXT)
 	_show_status()
 	if Look.still():
@@ -451,7 +457,7 @@ func checklist(items: Array, title := "") -> void:
 func _list_height() -> float:
 	if not _list_low:
 		return EDGE + 112
-	return minf(-EDGE - 60, -EDGE - _keys.size.y - 14 if _keys.visible else 0.0)
+	return minf(-EDGE - 60, -EDGE - _keys.size.y - 14 if _keys.visible and not _keys_left else 0.0)
 
 func _put_list(y: float) -> void:
 	_list.offset_top = y

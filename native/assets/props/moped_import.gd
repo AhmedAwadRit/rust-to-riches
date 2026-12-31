@@ -17,4 +17,5 @@ func _post_import(scene: Node) -> Object:
 			mi.visibility_range_end = 140.0
 		else:
 			mi.visibility_range_end = NEAR_TO
+	Slim.scene(scene)
 	return scene

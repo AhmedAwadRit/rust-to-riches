@@ -524,3 +524,86 @@ func test_a_long_bar_turns_from_close_up() -> void:
 	ok(least > 100.0, "never less than %.0f" % least)
 	work.release()
 	_tear_down()
+
+# ---------- what comes next ----------
+
+func _next() -> String:
+	return work.what_next().get("part", "")
+
+func test_it_knows_what_comes_next() -> void:
+	await _set_up()
+	var shelf := ["valve_cover_gasket"]
+	work.waiting = func() -> Array: return shelf
+	var a := view.asm
+	eq(_next(), "air_box", "what is in the way comes first")
+	ok("in the way of the valve cover gasket" in work.what_next().say, work.what_next().say)
+	_strip("air_box")
+	eq(_next(), "valve_cover", "then the next one, and the air box stays off")
+	_strip("valve_cover")
+	eq(_next(), "valve_cover_gasket", "then what you came for")
+	_strip("valve_cover_gasket")
+	a.swap("valve_cover_gasket", "new")
+	shelf.clear()
+	eq(_next(), "valve_cover_gasket", "and back again the other way round")
+	view.held = "valve_cover_gasket"
+	ok("goes in here" in work.what_next().say or a.can_fit("valve_cover_gasket").why == work.what_next().say, "in your hand: %s" % work.what_next().say)
+	view.held = ""
+	a.scrape("valve_cover_gasket", 1.0)
+	a.fit("valve_cover_gasket")
+	a.clean("valve_cover", 1.0)
+	eq(_next(), "valve_cover", "the cover goes on")
+	a.fit("valve_cover")
+	a.ps("valve_cover").job = "up"
+	eq(_next(), "valve_cover", "and is not done before it is tight")
+	ok("not tight" in work.what_next().say, work.what_next().say)
+	MechDataCheck.do_up(a, box, "valve_cover")
+	eq(_next(), "air_box", "the air box last")
+	a.fit("air_box")
+	MechDataCheck.do_up(a, box, "air_box")
+	eq(work.what_next(), {}, "and then there is nothing left")
+	# without a new part on the shelf: you came to look at it, and once it was out it goes back
+	work._goal = "air_box"
+	eq(_next(), "air_box", "what you came for")
+	_strip("air_box")
+	work.tick(0.02)
+	a.fit("air_box")
+	MechDataCheck.do_up(a, box, "air_box")
+	eq(work.what_next(), {}, "it does not have to come out a second time")
+	_tear_down()
+
+func test_sentences_fit_the_part() -> void:
+	await _set_up()
+	var a := view.asm
+	eq(a.about("valve_cover", "The {name} {is} loose. Pull {it} out."), "The valve cover is loose. Pull it out.", "one")
+	a.parts["valve_cover"] = a.parts["valve_cover"].duplicate()
+	a.parts["valve_cover"].name = "Ignition leads"
+	eq(a.about("valve_cover", "The {name} {is} loose. Pull {it} out."), "The ignition leads are loose. Pull them out.", "several")
+	_tear_down()
+
+func _strip(part: String) -> void:
+	var a := view.asm
+	for f in a.bolts_in(part):
+		a.fs(f).turn = 0.0
+		a.fs(f).tight = 0.0
+	ok(a.remove(part).ok, "%s is off" % part)
+
+func test_your_fingers_find_what_you_cannot_see() -> void:
+	await _set_up()
+	_strip("air_box")
+	var fid := "valve_cover_1"
+	var seat := view.seat_of(fid)
+	work.orbit(0.0, -1.2, 0.8) # from below, where the block hides the cover
+	work._focus = seat.origin
+	work._now = {"focus": work._focus, "yaw": 0.0, "pitch": -1.2, "dist": 0.8}
+	work.tick(0.02)
+	var at := work.camera.unproject_position(seat.origin)
+	ok(view.pick(work.camera, at).id != fid, "nobody sees it from here")
+	view.feel_out(work.camera)
+	ok(view._felt.is_empty(), "and nothing glows, because you are not at work on it")
+	view.feel = "valve_cover"
+	view.feel_out(work.camera)
+	ok(view._felt.has("bolt:" + fid), "at work on the cover it glows through the block")
+	eq(view.pick(work.camera, at).id, fid, "and there your hand finds it")
+	view.feel_out(work.camera, false)
+	ok(view._felt.is_empty(), "with something in your hands it is gone")
+	_tear_down()

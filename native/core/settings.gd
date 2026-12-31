@@ -8,7 +8,7 @@ const PATH := "user://settings.cfg"
 const DEFAULTS := {
 	"display": {"mode": "borderless", "width": 0, "height": 0, "screen": 0, "vsync": true, "max_fps": 0, "driver": "d3d12", "ui_scale": 1.0, "fov": 60.0},
 	"graphics": {"preset": "high", "render_scale": 1.0, "sharpness": 0.2, "aa": "msaa2", "shadows": 2, "gi": 1, "ssao": 1, "ssil": 0, "ssr": 0, "fog": 1, "glow": true,
-		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0},
+		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0, "keep_pace": true},
 	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.8, "mute_unfocused": true},
 	"controls": {"sensitivity": 1.0, "pad_sensitivity": 1.0, "invert_y": false, "crouch_toggle": true, "sprint_toggle": false, "bindings": {}},
 	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "reduced_motion": false, "skin": 2, "gloves": false},
@@ -33,6 +33,8 @@ var values := {}
 var _picked := false  ## the game has looked at this PC once, or the player has chosen
 var pad := false  ## the last thing touched was a controller
 var _pad_id := 0  ## which one
+var pace := Pace.new()
+var _second := {"t": 0.0, "n": 0, "card": 0.0}
 
 func _init() -> void:
 	for s: String in DEFAULTS:
@@ -108,6 +110,41 @@ func _refit() -> bool:
 func _pixels() -> int:
 	var s := DisplayServer.window_get_size() if DisplayServer.get_name() != "headless" else Vector2i(1920, 1080)
 	return s.x * s.y
+
+## Counts the pictures of every second and lets Pace decide. Tests that measure or compare pictures (RTR_DEV) want them all alike.
+func _process(dt: float) -> void:
+	if not values.graphics.keep_pace or OS.has_environment("RTR_DEV") and not OS.has_environment("RTR_PACE") or DisplayServer.get_name() == "headless":
+		return
+	var v := get_viewport().get_viewport_rid()
+	if _second.n == 0 and _second.t == 0.0:
+		RenderingServer.viewport_set_measure_render_time(v, true)
+	_second.t += dt
+	_second.n += 1
+	_second.card += RenderingServer.viewport_get_measured_render_time_gpu(v)
+	if _second.t < 1.0:
+		return
+	var longest: bool = dt > 0.25 # something was being loaded
+	var goal := Pace.GOAL
+	var monitor := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
+	if monitor > 20.0:
+		goal = minf(goal, monitor)
+	if values.display.max_fps > 0:
+		goal = minf(goal, values.display.max_fps)
+	if not longest and (get_window().has_focus() or OS.has_environment("RTR_PACE")) and pace.second(_second.n / _second.t, _second.card / _second.n, goal):
+		_scale()
+	_second.t = 0.0
+	_second.n = 0
+	_second.card = 0.0
+
+func _scale() -> void:
+	var g: Dictionary = values.graphics
+	var v := get_viewport()
+	var s := clampf(g.render_scale, 0.5, 1.5)
+	if g.keep_pace and pace.step > 0:
+		s = maxf(s * Pace.STEPS[pace.step], 0.4)
+	v.scaling_3d_scale = s
+	if v.scaling_3d_mode != Viewport.SCALING_3D_MODE_FSR2:
+		v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if s < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
 
 func _input(e: InputEvent) -> void:
 	var was := pad
@@ -190,8 +227,9 @@ func apply_graphics() -> void:
 	var g: Dictionary = values.graphics
 	var v := get_viewport()
 	var rebuilt: bool = g.aa == "fsr2" and g.render_scale <= 1.0
-	v.scaling_3d_scale = clampf(g.render_scale, 0.5, 1.5)
 	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if rebuilt else (Viewport.SCALING_3D_MODE_FSR if g.render_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR)
+	pace.again()
+	_scale()
 	v.fsr_sharpness = clampf(1.0 - g.sharpness * 2.0, 0.0, 2.0)
 	v.msaa_3d = {"msaa2": Viewport.MSAA_2X, "msaa4": Viewport.MSAA_4X}.get(g.aa, Viewport.MSAA_DISABLED)
 	v.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA, "msaa2": Viewport.SCREEN_SPACE_AA_SMAA, "fsr2": Viewport.SCREEN_SPACE_AA_DISABLED if rebuilt else Viewport.SCREEN_SPACE_AA_SMAA}.get(g.aa, Viewport.SCREEN_SPACE_AA_DISABLED)

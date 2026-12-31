@@ -158,6 +158,7 @@ func _graphics() -> void:
 			l.append([names[i], i])
 		_pick("graphics", key, title, l, about, own.call("graphics", key))
 	_row(OptionRow.slider("Render scale", 0.5, 1.5, 0.05, _val("graphics", "render_scale"), own.call("graphics", "render_scale"), "The size the world is drawn at before it is fitted to your screen. The first thing to lower on a weak graphics card. Words stay sharp."))
+	_onoff("graphics", "keep_pace", "Keep it smooth", "When the graphics card gets warm and slow, the world is drawn a little smaller until it runs at 60 pictures a second again.")
 	_row(OptionRow.slider("Sharpness", 0.0, 0.5, 0.05, _val("graphics", "sharpness"), _put("graphics", "sharpness"), "Crisper edges when the render scale is below 100%.", func(v: float) -> String: return "%d%%" % roundi(v * 200)))
 	_pick("graphics", "aa", "Smooth edges", [["Off", "none"], ["Fast", "fxaa"], ["Clean", "smaa"], ["Fine, 2 samples", "msaa2"], ["Fine, 4 samples", "msaa4"], ["Steady", "taa"], ["Rebuilt", "fsr2"]],
 		"At 100% render scale, Fine smooths the edges of parts best. Below that, choose Rebuilt: it puts a full picture together from several smaller ones. Steady removes shimmer but softens moving things.", own.call("graphics", "aa"))

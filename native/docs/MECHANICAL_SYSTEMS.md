@@ -94,6 +94,7 @@ Every number is a constant at the top of `assembly.gd`. "Luck" is always `roll(k
 | `alt` + mouse / wheel | look around / closer |
 | `tool_next`, `tool_prev`; with `sprint` | next tool; next socket |
 | `rotate_part` | loosen or tighten; turns the part while you inspect |
+| `next_job` | turns the view to what comes next: a loose part, one that goes back on, or the first thing in the way of what waits on the shelf |
 | `inspect`, `interact`, `cancel` | look at the part in your hand; put it down; one step back |
 
 One second in here is one game minute, for oil and heat.

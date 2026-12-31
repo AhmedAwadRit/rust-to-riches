@@ -33,6 +33,7 @@ const ACTIONS := {
 	"alt": ["Other hand", "Hands", [[M, MOUSE_BUTTON_RIGHT], [A, JOY_AXIS_TRIGGER_LEFT, 1.0]]],
 	"inspect": ["Look closely", "Hands", [[K, KEY_F], [B, JOY_BUTTON_Y]]],
 	"rotate_part": ["Turn what you hold", "Hands", [[K, KEY_R], [B, JOY_BUTTON_X]]],
+	"next_job": ["Look at what comes next", "Hands", [[K, KEY_Q], [B, JOY_BUTTON_RIGHT_STICK]]],
 	"tool_next": ["Next tool", "Hands", [[M, MOUSE_BUTTON_WHEEL_UP], [B, JOY_BUTTON_RIGHT_SHOULDER]]],
 	"tool_prev": ["Previous tool", "Hands", [[M, MOUSE_BUTTON_WHEEL_DOWN], [B, JOY_BUTTON_LEFT_SHOULDER]]],
 	"size_up": ["Bigger socket", "Hands", [[K, KEY_X], [B, JOY_BUTTON_DPAD_RIGHT]]],

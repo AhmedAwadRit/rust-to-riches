@@ -42,11 +42,14 @@ var _ghost: Node3D
 var _marks: Node3D
 var drawn_on := {} ## part: render layers, where it is not 1. Lamps can leave a layer out of their shadows
 var feel := ""  ## the part you are working on, see pick()
+var _skins := {} ## [mesh, how many]: points on it, see skin()
+var _felt := {} ## "bolt:id" or a part: [[its mesh, the glow that follows it]]
 var _veil := {} ## parts behind closed metal
 var _inside := {} ## part: the covers that hide it
 var _gone := {}
 var zone := "" ## which part of a whole car you are at
 var _lids: Array = []
+var hull := AABB()        ## the whole car round it, in its own space. Empty for an engine on its own
 var _set_apart := {} ## nodes that are not part of whatever they hang under
 var _flex := {} ## fastener: degrees it gives while you lean on it
 var _up := {} ## part: the node it hangs on when it is fitted
@@ -611,7 +614,7 @@ func fit(part: String, anyway := false) -> Dictionary:
 			part_moved.emit(part, "engine")))
 	show_face(part)
 	for e: Dictionary in r.events:
-		if e.type == "soiled" and e.soil > 0.12:
+		if e.type == "soiled" and e.soil > Assembly.SOIL:
 			message.emit("There is dirt under the %s now. It will not seal for long." % asm.name_of(e.part), "warn")
 	events.emit(r.events)
 	return r
@@ -1020,6 +1023,95 @@ func _sees(cam: Camera3D, p: Vector3, own := "") -> bool:
 	var hit := _ray(from, p)
 	return hit.is_empty() or (own != "" and hit.collider.get_meta("part", "") == own) or from.distance_to(hit.position) > from.distance_to(p) - 0.004
 
+## From where a part is now, in your hand or on the blanket, to where it belongs.
+func to_place(part: String) -> Transform3D:
+	return (_up[part] as Node3D).global_transform * (_home[part] as Transform3D) * (part_nodes[part] as Node3D).global_transform.affine_inverse()
+
+## Bolts of the part you work on that something hides from this eye glow through the metal, and so does the part itself once it is loose. pick() finds them there.
+func feel_out(cam: Camera3D, on := true) -> void:
+	var want := {}
+	if on and feel != "" and part_nodes.has(feel) and asm.is_on(feel):
+		var up: bool = asm.ps(feel).get("job", "") == "up"
+		for fid: String in asm.ps(feel).fasteners:
+			var s := asm.fs(fid)
+			if not can_point(fid) or not asm.can_turn(fid).ok or up and Assembly.total(s) >= Assembly.SNUG:
+				continue
+			var seat := seat_of(fid)
+			if not _sees(cam, seat.origin + seat.basis.y * 0.003, "" if bolt_nodes.has(fid) else feel):
+				want["bolt:" + fid if bolt_nodes.has(fid) else feel] = true
+		if not up and asm.can_remove(feel).ok and not skin(feel, 12).any(func(p: Vector3) -> bool: return shows(cam.global_position, p)):
+			want[feel] = true
+	for key: String in _felt.keys():
+		if not want.has(key):
+			for pair: Array in _felt[key]:
+				pair[1].queue_free()
+			_felt.erase(key)
+	for key: String in want:
+		if not _felt.has(key):
+			_felt[key] = []
+			for i: MeshInstance3D in _meshes(bolt_nodes[key.substr(5)]) if key.begins_with("bolt:") else _own.get(key, []):
+				var g := MechShapes.instance(i.mesh)
+				g.material_override = _felt_material()
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				g.top_level = true
+				add_child(g)
+				_felt[key].append([i, g])
+	follow_felt()
+
+## They turn and come out with the bolt they belong to.
+func follow_felt() -> void:
+	for key: String in _felt:
+		for pair: Array in _felt[key]:
+			pair[1].global_transform = pair[0].global_transform
+
+func _felt_material() -> ShaderMaterial:
+	if not _overlays.has("felt"):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://mech/felt.gdshader")
+		m.set_shader_parameter("tint", COLORS.ready)
+		m.render_priority = 20
+		var s := get_node_or_null("/root/Settings")
+		if s and s.call("get_value", "gameplay", "reduced_motion", false):
+			m.set_shader_parameter("pulse", 0.0)
+		_overlays["felt"] = m
+	return _overlays["felt"]
+
+## A few points spread over the surface of a part, in the world.
+func skin(part: String, count: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var list: Array = _own.get(part, [])
+	for m: MeshInstance3D in list:
+		var here := maxi(1, count / list.size())
+		var key := [m.mesh, here]
+		if not _skins.has(key): # taking a mesh apart costs more than all the looking
+			var f := m.mesh.get_faces()
+			var n := f.size() / 3
+			var some := PackedVector3Array()
+			for i in mini(here, n):
+				var k := (n * i / here) * 3
+				some.append((f[k] + f[k + 1] + f[k + 2]) / 3.0)
+			_skins[key] = some
+		for p: Vector3 in _skins[key]:
+			out.append(m.global_transform * p)
+	return out
+
+## Is this point in the open for an eye there? Asked both ways, because metal has only one side to a ray.
+func shows(eye: Vector3, p: Vector3) -> bool:
+	var hit := _ray(eye, p)
+	if hit and hit.position.distance_to(p) > 0.005:
+		return false
+	var back := _ray(p + (eye - p).normalized() * 0.006, eye)
+	return back.is_empty() or back.position.distance_to(p) < 0.012
+
+## What the way from one point to another costs the eyes (see ViewRoute): nothing with room for a head, half a meter where only a thread goes through.
+func toll(a: Vector3, b: Vector3) -> float:
+	if _ray(a, b) or _ray(b, a):
+		return ViewRoute.BLOCKED
+	var d := (b - a).normalized()
+	var u := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized() * 0.07
+	var v := d.cross(u)
+	return 0.0 if [u, -u, v, -v].all(func(o: Vector3) -> bool: return _ray(a + o * 0.4, b + o).is_empty()) else 0.5
+
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER)
 	return get_world_3d().direct_space_state.intersect_ray(q)
@@ -1074,6 +1166,15 @@ func part_center(part: String) -> Vector3:
 
 func part_radius(part: String) -> float:
 	return (_box[part] as AABB).size.length() * 0.5
+
+## Room taken by everything that is on, in world space.
+func whole() -> AABB:
+	var out := AABB()
+	for id: String in part_nodes:
+		if asm.is_on(id) and part_nodes[id].is_inside_tree():
+			var b: AABB = part_nodes[id].global_transform * (_box[id] as AABB)
+			out = out.merge(b) if out.has_volume() else b
+	return out
 
 ## Room taken by what you came to work on, in world space: the parts of one `zone` (bay, wheel, under, cabin), or everything.
 func bounds() -> AABB:

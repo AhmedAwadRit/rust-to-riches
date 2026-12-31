@@ -6,4 +6,5 @@ extends EditorScenePostImport
 func _post_import(scene: Node) -> Object:
 	for n: Node in scene.find_children("*__*", "", true, false):
 		n.name = String(n.name).get_slice("__", 0)
+	Slim.scene(scene)
 	return scene

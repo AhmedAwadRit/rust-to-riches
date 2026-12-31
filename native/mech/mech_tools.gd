@@ -181,7 +181,7 @@ static func accepts(t: Dictionary, f: Dictionary, s: Dictionary, loosen: bool) -
 		return _no("The %s would twist a bolt that small in half." % name)
 	if ok:
 		return _yes()
-	return _no("The %s does not fit %s." % [name, HEADS.get(f.head, "that")])
+	return _no("The %s %s not fit %s." % [name, "do" if name.ends_with("s") else "does", HEADS.get(f.head, "that")])
 
 const HEADS := {"hex": "a hex head", "slotted": "a slot", "phillips": "a cross", "torx": "a Torx head", "allen": "an Allen head", "hand": "that"}
 

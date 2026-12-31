@@ -25,6 +25,8 @@ bash tools/gd_copy.sh <mirror folder> --import --headless -s res://tests/play/co
 bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/play/career.gd              # plays a whole career by itself, 38 checks
 bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/play/pad.gd                 # the same with a controller's buttons only
 bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/play/pad.gd -- keys         # and with keys and the mouse only
+bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/play/fix.gd -- keys car=pico,brute fix=thermostat,discs   # whole repairs, without `fix` a handful of them
+bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/play/days.gd -- keys        # orders, the auction, Rico, letters, nights, the hoist, saves, with real keys
 bash tools/gd_copy.sh <mirror folder> -s res://tests/play/pictures.gd -- <folder> [title car open bay work hands paint night outside town far]
 bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/run.gd -- [test_rules test_assembly …]  # the rules and the mechanics
 ```
@@ -63,6 +65,8 @@ The two pictures you rub are `tests/play/page.gd`, the others come from `tests/p
 - A car's nose is -Z of its model. In a bay it is turned by 180 degrees.
 - EEVEE crashes without a window on this PC. Use Cycles or Workbench in scripts.
 - New textures need `python tools/compress_textures.py`, or they stay uncompressed in video memory.
+- New models need an import script that ends with `Slim.scene(scene)` (`core/slim.gd`), or each small part takes up to 700 KB of video memory. After a change to an
+  import script, delete `.godot/imported/*.glb-*` in the mirror: Godot does not import again by itself.
 - When an engine model or its data changes, run `tools/bury.gd` again. It decides which parts cannot be seen until a cover is off.
 - Committing while others save files: never `git add`. It reads the sizes first and the files half a minute later, and commit 2f1dc86 got seven files cut off
   at their old length. `python tools/stage.py <list of paths> <mirror the tests ran in>` stages what was tested, and refuses code that asks for missing files.

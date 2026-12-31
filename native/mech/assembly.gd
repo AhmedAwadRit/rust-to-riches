@@ -27,6 +27,7 @@ const PLACE_RUST := {"engine": 0.42, "ignition": 0.4, "fuel": 0.42, "electric": 
 	"drivetrain": 0.9, "cabin": 0.25, "structure": 1.3}
 const GRADES := {"scrap": {"name": "Junkyard", "price": 0.4}, "new": {"name": "Aftermarket", "price": 1.0}, "oem": {"name": "Factory part", "price": 1.65}}
 const STAGES := [0.5, 1.0]
+const SOIL := 0.12 ## with more dirt than this under it, a gasket will not seal. Everybody who says so uses this one number
 const STUCK := 0.15 ## share of an old gasket that may stay on a face without spoiling the new one
 const TIES := ["battery_lead_neg", "hose_top", "hose_bottom", "exhaust_front", "loom"] ## parts of a car that hold on to its engine
 
@@ -214,6 +215,12 @@ func both(part: String) -> Array[String]:
 func name_of(part: String) -> String:
 	return MechTools.lower(parts[part].get("name", part.replace("_", " ")))
 
+## A sentence about a part that is right for "the wishbones" too: about("arm_fl", "The {name} {is} loose. Pull {it} out.")
+func about(part: String, text: String) -> String:
+	var n := name_of(part)
+	var many := n.ends_with("s") and not n.ends_with("ss")
+	return text.format({"name": n, "is": "are" if many else "is", "was": "were" if many else "was", "it": "them" if many else "it", "they": "they" if many else "it", "It": "They" if many else "It", "s": "" if many else "s", "es": "" if many else "es"})
+
 ## "Valve cover bolt"
 func fastener_name(fid: String) -> String:
 	var f: Dictionary = fasteners[fid]
@@ -297,6 +304,18 @@ func path_to(part: String) -> Array[String]:
 	_dig(part, out, {})
 	return out
 
+## Everything that has to be off before this part can come off, whether it is off by now or not.
+func before(part: String) -> Array[String]:
+	var out: Array[String] = []
+	var line: Array = [part]
+	while line:
+		var p: String = line.pop_back()
+		for b: String in parts[p].get("blocked_by", []) + _held_by.get(p, []):
+			if not out.has(b):
+				out.append(b)
+				line.append(b)
+	return out
+
 func _dig(part: String, out: Array[String], seen: Dictionary) -> void:
 	if seen.has(part) or not is_on(part):
 		return
@@ -326,7 +345,7 @@ func reach(part: String) -> Dictionary:
 func can_remove(part: String) -> Dictionary:
 	var r := {"ok": false, "why": "", "blockers": [], "bolts": []}
 	if not is_on(part):
-		r.why = "The %s is already off." % name_of(part)
+		r.why = about(part, "The {name} {is} already off.")
 		return r
 	var at := reach(part)
 	if not at.ok:
@@ -361,7 +380,7 @@ func can_turn(fid: String) -> Dictionary:
 		if s.state in ["snapped", "stripped"]:
 			var there := reach(part)
 			return there if not there.ok else {"ok": true, "why": ""}
-		return {"ok": false, "why": "The %s is off." % name_of(part)}
+		return {"ok": false, "why": about(part, "The {name} {is} off.")}
 	var at := reach(part)
 	if not at.ok:
 		return at
@@ -798,6 +817,7 @@ func remove(part: String) -> Dictionary:
 	s.settled = false
 	s["touched"] = true
 	s.erase("order_err")
+	_line_up(part, true)
 	state.minutes += 1.0 + float(p.get("kg", 1)) * 0.15
 	r.events.append({"type": "part_off", "part": part})
 	for h: String in p.get("holds", []):
@@ -815,6 +835,29 @@ func remove(part: String) -> Dictionary:
 		r.events.append({"type": "cleared", "faults": good, "part": part})
 	return r
 
+## Keeps what is off in the order it came off, because it goes back on the other way round.
+func _line_up(part: String, off: bool) -> void:
+	var line: Array = state.get("off", [])
+	line.erase(part)
+	if off:
+		line.append(part)
+	state["off"] = line
+
+## The part that goes back on next: the last one off that can go on now. Those in `not_these` wait until there is no other. "" when nothing is off.
+func next_on(not_these: Array = []) -> String:
+	var line: Array = part_ids.filter(func(id: String) -> bool: return not is_on(id) and not ps(id).get("gone", false))
+	var order: Array = state.get("off", [])
+	line.sort_custom(func(a: String, b: String) -> bool: return order.find(a) > order.find(b))
+	for soft: bool in [false, true]:
+		for id: String in line:
+			var c := can_fit(id)
+			if not not_these.has(id) and (c.ok or soft and c.soft):
+				return id
+	for id: String in line:
+		if not not_these.has(id):
+			return id
+	return ""
+
 ## What runs out when this comes off: "oil", "coolant" or nothing.
 func wet(part: String) -> String:
 	var p: Dictionary = parts[part]
@@ -831,10 +874,10 @@ func can_fit(part: String) -> Dictionary:
 	var r := {"ok": false, "why": "", "soft": false, "parts": []}
 	var s := ps(part)
 	if s.on:
-		r.why = "The %s is on." % name_of(part)
+		r.why = about(part, "The {name} {is} on.")
 		return r
 	if s.get("gone", false):
-		r.why = "You have no %s to fit." % name_of(part)
+		r.why = about(part, "You have no {name} to fit.")
 		return r
 	var at := reach(part)
 	if not at.ok:
@@ -865,10 +908,16 @@ func can_fit(part: String) -> Dictionary:
 		r.why = "The old one is still stuck to the face. On top of that a new %s leaks. Scrape it clean." % name_of(part)
 	elif s.get("squashed", false):
 		r.why = "This %s has been squashed once already. A new one is %s." % [name_of(part), "cheap" if float(parts[part].get("price", 0)) < 40 else "the right way"]
+	elif not would_soil(part).is_empty():
+		r.why = about(part, "The {name} {is} dirty, and would press that into the new %s. Look at {it} closely and brush {it} off first.") % name_of(would_soil(part)[0])
 	else:
 		r.ok = true
 		r.soft = false
 	return r
+
+## Clean gaskets that the dirt on this part would spoil, as `fit` would find out.
+func would_soil(part: String) -> Array:
+	return parts[part].get("holds", []).filter(func(id: String) -> bool: return is_gasket(id) and is_on(id) and float(ps(id).get("soil", 0.0)) <= SOIL and soil_of(id, part) > SOIL)
 
 ## Puts it back in place with every fastener started by hand.
 func fit(part: String, anyway := false) -> Dictionary:
@@ -879,6 +928,7 @@ func fit(part: String, anyway := false) -> Dictionary:
 	r.ok = true
 	var s := ps(part)
 	s.on = true
+	_line_up(part, false)
 	s["touched"] = true
 	s.erase("order_err")
 	state.minutes += 1.0 + float(parts[part].get("kg", 1)) * 0.15
@@ -1141,16 +1191,16 @@ func risks() -> Array[Dictionary]:
 			why = "%d of %d on the %s %s." % [bad, s.fasteners.size(), name_of(id), "does not hold" if bad == 1 else "do not hold"]
 		elif order_quality(id) < 0.75:
 			chance = 0.2 + (0.75 - order_quality(id)) * 1.1
-			why = "The %s was pulled down unevenly." % name_of(id)
+			why = about(id, "The {name} {was} pulled down unevenly.")
 		elif quality(id) < 0.8 and not s.fasteners.is_empty():
 			chance = (0.8 - quality(id)) * 0.7
-			why = "The %s is not at its torque." % name_of(id)
+			why = about(id, "The {name} {is} not at the right torque.")
 		if s.get("squashed", false) and chance < 0.65:
 			chance = 0.65
-			why = "The %s had been squashed before." % name_of(id)
-		if float(s.get("soil", 0.0)) > 0.1 and chance < 0.6 * float(s.soil):
+			why = about(id, "The {name} had been squashed before.")
+		if float(s.get("soil", 0.0)) > SOIL and chance < 0.6 * float(s.soil):
 			chance = 0.6 * float(s.soil)
-			why = "The %s went onto a dirty face." % name_of(id)
+			why = about(id, "The {name} went onto a dirty face.")
 		for h: String in parts[id].get("holds", []):
 			if not is_on(h) and not parts[h].get("optional", false):
 				chance = 0.95

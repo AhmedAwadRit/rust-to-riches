@@ -6,7 +6,8 @@ extends Node3D
 signal used(tool: String, pct: float)
 signal state_changed(info: Dictionary)      ## {tool, name, hit, left, hours, cost}
 
-const REACH := 1.5
+const REACH := 2.0 ## nearly as far as your eyes find things to use. With 1.5 the grinder did nothing at the sills, and nobody said why
+const FAR := 4.0
 const JET := 2.6 ## the pressure washer works from where you stand anyway
 const NAMES := {"wash": "Pressure washer", "grind": "Grinder", "sand": "Sanding block", "fill": "Filler", "prime": "Primer", "spray": "Spray gun", "polish": "Polish", "dent": "Dent puller"}
 ## The surface's words for tools, and the rules' words.
@@ -74,7 +75,9 @@ func _process(dt: float) -> void:
 		_ring.visible = false
 		return
 	var hit := {}
-	var best := JET if tool == "wash" else REACH
+	var arm := JET if tool == "wash" else REACH
+	var asks := Input.is_action_just_pressed("use")
+	var best := FAR if asks else arm
 	for c: Car in cars.call():
 		if c.global_position.distance_to(player.global_position) > 4.5:
 			continue
@@ -85,6 +88,9 @@ func _process(dt: float) -> void:
 			if car != c:
 				_stop()
 				_take(c)
+	if hit and best > arm:
+		Game.tell("Step closer.", "info")
+		hit = {}
 	_ring.visible = not hit.is_empty()
 	if hit:
 		var n: Vector3 = hit.normal

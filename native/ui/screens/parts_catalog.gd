@@ -58,7 +58,8 @@ func build() -> void:
 	_right = Kit.col([], Look.S2)
 	if here.is_empty():
 		list.add_child(Kit.text("Nothing for this one.", "Body", Look.SILVER))
-	c.add_child(Kit.tall(Kit.row([Kit.wide(Kit.scroll(list), 0.8), Kit.wide(_right)], Look.S4)))
+	# The right side scrolls too: new text is very tall for one frame, and would push the list back up while you turn the wheel.
+	c.add_child(Kit.tall(Kit.row([Kit.wide(Kit.scroll(list), 0.8), Kit.wide(Kit.scroll(_right))], Look.S4)))
 	c.add_child(Kit.row([Kit.button("Back", back, "Plain", "", "back")]))
 	_fill()
 

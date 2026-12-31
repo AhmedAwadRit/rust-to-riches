@@ -65,6 +65,63 @@ func test_all_four_up_and_down_again() -> void:
 	ok(s.plane.length() < 0.002, "back on the ground: %s" % s.plane)
 	eq(s.how(), "", "nothing holds it")
 
+## Every order that is allowed, on every car. Two of them could not be raised at all: the jack was at its top and the stand did not fit under.
+func test_every_car_goes_up_and_down() -> void:
+	for f in DirAccess.get_files_at("res://vehicles/data"):
+		if f.get_extension() != "json":
+			continue
+		var car: Node3D = load("res://play/car.gd").make(SimCar.create(SimRng.make(7), f.get_basename(), "bench", 0.2), {})
+		tree().root.add_child(car)
+		var l := Lifting.new()
+		tree().root.add_child(l)
+		await tree().physics_frame
+		var real: LiftState = l.state_of(car)
+		var most := 0.0
+		var tried := 0
+		var high := 0.0
+		for order: Array in _orders():
+			var s := LiftState.make(real.wheel, real.jack_at, real.stand_at, real.droop)
+			s.settle()
+			var fine := true
+			for id: String in order:
+				fine = fine and s.place(id).ok
+				while fine and not s.can_stand(id).ok and s.pump().ok:
+					pass
+				most = maxf(most, s.jack_up)
+				fine = fine and s.set_stand(id).ok
+				s.release(1.0)
+				fine = fine and s.take_jack().ok
+				for c: String in LiftState.IDS:
+					high = maxf(high, s.height(s.wheel[c]))
+			ok(fine and s.how() == "jack_stands", "%s goes up in the order %s" % [f.get_basename(), order])
+			for id: String in order:
+				fine = fine and s.place(id).ok
+				while fine and not s.can_take(id).ok and s.pump().ok:
+					pass
+				most = maxf(most, s.jack_up)
+				fine = fine and s.take_stand(id).ok
+				s.release(1.0)
+				fine = fine and s.take_jack().ok
+			ok(fine and s.how() == "" and s.plane.length() < 0.002, "%s comes down in the order %s" % [f.get_basename(), order])
+			tried += 1
+		print("       %s: %d orders, the jack at most %.3f up, no wheel higher than %.3f" % [f.get_basename(), tried, most, high])
+		ok(high < 0.45, "%s: no corner jumps up when the jack goes, %.3f" % [f.get_basename(), high])
+		l.free()
+		car.free()
+
+func _orders() -> Array:
+	var out := []
+	for a: String in LiftState.IDS:
+		for b: String in LiftState.IDS:
+			for c: String in LiftState.IDS:
+				for d: String in LiftState.IDS:
+					var o := [a, b, c, d]
+					var pair := [a, b]
+					pair.sort()
+					if o.all(func(x: String) -> bool: return o.count(x) == 1) and not pair in [["fl", "rr"], ["fr", "rl"]]:
+						out.append(o)
+	return out
+
 func test_what_is_refused() -> void:
 	var s := _car()
 	ok(not s.pump().ok, "no pumping without a place")

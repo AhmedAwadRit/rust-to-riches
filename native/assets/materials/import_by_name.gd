@@ -9,6 +9,7 @@ var _seen := {}
 func _post_import(scene: Node) -> Object:
 	_walk(scene, scene)
 	if get_source_file().begins_with("res://assets/garage/"): _flatten(scene)
+	Slim.scene(scene)
 	return scene
 
 ## A model's own root would sit one level below the scene root. Lift its children up, so paths are short: shutter_1/slat_00.

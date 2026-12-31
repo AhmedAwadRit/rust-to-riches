@@ -47,6 +47,9 @@ func close() -> void:
 		return
 	closing = true
 	mouse_filter = MOUSE_FILTER_IGNORE
+	var lit := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if lit and is_ancestor_of(lit): # while it fades, Tab would still go from button to button here instead of opening the toolbox
+		lit.release_focus()
 	if not Look.still() and is_inside_tree():
 		var t := create_tween()
 		t.tween_property(self, "modulate:a", 0.0, Look.FAST)

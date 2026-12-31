@@ -20,6 +20,15 @@ ON FOOT
   R             turn a part          N             notebook
   Esc           back, or pause
 
+AT WORK ON A CAR
+  Left mouse    turn a bolt, pull a part out, put it back
+  Q             show what comes next, whenever you are lost
+  R             loosen or tighten
+  E             take up the next part from the blanket, or lay it down
+  Right mouse   hold it to turn the view, with the wheel to move closer
+  W A S D       move the view along the car
+  Mouse wheel   next or previous tool
+
 IN THE CAR
   W, S          gas, brake           A, D          steer
   F             start or stop        Space         handbrake
@@ -36,6 +45,7 @@ WITH A CONTROLLER
   Y             look closely, or start and stop the engine
   D-pad left    notebook             D-pad down    flashlight, headlights
   X             turn a part, handbrake             Menu    pause
+  Press the right stick: show what comes next, at work on a car
 
   You can change every key and button in the settings.
 

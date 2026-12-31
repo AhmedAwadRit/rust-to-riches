@@ -69,7 +69,7 @@ func _begin(part: String) -> void:
 func _by_hand(part: String) -> int:
 	var strokes := 0
 	var v := car.engine
-	while not car.asm.bolts_in(part).is_empty() and strokes < 150:
+	while not car.asm.bolts_in(part).is_empty() and strokes < 250:
 		var fid: String = car.asm.bolts_in(part)[0]
 		work.aim("fastener", fid)
 		var b := work.best_tool(fid)
@@ -86,7 +86,7 @@ func _by_hand(part: String) -> int:
 		if work.doing != WorkMode.Doing.TURNING:
 			ok(false, "%s: %s" % [fid, said[-1] if said else "no answer"])
 			return strokes
-		while work.doing == WorkMode.Doing.TURNING and not work._halt and strokes < 150:
+		while work.doing == WorkMode.Doing.TURNING and not work._halt and strokes < 250:
 			strokes += 1
 			for i in 24:
 				_along(14.0 if i < 12 else -14.0)
@@ -173,7 +173,7 @@ func test_a_wheel_and_a_front_brake() -> void:
 		list[p] = await _by_hand(p)
 		work.put_down()
 	print("       strokes by hand: %s" % list)
-	ok(list.wheel_fl <= 60, "four wheel bolts in a sensible time")
+	ok(list.wheel_fl <= 80, "four wheel bolts in a sensible time") # seen from the front, where the bar moves as far as the mouse does
 	for p: String in ["disc_fl", "pads_fl", "caliper_fl"]:
 		var r := car.engine.fit(p)
 		ok(r.ok, "%s back: %s" % [p, r.why])
@@ -679,7 +679,7 @@ func test_an_engine_that_comes_out_backwards() -> void:
 ## For every fastener of the chassis: with everything before it off, from how many of 160 directions is it visible, and how far can a handle swing?
 func test_every_bolt_can_be_reached() -> void:
 	await _set_up()
-	for d: String in ["door_l", "door_r", "hood", "hatch"]:
+	for d: String in car.hinges:
 		car.set_open(d, true, true)
 	await _stands()
 	var v := car.engine

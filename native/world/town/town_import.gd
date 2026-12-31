@@ -10,6 +10,7 @@ func _post_import(scene: Node) -> Object:
 	for n in scene.find_children("*", "", true, false):
 		if is_instance_valid(n): _node(n, scene)
 	_join_all(scene)
+	Slim.scene(scene, 600) # in the distance larger shapes do need their levels of detail
 	return scene
 
 func _info(n: Node) -> Dictionary:

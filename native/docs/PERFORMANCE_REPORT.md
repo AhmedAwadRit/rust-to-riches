@@ -2,6 +2,31 @@
 
 Reference PC: i9-9880H, 15.9 GB, Radeon Pro 5500M with 4 GB, Windows 10, a 3072 x 1920 monitor. Godot 4.8, Forward+. Numbers up to 2026-12-31 05:30 are from Vulkan, later ones from Direct3D 12.
 
+## Less video memory, and a steady pace, 2026-12-31, afternoon
+
+**Every buffer costs at least 64 KB with Direct3D 12.** A car with its engine has about 900 surfaces. Each had one buffer for every level of detail, and all of it
+again as a simpler shape for shadows: 500 MB for 20 MB of shapes. Together with whatever else is open that filled the 4 GB of the card, and then the same
+picture took 60 to 240 ms instead of 13. Shapes with fewer than 2,000 triangles go without both now (600 in the town, where things are seen from far away). The
+import scripts of all models call `core/slim.gd` for that.
+
+| High, 1920 x 1080, a Magpie with its engine | Before | Now |
+|---|---|---|
+| Video memory | 2,770 MB | 2,388 MB |
+| of that the car | 508 MB | 283 MB |
+| Triangles in the garage | 1.46 million | 1.49 million |
+| Time on the card, enough memory | 13.2 ms | 13.5 to 14.0 ms |
+| Time on the card, another program holding 1.3 GB | 61 ms | 13.5 ms |
+
+The pictures are the same. The rows of times are single runs on a PC that was busy with other work: they show that nothing got slower and that there is more room
+before the card is full, not a gain of a few percent. The tables below were measured before this change and have not been repeated on a quiet PC. When the processor is
+busy at the same time, the card of this PC still drops to 100 ms and more for some seconds: the two share their power and cooling.
+
+**The game keeps its pace by itself** (`core/pace.gd`, Settings, Graphics, "Keep it smooth", on from the start). When fewer than 56 pictures a second are shown
+for two seconds and the graphics card is the reason, the world is drawn at 90, then 80, then 70 % of the chosen scale. When there is time to spare for eight seconds it
+goes back up, and after a step up that was too much it waits a minute and a half. Words and buttons stay sharp. At a scale of 1.2, far too much for this
+card, it went from 26 to 48 pictures a second within ten seconds. It does nothing when the processor is the slow one, when a lower frame limit was asked for, and in the
+test runs below (`RTR_DEV`), so those numbers are without it.
+
 ## Frame rates on the quiet PC, 2026-12-31
 
 `tests/play/frame_rates.gd` with Direct3D 12, a Magpie with its engine, nothing else running (processor 2 % busy), not waiting for the monitor. Every

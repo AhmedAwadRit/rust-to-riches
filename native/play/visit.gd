@@ -33,6 +33,7 @@ func open(listing: Dictionary) -> void:
 	car.park(true)
 	car.drip(3.0) # it has stood there a while
 	car.reset_physics_interpolation()
+	car.add_engine() # half a second, and this is still behind the picture of the road
 	if not l.car.body.get("map"):
 		l.car.body.metrics = car.surface.measure()
 	var p := SimPeople.SELLERS[l.seller] as Dictionary

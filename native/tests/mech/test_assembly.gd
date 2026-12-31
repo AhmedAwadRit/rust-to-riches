@@ -315,7 +315,8 @@ func test_dirt_under_the_cover() -> void:
 	var b := Assembly.restore(data, a.to_dict())
 	a.ps("valve_cover").dirt = 0.9
 	b.clean("valve_cover", 1.0)
-	a.fit("valve_cover")
+	ok(a.can_fit("valve_cover").soft and "brush" in a.can_fit("valve_cover").why, "it says so before the harm is done")
+	a.fit("valve_cover", true)
 	b.fit("valve_cover")
 	ok(a.ps("valve_cover_gasket").get("soil", 0.0) > 0.3, "grit under the gasket")
 	ok(not b.ps("valve_cover_gasket").has("soil"), "not after brushing it")
@@ -503,3 +504,18 @@ func test_it_counts_the_minutes() -> void:
 	var m := a.take_minutes()
 	ok(m > 4.0 and m < 40.0, "valve cover off: %.1f minutes" % m)
 	eq(a.take_minutes(), 0.0, "counted once")
+
+func test_what_goes_on_next() -> void:
+	var a := _new()
+	_off(a, "head_gasket")
+	eq(a.next_on(), "head_gasket", "the last one off is the first one on")
+	eq(a.next_on(["head_gasket"]), "cylinder_head", "unless it has to wait")
+	ok("valve_cover" in a.before("head_gasket") and "air_box" in a.before("head_gasket"), "everything before it, though it is off by now: %s" % [a.before("head_gasket")])
+	# a valve goes into the head while that lies on the bench
+	var pico := Assembly.create(Assembly.load_data("res://mech/data/engines/i4.json"), {"seed": 4, "rust": 0.0, "dirt": 0.0, "signs": []})
+	pico.state.raised = "stands"
+	var valve: String = pico.part_ids.filter(func(id: String) -> bool: return id == "valve_5")[0]
+	_off(pico, valve)
+	ok(pico.host_off(valve) != "", "the head is off with it")
+	pico.swap(valve, "new")
+	eq(pico.next_on(), valve, "the valve goes in before the head goes on")

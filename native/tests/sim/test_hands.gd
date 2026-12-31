@@ -60,6 +60,14 @@ func test_done_changes_no_dice() -> void:
 		if not T.check(a.rng == b.rng and a.cars[0].signs == b.cars[0].signs, "seed %d came out differently" % seed_value):
 			return
 
+func test_new_parts_fitted_by_hand_are_good() -> void:
+	for seed_value in 300:
+		var g := _garage(["belt"])
+		g.rng = seed_value * 7919
+		SimGame.fit_part(g, g.cars[0], "belt", "new", 0.8, {"cost": 5, "hours": 0.1})
+		if not T.check(g.cars[0].signs.is_empty(), "seed %d: the new belt was no good" % seed_value):
+			return
+
 func test_found() -> void:
 	var g := _garage(["headGasket", "belt"])
 	var car: Dictionary = g.cars[0]

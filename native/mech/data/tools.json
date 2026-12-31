@@ -28,7 +28,7 @@
       "heads": [], "types": ["filter"], "min": 0, "max": 60, "speed": 1.2, "stroke": 80, "ratchet": true, "grip": "swing", "length": 0.22,
       "sounds": { "turn": "ratchet_fwd", "back": "", "spin": "" } },
     { "id": "extractor_set", "name": "Extractor and thread set", "about": "Gets out rounded heads and snapped studs, and cuts a new thread where one was.", "price": 48, "kind": "driver", "group": "rescue",
-      "heads": [], "rounded": 6.0, "stub": true, "thread": true, "min": 0, "max": 220, "speed": 1.2, "stroke": 70, "ratchet": true, "grip": "swing", "length": 0.24,
+      "heads": [], "rounded": 6.0, "stub": true, "thread": true, "min": 0, "max": 340, "speed": 1.2, "stroke": 70, "ratchet": true, "grip": "swing", "length": 0.24,
       "sounds": { "turn": "ratchet_fwd", "back": "ratchet_back", "spin": "bolt_spin", "stub": "tool_impact" } },
     { "id": "penetrating_oil", "name": "Penetrating oil", "about": "Give it ten minutes. It works while you do something else.", "price": 6, "uses": 40, "kind": "treat", "group": "rescue", "treats": "oil",
       "grip": "spray", "length": 0.18, "sounds": { "turn": "spray_start" } },
@@ -51,7 +51,7 @@
   ],
   "sockets": [
     { "id": "sockets_basic", "name": "Five sockets in a tin", "about": "10, 13, 17, 19 and a 21 for spark plugs. Somebody lost the rest.", "price": 0, "start": true, "sizes": [10, 13, 17, 19, 21] },
-    { "id": "sockets_full", "name": "Socket set, 8 to 22 mm", "about": "Every size, including the ones you keep pretending are a 13.", "price": 45, "sizes": [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22] },
+    { "id": "sockets_full", "name": "Socket set, 8 to 27 mm", "about": "Every size, including the ones you keep pretending are a 13.", "price": 45, "sizes": [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 27] },
     { "id": "bits", "name": "Torx and Allen bits", "about": "For the cars that wanted to be difficult.", "price": 24, "heads": ["torx", "allen"] }
   ]
 }

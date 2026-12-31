@@ -22,6 +22,7 @@ signal inspecting(info: Dictionary) ## Assembly.describe() of the part in your h
 signal damage_found(mark: Dictionary) ## {text, fault} when you turn it to where you can see it
 signal cleaning(info: Dictionary) ## while you rub: {kind: "dirt"|"face", part, name, left 0..1, done}
 signal left()
+signal turning_to(part: String) ## before the view moves there: open what is over it
 
 enum Doing { NOTHING, TURNING, PULLING, TREATING, LOOKING, CLEANING }
 
@@ -50,10 +51,17 @@ var cursor := Vector2.ZERO
 var inspect_open := false
 
 var _focus := Vector3.ZERO
+var _room := AABB()                         ## where the view may go, while it moves
 var _yaw := 0.5
 var _pitch := 0.6
 var _dist := 0.9
 var _now := {"focus": Vector3.ZERO, "yaw": 0.5, "pitch": 0.6, "dist": 0.9}
+var _way := PackedVector3Array() ## the eyes are on their way to another place: round the car, not through it
+var _gone := 1.0                 ## how much of that way they have behind them
+var _way_time := 0.5
+var _way_soft := 0.0
+var _looked_at := Vector3.ZERO   ## what they looked at when they set off
+var _by_hand := false            ## you turned the view yourself since
 var _blend := 1.0
 var _from := Transform3D.IDENTITY
 var _from_fov := 65.0
@@ -85,7 +93,14 @@ var _rub_out := Vector3.UP
 var _rub_way := Vector3.RIGHT
 var _rub_sound := 0.0
 var _last_tool := "" ## goes back into the hand after scraping
+var _wiped := "" ## the tool that goes back into the hand after a part was brushed off because a gasket asked for it
 var _roll := false ## turning the engine on its stand
+var _fetched := ""
+var _passed: Array[String] = [] ## laid down again after `fetch`: the next one comes first
+var waiting := Callable() ## () -> the parts for this car that lie on the shelf
+var _goal := "" ## the part you came for, until it is off
+var _feel_in := 0.0
+var _loose := "" ## all its bolts are out and it is still in its place
 var _halt := false ## the click, the snap: nothing moves until you let go
 
 func _init() -> void:
@@ -128,6 +143,9 @@ func enter(v: AssemblyView, box: MechTools, from: Camera3D = null, part := "") -
 	tools = box
 	view.hand = hand
 	view.feel = part
+	_goal = part
+	_passed.clear()
+	_loose = ""
 	active = true
 	lamp.visible = true
 	loosen = true
@@ -144,7 +162,13 @@ func enter(v: AssemblyView, box: MechTools, from: Camera3D = null, part := "") -
 		_from = from.global_transform
 		_from_fov = from.fov
 		_blend = 0.0
+	if part != "":
+		focus_part(part)
 	_now = {"focus": _focus, "yaw": _yaw, "pitch": _pitch, "dist": _dist}
+	_way.clear()
+	_by_hand = false
+	if from:
+		_set_off(_from.origin, _from.origin - _from.basis.z * clampf(_from.origin.distance_to(_focus), 0.8, 3.0))
 	camera.make_current()
 	cursor = get_viewport().get_visible_rect().size / 2.0
 	if not DisplayServer.get_name() == "headless":
@@ -166,6 +190,7 @@ func leave() -> void:
 	active = false
 	view.light({})
 	view.show_ghost("")
+	view.feel_out(camera, false)
 	tool_view.visible = false
 	lamp.visible = false
 	target = {"kind": "", "id": ""}
@@ -224,8 +249,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			inspect(not inspect_open)
 	elif e.is_action_released("inspect"):
 		_roll = false
+	elif e.is_action_pressed("next_job"):
+		look_on()
 	elif e.is_action_pressed("interact"):
-		put_down()
+		if view.held != "":
+			put_down()
+		else:
+			fetch()
 	elif e.is_action_pressed("cancel") or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B and e.pressed:
 		back()
 	else:
@@ -242,7 +272,18 @@ func _process(dt: float) -> void:
 	if p.length() > 0.05: # the right stick is the mouse of a controller
 		var s: float = _setting("controls", "pad_sensitivity", 1.0)
 		drag(p * dt * 900.0 * s, cursor if doing == Doing.TURNING or _look or _roll else (cursor + p * dt * 900.0 * s).clamp(Vector2.ZERO, get_viewport().get_visible_rect().size))
+	_pan(dt)
 	tick(dt)
+
+## The walking keys, or the left stick, move the view along the car: from one row of cylinders to the other, or from the battery to the pump.
+func _pan(dt: float) -> void:
+	var v := Input.get_vector("move_left", "move_right", "move_back", "move_forward") if InputMap.has_action("move_left") else Vector2.ZERO
+	if v.length() < 0.05 or inspect_open or doing == Doing.TURNING:
+		_room = AABB()
+		return
+	if not _room.has_volume():
+		_room = view.whole().grow(0.15)
+	_focus = (_focus + (camera.global_basis.x * v.x + camera.global_basis.y * v.y) * _dist * dt * 1.1).clamp(_room.position, _room.end)
 
 ## The mouse moved by `by` pixels and is now at `to`.
 func drag(by: Vector2, to: Vector2) -> void:
@@ -259,6 +300,7 @@ func drag(by: Vector2, to: Vector2) -> void:
 		return
 	if _look:
 		var up := -1.0 if _setting("controls", "invert_y", false) else 1.0
+		_by_hand = true
 		_yaw -= by.x * 0.0055
 		_pitch = clampf(_pitch + by.y * 0.0055 * up, -1.35, 1.45)
 		return
@@ -282,7 +324,7 @@ func scroll(steps: int) -> void:
 	if inspect_open:
 		_zoom = clampf(_zoom - steps * 0.08, 0.55, 1.5)
 	elif _look:
-		_dist = clampf(_dist * pow(0.88, steps), 0.22, 2.2)
+		_closer(steps)
 	elif doing == Doing.TURNING:
 		if manual():
 			_work(deg_to_rad(26.0) * absi(steps))
@@ -290,6 +332,15 @@ func scroll(steps: int) -> void:
 		next_socket(steps)
 	else:
 		next_tool(steps)
+
+## Moves in on what you point at, so that it stays under the mouse, and straight back out again. That is how you get from one end of the engine to the other.
+func _closer(steps: int) -> void:
+	var was := _dist
+	_dist = clampf(_dist * pow(0.88, steps), 0.22, 2.2)
+	if _dist < was:
+		var hit := view.touch(camera, cursor)
+		if hit.has("at"):
+			_focus = (hit.at as Vector3).lerp(_focus, _dist / was)
 
 ## Esc: one step back. Returns true when that was the last step.
 func back() -> bool:
@@ -324,10 +375,10 @@ func _tell_tool() -> void:
 	if target.kind == "fastener" and doing == Doing.TURNING: # nobody points while a tool turns, so this keeps the words beside the bolt right
 		aim(target.kind, target.id, false)
 
-## The ones worth holding here: over a fastener only what does something to it.
+## The ones worth holding here: over a fastener only what does something to it. With a part in the other hand the bolts behind it do not matter.
 func useful_tools() -> Array[String]:
 	var out: Array[String] = []
-	var bolt: String = target.id if target.kind == "fastener" else ""
+	var bolt: String = target.id if target.kind == "fastener" and view.held == "" else ""
 	for id in tools.owned:
 		var t := MechTools.tool_data(id)
 		if not t.kind in ["driver", "treat", "clean"] or (t.has("uses") and tools.uses.get(id, 0) <= 0):
@@ -369,6 +420,8 @@ func best_tool(fid: String) -> Dictionary:
 	if s.state in ["snapped", "stripped"]:
 		order = ["extractor_set"]
 	var why := ""
+	var last := "" # breaks or rounds it, but then the extractor gets it out
+	var ends := ""
 	for id: String in order:
 		var fit := tools.fits(id, f, s, loosen)
 		if not fit.ok:
@@ -380,11 +433,17 @@ func best_tool(fid: String) -> Dictionary:
 		var p := asm.predict(fid, id, fit.socket)
 		if p.end == "moves":
 			return {"tool": id, "socket": fit.socket, "why": ""}
+		if p.end == "snaps" and ends != "snaps" or p.end == "slips" and last == "" and s.state != "rounded":
+			last = id
+			ends = p.end
 		why = {"snaps": "This one is rusted solid and will snap.", "slips": "Nothing you own holds this without rounding it.", "stuck": "It wants a longer bar."}.get(p.end, why)
-	if loosen and s.state != "rounded" and s.rust > 0.3 and why != "":
-		var cure := "penetrating_oil" if not s.has("oil") else "torch"
-		if tools.owns(cure) and asm.parts[f.part].get("sys", "") != "fuel":
-			return {"tool": cure, "socket": 0.0, "why": why + (" Oil it first." if cure == "penetrating_oil" else " Oil alone will not do. Heat it.")}
+	var flame: bool = asm.parts[f.part].get("sys", "") != "fuel"
+	if last != "" and s.has("oil") and (float(s.get("heat", 0.0)) >= 0.95 if flame else float(s.get("soak", 0.0)) >= 0.9): # you have done what you can
+		return {"tool": last, "socket": tools.fits(last, f, s, loosen).socket, "why": "It will snap, whatever you do. What is left of it can be drilled out." if ends == "snaps" else "It will round off, whatever you do. After that the extractor gets it out."}
+	if loosen and s.rust > 0.3 and why != "":
+		var cure := "penetrating_oil" if not s.has("oil") or not flame else "torch"
+		if tools.owns(cure):
+			return {"tool": cure, "socket": 0.0, "why": why + (" Oil it first." if not s.has("oil") else " Oil alone will not do. Heat it." if flame else " No flame next to fuel: give the oil a few minutes more.")}
 		return {"tool": "", "socket": 0.0, "why": why + (" Penetrating oil would help." if not s.has("oil") else " It needs heat.")}
 	return {"tool": "", "socket": 0.0, "why": why if why != "" else "You have nothing that fits it."}
 
@@ -397,7 +456,30 @@ func _point() -> void:
 	target = view.pick(camera, cursor)
 	if target.kind == "fastener" and _brush() == "dirt": # a brush does not care about bolts
 		target = {"kind": "part", "id": asm.fasteners[target.id].part}
+	elif _on_the_loose_one() and (target.kind != "fastener" or not asm.can_turn(target.id).ok or view.touch(camera, cursor).id == _loose): # a bolt behind it has to wait
+		target = {"kind": "part", "id": _loose}
 	aim(target.kind, target.id, was != target)
+
+## The part whose last bolt just came out stays under your fingers: a plug at the bottom of its hole, or a clamp as thin as a wire, is hard to hit with the mouse.
+func _on_the_loose_one() -> bool:
+	if view.held != "" or _brush() != "":
+		return false
+	if _loose == "" or not asm.can_remove(_loose).ok:
+		if view.feel == "" or asm.ps(view.feel).get("job", "") == "up" or not asm.can_remove(view.feel).ok:
+			return false
+		_loose = view.feel # it had no bolts, or somebody took them out before
+	var at := view.part_center(_loose)
+	if camera.is_position_behind(at):
+		return false
+	var mid := camera.unproject_position(at)
+	var wide := mid.distance_to(camera.unproject_position(at + camera.global_basis.x * view.part_radius(_loose) * 0.7))
+	var scale_ := get_viewport().get_visible_rect().size.y / 1080.0
+	if mid.distance_to(cursor) < maxf(wide, 34.0 * scale_):
+		return true
+	for i in 8: # eight rubber rings in a row have their middle where none of them is, and each is smaller than the pointer
+		if view.touch(camera, cursor + Vector2.from_angle(i * TAU / 8.0) * 12.0 * scale_).id == _loose:
+			return true
+	return false
 
 ## Points at something, as if the mouse was on it.
 func aim(kind: String, id: String, fresh := true) -> void:
@@ -407,7 +489,7 @@ func aim(kind: String, id: String, fresh := true) -> void:
 		var c := asm.can_fit(view.held)
 		view.show_ghost(view.held, "ready" if c.ok or c.soft else "stop")
 		if _over_ghost() or (kind == "part" and asm.is_on(id)) or kind == "":
-			extra = {"kind": "fit", "id": view.held, "part": view.held, "name": asm.parts[view.held].name, "verb": "Put back", "can": c.ok, "why": c.why, "at": view.ghost_center()}
+			extra = {"kind": "fit", "id": view.held, "part": view.held, "name": asm.parts[view.held].name, "size": "%s kg" % MechTools.num(asm.parts[view.held].get("kg", 1)), "verb": "Put back", "can": c.ok, "why": c.why, "at": view.ghost_center()}
 			if kind == "" and not _over_ghost():
 				extra = {}
 	elif kind == "fastener":
@@ -524,6 +606,8 @@ func _try_fit() -> void:
 			return
 	var r := view.fit(part, anyway)
 	if r.ok:
+		view.feel = part
+		_passed.clear()
 		asm.ps(part)["job"] = "up"
 		loosen = false
 		_cracked.erase(part)
@@ -541,11 +625,14 @@ func _start_part(part: String) -> void:
 	var c := asm.can_remove(part)
 	view.feel = part
 	if not c.ok:
+		if c.bolts:
+			asm.ps(part)["job"] = "off"
 		_refuse(c.why)
 		return
 	doing = Doing.PULLING
 
 func _start_bolt(fid: String) -> void:
+	view.feel = asm.fasteners[fid].part # after the first bolt of a lid your fingers find the one behind it too
 	var c := asm.can_turn(fid)
 	if not c.ok:
 		_refuse(c.why)
@@ -590,7 +677,7 @@ func _start_rub(kind: String, id: String) -> void:
 			tool = "gasket_scraper"
 			_tell_tool()
 	elif float(asm.ps(id).dirt) <= 0.0:
-		_say("The %s is clean." % asm.name_of(id), "info")
+		_say(asm.about(id, "The {name} {is} clean."), "info")
 		return
 	doing = Doing.CLEANING
 	target = {"kind": kind, "id": id}
@@ -640,7 +727,7 @@ func _rub(px: float, to: Vector2) -> void:
 	cleaning.emit({"kind": "face" if face else "dirt", "part": id, "name": asm.name_of(id), "left": left, "done": left <= 0.0})
 	if left <= 0.0:
 		_halt = true
-		_say("Bare metal. A new gasket will hold on that." if face else "The %s is clean." % asm.name_of(id), "good")
+		_say("Bare metal. A new gasket will hold on that." if face else asm.about(id, "The {name} {is} clean."), "good")
 	elif not inspect_open:
 		aim(target.kind, id, false)
 
@@ -859,10 +946,15 @@ func _next(fid: String) -> void:
 	if best == "":
 		var left := asm.bolts_in(part)
 		if loosen and left.is_empty() and asm.is_on(part):
-			_say("The %s is loose. Pull it out." % asm.name_of(part), "good")
+			_loose = part
+			_say(asm.about(part, "The {name} {is} loose. Pull {it} out."), "good")
+		elif loosen and not left.is_empty(): # the hand stops before one that this tool would break. Whoever wants to try can still point at it
+			var b := best_tool(left[0])
+			_say("%s still in. %s" % [asm.count_text(left), b.why if b.why else "Take another tool for %s." % ("it" if left.size() == 1 else "them")], "warn" if b.why else "info")
 		elif not loosen and asm.settled(part):
 			asm.ps(part).erase("job")
-			_say("The %s is on." % asm.name_of(part), "good")
+			var n := what_next()
+			_say(asm.about(part, "The {name} {is} on.") + ("" if n.is_empty() else asm.about(n.part, " The {name} {is} next.")), "good")
 			_sound("tool_put", -4.0)
 		_halt = true
 		return
@@ -876,7 +968,7 @@ func _suits(fid: String) -> bool:
 		return false
 	if MechTools.tool_data(tool).get("group", "") == "socket" and f.head == "hex" and absf(socket - float(f.size)) > 0.3:
 		return false
-	return manual() or not loosen or asm.predict(fid, tool, socket).end == "moves"
+	return not loosen or asm.predict(fid, tool, socket).end == "moves"
 
 # ---------- every frame ----------
 
@@ -903,6 +995,14 @@ func tick(dt: float) -> void:
 	_place_tool(dt)
 	_place_camera(dt)
 	_place_hand(dt)
+	if _goal != "" and not asm.is_on(_goal): # it is out: from here on it only has to go back
+		_goal = ""
+	_feel_in -= dt
+	if _feel_in <= 0.0:
+		_feel_in = 0.12
+		view.feel_out(camera, view.held == "" and not inspect_open and doing != Doing.CLEANING)
+	else:
+		view.follow_felt()
 
 ## Holding the button in assisted mode, or the trigger of the impact wrench in either.
 func _by_itself(dt: float) -> void:
@@ -1008,17 +1108,31 @@ func _place_camera(dt: float) -> void:
 		far = minf(_dist, maxf(_dist * 0.8, 0.42))
 	if inspect_open: # a step back, so that nothing stands between you and what you hold
 		far = maxf(_dist, view.bounds().size.length() * 0.5 + view.hold_distance(view.held) + view.part_radius(view.held) * 1.3)
+	if _way:
+		_gone = minf(1.0, _gone + dt / _way_time * (2.0 if inspect_open or doing == Doing.TURNING else 1.0)) # you are at work already
+		if _gone >= 1.0:
+			_way.clear()
+	elif far > 0.22:
+		far = _short_of_the_body(far)
 	_now.focus = (_now.focus as Vector3).lerp(want, k * 0.6)
 	_now.yaw = lerp_angle(_now.yaw, _yaw, k)
 	_now.pitch = lerpf(_now.pitch, _pitch, k)
 	_now.dist = lerpf(_now.dist, far, k)
 	_kick = _kick.lerp(Vector2.ZERO, 1.0 - exp(-16.0 * dt))
 	var d := Vector3(sin(_now.yaw) * cos(_now.pitch), sin(_now.pitch), cos(_now.yaw) * cos(_now.pitch))
-	var there := Transform3D(Basis.IDENTITY, (_now.focus as Vector3) + d * float(_now.dist)).looking_at(_now.focus, Vector3.UP)
+	var eye := (_now.focus as Vector3) + d * float(_now.dist)
+	var to: Vector3 = _now.focus
+	if _way:
+		_way[-1] = eye
+		eye = ViewRoute.at(_way, ViewRoute.length(_way) * smoothstep(0.0, 1.0, _gone), _way_soft)
+		to = _look_point()
+	if absf((to - eye).normalized().y) > 0.995 or eye.distance_to(to) < 0.02:
+		to = eye - camera.global_basis.z
+	var there := Transform3D(Basis.IDENTITY, eye).looking_at(to, Vector3.UP)
 	there = there * Transform3D(Basis.from_euler(Vector3(_kick.y, _kick.x, 0)), Vector3.ZERO)
 	_blend = minf(1.0, _blend + dt / 0.55)
 	var b := smoothstep(0.0, 1.0, _blend)
-	camera.global_transform = _from.interpolate_with(there, b) if _blend < 1.0 else there
+	camera.global_transform = there
 	camera.fov = lerpf(_from_fov, 46.0, b)
 
 func _place_hand(dt: float) -> void:
@@ -1074,9 +1188,17 @@ func inspect(open: bool) -> void:
 		_veil.position.z = -(d + view.part_radius(view.held) * 1.25)
 		var info := asm.describe(view.held)
 		inspecting.emit(info)
-		if _seen_marks.is_empty():
+		if asm.would_soil(view.held) and tools.owns("parts_brush"):
+			if _brush() != "dirt":
+				_wiped = tool
+				choose_tool("parts_brush")
+			_say("Rub the dirt off with the brush.", "info")
+		elif _seen_marks.is_empty():
 			_say(info.text, "info")
 	else:
+		if _wiped != "" and _brush() == "dirt":
+			choose_tool(_wiped)
+		_wiped = ""
 		_seen_marks = []
 		view.hide_marks()
 		inspecting.emit({})
@@ -1087,7 +1209,29 @@ func inspect(open: bool) -> void:
 func put_down() -> void:
 	if inspect_open:
 		inspect(false)
+	if view.held == _fetched: # what you have only just pulled off is not passed over
+		_passed.append(view.held)
+	_fetched = ""
 	view.put_down()
+
+## With nothing in your hand: the part that goes on next, from the blanket or from the crate. Put it down and ask again for another one.
+func fetch() -> void:
+	if doing != Doing.NOTHING or _look:
+		return
+	var part: String = what_next().get("part", "") # the same one that the other key looks at
+	if part == "" or asm.is_on(part) or _passed.has(part):
+		part = asm.next_on(_passed)
+	if part == "" and _passed:
+		_passed.clear()
+		part = asm.next_on()
+	if part == "":
+		_say("Nothing is off that you could put back.")
+		return
+	view.to_hand(part)
+	_fetched = part
+	_sound("tool_pick")
+	var c := asm.can_fit(part)
+	_say("The %s." % asm.name_of(part) + ("" if c.ok else " " + c.why))
 
 ## A bought part takes the place of the one in your hand, or of one on the bench.
 func new_part(part: String, grade: String) -> Dictionary:
@@ -1098,18 +1242,183 @@ func new_part(part: String, grade: String) -> Dictionary:
 		inspect(false)
 	return r
 
-## Looks at one part from its open side.
+## What comes next, from what is in your hand, what is loose, what is off and what waits on the shelf: {part, say}. Empty when there is nothing left to do.
+func what_next() -> Dictionary:
+	if view.held != "":
+		var c := asm.can_fit(view.held)
+		return {"part": view.held, "say": asm.about(view.held, "The {name} go{es} in here.") if c.ok or c.soft else c.why}
+	var open := asm.part_ids.filter(func(id: String) -> bool: return asm.is_on(id) and asm.ps(id).get("job", "") == "up" and not asm.next_to_tighten(id).is_empty())
+	if open:
+		var p: String = view.feel if open.has(view.feel) else open.back()
+		return {"part": p, "say": asm.about(p, "The {name} {is} not tight yet.")}
+	if view.feel != "" and asm.is_on(view.feel) and asm.ps(view.feel).get("job", "") == "off" and asm.blockers(view.feel).is_empty():
+		var c := asm.can_remove(view.feel)
+		return {"part": view.feel, "say": asm.about(view.feel, "The {name} {is} loose. Pull {it} out.") if c.ok else "The %s: %s" % [asm.name_of(view.feel), c.why]}
+	var todo: Array = waiting.call() if waiting.is_valid() else []
+	if _goal != "" and not todo.has(_goal):
+		todo = todo + [_goal]
+	todo = todo.filter(func(id: String) -> bool: return asm.is_on(id))
+	var stay := {} # what is off and has to stay off for the rest of the job
+	var far := {}
+	for id: String in todo:
+		far[id] = asm.path_to(id).size() * 100.0 + view.part_center(id).distance_to(_focus)
+		for q in asm.before(id):
+			stay[q] = true
+	todo.sort_custom(func(a: String, b: String) -> bool: return far[a] < far[b])
+	var back := asm.next_on(stay.keys())
+	if back == "" and todo.is_empty():
+		back = asm.next_on()
+	if back != "":
+		return {"part": back, "say": asm.about(back, "The {name} go{es} back on here.")}
+	if todo.is_empty():
+		return {}
+	var first := asm.path_to(todo[0])[0]
+	var at := asm.reach(first)
+	return {"part": first, "say": at.why if not at.ok else asm.about(first, "Next come{s} the {name}.") if first == todo[0] else asm.about(first, "The {name} first. {It} {is} in the way of the %s.") % asm.name_of(todo[0])}
+
+## Turns the view to what comes next, from wherever you got lost.
+func look_on() -> void:
+	if doing != Doing.NOTHING or inspect_open or _look:
+		return
+	var n := what_next()
+	if n.is_empty():
+		_say("Nothing is left to do here.", "good")
+		return
+	turning_to.emit(n.part)
+	focus_part(n.part)
+	_say(n.say)
+	_sound("ui_move")
+
+## Looks at one part, or at what comes off first when that is somewhere else.
 func focus_part(part: String) -> void:
 	view.feel = part
-	_focus = view.part_center(part)
-	_dist = clampf(view.part_radius(part) * 3.4, 0.35, 1.5)
+	_turn_to(part)
+	_by_hand = false
+	if camera.current and _blend > 0.0:
+		_set_off(camera.global_position, _look_point())
+
+func _turn_to(part: String) -> void:
+	if _frame(part):
+		return
+	for q in asm.path_to(part):
+		if q != part and asm.blockers(q).is_empty() and _frame(q):
+			return
+	_frame(part, false)
+
+func _look_point() -> Vector3:
+	return _looked_at.lerp(_now.focus, smoothstep(0.0, 0.9, _gone)) if _way else _now.focus
+
+func _eye(focus: Vector3, yaw: float, pitch: float, dist: float) -> Vector3:
+	return focus + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
+
+## From here to where the view is to be now, past what is in between.
+func _set_off(from: Vector3, looking_at_: Vector3) -> void:
+	var to := _eye(_focus, _yaw, _pitch, _dist)
+	if _setting("gameplay", "reduced_motion", false): # no ride then, you are simply there
+		_way.clear()
+		_gone = 1.0
+		_blend = 1.0
+		_now = {"focus": _focus, "yaw": _yaw, "pitch": _pitch, "dist": _dist}
+		return
+	_way = ViewRoute.plan(from, to, view.hull, view.global_transform, view.toll) if view.hull.has_volume() else PackedVector3Array([from, to])
+	_way_soft = ViewRoute.softness(_way, view.toll) if _way.size() > 2 else 0.0
+	_looked_at = looking_at_
+	_gone = 0.0
+	_way_time = clampf(0.35 + 0.2 * ViewRoute.length(_way), 0.4, 1.6)
+	_now = {"focus": _focus, "yaw": _yaw, "pitch": _pitch, "dist": _dist}
+
+## You turned the view into the bodywork and see nothing but metal: then it comes closer, until that is behind you.
+func _short_of_the_body(far: float) -> float:
+	if not _by_hand or _bolt != "" or inspect_open:
+		return far
+	var eye := _eye(_now.focus, _yaw, _pitch, far)
+	var right := camera.global_basis.x * 0.12
+	var up := camera.global_basis.y * 0.12
+	var near := INF
+	for o: Vector3 in [Vector3.ZERO, right, -right, up, -up]:
+		var p: Vector3 = _now.focus + o
+		var hit := view._ray(eye + o, p)
+		if hit.is_empty():
+			hit = view._ray(p, eye + o)
+		if hit.is_empty() or String(hit.collider.get_meta("part", "")) != "" or p.distance_to(hit.position) < 0.22:
+			return far # there is something to see
+		var out := view._ray(p + (eye - _now.focus).normalized() * 0.2, eye + o)
+		near = minf(near, p.distance_to(out.position if out else hit.position))
+	return clampf(near - 0.07, 0.2, far)
+
+func _frame(part: String, must_see := true) -> bool:
 	var out := view.way_out(part)
-	if absf(out.y) < 0.8:
-		_yaw = atan2(out.x, out.z) + 0.35
-		_pitch = 0.4
-	else:
-		_pitch = 0.75 if out.y > 0.0 else -0.6
-	_look_past_the_body(part, out)
+	var yaw := _yaw if absf(out.y) >= 0.8 else atan2(out.x, out.z) + 0.35
+	var pitch := 0.4 if absf(out.y) < 0.8 else 0.75 if out.y > 0.0 else -0.6
+	var near := clampf(view.part_radius(part) * 3.4, 0.42, 1.5)
+	var at := view.to_place(part) * view.part_center(part)
+	var best := {"cost": INF}
+	for far: float in [near, minf(near * 1.8, 1.5), 0.26]: # what sits deep inside is only seen with a step back, or with your nose on it
+		if far < near and best.cost < INF:
+			break
+		var got := _best_view(part, at, yaw, pitch, far)
+		if got.cost + (0.6 if far > near else 0.0) < best.cost:
+			best = got
+		if best.cost < 2.5:
+			break
+	if must_see and best.get("open", 0.0) < 0.09: # a corner of it is not enough: then look at what comes off first instead
+		return false
+	_focus = at
+	_dist = best.get("dist", near)
+	_yaw = best.get("yaw", yaw)
+	_pitch = best.get("pitch", pitch)
+	if best.cost == INF:
+		_look_past_the_body(part, out)
+	return true
+
+## Tries the directions round it and takes the one from which most of what comes off first can be seen, with its bolts. The way it comes out is not enough:
+## the water pump of an engine behind the seats comes out toward the cabin, and there you would look at the carpet.
+func _best_view(part: String, at: Vector3, yaw: float, pitch: float, far: float) -> Dictionary:
+	var home := view.to_place(part)
+	var own: Array[Vector3] = []
+	for s in view.skin(part, 10):
+		own.append(home * s)
+	var first: Array[Vector3] = []
+	var heads: Array[Transform3D] = []
+	var front := asm.path_to(part).filter(func(id: String) -> bool: return asm.blockers(id).is_empty()).slice(0, 4)
+	for q: String in front:
+		first.append_array(view.skin(q, 24 / front.size()))
+		var bolts := asm.bolts_in(q)
+		for i in range(0, bolts.size(), maxi(1, bolts.size() * front.size() / 10)): # ten of them say enough
+			heads.append(view.seat_of(bolts[i]))
+	if not asm.is_on(part): # you want to see where it goes
+		first = own
+	var best := {"cost": INF}
+	if first.is_empty():
+		return best
+	var ways: Array[Vector3] = [] # what it costs to turn there, yaw, pitch
+	for i in 24:
+		for p: float in [0.05, 0.25, 0.45, 0.7, 0.95, 1.2, -0.4]:
+			var y := yaw + TAU * i / 24.0
+			ways.append(Vector3(absf(angle_difference(y, yaw)) * 0.35 + absf(p - pitch) * 0.7 + (0.8 if p < 0.0 and pitch > 0.0 else 0.0), y, p))
+	ways.sort()
+	for w in ways:
+		var cost := w.x
+		if cost >= best.cost: # and so are all that come after it
+			break
+		var to := Vector3(sin(w.y) * cos(w.z), sin(w.z), cos(w.y) * cos(w.z))
+		var eye := at + to * far
+		var seen := func(s: Vector3) -> bool: return (eye - s).normalized().dot(to) > 0.92 and view.shows(eye, s) # in the picture, and nothing before it
+		if not view.shows(eye, eye - to * far * 0.25): # something hangs in front of your nose
+			cost += 1.5
+		if cost >= best.cost:
+			continue
+		var begin := first.filter(seen).size()
+		if begin == 0:
+			continue
+		cost += 2.0 * (1.0 - float(begin) / first.size())
+		if heads and cost < best.cost:
+			cost += 3.0 * (1.0 - float(heads.filter(func(h: Transform3D) -> bool: return (eye - h.origin).normalized().dot(h.basis.y) > 0.1 and seen.call(h.origin + h.basis.y * 0.003)).size()) / heads.size())
+		if cost < best.cost:
+			cost += 1.0 - float(own.filter(seen).size()) / maxf(1.0, own.size())
+		if cost < best.cost:
+			best = {"cost": cost, "yaw": w.y, "pitch": w.z, "dist": far, "open": float(begin) / first.size()}
+	return best
 
 ## An engine under the rear shelf cannot be looked at from above. When bodywork is in the way, the nearest direction without any is better.
 ## Bolts are worked from above or from the side they face: a view along the metal is no use for turning them.

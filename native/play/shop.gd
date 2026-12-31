@@ -151,8 +151,10 @@ func lift(what: String) -> void:
 		"out": await lifting.engine_out(c, main.player.cam)
 		"in": await lifting.engine_in(c, main.player.cam)
 	await lifting.done(main.player.cam)
-	c.remember()
 	busy = false
+	if not is_instance_valid(c): # sold or gone with its garage while your eyes were on the way back
+		return
+	c.remember()
 	main.hands(true)
 
 ## Not on its wheels, or not all there: why it cannot drive or be sold, or "".
@@ -205,6 +207,8 @@ func _bring(c: Dictionary) -> Car:
 	var n := Car.make(c, Game.extra_of(c))
 	n.process_mode = Node.PROCESS_MODE_PAUSABLE
 	main.add_child(n)
+	if c.get("status", "bay") != "sale":
+		n.add_engine() # now, while the screen is dark, and not when the hood goes up
 	n.ask = _car_prompt
 	n.act = _car_use
 	n.lid_moved.connect(func(id: String, open: bool) -> void: hood_lamp.follow(n, id, open))
@@ -250,8 +254,8 @@ func _car_use(car: Car, zone: String) -> void:
 	else:
 		await super(car, zone)
 
-const WORK_KEYS := [["use", "Hold it and turn the bolt, or pull the part"], ["alt", "Hold it and look round"], ["tool_next", "Next tool"], ["size_up", "Bigger socket"], ["size_down", "Smaller socket"],
-	["rotate_part", "Undo, or do up"], ["interact", "Put down what you hold"], ["inspect", "Look at it closely"], ["cancel", "Done here"]]
+const WORK_KEYS := [["use", "Hold it and turn the bolt, or pull the part"], ["alt", "Hold it and look round"], ["move_forward+move_left+move_back+move_right", "Move along the car"], ["next_job", "Show me what comes next"], ["tool_next", "Next tool. While you look round: closer to what you point at"], ["size_up", "Bigger socket"], ["size_down", "Smaller socket"],
+	["rotate_part", "Undo, or do up"], ["interact", "Put down what you hold, or take what goes on next"], ["inspect", "Look at it closely"], ["cancel", "Done here"]]
 
 func talking() -> bool:
 	return people.talk.active
@@ -263,7 +267,7 @@ func work_on(car: Car, part := "") -> void:
 	if not repair.begin(car, main.player, part):
 		main.hands(true)
 	elif Settings.get_value("gameplay", "hints", true):
-		main.hud_call("keys", [WORK_KEYS, 25.0])
+		main.hud_call("keys", [WORK_KEYS, 25.0, true])
 	_guide()
 
 func _repaired() -> void:
@@ -328,7 +332,8 @@ func pick(id: String, size := "") -> void:
 		_spray = PAINTS.get(size, "")
 		var c := nearest()
 		if t == "spray":
-			var hex: String = _spray if _spray else String(c.car.body.get("paint", c.car.color)) if c else "#b3322a"
+			var own: Variant = c.car.body.get("paint") if c else null # null on a car nobody has painted yet
+			var hex: String = _spray if _spray else str(own) if own else str(c.car.color) if c else "#b3322a"
 			bodywork.color = Color(hex)
 			if c:
 				c.car.body.paint = hex
@@ -345,7 +350,7 @@ func _body_note(i: Dictionary) -> void:
 	if i.left > 0.0:
 		note = "%d%% of the body still needs it" % ceili(i.left)
 	if i.hours > 0.05 or i.cost > 0.5:
-		note += ". %s%s so far" % [Facts.hours(i.hours), " and %s" % Facts.money(i.cost) if i.cost > 0.5 else ""]
+		note = note.trim_suffix(".") + ". %s%s so far" % [Facts.hours(i.hours), " and %s" % Facts.money(i.cost) if i.cost > 0.5 else ""]
 	main.hud_call("tool", [{"id": t[1], "name": t[0], "note": note}])
 
 func _kid() -> void:
@@ -413,14 +418,54 @@ func garage_can(n: Node) -> bool:
 	return main.garage.has_method("use") and main.garage.call("use", n) != false
 
 func _shelf() -> Dictionary:
-	var near := nearest()
 	var out: Array = []
 	for c: Dictionary in Game.g.cars:
 		var node: Car = cars[c.id]
+		var here: bool = c.get("status", "bay") != "sale"
 		for x: Dictionary in Game.extra_of(c).get("shelf", []):
 			node.add_engine()
-			out.append({"id": "%s|%s" % [c.id, x.part], "name": Facts.up(node.asm.name_of(x.part)), "grade": Facts.GRADES[x.grade][0], "for": SimModels.label(c), "fits": near != null and near.car == c, "why": "" if near and near.car == c else "Stand next to the %s" % Facts.short_name(c)})
-	return {"parts": out, "car": SimModels.label(near.car) if near else ""}
+			out.append({"id": "%s|%s" % [c.id, x.part], "name": Facts.up(node.asm.name_of(x.part)), "grade": Facts.GRADES[x.grade][0], "for": SimModels.label(c), "fits": here, "why": "" if here else "It is outside. Bring it in first."})
+	return {"parts": out}
+
+## To the car, on the side where the part is that you want to get at, with everything open that is over it.
+func _to_the_car(car: Car, part: String) -> void:
+	busy = true
+	main.hands(false)
+	await main.fade(true, 0.3)
+	car.add_engine()
+	if car.engine:
+		car.open_for(part, true)
+		var at: Vector3 = car.engine.part_center(part) if part else car.to_global(car.spots.engine)
+		main.player.place(_beside(car, at))
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		main.player.face(at)
+	busy = false
+	work_on(car, part)
+	await main.fade(false, 0.35)
+
+## A free place to stand at this point of the car, looking at it: the side it is on, or else around the car.
+func _beside(car: Car, at: Vector3) -> Transform3D:
+	var p := car.to_local(at)
+	var side := -1.0 if p.x < 0.0 else 1.0
+	var end := -1.0 if p.z < 0.0 else 1.0
+	var along := clampf(p.z, -car.size.z * 0.4, car.size.z * 0.4)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = main.player.shape.shape
+	q.exclude = [main.player.get_rid()]
+	q.collision_mask = main.player.collision_mask
+	var best := Transform3D.IDENTITY
+	for x: Vector3 in [Vector3(side * (car.size.x * 0.5 + 0.5), 0, along), Vector3(-side * (car.size.x * 0.5 + 0.5), 0, along), Vector3(0, 0, end * (car.size.z * 0.5 + 0.5)), Vector3(side * (car.size.x * 0.5 + 0.5), 0, 0)]:
+		var there := car.to_global(x)
+		there.y = main.player.global_position.y
+		var to := Vector3(at.x - there.x, 0, at.z - there.z)
+		var t := Transform3D(Basis.looking_at(to if to.length() > 0.05 else Vector3.FORWARD), there)
+		if best == Transform3D.IDENTITY:
+			best = t
+		q.transform = Transform3D(Basis.IDENTITY, there + Vector3.UP * 0.06) * main.player.shape.transform
+		if main.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return t
+	return best
 
 # ---------- what every screen here does ----------
 
@@ -436,20 +481,23 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 			main.stack.show_screen("sell", Facts.sell(focus.car), true)
 		["clipboard", "work"]:
 			main.stack.close_top()
-			work_on(focus)
+			if focus.shut_over(): # you are wherever you were when you took the clipboard
+				await _to_the_car(focus, "")
+			else:
+				work_on(focus)
 		["clipboard", "parts"], ["parts_shelf", "catalog"]:
 			if focus == null or not cars.values().has(focus):
-				focus = nearest()
+				focus = nearest() if nearest() else cars.values()[0] if cars else null
 			if focus:
 				main.stack.show_screen("parts_catalog", Facts.parts(focus.car, focus), true)
 			else:
-				Game.tell("Stand next to the car it is for.", "warn")
+				Game.tell("Parts are for a car. You have none yet.", "warn")
 		["parts_catalog", "buy"]:
 			_order(d.part, d.grade)
 		["parts_shelf", "take"]:
 			var p: PackedStringArray = d.id.split("|")
 			main.stack.close_top()
-			work_on(cars[p[0]], p[1])
+			await _to_the_car(cars[p[0]], p[1])
 		["computer", "visit"]:
 			photos.stop()
 			main.stack.close_top()
@@ -577,7 +625,7 @@ func _order(part: String, grade: String) -> void:
 	if part.begins_with("part:"):
 		var p := part.trim_prefix("part:")
 		r = repair.buy(node, p, grade)
-		_said(r, "The %s is on the shelf. Take the old one off first." % node.asm.name_of(p) if r.get("waiting", false) else "On the bench, next to the engine." , "cash")
+		_said(r, node.asm.about(p, "The {name} {is} on the shelf. Take the old part off first.") if r.get("waiting", false) else "On the bench, next to the engine." , "cash")
 	else:
 		var f := part.trim_prefix("job:")
 		r = repair.job(node, f, grade)

@@ -6,13 +6,13 @@ extends Screen
 const HOLE := 0.44
 const MOST := 16          ## on one wheel; with more there are pages of twelve
 const PAGE := 12
-const TAP := 300          ## ms: a key let go sooner than this was a tap, and the wheel stays open
+const TAP := 0.3          ## seconds: a key let go sooner than this was a tap, and the wheel stays open
 
 var _hot := -1
 var _page := 0
 var _size := {}           ## id: which size is on it
 var _wheel: Wheel
-var _since := Time.get_ticks_msec()
+var _seen := 0.0          ## how long you could see it. When the picture stops for half a second while it opens, a tap is still a tap
 
 class Wheel extends Control:
 	var tools: Array = []
@@ -226,7 +226,7 @@ func _input(e: InputEvent) -> void:
 		_take()
 	elif e.is_action_released("tool_wheel"):
 		get_viewport().set_input_as_handled()
-		if Time.get_ticks_msec() - _since > TAP:
+		if _seen > TAP:
 			_take()
 	elif e.is_action_pressed("tool_wheel"): # the second tap puts it away
 		get_viewport().set_input_as_handled()
@@ -247,7 +247,8 @@ func _input(e: InputEvent) -> void:
 			Look.sound("ui_move")
 			_refresh_middle()
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_seen += minf(dt, 0.05)
 	if closing or not _wheel:
 		return
 	var s := Look.settings()

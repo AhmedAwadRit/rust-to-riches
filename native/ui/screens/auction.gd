@@ -61,12 +61,18 @@ func _bid() -> void:
 			Kit.row([Pips.make(going, 3, 20, -1, Look.ORANGE), Kit.text(["", "Going once", "Going twice", "Sold"][clampi(going, 0, 3)], "SmallStrong", Look.IVORY)], 12)], 6)], Look.S3)], 2)
 	c.add_child(Kit.row([Kit.wide(price), Kit.wide(room_, 1.1)], Look.S5))
 	c.add_child(Kit.rule())
-	var bid := Kit.button("Bid %s" % Look.money(data.get("next", 0)), do.bind("bid", {}), "Go", "gavel", "bid")
+	var can: bool = data.get("can", true)
+	# While you have it there is nothing to bid, but the light stays here. It used to jump to "Let it go", and the next press gave the car away.
+	var bid := Kit.button("Bid %s" % Look.money(data.get("next", 0)), func() -> void:
+		if can:
+			do("bid")
+		else:
+			Look.sound("ui_refuse"), "Go" if can else "Plain", "gavel", "bid")
+	if not can:
+		bid.add_theme_color_override("font_color", Look.SILVER)
 	bid.set_meta("first", true)
 	bid.custom_minimum_size.x = 220
 	var jump := Kit.button("Jump to %s" % Look.money(data.get("jump", 0)), do.bind("jump", {}), "Plain", "", "jump")
-	var can: bool = data.get("can", true)
-	Kit.off(bid, not can)
 	Kit.off(jump, not can)
 	var pas := Kit.button("Let it go", do.bind("pass", {}), "Plain", "", "pass")
 	var over: bool = data.has("most") and data.get("next", 0) > data.most

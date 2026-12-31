@@ -17,4 +17,5 @@ func _post_import(scene: Node) -> Object:
 			shapes.exact(n.mesh)
 	if not (layout.painted(scene) as Array).is_empty():
 		layout.of(scene)
+	Slim.scene(scene)
 	return scene

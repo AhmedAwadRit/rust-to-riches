@@ -36,6 +36,7 @@ func open() -> void:
 		var c := Car.make(lot.car, {})
 		main.add_child(c)
 		c.park(true)
+		c.add_engine()
 		c.ask = _car_prompt
 		c.act = _car_use
 		lot.car.body.metrics = c.surface.measure()

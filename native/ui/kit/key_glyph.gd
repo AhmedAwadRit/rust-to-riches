@@ -51,12 +51,19 @@ static func key_word(e: InputEventKey) -> String:
 	var w := OS.get_keycode_string(code)
 	return SHORT.get(w, w)
 
+static func _key_of(a: String) -> String:
+	for e: InputEvent in InputMap.action_get_events(a) if InputMap.has_action(a) else []:
+		if e is InputEventKey:
+			return key_word(e)
+	return ""
+
 func update() -> void:
 	_icon = null
 	_word = ""
 	_way = Vector2.ZERO
 	var pad := Look.on_pad()
-	var list: Array = [_fixed] if _fixed else (InputMap.action_get_events(action) if InputMap.has_action(action) else [])
+	var all := action.split("+") # several that belong together, such as the four to move with: one wide key, or the stick with no direction
+	var list: Array = [_fixed] if _fixed else (InputMap.action_get_events(all[0]) if InputMap.has_action(all[0]) else [])
 	if action == "ui_accept" and not pad:
 		_word = "Enter"
 	elif action == "ui_cancel" and not pad:
@@ -79,6 +86,10 @@ func update() -> void:
 				_icon = Look.icon(MOUSE.get(e.button_index, "mouse"))
 			if _icon or _word:
 				break
+	if all.size() > 1:
+		_way = Vector2.ZERO
+		if _word:
+			_word = " ".join(Array(all).map(func(a: String) -> String: return _key_of(a)))
 	var w := px
 	if _word:
 		w = maxf(px, Look.font("heading").get_string_size(_word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * 0.68)).x + px * 0.56)

@@ -287,7 +287,10 @@ func _lids() -> void:
 		var h := Hinge.make(n, id, d[2], d[0], deg_to_rad(d[1]), shapes)
 		h.sound_open = {"hood": "hood_open", "hatch": "hood_open", "trunk": "hood_open", "engine": "hood_open", "tailgate": "hood_open", "glovebox": "latch", "fuel": "latch"}.get(id, "door_open")
 		h.sound_shut = {"hood": "hood_close", "hatch": "hood_close", "trunk": "hood_close", "engine": "hood_close", "tailgate": "hood_close", "glovebox": "latch", "fuel": "latch"}.get(id, "door_close")
-		h.moved.connect(func(x: Hinge) -> void: lid_moved.emit(x.id, x.open))
+		h.moved.connect(func(x: Hinge) -> void:
+			if x.open and x.id == engine_lid(): # nobody may look into an empty bay
+				add_engine()
+			lid_moved.emit(x.id, x.open))
 		hinges[id] = h
 	var tops: Array = []
 	for k: String in ["up", "down"]:
@@ -311,6 +314,49 @@ func is_open(id: String) -> bool:
 func set_open(id: String, v: bool, now := false) -> void:
 	if hinges.has(id):
 		hinges[id].set_open(v, now)
+
+## Opens what is over this part and over all that comes off before it, or over the engine. Nobody works through a shut hood, and what is under one is not
+## even drawn (see _tidy). On a car with its engine in the back the wiring loom begins at the battery, under the other lid.
+func open_for(part := "", now := false) -> void:
+	for l in _lids_over(part):
+		if not is_open(l):
+			set_open(l, true, now)
+
+## Is something shut that `open_for` would open?
+func shut_over(part := "") -> bool:
+	return _lids_over(part).any(func(l: String) -> bool: return not is_open(l))
+
+func _lids_over(part: String) -> Array[String]:
+	var out: Array[String] = []
+	for q: String in asm.path_to(part) if asm and asm.parts.has(part) else [""]:
+		var lids: Array = []
+		match asm.parts[q].get("where", "bay") if q else "bay":
+			"bay", "stand": lids = [engine_lid()]
+			"boot": lids = ["hood", "hatch", "trunk"].filter(func(l: String) -> bool: return l != engine_lid())
+			"cabin": lids = ["door_l", "door_r"]
+		lids.append_array(_lids_over_bolts(q))
+		for l: String in lids:
+			if hinges.has(l) and not l in out:
+				out.append(l)
+	return out
+
+## A strut belongs to the wheel, but its upper bolts are under the hood.
+func _lids_over_bolts(part: String) -> Array:
+	var out := []
+	if part == "" or engine == null:
+		return out
+	for fid: String in asm.ps(part).fasteners:
+		if not engine.bolt_nodes.has(fid):
+			continue
+		var seat := global_transform.affine_inverse() * engine.seat_of(fid)
+		if seat.basis.y.normalized().y < 0.5:
+			continue
+		for l: String in ["hood", "hatch", "trunk", "engine"]:
+			if hinges.has(l) and not l in out:
+				var b: AABB = hinges[l].shut_box(self)
+				if Rect2(b.position.x, b.position.z, b.size.x, b.size.z).has_point(Vector2(seat.origin.x, seat.origin.z)) and seat.origin.y > b.position.y - 0.25 and seat.origin.y < b.end.y:
+					out.append(l)
+	return out
 
 func shut_all(now := false) -> void:
 	for id: String in hinges:
@@ -494,6 +540,7 @@ func add_engine() -> void:
 	for h: String in hinges:
 		lids.append(hinges[h].node)
 	engine.zone = "bay"
+	engine.hull = AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size)
 	for p: String in asm.part_ids:
 		if asm.parts[p].get("where", "bay") != "wheel":
 			engine.drawn_on[p] = SMALL

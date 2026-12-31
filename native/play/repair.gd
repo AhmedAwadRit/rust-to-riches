@@ -18,6 +18,8 @@ func _ready() -> void:
 	work.events.connect(_events)
 	work.left.connect(_left)
 	work.message.connect(func(t: String, k: String) -> void: Game.tell(t, k))
+	work.turning_to.connect(func(part: String) -> void: car.open_for(part, true))
+	work.waiting = func() -> Array: return (Game.extra_of(car.car).get("shelf", []) as Array).map(func(x: Dictionary) -> String: return x.part)
 
 func begin(c: Car, player: Player, part := "") -> bool:
 	car = c
@@ -31,6 +33,7 @@ func begin(c: Car, player: Player, part := "") -> bool:
 	_paid = Game.extra_of(car.car).get("paid", {})
 	_minutes = 0.0
 	player.enabled = false
+	car.open_for(part, true)
 	car.at_work(true)
 	work.enter(car.engine, tools, player.cam, part)
 	return true
@@ -77,14 +80,14 @@ func _events(list: Array) -> void:
 				for f: String in e.faults:
 					SimGame.set_right(c, f)
 				car.set_condition(car.signs(), int(c.get("seed", 1)))
-				Game.tell("The %s holds now, as it should have the first time." % car.asm.name_of(e.part), "good")
+				Game.tell(car.asm.about(e.part, "The {name} hold{s} now, as {they} should have the first time."), "good")
 			"hardware":
 				if int(e.price) > 0:
 					SimGame.spend(g, e.price, "Bolts and seals")
 					c.spent += int(e.price)
 			"part_off":
 				if _unpack(car, e.part):
-					Game.tell("Your new %s is on the bench. Put it in." % car.asm.name_of(e.part), "good")
+					Game.tell(car.asm.about(e.part, "Here {is} the new {name}. Put {it} in."), "good")
 			"spill":
 				Game.tell("That is all over the floor now. Next time, put the pan under it.", "warn")
 	Game.soon()
