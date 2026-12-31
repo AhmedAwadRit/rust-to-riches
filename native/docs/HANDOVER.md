@@ -57,6 +57,8 @@ The two pictures you rub are `tests/play/page.gd`, the others come from `tests/p
 - **`set_process(false)` or `set_process_input(false)` in `_init()` does nothing.** The engine switches on whatever `_process` and `_input` a node has when it enters
   the tree, after `_init`. Switch off in `_ready()`. The jack listened from the start for that reason and swallowed every key in the garage, in demo 0.1 too.
 - **A test has to press the key.** `career.gd` calls what a button does. That checks the rules and the screens, not whether a key arrives. For that there is `pad.gd`.
+- **When every git command takes minutes**, git is trying to tidy up and fails: the path of this folder is too long for it, and each try leaves 1.4 GB in
+  `.git/objects/pack/tmp_*`. Delete those while no git runs, then `git -c core.longpaths=true gc` once. Done on 2026-12-31.
 - A controller is not always number 0. New `InputEventJoypad…` have `device = 0` and hear only the first one: use `-1`. The engine's menus have no
   controller button for yes and back (`core/controls.gd`, `MENUS`).
 - **Never read from the graphics card inside the answer to an earlier read.** `buffer_get_data` inside a `buffer_get_data_async` callback crashes Godot 4.8. Answers go through `call_deferred`.
