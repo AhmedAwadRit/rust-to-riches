@@ -37,3 +37,8 @@ func test_says_what_was_saved() -> void:
 	var w := LastRun.words(1798680720, "vulkan")
 	T.check("saved at" in w.text and "Direct3D 12" in w.yes, "time and the way out: %s" % w.text)
 	T.check(not "saved" in LastRun.words(0, "d3d12").text and "Vulkan" in LastRun.words(0, "d3d12").yes, "without a career, and back again")
+
+func test_a_mac_has_nothing_to_choose() -> void:
+	T.check(LastRun.start_with("vulkan", "metal", PackedStringArray(), false).is_empty(), "it never starts a second time")
+	var w := LastRun.words(1798680720, "d3d12", false)
+	T.check(w.no == "" and "saved at" in w.text and not "Vulkan" in w.text + w.yes, "one button, and no driver a Mac does not have: %s" % w.text)

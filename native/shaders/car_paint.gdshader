@@ -92,7 +92,12 @@ void fragment() {
 		paint = linear(c.rgb);
 		// Slopes of the maps along the metal, per meter.
 		vec2 ux = dFdx(UV2), uy = dFdy(UV2), e = 1.0 / vec2(textureSize(state_a, 0));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY // OpenGL has no textureQueryLod
+		vec2 tx = ux / e, ty = uy / e;
+		float lod = max(0.5 * log2(max(max(dot(tx, tx), dot(ty, ty)), 1e-12)), 0.0);
+#else
 		float lod = textureQueryLod(state_a, UV2).x;
+#endif
 		vec3 r1 = cross(py, n), r2 = cross(n, px);
 		float det = dot(px, r1);
 		if (abs(det) > 1e-14 && a.r + a.g > 0.001) {        // only rust and filler have a shape of their own

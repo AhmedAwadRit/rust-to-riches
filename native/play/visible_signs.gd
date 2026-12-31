@@ -560,6 +560,8 @@ static func _worn(tire: Mesh, how: Variant) -> Mesh:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		m.surface_set_material(k, look)
 	_worn_ones[key] = weakref(m)
+	if tire.has_meta(&"shape_exact"):
+		m.set_meta(&"shape_exact", tire.get_meta(&"shape_exact")) # for the hand it is still the same tire (Shapes.made)
 	return m
 
 # ---------- a panel that hangs crooked ----------

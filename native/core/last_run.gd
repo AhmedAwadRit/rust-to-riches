@@ -25,13 +25,17 @@ static func end() -> void:
 	if FileAccess.file_exists(mark):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(mark))
 
+## On a Mac there is only one way to the graphics card, and the engine finds it by itself: Metal on Apple chips, Vulkan on Intel.
+static func can_choose() -> bool:
+	return OS.get_name() == "Windows"
+
 static func other(driver: String) -> String:
 	return "vulkan" if driver == "d3d12" else "d3d12"
 
 ## What has to be added to the start for this driver. Empty: it runs already, or it was tried. The engine keeps --rendering-driver to itself, so
 ## nobody here can see that somebody typed it. Who has the other one saved and wants to try this one adds  -- --driver-tried  by hand.
-static func start_with(driver: String, running: String, user: PackedStringArray) -> PackedStringArray:
-	if driver == running or not NAMES.has(driver) or TRIED in user:
+static func start_with(driver: String, running: String, user: PackedStringArray, choice := can_choose()) -> PackedStringArray:
+	if not choice or driver == running or not NAMES.has(driver) or TRIED in user:
 		return PackedStringArray()
 	return PackedStringArray(["--rendering-driver", driver, "--"]) + user + PackedStringArray([TRIED])
 
@@ -55,10 +59,12 @@ static func use(tree: SceneTree, driver: String, again := false) -> bool:
 	return true
 
 ## The words for the title, when the game before this one broke off. `saved`: when the newest career was written, or 0.
-static func words(saved: int, driver: String) -> Dictionary:
+static func words(saved: int, driver: String, choice := can_choose()) -> Dictionary:
 	var when := ""
 	if saved > 0:
 		var t := Time.get_datetime_dict_from_unix_time(saved + int(Time.get_time_zone_from_system().bias) * 60)
 		when = "Your career is there as it was saved at %d:%02d. " % [t.hour, t.minute]
+	if not choice:
+		return {"title": "The game crashed last time", "text": when + "If it keeps happening, choose Settings, Graphics, Low.", "yes": "Carry on", "no": ""}
 	return {"title": "The game crashed last time", "text": when + "If it keeps happening, the graphics driver may be the reason. %s uses it in another way and may run better. The first start with it takes a minute or two." % NAMES[other(driver)],
 		"yes": "Use %s" % NAMES[other(driver)], "no": "Carry on", "calm": true}

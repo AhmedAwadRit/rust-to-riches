@@ -111,10 +111,16 @@ func _load_world() -> void:
 	# game hangs on a black window in two starts out of three. The development engine is too slow to show it.
 	for c: Dictionary in _title_list()[0]: # last, because the garage must not wait for them
 		paths.append_array(Car.files(c.get("model", "")).filter(func(p: String) -> bool: return not p in paths))
-	for p in paths:
+	# And never more files at once than half of the threads can take. A file waits for its shaders, and shaders need a thread that is free: with
+	# three threads, all of them loading, a Mac waited forever.
+	var threads := int(ProjectSettings.get_setting("threading/worker_pool/max_threads", -1))
+	var most := maxi((threads if threads > 0 else OS.get_processor_count()) / 2, 1)
+	for p in paths.slice(0, most):
 		ResourceLoader.load_threaded_request(p)
 	var part: Array = []
 	for i in paths.size():
+		if i > 0 and i + most <= paths.size():
+			ResourceLoader.load_threaded_request(paths[i + most - 1])
 		while ResourceLoader.load_threaded_get_status(paths[i], part) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_wait.step("Opening the garage", 0.6 * (i + float(part[0])) / paths.size())
 			await get_tree().process_frame
@@ -267,7 +273,7 @@ func _say_it_broke_off() -> void:
 		return
 	var save: Dictionary = _title_data().save
 	var driver: String = Settings.get_value("display", "driver", LastRun.FIRST) # the one that broke off. After that the engine's own choice runs
-	if await stack.ask(LastRun.words(int(save.get("saved_at", 0)), driver)):
+	if await stack.ask(LastRun.words(int(save.get("saved_at", 0)), driver)) and LastRun.can_choose():
 		Settings.set_value("display", "driver", LastRun.other(driver))
 		Settings.save()
 		LastRun.use(get_tree(), LastRun.other(driver), true)

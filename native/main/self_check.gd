@@ -81,7 +81,10 @@ func free_hands() -> bool:
 func _go() -> void:
 	say("Rust to Riches %s, Godot %s, %s, %s" % [ProjectSettings.get_setting("application/config/version", ""), Engine.get_version_info().string, OS.get_processor_name(), RenderingServer.get_video_adapter_name()])
 	say("window %s, quality %s" % [get_tree().root.size, Settings.get_value("graphics", "preset", "")])
-	await until(func() -> bool: return main.mode == 1 and main.stack.find_screen("title") != null, "the title comes up", 180.0)
+	# A computer that has to work out everything for the first time, without a real graphics card, needs ten minutes and more. Going on before the
+	# title stands would take the car away from under it.
+	if not await until(func() -> bool: return main.mode == 1 and main.stack.find_screen("title") != null, "the title comes up", 1800.0):
+		return done()
 	await sec(11.0) # the bolt turns, then the garage comes up
 	await shot("1_title")
 	await pace("title")
@@ -144,9 +147,9 @@ func _go() -> void:
 ## Tab, E, W and Escape in the garage, as real keys.
 func _keys(car: Car) -> void:
 	await tap("tool_wheel")
-	await until(func() -> bool: return main.stack.find_screen("toolbox") != null, "Tab opens the toolbox", 5.0)
+	await until(func() -> bool: return main.stack.find_screen("toolbox") != null, "Tab opens the toolbox", 30.0)
 	await tap("cancel")
-	await until(free_hands, "Escape puts it away", 5.0)
+	await until(free_hands, "Escape puts it away", 30.0)
 	main.player.place(Transform3D(Basis.IDENTITY, car.to_global(Vector3(0.0, 0.05, -car.size.z * 0.5 - 1.6))))
 	main.player.face(car.to_global(car.spots.engine))
 	await sec(0.3)
@@ -161,7 +164,7 @@ func _keys(car: Car) -> void:
 	await tap("cancel")
 	await until(func() -> bool: return main.stack.find_screen("pause") != null, "Escape pauses", 20.0)
 	await tap("cancel")
-	await until(free_hands, "and goes on", 5.0)
+	await until(free_hands, "and goes on", 30.0)
 
 func done() -> void:
 	say("%s" % ("all good" if _bad == 0 else "%d things are wrong" % _bad))

@@ -8,17 +8,45 @@ extends RefCounted
 static func exact(m: Mesh) -> Shape3D:
 	return _kept(m, &"shape_exact", func() -> Shape3D: return m.create_trimesh_shape())
 
-## Shrink-wrapped, with few corners.
+## Shrink-wrapped, with few corners. The engine can leave corners out by itself, with create_convex_shape(true, true), but breaks off when the mesh
+## it gets is nonsense (see `made`). So the corners are picked here.
 static func hull(m: Mesh) -> Shape3D:
-	return _kept(m, &"shape_hull", func() -> Shape3D: return m.create_convex_shape(true, true))
+	return _kept(m, &"shape_hull", func() -> Shape3D:
+		var s := m.create_convex_shape(true, false)
+		if s: s.points = outermost(s.points)
+		return s)
+
+## The points that stick out furthest, looking from `sides` directions spread evenly all around.
+static func outermost(points: PackedVector3Array, sides := 64) -> PackedVector3Array:
+	if points.size() <= sides:
+		return points
+	var kept := {}
+	for i in sides:
+		var y := 1.0 - (i + 0.5) * 2.0 / sides
+		var d := Vector3(sqrt(1.0 - y * y) * cos(i * 2.399963), y, sqrt(1.0 - y * y) * sin(i * 2.399963))
+		var best := points[0]
+		var most := d.dot(best)
+		for p in points:
+			var far := d.dot(p)
+			if far > most:
+				most = far
+				best = p
+		kept[best] = true
+	return PackedVector3Array(kept.keys())
 
 ## Shrink-wrapped, with all its corners. For helper meshes that have few to begin with.
 static func full_hull(m: Mesh) -> Shape3D:
 	return _kept(m, &"shape_full_hull", func() -> Shape3D: return m.create_convex_shape())
 
+## How many shapes had to be worked out in the running game. It should stay 0 for cars and engines (tests/play/test_shapes_ready.gd): the engine
+## asks the graphics card for the mesh, and while the first shaders are being made a card can be too busy to answer in time. On a Mac the engine
+## then went on with an unfinished copy ("timeout waiting for fence"), asked for minus four bytes of memory, and the game was gone.
+static var made := 0
+
 static func _kept(m: Mesh, key: StringName, make: Callable) -> Shape3D:
 	if m.has_meta(key):
 		return m.get_meta(key)
+	made += 1
 	var s: Shape3D = make.call()
 	m.set_meta(key, s)
 	return s

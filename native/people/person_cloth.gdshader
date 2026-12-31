@@ -19,7 +19,13 @@ uniform float check_size = 9.0;
 void fragment() {
 	vec4 m = texture(map_m, UV);
 	// Threads and stitches fade out where they get smaller than a pixel.
-	vec4 w = mix(texture(weave, UV * weave_scale), vec4(0.5, 0.5, 0.6, 0.5), smoothstep(0.6, 2.4, textureQueryLod(weave, UV * weave_scale).y));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY // OpenGL has no textureQueryLod
+	vec2 wx = dFdx(UV) * weave_scale * vec2(textureSize(weave, 0)), wy = dFdy(UV) * weave_scale * vec2(textureSize(weave, 0));
+	float lod = 0.5 * log2(max(max(dot(wx, wx), dot(wy, wy)), 1e-12));
+#else
+	float lod = textureQueryLod(weave, UV * weave_scale).y;
+#endif
+	vec4 w = mix(texture(weave, UV * weave_scale), vec4(0.5, 0.5, 0.6, 0.5), smoothstep(0.6, 2.4, lod));
 	vec3 col = a;
 	if (check > 0.0) {
 		vec2 q = fract(UV * check_size);

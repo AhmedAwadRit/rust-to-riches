@@ -11,7 +11,12 @@ void fragment() {
 	vec4 t = texture(map, UV * scale);
 	float grown = texture(region, UV).r;
 	// Far away single hairs are smaller than a pixel: the layers close to the skin then simply cover it.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY // OpenGL has no textureQueryLod
+	vec2 tx = dFdx(UV) * scale * vec2(textureSize(map, 0)), ty = dFdy(UV) * scale * vec2(textureSize(map, 0));
+	float lod = clamp((0.5 * log2(max(max(dot(tx, tx), dot(ty, ty)), 1e-12)) - 1.6) / 3.0, 0.0, 1.0);
+#else
 	float lod = clamp((textureQueryLod(map, UV * scale).y - 1.6) / 3.0, 0.0, 1.0);
+#endif
 	vec3 col = mix(color, vec3(0.60, 0.585, 0.56), grey * smoothstep(0.25, 0.75, mix(t.b, 0.5, lod)));
 	ALBEDO = col * (0.68 + 0.44 * UV2.x) * (0.62 + 0.76 * mix(t.r, 0.5, lod * 0.7));
 	float need = 0.06 + UV2.x * 0.62 + (1.0 - smoothstep(0.0, 0.75, grown)) * 0.95;

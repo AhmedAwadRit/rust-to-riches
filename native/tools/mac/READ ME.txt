@@ -1,0 +1,62 @@
+RUST TO RICHES for Mac
+
+Buy damaged cars, find out what is wrong with them, repair them, haggle and sell them for a profit.
+
+START
+  Unpack the zip and drag "Rust to Riches" into your Applications folder. Then open it.
+  The game is not signed by Apple, so macOS stops it the first time. Close that message, open System Settings, Privacy & Security,
+  scroll down to "Rust to Riches was blocked" and choose "Open Anyway". You only do this once.
+  On older versions of macOS it is enough to hold Control, click the game and choose Open.
+  The first start takes several minutes, because the graphics have to be prepared for your Mac. The window may not react meanwhile.
+  Nothing is installed, and the game does not need the internet.
+
+YOU NEED
+  A Mac with an Apple chip, or with an Intel chip and a graphics card of its own with 4 GB of video memory. 2 GB of free disk space.
+  If it runs slowly: Settings, Graphics, Low.
+  A mouse is much better than a trackpad: at work on a car you hold a button and move at the same time.
+
+ON FOOT
+  W A S D       walk                 E             use what you look at
+  Mouse         look around          Left mouse    work the tool in your hand
+  Shift         run                  Mouse wheel   next or previous tool
+  Ctrl or C     crouch               Tab           open the toolbox
+  F             look closely         L             flashlight
+  R             turn a part          N             notebook
+  Esc           back, or pause
+
+AT WORK ON A CAR
+  Left mouse    turn a bolt, pull a part out, put it back
+  Q             show what comes next, whenever you are lost
+  R             loosen or tighten
+  E             take up the next part from the blanket, or lay it down
+  Right mouse   hold it to turn the view, with the wheel to move closer
+  W A S D       move the view along the car
+  Mouse wheel   next or previous tool
+
+IN THE CAR
+  W, S          gas, brake           A, D          steer
+  F             start or stop        Space         handbrake
+  L             headlights           H             horn
+  Z, X          turn signals         V             wipers
+  B (hold)      your window          E             get out
+  Both turn signals at once are the hazard lights.
+
+WITH A CONTROLLER
+  Left stick    walk, steer          A             use what you look at
+  Right stick   look around          RT            work the tool in your hand
+  RT, LT        gas, brake           LB, RB        previous or next tool
+  B             crouch, back         D-pad up      open the toolbox
+  Y             look closely, or start and stop the engine
+  D-pad left    notebook             D-pad down    flashlight, headlights
+  X             turn a part, handbrake             Menu    pause
+  Press the right stick: show what comes next, at work on a car
+
+  You can change every key and button in the settings.
+
+GOOD TO KNOW
+  - The first paper has one car marked as a good first buy, and a short list takes you through the first sale.
+  - The game saves by itself. In the Finder, choose Go, Go to Folder and type ~/Library/Application Support/Rust to Riches to see your saves.
+  - A career from the browser game can be brought along: "Load career", then "Bring a garage from the browser game". The paint of its cars stays behind.
+  - The game is still being worked on. A later version may not be able to read your saves.
+
+Licenses of the engine, fonts and pictures are in the folder "licenses".
