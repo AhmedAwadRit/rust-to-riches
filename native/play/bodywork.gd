@@ -7,6 +7,7 @@ signal used(tool: String, pct: float)
 signal state_changed(info: Dictionary)      ## {tool, name, hit, left, hours, cost}
 
 const REACH := 1.5
+const JET := 2.6 ## the pressure washer works from where you stand anyway
 const NAMES := {"wash": "Pressure washer", "grind": "Grinder", "sand": "Sanding block", "fill": "Filler", "prime": "Primer", "spray": "Spray gun", "polish": "Polish", "dent": "Dent puller"}
 ## The surface's words for tools, and the rules' words.
 const RULE := {"wash": "washer", "grind": "grinder", "sand": "grinder", "fill": "primer", "prime": "primer", "spray": "paint"}
@@ -73,7 +74,7 @@ func _process(dt: float) -> void:
 		_ring.visible = false
 		return
 	var hit := {}
-	var best := REACH
+	var best := JET if tool == "wash" else REACH
 	for c: Car in cars.call():
 		if c.global_position.distance_to(player.global_position) > 4.5:
 			continue

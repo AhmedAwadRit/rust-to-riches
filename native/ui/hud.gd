@@ -180,6 +180,14 @@ func tool(d := {}) -> void:
 	_tool.visible = true
 	_tool.modulate.a = 1.0
 	_tool_t = STAY
+	_over_tool()
+
+## The list of keys stands on top of the tool in your hand, not in front of it.
+func _over_tool() -> void:
+	var up := EDGE + (_tool.get_combined_minimum_size().y + 10.0 if _tool.visible else 0.0)
+	_keys.offset_bottom = -up
+	_keys.offset_top = -up
+	_keys.reset_size()
 
 ## What the keys do here, for a while: [["horn", "Horn"], ...]. [] takes it away.
 func keys(list := [], seconds := 10.0) -> void:
@@ -191,7 +199,7 @@ func keys(list := [], seconds := 10.0) -> void:
 	if list.is_empty():
 		return
 	_keys.add_child(Kit.col(list.map(func(h: Array) -> Control: return Kit.hints([h])), 6))
-	_keys.reset_size()
+	_over_tool()
 	_keys.modulate.a = 1.0
 	Kit.enter(_keys, Vector2(16, 0), 0.4)
 

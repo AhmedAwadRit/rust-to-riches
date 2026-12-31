@@ -6,6 +6,16 @@ const M := "mouse"
 const B := "pad"
 const A := "axis"
 
+## The mouse, caught or free. A test catches it only in its own mind, with the same effect on the game: somebody may be working at this computer.
+static var mouse := Input.MOUSE_MODE_VISIBLE:
+	set(v):
+		mouse = v
+		if not _tested:
+			Input.mouse_mode = v
+	get:
+		return mouse if _tested else Input.mouse_mode
+static var _tested := OS.has_environment("RTR_DEV") or DisplayServer.get_name() == "headless" or "--check" in OS.get_cmdline_user_args()
+
 ## action: [label, group, default events]
 const ACTIONS := {
 	"move_forward": ["Walk forward", "Moving", [[K, KEY_W], [A, JOY_AXIS_LEFT_Y, -1.0]]],
@@ -25,9 +35,15 @@ const ACTIONS := {
 	"rotate_part": ["Turn what you hold", "Hands", [[K, KEY_R], [B, JOY_BUTTON_X]]],
 	"tool_next": ["Next tool", "Hands", [[M, MOUSE_BUTTON_WHEEL_UP], [B, JOY_BUTTON_RIGHT_SHOULDER]]],
 	"tool_prev": ["Previous tool", "Hands", [[M, MOUSE_BUTTON_WHEEL_DOWN], [B, JOY_BUTTON_LEFT_SHOULDER]]],
+	"size_up": ["Bigger socket", "Hands", [[K, KEY_X], [B, JOY_BUTTON_DPAD_RIGHT]]],
+	"size_down": ["Smaller socket", "Hands", [[K, KEY_Z], [B, JOY_BUTTON_DPAD_LEFT]]],
 	"tool_wheel": ["Open the toolbox", "Hands", [[K, KEY_TAB], [B, JOY_BUTTON_DPAD_UP]]],
 	"notebook": ["Notebook", "Screens", [[K, KEY_N], [B, JOY_BUTTON_DPAD_LEFT]]],
 	"flashlight": ["Flashlight", "Hands", [[K, KEY_L], [B, JOY_BUTTON_DPAD_DOWN]]],
+	"gas": ["Accelerator", "Driving", [[K, KEY_W], [A, JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
+	"brake": ["Brake, and reverse", "Driving", [[K, KEY_S], [A, JOY_AXIS_TRIGGER_LEFT, 1.0]]],
+	"steer_left": ["Steer left", "Driving", [[K, KEY_A], [A, JOY_AXIS_LEFT_X, -1.0]]],
+	"steer_right": ["Steer right", "Driving", [[K, KEY_D], [A, JOY_AXIS_LEFT_X, 1.0]]],
 	"horn": ["Horn", "Driving", [[K, KEY_H], [B, JOY_BUTTON_LEFT_STICK]]],
 	"handbrake": ["Handbrake", "Driving", [[K, KEY_SPACE], [B, JOY_BUTTON_X]]],
 	"signal_left": ["Turn signal left", "Driving", [[K, KEY_Z], [B, JOY_BUTTON_LEFT_SHOULDER]]],
@@ -49,21 +65,44 @@ static func event(d: Array) -> InputEvent:
 			return e
 		B:
 			var e := InputEventJoypadButton.new()
+			e.device = -1 # any controller, not only the first one
 			e.button_index = int(d[1]) as JoyButton
 			return e
 		_:
 			var e := InputEventJoypadMotion.new()
+			e.device = -1
 			e.axis = int(d[1]) as JoyAxis
 			e.axis_value = float(d[2])
 			return e
 
+## Driving had no keys of its own at first. Whoever changed the walking keys back then drives with those.
+const LIKE := {"gas": "move_forward", "brake": "move_back", "steer_left": "move_left", "steer_right": "move_right"}
+
+## What an action is on: the player's own choice, or what it comes with.
+static func events(action: String, custom: Dictionary) -> Array:
+	if custom.has(action):
+		return custom[action]
+	var own: Array = ACTIONS[action][2]
+	var like: Variant = custom.get(LIKE.get(action, ""))
+	if like == null:
+		return own
+	var pad := func(d: Array) -> bool: return d[0] == B or d[0] == A
+	return (like as Array).filter(func(d: Array) -> bool: return not pad.call(d)) + own.filter(pad)
+
+## The engine's menus know the D-pad and the stick of a controller, but no button that says yes and none that goes back.
+const MENUS := {"ui_accept": JOY_BUTTON_A, "ui_cancel": JOY_BUTTON_B}
+
 ## Fills the InputMap. `custom` maps an action to its own list of events, as saved by Settings.
 static func install(custom: Dictionary) -> void:
+	for action: String in MENUS:
+		var e := event([B, MENUS[action]])
+		if not InputMap.action_has_event(action, e):
+			InputMap.action_add_event(action, e)
 	for action: String in ACTIONS:
 		if InputMap.has_action(action):
 			InputMap.erase_action(action)
 		InputMap.add_action(action, 0.25)
-		for d: Array in custom.get(action, ACTIONS[action][2]):
+		for d: Array in events(action, custom):
 			InputMap.action_add_event(action, event(d))
 
 ## The words for a prompt: "E", "Left mouse", "Right trigger". Follows whichever device was used last.

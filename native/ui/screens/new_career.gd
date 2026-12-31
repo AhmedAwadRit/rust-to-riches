@@ -50,6 +50,8 @@ func build() -> void:
 	_sign.anchor_bottom = 0.2
 	_sign.offset_bottom = (_width() * (1.0 - from) - 112) * 0.3
 	add_child(_sign)
+	if Look.on_pad() and _name.text == "": # nobody types a name with a controller
+		_suggest()
 	Kit.off(_go, _name.text.strip_edges() == "")
 
 func _typed(t: String) -> void:

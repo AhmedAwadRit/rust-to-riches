@@ -68,7 +68,7 @@ func meet(id: String) -> void:
 	_car = shop.cars[_visit.carId]
 	people.erase(id)
 	main.hands(false)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Controls.mouse = Input.MOUSE_MODE_CAPTURED
 	who.set_meta("kind", "")
 	who.call("say", 1.6, HI[int(_visit.price) % HI.size()])
 	main.hud_call("say", [_visit.name, HI[int(_visit.price) % HI.size()], 2.2])
@@ -240,7 +240,7 @@ func _leave(who: Node3D) -> void:
 
 ## The new owner takes it away.
 func _drive_off(c: Car, who: Node3D) -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Controls.mouse = Input.MOUSE_MODE_CAPTURED
 	main.player.cam.make_current()
 	for q: Vector3 in round_car(c, who.global_position, c.to_global(Vector3(-c.size.x * 0.5 - 0.6, 0, 0.1))):
 		await who.call("walk_to", _ground(q), 1.6)
@@ -263,7 +263,7 @@ func hand_over(o: Dictionary, car: Dictionary) -> void:
 	var before := SimGame.rank_of(g)
 	shop.busy = true
 	main.hands(false)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Controls.mouse = Input.MOUSE_MODE_CAPTURED
 	_car = shop.cars[car.id]
 	await main.fade(true)
 	_car.stop_engine()

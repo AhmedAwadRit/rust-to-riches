@@ -250,6 +250,9 @@ func _car_use(car: Car, zone: String) -> void:
 	else:
 		await super(car, zone)
 
+const WORK_KEYS := [["use", "Hold it and turn the bolt, or pull the part"], ["alt", "Hold it and look round"], ["tool_next", "Next tool"], ["size_up", "Bigger socket"], ["size_down", "Smaller socket"],
+	["rotate_part", "Undo, or do up"], ["interact", "Put down what you hold"], ["inspect", "Look at it closely"], ["cancel", "Done here"]]
+
 func talking() -> bool:
 	return people.talk.active
 
@@ -259,10 +262,13 @@ func work_on(car: Car, part := "") -> void:
 	main.hands(false)
 	if not repair.begin(car, main.player, part):
 		main.hands(true)
+	elif Settings.get_value("gameplay", "hints", true):
+		main.hud_call("keys", [WORK_KEYS, 25.0])
 	_guide()
 
 func _repaired() -> void:
 	main.player.cam.make_current()
+	main.hud_call("keys", [])
 	main.hud_call("tool", [{}])
 	main.hud_call("fastener", [{}])
 	main.hud_call("work_hover", [{}])

@@ -108,6 +108,7 @@ func _build() -> void:
 	_far()
 	_tidy()
 	setup(_spec())
+	_wheels_to_reach()
 	set_condition(signs(), int(car.get("seed", 1)))
 	var o := {"key": id}
 	if extra.get("small_maps", false):
@@ -245,6 +246,22 @@ func _find_spots() -> void:
 			spots["wheel_" + id] = spec.wheels[id]
 	spots.body = Vector3(size.x * 0.5, 0.9, 0.2)
 	spots.cabin = spots.eye
+
+## Something for the eyes to rest on where the wheels are. The body has holes there, and whoever looked straight at a wheel looked through it at the road.
+func _wheels_to_reach() -> void:
+	var b := StaticBody3D.new()
+	b.name = "Wheels"
+	b.collision_layer = 0b10 # only hands find it: nothing drives or walks into it
+	b.collision_mask = 0
+	for id: String in IDS:
+		var c := CollisionShape3D.new()
+		var s := CylinderShape3D.new()
+		s.radius = spec.radius
+		s.height = 0.18
+		c.shape = s
+		c.transform = Transform3D(Basis(Vector3.BACK, PI / 2), spots["wheel_" + id])
+		b.add_child(c)
+	add_child(b)
 
 func _lids() -> void:
 	for n: Node3D in model.find_children("hinge_*", "Node3D", true, false):

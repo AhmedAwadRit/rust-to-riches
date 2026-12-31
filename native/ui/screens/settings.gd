@@ -190,7 +190,6 @@ func _sound() -> void:
 func _gameplay() -> void:
 	_pick("gameplay", "wrench", "Working a bolt", [["Turn it yourself", "manual"], ["Hold to turn", "assisted"]], "Turn it yourself: move the mouse or stick the way your hand would go. Hold to turn: keep the button down and it runs out by itself.")
 	_onoff("gameplay", "auto_socket", "Pick the right socket", "Puts the right size on for you, if you own it.")
-	_slide("gameplay", "hold_time", "Holding time", 0.25, 2.0, 0.25, "How long you hold a key for things that take a moment.", func(v: float) -> String: return "x%s" % str(snappedf(v, 0.01)))
 	_onoff("gameplay", "hints", "First week hints", "Explains things the first time you meet them.")
 	_onoff("gameplay", "subtitles", "Subtitles", "Shows what people say, and what you hear from an engine.")
 	_pick("gameplay", "skin", "Your hands", [["Very light", 0], ["Light", 1], ["Olive", 2], ["Tan", 3], ["Brown", 4], ["Dark brown", 5], ["Very dark", 6]], "The skin of the hands you work with.")
@@ -229,7 +228,7 @@ func _controls() -> void:
 			_rows.add_child(_binding(a))
 
 func _events(a: String) -> Array:
-	return _val("controls", "bindings").get(a, Controls.ACTIONS[a][2])
+	return Controls.events(a, _val("controls", "bindings"))
 
 static func _is_pad(d: Array) -> bool:
 	return d[0] == Controls.B or d[0] == Controls.A

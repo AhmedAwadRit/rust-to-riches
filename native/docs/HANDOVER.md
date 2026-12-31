@@ -23,6 +23,8 @@ For whoever works on this next, human or not. Read this first, then [NATIVE_REDE
 bash tools/gd.sh --headless --import                                         # after new assets
 bash tools/gd_copy.sh <mirror folder> --import --headless -s res://tests/play/compile.gd    # does every script load
 bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/play/career.gd              # plays a whole career by itself, 38 checks
+bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/play/pad.gd                 # the same with a controller's buttons only
+bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/play/pad.gd -- keys         # and with keys and the mouse only
 bash tools/gd_copy.sh <mirror folder> -s res://tests/play/pictures.gd -- <folder> [title car open bay work hands paint night outside town far]
 bash tools/gd_copy.sh <mirror folder> --headless -s res://tests/run.gd -- [test_rules test_assembly …]  # the rules and the mechanics
 ```
@@ -42,8 +44,19 @@ Not `--headless`: the shaders for Direct3D 12 are only prepared while the engine
 `bash tools/make_exe.sh <mirror folder> <output folder>` does all of it, from the import to that check. `bash tools/package.sh <output folder> <version> <zip folder>`
 packs the game with `tools/package/READ ME.txt` and all licenses for handing out.
 
+## The page
+
+`public/windows/` on branch `main` (`git worktree add <folder> main`), online under `https://ahmedawadrit.github.io/rust-to-riches/windows/`. `npm run deploy` there builds the
+browser game and the page and replaces the branch `gh-pages`. When a version is released, the paragraph and the button under `id="get"` in `index.html` change.
+The two pictures you rub are `tests/play/page.gd`, the others come from `tests/play/pad.gd -- keys <folder>`. The two prices are printed by `page.gd`: they are the game's own.
+
 ## Traps that cost us time
 
+- **`set_process(false)` or `set_process_input(false)` in `_init()` does nothing.** The engine switches on whatever `_process` and `_input` a node has when it enters
+  the tree, after `_init`. Switch off in `_ready()`. The jack listened from the start for that reason and swallowed every key in the garage, in demo 0.1 too.
+- **A test has to press the key.** `career.gd` calls what a button does. That checks the rules and the screens, not whether a key arrives. For that there is `pad.gd`.
+- A controller is not always number 0. New `InputEventJoypad…` have `device = 0` and hear only the first one: use `-1`. The engine's menus have no
+  controller button for yes and back (`core/controls.gd`, `MENUS`).
 - **Never read from the graphics card inside the answer to an earlier read.** `buffer_get_data` inside a `buffer_get_data_async` callback crashes Godot 4.8. Answers go through `call_deferred`.
 - Scripts run with `-s` start before the autoloads. Load anything that uses `Game`, `Settings` or `Sfx` at run time.
 - Do not sort the keys of the rules' state when saving. Weighted picks walk through it in order.

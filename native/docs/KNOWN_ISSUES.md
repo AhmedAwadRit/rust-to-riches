@@ -4,7 +4,11 @@ What is wrong or missing in the native game today. Newest state: 2026-12-31.
 
 ## Serious
 
-1. **With Vulkan this PC's graphics driver resets. The game now uses Direct3D 12.** Windows counted 36 resets between 2026-12-30 10:44 and 2026-12-31 05:23,
+1. **Demo 0.1 on the releases page cannot be played in the garage.** The jack listened for E, both mouse buttons, the wheel and Escape from the first
+   moment on and kept them for itself, so no door opened there, no computer and no hood. Version 0.2.0, which was never handed out, had the same fault.
+   Repaired in 0.2.1. No test noticed, because all of them called what a key does instead of pressing it. `tests/play/pad.gd` now plays with real keys and with a
+   controller's buttons only, and the finished game presses its own keys in `main/self_check.gd`.
+2. **With Vulkan this PC's graphics driver resets. The game now uses Direct3D 12.** Windows counted 36 resets between 2026-12-30 10:44 and 2026-12-31 05:23,
    and three in the whole year before. Each one belongs to a run of this game, and the game is then gone at once. What was found on 2026-12-31:
    - One view of the street, 1920 x 1080, a few people walking, nothing else drawing: **lost in 8 of 8 runs with Vulkan**, after 25 to 113 seconds.
      It made no difference whether it rained, whether the card's time was measured, or whether the picture was limited to 30 a second. So it is not the rain,
@@ -20,7 +24,7 @@ What is wrong or missing in the native game today. Newest state: 2026-12-31.
      `--rendering-driver d3d12 -- --driver-tried`; without the second part it goes back to Vulkan.
    - A run that broke off is noticed at the next start: the title says so, says when the career was last saved, and offers the other driver (`core/last_run.gd`).
    - **Demo 0.1 on the releases page still uses Vulkan.**
-2. **High and Ultra do not reach 60 pictures a second everywhere on this PC** once the card is warm: about 51 and 30 in the garage at 1920 x 1080, 42 with High at
+3. **High and Ultra do not reach 60 pictures a second everywhere on this PC** once the card is warm: about 51 and 30 in the garage at 1920 x 1080, 42 with High at
    3072 x 1920, and 28 to 33 there in the finished game after a while. At 1920 x 1080 Low does everywhere and Medium just about (59 at worst). See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 
 ## Missing
@@ -54,7 +58,8 @@ What is weak in each car is in [VEHICLE_KIT.md](VEHICLE_KIT.md).
 ## Never checked by a person
 
 - How anything sounds. All sounds are made by calculation and were judged by measurement only.
-- A real controller. The buttons are mapped and the screens show them, nobody has held one.
+- A real controller in somebody's hands. `tests/play/pad.gd` plays a flip, the jack, all five instruments and a bolt with a controller's buttons and sticks alone,
+  as the engine reports them. How it feels, and whether other makes of controller report the same, nobody knows.
 - How long a first career takes and whether it is fun.
 
 ## Traps for whoever builds it

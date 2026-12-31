@@ -33,6 +33,10 @@ func _init() -> void:
 	lamp.position = Vector3(0.05, 0.12, 0.05)
 	lamp.visible = false
 	camera.add_child(lamp)
+
+## Not in _init: when a node comes into the scene, the engine switches on whatever functions like _input it has. For days this one listened from the
+## start, and swallowed every key in the garage.
+func _ready() -> void:
 	set_process(false)
 	set_process_input(false)
 
@@ -49,8 +53,8 @@ func _take_over(from_cam: Camera3D) -> void:
 	_from_fov = from_cam.fov if from_cam else 60.0
 	camera.global_transform = _from
 	camera.fov = _from_fov
-	_mouse_was = Input.mouse_mode
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_mouse_was = Controls.mouse
+	Controls.mouse = Input.MOUSE_MODE_CAPTURED
 	hud.emit("crosshair", ["none"])
 	camera.make_current()
 
@@ -59,7 +63,7 @@ func _hand_back() -> void:
 	hud.emit("checklist", [[], ""])
 	hud.emit("crosshair", ["dot"])
 	lamp.visible = false
-	Input.mouse_mode = _mouse_was
+	Controls.mouse = _mouse_was
 	busy = false
 
 ## Glides back to the player's own eyes. With `facing`, the player ends up looking there: turned by the first parent of the camera that can `face(point)`.

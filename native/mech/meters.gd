@@ -347,9 +347,19 @@ func _sticks(step: Dictionary, dt: float) -> void:
 		var c := cursor / _screen()
 		var e := Vector2(maxf(0.0, c.x - 0.93) - maxf(0.0, 0.07 - c.x), maxf(0.0, c.y - 0.93) - maxf(0.0, 0.07 - c.y))
 		if e != Vector2.ZERO:
-			yaw = clampf(yaw - e.x * 900.0 * dt, -100.0, 100.0)
-			pitch = clampf(pitch - e.y * 700.0 * dt, _pitches().x, _pitches().y)
-			_patience = 2.0
+			if steer and step.has("at") and _beyond(step.at, e):
+				_patience = 0.0 # whoever pushes at the edge the next place lies behind is taken there
+			else: # the same way round as with the other hand held down
+				yaw = clampf(yaw - e.x * 900.0 * dt, -100.0, 100.0)
+				pitch = clampf(pitch + e.y * 700.0 * dt, _pitches().x, _pitches().y)
+				_patience = 2.0
+
+## Is this out of the picture on the side the hand pushes at, or behind the eyes?
+func _beyond(at: Vector3, e: Vector2) -> bool:
+	if camera.is_position_behind(at):
+		return true
+	var p := camera.unproject_position(at) / _screen()
+	return e.x < 0.0 and p.x < 0.02 or e.x > 0.0 and p.x > 0.98 or e.y < 0.0 and p.y < 0.02 or e.y > 0.0 and p.y > 0.98
 
 ## The hands do what `next` says.
 func _play(step: Dictionary, dt: float) -> void:

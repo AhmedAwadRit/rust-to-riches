@@ -11,8 +11,8 @@ func build() -> void:
 	Kit.add(c, [Kit.pair("They paid", Look.money(data.get("price", 0)), {"paper": true}), Kit.pair("You paid", Look.money(-data.get("paid", 0)), {"paper": true}), Kit.pair("Parts and paint", Look.money(-data.get("parts", 0)), {"paper": true}), Kit.rule(Look.INK)])
 	var big := Kit.row([Kit.text("Profit" if p >= 0 else "Loss", "Sub", Look.INK, true), Kit.text(Look.money(absf(p)), "FigureHead", Look.INK_GREEN if p >= 0 else Look.INK_RED)])
 	c.add_child(big)
-	if data.get("hours", 0):
-		c.add_child(Kit.text("%s of work. That is %s an hour." % [Look.hours(data.hours).capitalize() if false else Look.hours(data.hours), Look.money(p / maxf(0.1, data.hours))] if p > 0 else "%s of work for nothing." % Look.hours(data.hours), "Small", Look.INK_SOFT, true))
+	if data.get("hours", 0.0) >= 0.5: # less than that is not work, and money by the hour would be a silly number
+		c.add_child(Kit.text("%s of work. That is %s an hour." % [Look.hours(data.hours), Look.money(p / data.hours)] if p > 0 else "%s of work for nothing." % Look.hours(data.hours), "Small", Look.INK_SOFT, true))
 	c.add_child(Kit.gap(Look.S1))
 	var s: int = data.get("secrets", 0)
 	if s:

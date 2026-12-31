@@ -80,6 +80,9 @@ func park(on: bool) -> void:
 	if on:
 		throttle = 0.0
 		brake = 0.0
+		gear = 0 # left in first, its engine would never get past 2,100
+		_next = 0
+		_shift = 0.0
 		linear_velocity = Vector3.ZERO
 		angular_velocity = Vector3.ZERO
 		speed = 0.0

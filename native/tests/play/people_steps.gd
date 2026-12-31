@@ -245,7 +245,8 @@ func slow_frames(life: Node) -> void:
 				for f: Variant in body.get("_feet"):
 					behind = maxf(behind, absf(f.at.origin.z - at.origin.z))
 				low = maxf(low, absf(body.get("_drop")))
-		ok(behind < 0.75 and low < 0.17, "moved on every %.3f s: feet %.2f m from the body at most, hips %.2f m low" % [dt, behind, low])
+		ok(behind < 0.75 and low < 0.18, # every walker is a different one, the tallest sink 0.17
+			 "moved on every %.3f s: feet %.2f m from the body at most, hips %.2f m low" % [dt, behind, low])
 	life.crowd.process_mode = Node.PROCESS_MODE_INHERIT
 
 func _go() -> void:

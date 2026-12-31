@@ -83,7 +83,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 
 func _process(dt: float) -> void:
-	var y := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	var s := Look.settings()
+	var y: float = s.stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y).y if s and s.has_method("stick") else 0.0
 	if absf(y) > 0.25 and not closing and is_visible_in_tree():
 		read_on(y * 1100.0 * dt)
 

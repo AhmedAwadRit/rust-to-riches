@@ -15,6 +15,8 @@ func _init() -> void:
 	camera.fov = 48.0
 	camera.near = 0.03
 	add_child(camera)
+
+func _ready() -> void: # not in _init, see mech/hands_on.gd
 	set_process_unhandled_input(false)
 
 func _unhandled_input(e: InputEvent) -> void:

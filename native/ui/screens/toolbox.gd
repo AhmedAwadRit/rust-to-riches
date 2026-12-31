@@ -6,12 +6,13 @@ extends Screen
 const HOLE := 0.44
 const MOST := 16          ## on one wheel; with more there are pages of twelve
 const PAGE := 12
+const TAP := 300          ## ms: a key let go sooner than this was a tap, and the wheel stays open
 
 var _hot := -1
 var _page := 0
 var _size := {}           ## id: which size is on it
 var _wheel: Wheel
-var _turned := 0.0
+var _since := Time.get_ticks_msec()
 
 class Wheel extends Control:
 	var tools: Array = []
@@ -217,7 +218,7 @@ func _input(e: InputEvent) -> void:
 	if closing or not is_visible_in_tree():
 		return
 	if e is InputEventMouseMotion:
-		var v: Vector2 = _wheel.get_local_mouse_position() - _wheel.size * 0.5
+		var v: Vector2 = _wheel.make_input_local(e).position - _wheel.size * 0.5
 		if v.length() > _wheel.ring() * HOLE * 0.7:
 			_point(v)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT or e.is_action_pressed("ui_accept"):
@@ -225,7 +226,11 @@ func _input(e: InputEvent) -> void:
 		_take()
 	elif e.is_action_released("tool_wheel"):
 		get_viewport().set_input_as_handled()
-		_take()
+		if Time.get_ticks_msec() - _since > TAP:
+			_take()
+	elif e.is_action_pressed("tool_wheel"): # the second tap puts it away
+		get_viewport().set_input_as_handled()
+		back()
 	elif e.is_action_pressed("tool_next"):
 		get_viewport().set_input_as_handled()
 		_step(1)
@@ -245,8 +250,11 @@ func _input(e: InputEvent) -> void:
 func _process(_dt: float) -> void:
 	if closing or not _wheel:
 		return
-	var v := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	var l := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	var s := Look.settings()
+	if s == null or not s.has_method("stick"):
+		return
+	var v: Vector2 = s.stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	var l: Vector2 = s.stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
 	if l.length() > v.length():
 		v = l
 	if v.length() > 0.55:

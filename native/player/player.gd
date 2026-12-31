@@ -28,6 +28,7 @@ const CARRY_MAX := 32.0 # kg, more needs a hoist
 
 var enabled := true: set = set_enabled ## false while a screen, the work camera or a car has control
 var crouching := false
+var _run := false ## pressed once. Until you stop
 var running := false
 var held: RigidBody3D
 var looking_at: Node
@@ -80,16 +81,18 @@ func place(at: Transform3D) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not enabled:
 		return
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if e is InputEventMouseMotion and Controls.mouse == Input.MOUSE_MODE_CAPTURED:
 		if held and Input.is_action_pressed("rotate_part"):
-			var b := cam.global_basis
-			_held_basis = Basis(b.y.normalized(), e.relative.x * 0.008) * Basis(b.x.normalized(), e.relative.y * 0.008) * _held_basis
+			_turn_held(e.relative * 0.008)
 			return
 		var s: float = 0.0021 * Settings.get_value("controls", "sensitivity", 1.0)
 		look(Vector2(e.relative.x, e.relative.y * (-1.0 if Settings.get_value("controls", "invert_y", false) else 1.0)) * s)
 	elif e.is_action_pressed("crouch"):
 		if Settings.get_value("controls", "crouch_toggle", true):
 			crouching = not crouching
+	elif e.is_action_pressed("sprint"):
+		if e is InputEventJoypadButton or Settings.get_value("controls", "sprint_toggle", false): # nobody keeps a stick pressed in while walking with it
+			_run = not _run
 	elif e.is_action_pressed("interact"):
 		_use()
 	elif e.is_action_pressed("alt") and held:
@@ -98,12 +101,19 @@ func _unhandled_input(e: InputEvent) -> void:
 		torch.visible = not torch.visible
 		_sound("switch")
 
+## As you see it: sideways turns it round, up and down tips it, whichever way you are facing.
+func _turn_held(by: Vector2) -> void:
+	_held_basis = Basis(Vector3.UP, by.x) * Basis(Vector3.RIGHT, by.y) * _held_basis
+
 func _process(dt: float) -> void:
 	if enabled:
 		var p := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		if p.length() > 0.01:
 			var s: float = 2.7 * dt * Settings.get_value("controls", "pad_sensitivity", 1.0)
-			look(Vector2(p.x * absf(p.x) + p.x * 0.35, (p.y * absf(p.y) + p.y * 0.35) * (-1.0 if Settings.get_value("controls", "invert_y", false) else 1.0)) * s)
+			if held and Input.is_action_pressed("rotate_part"):
+				_turn_held(p * s)
+			else:
+				look(Vector2(p.x * absf(p.x) + p.x * 0.35, (p.y * absf(p.y) + p.y * 0.35) * (-1.0 if Settings.get_value("controls", "invert_y", false) else 1.0)) * s)
 	# The body steps up in one physics frame. The eyes should not.
 	_smooth_y = lerpf(_smooth_y, 0.0, 1.0 - exp(-14.0 * dt))
 	var speed := Vector2(velocity.x, velocity.z).length()
@@ -122,7 +132,9 @@ func _physics_process(dt: float) -> void:
 	if enabled:
 		var i := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		want = (global_basis * Vector3(i.x, 0, i.y)).limit_length(1.0)
-		running = Input.is_action_pressed("sprint") and not crouching and i.y < -0.3 and (held == null or held.mass < 8.0)
+		if i.y > -0.3:
+			_run = false
+		running = (_run or Input.is_action_pressed("sprint")) and not crouching and i.y < -0.3 and (held == null or held.mass < 8.0)
 	var pace := SNEAK if crouching else RUN if running else WALK
 	if held:
 		pace *= clampf(1.0 - held.mass / 60.0, 0.45, 1.0)

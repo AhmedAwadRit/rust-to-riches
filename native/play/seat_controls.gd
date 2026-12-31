@@ -143,7 +143,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_released("window"):
 		_by_key = false
 		_stop_winding()
-	elif e.is_action_pressed("use") and _aimed:
+	elif e.is_action_pressed("use") and _aimed and not e is InputEventJoypadMotion: # on a controller that is the accelerator
 		_start_winding()
 	elif e.is_action_released("use") and not _by_key:
 		_stop_winding()
@@ -257,7 +257,7 @@ func _look() -> void:
 	if _aimed and not seen and not _by_key:
 		_stop_winding()
 	_aimed = seen
-	_say({"action": "use", "verb": "Wind down" if _way > 0.0 else "Wind up", "name": "the window", "hold": 1.0, "blocked": "It went down with the roof" if _roof_down() else ""} if seen else {})
+	_say({"action": "window" if Settings.pad else "use", "verb": "Wind down" if _way > 0.0 else "Wind up", "name": "the window", "hold": 1.0, "blocked": "It went down with the roof" if _roof_down() else ""} if seen else {})
 
 func _say(d: Dictionary) -> void:
 	if d != _told:

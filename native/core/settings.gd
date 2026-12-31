@@ -11,7 +11,7 @@ const DEFAULTS := {
 		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0},
 	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.8, "mute_unfocused": true},
 	"controls": {"sensitivity": 1.0, "pad_sensitivity": 1.0, "invert_y": false, "crouch_toggle": true, "sprint_toggle": false, "bindings": {}},
-	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "hold_time": 1.0, "reduced_motion": false, "skin": 2, "gloves": false},
+	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "reduced_motion": false, "skin": 2, "gloves": false},
 }
 
 ## What each preset sets. Measured on the reference PC, see docs/PERFORMANCE_REPORT.md.
@@ -32,6 +32,7 @@ const FORMAT := 2  ## of the saved file. Until 2 it named a graphics driver nobo
 var values := {}
 var _picked := false  ## the game has looked at this PC once, or the player has chosen
 var pad := false  ## the last thing touched was a controller
+var _pad_id := 0  ## which one
 
 func _init() -> void:
 	for s: String in DEFAULTS:
@@ -112,10 +113,15 @@ func _input(e: InputEvent) -> void:
 	var was := pad
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.4):
 		pad = true
+		_pad_id = e.device
 	elif e is InputEventKey or e is InputEventMouseButton or (e is InputEventMouseMotion and e.relative.length() > 2.0):
 		pad = false
 	if pad != was:
 		device_changed.emit(pad)
+
+## A stick of the controller in use, for screens that point with it.
+func stick(x: JoyAxis, y: JoyAxis) -> Vector2:
+	return Vector2(Input.get_joy_axis(_pad_id, x), Input.get_joy_axis(_pad_id, y))
 
 func get_value(section: String, key: String, fallback: Variant = null) -> Variant:
 	return values.get(section, {}).get(key, fallback)

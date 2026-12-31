@@ -37,6 +37,20 @@ func until(f: Callable, what: String, most := 60.0) -> bool:
 	ok(true, "%s (%.1f s)" % [what, (Time.get_ticks_msec() - t) / 1000.0])
 	return true
 
+## The key of an action, pressed for a moment the way the keyboard sends it. Everything here was once tried by calling what a key does, and so nobody noticed
+## that in the garage no key arrived.
+func tap(action: String, hold := 0.06) -> void:
+	for e: InputEvent in InputMap.action_get_events(action):
+		if e is InputEventKey:
+			for down: bool in [true, false]:
+				var k := InputEventKey.new()
+				k.physical_keycode = (e as InputEventKey).physical_keycode
+				k.keycode = k.physical_keycode
+				k.pressed = down
+				Input.parse_input_event(k)
+				await sec(hold)
+			return
+
 func shot(id: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
@@ -87,6 +101,7 @@ func _go() -> void:
 	await sec(1.0)
 	await shot("3_car")
 	await pace("one car")
+	await _keys(car)
 	car.set_open(car.engine_lid(), true, true)
 	main.shop.work_on(car)
 	await sec(2.0)
@@ -119,6 +134,28 @@ func _go() -> void:
 		ok(JSON.stringify(JSON.parse_string(text), "", false, true) == JSON.stringify(back.get("g", {}), "", false, true), "and reads back the same")
 		Saves.remove(id)
 	done()
+
+## Tab, E, W and Escape in the garage, as real keys.
+func _keys(car: Car) -> void:
+	await tap("tool_wheel")
+	await until(func() -> bool: return main.stack.find_screen("toolbox") != null, "Tab opens the toolbox", 5.0)
+	await tap("cancel")
+	await until(free_hands, "Escape puts it away", 5.0)
+	main.player.place(Transform3D(Basis.IDENTITY, car.to_global(Vector3(0.0, 0.05, -car.size.z * 0.5 - 1.6))))
+	main.player.face(car.to_global(car.spots.engine))
+	await sec(0.3)
+	var from: Vector3 = main.player.global_position
+	await tap("move_forward", 0.5)
+	ok(from.distance_to(main.player.global_position) > 0.3, "W walks (%.1f m)" % from.distance_to(main.player.global_position))
+	main.player.face(car.to_global(car.spots.engine))
+	await sec(0.3)
+	await tap("interact")
+	await until(func() -> bool: return car.is_open(car.engine_lid()), "E opens the hood", 5.0)
+	await sec(1.0)
+	await tap("cancel")
+	await until(func() -> bool: return main.stack.find_screen("pause") != null, "Escape pauses", 5.0)
+	await tap("cancel")
+	await until(free_hands, "and goes on", 5.0)
 
 func done() -> void:
 	say("%s" % ("all good" if _bad == 0 else "%d things are wrong" % _bad))

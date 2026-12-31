@@ -36,6 +36,21 @@ func test_nothing_that_moves_throws_a_shadow() -> void:
 		T.check(moved.is_empty(), "%s: throws a shadow and moves: %s" % [id, moved.slice(0, 4).map(func(m: Node) -> String: return m.name)])
 		car.free()
 
+## A car came home in first gear and stayed in it: with the wheels standing the engine got to 2,100 and the analyser waited for 2,500 for ever.
+func test_a_parked_car_is_out_of_gear() -> void:
+	for id: String in CARS:
+		var car := await _car(id)
+		car.park(false)
+		car.gear = 1
+		car.shift_to(2)
+		car.park(true)
+		car.start_engine()
+		car.throttle = 0.72
+		for i in 180:
+			car._engine(1.0 / 60.0)
+		T.check(car.gear == 0 and car.rpm > 2500.0, "%s: gear %d, %.0f a minute with the pedal down" % [id, car.gear, car.rpm])
+		car.free()
+
 ## The same goes for a tool, which follows the mouse all the time.
 func test_nothing_in_your_hands_throws_a_shadow() -> void:
 	var t := HandTool.new()

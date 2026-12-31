@@ -136,7 +136,7 @@ func check(car: Car, id: String) -> void:
 	busy = true
 	focus = car
 	main.hands(false)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Controls.mouse = Input.MOUSE_MODE_CAPTURED
 	if id in Meters.KINDS:
 		# You measure it yourself. Put away too early, and you know nothing and have lost nothing.
 		if await meters.run(id, car, main.player.cam) and not again:
@@ -177,7 +177,7 @@ func sit(car: Car) -> void:
 	focus = car
 	var home := car.global_transform
 	main.hands(false)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Controls.mouse = Input.MOUSE_MODE_CAPTURED
 	await main.fade(true, 0.16)
 	car.set_open("door_l", false)
 	main.player.visible = false
@@ -328,7 +328,7 @@ func tip(id: String, text: String) -> void:
 
 ## What to press for an action, in the player's own layout.
 static func key(action: String) -> String:
-	return Controls.words(action, not Input.get_connected_joypads().is_empty())
+	return Controls.words(action, Settings.pad)
 
 func _after_check(car: Car) -> void:
 	if car.car.known.proven.any(func(f: String) -> bool: return not SimFaults.FAULTS[f].benign):

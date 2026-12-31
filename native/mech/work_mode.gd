@@ -5,7 +5,7 @@ extends Node3D
 ##   enter(view, toolbox, from_camera)   leave()
 ##   Hold `use` on a fastener and turn the mouse round it: real strokes, forward turns, back clicks. Rolling the wheel while you hold does the same.
 ##   Hold `use` on a loose part to pull it out. `use` on the engine puts the part in your hand back.
-##   `alt` drag looks round, `alt` + wheel moves closer, wheel changes the tool, `sprint` + wheel changes the socket.
+##   `alt` drag looks round, `alt` + wheel moves closer, wheel changes the tool, `size_up` and `size_down`, or `sprint` + wheel, change the socket.
 ##   With the brush or the scraper in your hand, hold `use` and rub: dirt and old gasket come off where the tool goes.
 ##   With the engine on its stand and nothing in your hands, hold `inspect` and move: the engine turns.
 ##   `rotate_part` reverses the ratchet. `inspect` looks at the part in your hand. `interact` puts it down. `cancel` goes one step back.
@@ -115,6 +115,8 @@ func _init() -> void:
 	_veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_veil.visible = false
 	camera.add_child(_veil)
+
+func _ready() -> void: # not in _init, see hands_on.gd
 	set_process(false)
 	set_process_unhandled_input(false)
 
@@ -146,8 +148,8 @@ func enter(v: AssemblyView, box: MechTools, from: Camera3D = null, part := "") -
 	camera.make_current()
 	cursor = get_viewport().get_visible_rect().size / 2.0
 	if not DisplayServer.get_name() == "headless":
-		_mouse_was = Input.mouse_mode
-		Input.mouse_mode = Input.MOUSE_MODE_CONFINED
+		_mouse_was = Controls.mouse
+		Controls.mouse = Input.MOUSE_MODE_CONFINED
 	set_process(true)
 	set_process_unhandled_input(true)
 	choose_tool(tool if tools.owns(tool) else "ratchet")
@@ -172,7 +174,7 @@ func leave() -> void:
 	set_process(false)
 	set_process_unhandled_input(false)
 	if not DisplayServer.get_name() == "headless":
-		Input.mouse_mode = _mouse_was
+		Controls.mouse = _mouse_was
 	left.emit()
 
 func manual() -> bool:
@@ -209,6 +211,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		scroll(1)
 	elif e.is_action_pressed("tool_prev"):
 		scroll(-1)
+	elif e.is_action_pressed("size_up"):
+		next_socket(1)
+	elif e.is_action_pressed("size_down"):
+		next_socket(-1)
 	elif e.is_action_pressed("rotate_part") and not inspect_open:
 		reverse()
 	elif e.is_action_pressed("inspect"):
@@ -220,7 +226,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_roll = false
 	elif e.is_action_pressed("interact"):
 		put_down()
-	elif e.is_action_pressed("cancel"):
+	elif e.is_action_pressed("cancel") or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B and e.pressed:
 		back()
 	else:
 		used = false

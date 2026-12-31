@@ -38,6 +38,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	_broke_off = LastRun.counts() and LastRun.begin()
 	_make_fade()
+	Input.joy_connection_changed.connect(_pad_gone)
 	stack = ScreenStack.new()
 	add_child(stack)
 	stack.action.connect(_on_action)
@@ -227,7 +228,7 @@ func title(intro := false) -> void:
 	get_tree().paused = false
 	if hud:
 		hud.set("visible", false)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Controls.mouse = Input.MOUSE_MODE_VISIBLE
 	_clear()
 	hud_call("quiet", [true])
 	if _wait:
@@ -539,7 +540,7 @@ func _home(_bought: bool) -> void:
 func hands(on: bool) -> void:
 	if player:
 		player.enabled = on
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+	Controls.mouse = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
 
 func _on_changed() -> void:
 	if mode == Mode.PLAY and Game.active():
@@ -547,23 +548,29 @@ func _on_changed() -> void:
 		hud_call("day", [{"day": Game.g.day, "clock": Facts.clock_text(Game.g), "hours_left": Game.hours_left(), "free": Game.free}])
 
 func _unhandled_input(e: InputEvent) -> void:
-	if mode != Mode.PLAY or stack.top():
-		return
-	if e.is_action_pressed("cancel") and (player and player.enabled or trip and trip.may_pause() or trip == null and shop and shop.may_pause()):
+	if e.is_action_pressed("cancel") and _may_pause():
 		get_viewport().set_input_as_handled()
 		pause()
 
+func _may_pause() -> bool:
+	return mode == Mode.PLAY and stack.top() == null and (player and player.enabled or trip and trip.may_pause() or trip == null and shop and shop.may_pause())
+
+## The controller in your hands went off.
+func _pad_gone(_id: int, here: bool) -> void:
+	if not here and Settings.pad and _may_pause():
+		pause()
+
 func pause() -> void:
-	_was_mouse = Input.mouse_mode
+	_was_mouse = Controls.mouse
 	get_tree().paused = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Controls.mouse = Input.MOUSE_MODE_VISIBLE
 	stack.show_screen("pause", {"name": Game.title, "day": Game.g.day, "cash": Game.g.cash, "hours_left": Game.hours_left(), "day_hours": SimGame.DAY_HOURS, "saved_ago": Game.saved_ago(), "free": Game.free,
 		"can_save": trip == null, "why_not": "" if trip == null else "You can save when you are back at the garage"})
 
 func _on_emptied() -> void:
 	if mode == Mode.PLAY and get_tree().paused:
 		get_tree().paused = false
-		Input.mouse_mode = _was_mouse
+		Controls.mouse = _was_mouse
 
 func _on_action(screen: String, id: String, d: Dictionary) -> void:
 	match screen:

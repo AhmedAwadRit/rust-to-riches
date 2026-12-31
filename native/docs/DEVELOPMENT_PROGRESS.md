@@ -18,9 +18,26 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 | 11 | Sound, moving things | in play. No person has listened to it yet |
 | 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
 | 13 | Independent review | closed. Two rounds; the last one found seven faults, all repaired |
-| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. Version 0.2.0 is built, packed, unpacked and checked; publishing it is up to the owner. Open: acceptance by a person |
+| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 is repaired; publishing it is up to the owner. Open: acceptance by a person |
 
 ## Log
+
+**2026-12-31, morning**
+- **The garage takes keys again.** The jack had kept E, the mouse buttons and Escape for itself since before demo 0.1. Found when the game was played with real
+  key presses for the first time, from the first ad to the money of the sale.
+- The whole game can be played with a controller: yes and back in every menu, any controller and not only the first one, gas and brake on the triggers with
+  steering alone on the stick, a name for the garage without a keyboard, a pause when the controller goes away.
+- A tap opens the toolbox and it stays open. Held, it is still a wheel you let go of.
+- A car that is parked goes into neutral. It used to stay in the gear you came home in, the engine got no further than 2,100 rpm, and the engine analyser
+  waited for 2,500 for ever.
+- Wheels can be looked at directly. The gaze used to go through them, and "Check the wheels" only came up at the edge of the fender.
+- The pressure washer reaches 2.6 m instead of 1.5.
+- With the instruments, pushing the mouse against the edge of the view brings the next place into it. It used to turn the view away from it.
+- Escape on the title no longer ends the game, it goes to "Exit game".
+- When you start on an engine, a list says what the keys do.
+- The finished game presses real keys in its own check (`main/self_check.gd`), so a build that does not hear them is not handed out again.
+- Tests keep their hands off the real mouse (`Controls.mouse`): somebody may be working at this computer.
+- The Windows game has a page: `public/windows/` on branch `main`, online under `/rust-to-riches/windows/`. The browser game stays where it was.
 
 **2026-12-31, early morning**
 - **The graphics driver no longer resets.** In one and the same view Vulkan lost the card in 8 of 8 runs, Direct3D 12 in none. The game starts

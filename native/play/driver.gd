@@ -44,6 +44,8 @@ func _init() -> void:
 	add_child(camera)
 	add_child(mirrors)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+
+func _ready() -> void: # not in _init, see mech/hands_on.gd
 	set_process(false)
 	set_physics_process(false)
 	set_process_unhandled_input(false)
@@ -162,7 +164,7 @@ func _tick(id: String) -> void:
 		did.emit(id)
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if e is InputEventMouseMotion and Controls.mouse == Input.MOUSE_MODE_CAPTURED:
 		var s: float = 0.0019 * Settings.get_value("controls", "sensitivity", 1.0)
 		var up := -1.0 if Settings.get_value("controls", "invert_y", false) else 1.0
 		_yaw = clampf(_yaw - e.relative.x * s, -2.5, 2.5)
@@ -200,12 +202,12 @@ func _physics_process(dt: float) -> void:
 				if g:
 					g.call("tell", car.get_meta("wont_start"), "bad")
 	if not may_drive:
-		_gas = move_toward(_gas, Input.get_action_strength("move_forward"), dt * 3.0)
+		_gas = move_toward(_gas, Input.get_action_strength("gas"), dt * 3.0)
 		car.throttle = _gas
-		car.steer = move_toward(car.steer, Input.get_axis("move_left", "move_right"), dt * 1.6) # you can turn the wheel standing still
+		car.steer = move_toward(car.steer, Input.get_axis("steer_left", "steer_right"), dt * 1.6) # you can turn the wheel standing still
 		return
-	var on := Input.get_action_strength("move_forward")
-	var off := Input.get_action_strength("move_back")
+	var on := Input.get_action_strength("gas")
+	var off := Input.get_action_strength("brake")
 	# Pull back from standing still means reverse, forward means first again.
 	if absf(car.speed) < 0.6:
 		if off > 0.3 and car.gear >= 0 and _brake < 0.05:
@@ -218,7 +220,7 @@ func _physics_process(dt: float) -> void:
 		off = t
 	_gas = move_toward(_gas, on, dt * (2.4 if on > _gas else 6.0))
 	_brake = move_toward(_brake, off, dt * (3.2 if off > _brake else 7.0))
-	var want := Input.get_axis("move_left", "move_right")
+	var want := Input.get_axis("steer_left", "steer_right")
 	var quick := lerpf(2.6, 1.3, clampf(absf(car.speed) / 25.0, 0.0, 1.0))
 	_steer = move_toward(_steer, want, dt * (quick if absf(want) > absf(_steer) else quick * 1.5))
 	car.throttle = _gas

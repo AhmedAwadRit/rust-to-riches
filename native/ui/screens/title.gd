@@ -156,5 +156,8 @@ func _settle() -> void:
 	t.chain().tween_callback(bg.queue_free)
 	_first.call_deferred()
 
+## Once too often back out of the settings must not end the game. It only moves the light to where one can.
 func back() -> void:
-	do("exit")
+	for b: Control in find_children("*", "Button", true, false):
+		if b.get_meta("key", "") == "exit":
+			b.grab_focus()
