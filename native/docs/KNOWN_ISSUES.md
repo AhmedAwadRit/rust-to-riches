@@ -21,7 +21,7 @@ What is wrong or missing in the native game today. Newest state: 2026-12-31.
    - A run that broke off is noticed at the next start: the title says so, says when the career was last saved, and offers the other driver (`core/last_run.gd`).
    - **Demo 0.1 on the releases page still uses Vulkan.**
 2. **High and Ultra do not reach 60 pictures a second everywhere on this PC** once the card is warm: about 51 and 30 in the garage at 1920 x 1080, 42 with High at
-   3072 x 1920. At 1920 x 1080 Low does everywhere and Medium just about (59 at worst). See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+   3072 x 1920, and 28 to 33 there in the finished game after a while. At 1920 x 1080 Low does everywhere and Medium just about (59 at worst). See [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 
 ## Missing
 
