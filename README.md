@@ -1,10 +1,14 @@
 # Rust to Riches
 
-Buy damaged cars, find out what is wrong with them, repair them with your own hands, haggle, and sell them for a profit. A first-person game for Windows, free.
+Buy damaged cars, find out what is wrong with them, repair them with your own hands, haggle, and sell them for a profit. A first-person game for Windows and Mac, free.
 
 ### [Download for Windows](https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.2.7/RustToRiches-demo-0.2.7-windows.zip)
 
 Demo 0.2.7, a zip of 891 MB. Unpack all of it and start `RustToRiches.exe`. Windows may warn you about an unknown publisher, because the game is not signed: choose **More info**, then **Run anyway**. The first start can take up to two minutes. What is new is on the [release page](https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.2.7).
+
+### [Download for Mac](https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.2.7/RustToRiches-demo-0.2.7-mac.zip)
+
+The same demo for Macs with an Apple chip, a zip of 865 MB. Unpack it and drag **Rust to Riches** into your Applications folder. The game is not signed by Apple, so macOS stops it the first time: close the message, open **System Settings, Privacy & Security**, scroll down and choose **Open Anyway**. The first start takes several minutes. This version is new: it passed the game's own check on a virtual Mac, but no person has played it on one yet, and Intel Macs are untested.
 
 ![A rusty yellow convertible in the garage, the harbor behind it](public/windows/found.webp)
 
@@ -22,9 +26,9 @@ You start with $1,500, a garage with one bay, and a fridge magnet that knows whe
 | ![A wrench on a bolt in a rusty engine bay](public/windows/bolt.webp) | ![A compression gauge on an engine, with the four readings on a card](public/windows/gauge.webp) |
 | ![A seller next to their car on a driveway](public/windows/visit.webp) | ![Haggling with a buyer over the price](public/windows/buyer.webp) |
 
-**You need** Windows 10 or 11 (64 bit), a graphics card with Direct3D 12 and at least 3 GB of video memory (4 is better), and 2 GB of disk space. Keyboard and mouse, or a controller. No account, no internet.
+**You need** Windows 10 or 11 (64 bit), a graphics card with Direct3D 12 and at least 3 GB of video memory (4 is better), and 2 GB of disk space. Or a Mac with an Apple chip. Keyboard and mouse, or a controller. No account, no internet.
 
-**It is a demo.** No person has played it from start to finish yet, and nobody has judged the sounds by ear. If something goes wrong, please [say so](https://github.com/AhmedAwadRit/rust-to-riches/issues).
+**It is a demo.** Nobody has judged the sounds by ear yet. If something goes wrong, please [say so](https://github.com/AhmedAwadRit/rust-to-riches/issues).
 
 It is made with Godot 4.8 and Blender. The source is in the folder [`native`](https://github.com/AhmedAwadRit/rust-to-riches/tree/native/native) on the branch `native`.
 
@@ -32,7 +36,7 @@ It is made with Godot 4.8 and Blender. The source is in the folder [`native`](ht
 
 # The browser version
 
-This is where the game began: smaller, seen from outside, and playable right away at **https://ahmedawadrit.github.io/rust-to-riches/**. The Windows game can load your career from there. This branch, `main`, holds its source.
+This is where the game began: smaller, seen from outside, and playable right away at **https://ahmedawadrit.github.io/rust-to-riches/**. The new game can load your career from there. This branch, `main`, holds its source.
 
 ![The garage in the browser version](public/cover.jpg)
 
