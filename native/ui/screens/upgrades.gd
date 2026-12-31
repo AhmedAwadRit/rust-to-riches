@@ -31,7 +31,11 @@ func build() -> void:
 			var next: bool = b.get("next", not now and not old)
 			if not next and why == "" or why.ends_with("short") and not next:
 				why = "One step at a time"
-			l.add_child(_item(b.name, "garage", b.name, "Room for %s, rent %s a week." % [Look.count(b.bays, "car"), Look.money(b.rent)], b.get("price", 0), why, now, why != "", "bay", {}))
+			var about := "Room for %s, rent %s a week." % [Look.count(b.bays, "car"), Look.money(b.rent)]
+			# An empty bay earns nothing. Taking one on too early is the surest way to go under.
+			if next and why == "":
+				about += " Leaves you %s for cars and the next rent." % Look.money(cash - b.get("price", 0))
+			l.add_child(_item(b.name, "garage", b.name, about, b.get("price", 0), why, now, why != "", "bay", {}))
 		var lot: float = data.get("lot_price", 100000)
 		var mine: bool = data.get("owns", false)
 		l.add_child(_item("lot", "key", "The whole place", "The building, the lot, and never any rent again.", lot, "Yours" if mine else "%s short" % Look.money(lot - cash) if lot > cash else "", mine, mine or lot > cash, "buy_lot", {}))

@@ -65,3 +65,19 @@ func test_work_left() -> void:
 	T.check(absf(SimGame.asking(g, car, _all(car)) - w.now - tires.gain) < 1.0, "new tires bring what the list said")
 	car.body.metrics.dirt = 0.0
 	T.check(not SimPlay.work_left(g, car).lines.any(func(l: Dictionary) -> bool: return l.id in ["wash", "tires"]), "what is done is off the list")
+
+## What is wrong with a car has to matter on every car, or nobody needs to look.
+func test_a_fault_matters_on_dear_cars_too() -> void:
+	var real: Array = SimFaults.REAL.filter(func(f: Dictionary) -> bool: return f.id != "clocked")
+	var least := 1.0
+	for m: Dictionary in SimModels.LIST:
+		var car := {"model": m.id, "year": m.years[0], "miles": 100000, "trueMiles": 100000}
+		var sum := 0.0
+		for f: Dictionary in real:
+			var drop := SimCar.fault_drop(car, f.id)
+			sum += drop
+			T.check(drop < m.clean * 0.75, "%s on a %s takes %d of %d" % [f.id, m.id, drop, m.clean])
+		var share: float = sum / real.size() / m.clean
+		least = minf(least, share)
+		T.check(share > 0.045 and share < 0.16, "%s: an average fault takes %.1f percent off" % [m.id, share * 100.0])
+	print("  an average fault takes at least %.1f percent off" % (least * 100.0))

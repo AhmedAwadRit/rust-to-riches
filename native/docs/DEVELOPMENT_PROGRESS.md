@@ -18,9 +18,21 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 | 11 | Sound, moving things | in play. No person has listened to it yet |
 | 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
 | 13 | Independent review | closed. Two rounds; the last one found seven faults, all repaired |
-| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; most can in 0.2.2, 0.2.3 has the V8 gearbox too, 0.2.4 hangs panels and aligns wheels by hand, and with 0.2.5 no repair is a click any more, 0.2.6 shows what each job adds to the price (log, 2026-12-31). Publishing it is up to the owner. Open: acceptance by a person |
+| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; most can in 0.2.2, 0.2.3 has the V8 gearbox too, 0.2.4 hangs panels and aligns wheels by hand, and with 0.2.5 no repair is a click any more, 0.2.6 shows what each job adds to the price, and in 0.2.7 a fault matters on the dear cars too (log, 2026-12-31). Publishing it is up to the owner. Open: acceptance by a person |
 
 ## Log
+
+**2026-12-31, around midnight**
+- **Whole careers played by simulated people with different habits**, on the rules alone, 24 careers of 90 days for each habit. They are careful in ways a person is not, so only
+  compare them with each other. Whoever puts cars right and is honest never goes broke, not even a beginner who looks three times and pays too much. Whoever sells every car
+  as it stands goes broke around the fourth week. That is meant to be so, and since 0.2.6 the game says it.
+- **From the middle of a career on it did not matter what was wrong with a car.** An average fault took 14 percent off a Pico and 2 percent off a Cuneo, because it went by the price
+  of the parts alone. Now it grows with what the car is worth and takes 5 to 14 percent (`SimCar.stakes`, `test_a_fault_matters_on_dear_cars_too`). It works in both directions: more to win at the
+  table and in the workshop, more to pay back for a fault you kept quiet about. This is the second rule that differs from the browser game on purpose, see `CHANGED` in `make_golden.mjs`.
+- Looking pays: somebody who buys without looking pays back about $2,200 for each car sold, somebody who tries everything about $340.
+- **Taking on more bays too early is what ruins people**, most of all those who keep faults quiet: 19 of 24 went broke, and 1 of 24 when the same people stayed in one bay. The garage page now says
+  what a bigger place leaves you for cars and the next rent.
+- Not solved: the tools for finding faults hardly pay for themselves. With all five as a gift the simulated player was no richer after 60 days than without, within the spread of 20 careers.
 
 **2026-12-31, close to midnight**
 - **Repairs pay now, and the game says so.** Measured on 163 cars a new career could afford, before the change below: a car sold as it stands loses about $250 on average, one put right makes about $1,700.

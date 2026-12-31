@@ -14,6 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const CHANGED = [
+  // A fault on a dear car took next to nothing off its price. Now it grows with what the car is worth.
+  ['sim/car.js', "return (f.cost * MODELS[car.model].parts + f.hours * LABOR_RATE) * f.scare;", "const m = MODELS[car.model]; return (f.cost * m.parts + f.hours * LABOR_RATE) * f.scare * Math.max(1, (m.clean / (4700 * m.parts)) ** 0.7);"],
   // The last repair took the 6 percent for being open about a fault away with the fault. A repair you can show counts as well.
   ['sim/game.js', "const told = (car.disclosed ?? []).length ? 0.06 : 0;", "const told = (car.disclosed ?? []).length || Object.keys(car.known.fitted).length ? 0.06 : 0;"],
   ['sim/game.js', "trust(g, { ...car, receipts: [] }) + 0.02", "trust(g, { ...car, receipts: [], disclosed: ['one'] }) + 0.02"],
@@ -283,6 +285,14 @@ keep(campaign('bluffer', 9005, 'bully', 9, { start: { cash: 30000, bay: 3, 'stat
     u.do('night'); u.do('state'); for (const v of u.g.visits.filter((x) => x.findings.some((f) => f.rival))) { const n0 = u.steps.length; sellTo(u, e, { ...STYLES.careful, tells: n % 4 === 3 ? 0 : 1 }, v); if (u.steps.slice(n0).some((s) => s[1].how === 'tell')) told++; }
   }
   keep(u);
+}
+{ // Rico pays more than good sense, only so that you do not get the car
+  const t = new Tape('spite'); t.do('new', { seed: 15 }); t.do('set', { path: ['stats', 'sold'], value: 2 }); nights(t, 8, () => t.do('set', { path: ['rival', 'heat'], value: 90 })); t.do('enter');
+  for (let i = 0; i < 3; i++) {
+    const l = t.g.auction.lots[i]; t.do('set', { path: ['cash'], value: 60000 }); t.do('set', { path: ['rival', 'cash'], value: 60000 }); t.do('set', { path: ['auction', 'lots', i, 'limits'], value: { rival: l.start * 1.5 } }); t.do('start_lot', { i });
+    while (!t.c.a.over) if (t.c.a.high !== 'you' && t.c.a.price < l.start * 1.6) t.do('bid', {}); else t.do('beat'); t.do('hammer');
+  }
+  nights(t, 1); keep(t);
 }
 { // people who come back, and the ones who sue
   const t = new Tape('court'); t.do('new', { seed: 21 }); t.do('set', { path: ['bay'], value: 3 }); for (let i = 0; i < 24; i++) { t.do('set', { path: ['cash'], value: 9000 }); t.do('set', { path: ['rep'], value: (i * 17) % 100 }); t.do('gift', { model: M.MODEL_LIST[i % 13].id, seed: 900 + i, rough: 0.9 }); const car = t.g.cars.at(-1); if (i % 3) for (const c of Object.keys(CHECKS)) { t.do('set', { path: ['used'], value: 0 }); t.do('check_own', { car: car.id, check: c }); } if (i % 4 === 1) t.do('magnet_done', { car: car.id }); const real = C.realFaults(car); t.do('sell', { car: car.id, price: C.roundMoney(C.cleanValue(car) * 0.6), h: { who: i % 6 === 5 ? V.RIVAL : `Buyer ${i}`, lies: i % 2 ? real.slice(0, 1) : [], discussed: real.slice(0, 2) } }); }

@@ -3,7 +3,7 @@
 Everything the browser prototype (tag `web-prototype`, folder `src/`) can do, with its numbers, and where each thing stands in the native
 game. You should not need the old source to know what is missing.
 
-**How far to trust the status.** The rules were compared with the browser game by a machine: 35 recorded games, 18,509 steps, every answer
+**How far to trust the status.** The rules were compared with the browser game by a machine: 36 recorded games, 18,200 steps, every answer
 and every change to the saved game (`native/tests/sim/`). The screens were not: their status comes from reading the code in `native/` on
 30 December 2026 around 11:20, and again for every row that was open on 31 December around 03:40, while other people were working in it. "In play" means the code is connected, not that somebody has played it.
 
@@ -183,7 +183,7 @@ The player never sees a fault, only what it does. 45 faults: 39 real (38 can be 
 `SimFaults`, every number and text compared with the browser game.
 
 - **Part price** is for a car with part price factor 1. **Hours** are at average care.
-- **Scare** is how many times over the repair bill it drags the price down: drop = (part + hours x $40) x scare.
+- **Scare** is how many times over the repair bill it drags the price down: drop = (part + hours x $40) x scare. Only in the native game, on purpose, times `SimCar.stakes`: 1 on the cheapest cars, about 3 on the dearest, so that a fault matters on every car.
 - **Signs** with no number are always there, so not seeing one clears the fault.
 - `clocked` has no part. It takes off the difference between the price at the shown miles and at the real ones.
 

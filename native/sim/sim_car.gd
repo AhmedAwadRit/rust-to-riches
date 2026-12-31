@@ -169,6 +169,13 @@ static func scrap_value(car: Dictionary) -> float:
 static func part_cost(car: Dictionary, id: String, source := "new") -> int:
 	return maxi(2, SimMath.js_round(SimFaults.FAULTS[id].cost * SimModels.MODELS[car.model].parts * PART_PRICE[source]))
 
+## How much more a fault worries the people who buy dear cars: 1 on the cheapest ones, about 3 on a supercar.
+## The browser game went by the price of the parts alone. A fault took 14 percent off a Pico and 2 off a Cuneo, so from the middle of a
+## career on it did not matter what was wrong with a car, and it did not pay to find out. Changed on purpose, see make_golden.mjs.
+static func stakes(car: Dictionary) -> float:
+	var m: Dictionary = SimModels.MODELS[car.model]
+	return maxf(1.0, pow(m.clean / (4700.0 * m.parts), 0.7))
+
 ## What a fault takes off the price.
 static func fault_drop(car: Dictionary, id: String) -> float:
 	var f: Dictionary = SimFaults.FAULTS[id]
@@ -176,7 +183,7 @@ static func fault_drop(car: Dictionary, id: String) -> float:
 		return 0.0
 	if id == "clocked":
 		return clean_value(car) - clean_value(car, 1.0, car.trueMiles)
-	return (f.cost * SimModels.MODELS[car.model].parts + f.hours * LABOR_RATE) * f.scare
+	return (f.cost * SimModels.MODELS[car.model].parts + f.hours * LABOR_RATE) * f.scare * stakes(car)
 
 ## What an unproven symptom is worth in an argument: the average of what it might be.
 static func suspicion_drop(car: Dictionary, s: String) -> float:

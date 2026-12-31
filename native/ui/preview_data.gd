@@ -12,7 +12,7 @@ const STATES := {
 	"auction": ["look", "bid", "twice", "mine", "lost", "won"],
 	"orders": ["both", "offer", "none"],
 	"notebook": ["pages", "known", "empty"],
-	"upgrades": ["tools", "garage"],
+	"upgrades": ["tools", "garage", "expand"],
 	"finances": ["books", "first", "short"],
 	"computer": ["ads", "auction", "too_late", "mail", "orders", "parts", "upgrades", "empty"],
 	"parts_catalog": ["proven", "poor"],
@@ -121,7 +121,7 @@ static func of(screen: String, state: String) -> Dictionary:
 				{"model": "wagon", "name": "240 Wagon", "make": "Vollmer", "kind": "Family wagon", "line": "Will outlive the dog, and the next dog", "price": 5600, "sold": 7, "best": 2310, "habits": [{"name": "Chafed wiring harness", "how": "Sit inside"}, {"name": "Split heater core", "how": "Sit inside"}, {"name": "Worn suspension bushings", "how": "Hit the potholes"}]},
 				{"model": "hauler", "name": "Hauler", "make": "Stallard", "kind": "Pickup", "line": "Has carried worse than you", "price": 7200, "sold": 1, "best": -140, "habits": [{"name": "Leaking rear main seal", "how": "Crawl underneath"}]}]}
 		"upgrades":
-			return {"tab": state, "cash": 1310, "lot_price": 100000, "tools": [
+			return {"tab": "garage" if state == "expand" else state, "cash": 11600 if state == "expand" else 1310, "lot_price": 100000, "tools": [
 				{"id": "multimeter", "name": "Multimeter", "about": "Tells a dead battery from a dead alternator, starter or harness.", "price": 60, "owned": true},
 				{"id": "stethoscope", "name": "Mechanic's stethoscope", "about": "Pins a noise to one part. Knock, tick, squeal or hum.", "price": 95},
 				{"id": "compression_tester", "name": "Compression tester", "about": "Settles what the smoke means. The most profitable thing you will buy.", "price": 140},
