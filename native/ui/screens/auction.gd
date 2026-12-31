@@ -71,6 +71,7 @@ func _bid() -> void:
 	if not can:
 		bid.add_theme_color_override("font_color", Look.SILVER)
 	bid.set_meta("first", true)
+	bid.set_meta("waits", not can)
 	bid.custom_minimum_size.x = 220
 	var jump := Kit.button("Jump to %s" % Look.money(data.get("jump", 0)), do.bind("jump", {}), "Plain", "", "jump")
 	Kit.off(jump, not can)

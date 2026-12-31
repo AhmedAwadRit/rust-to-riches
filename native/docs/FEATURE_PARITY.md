@@ -3,7 +3,7 @@
 Everything the browser prototype (tag `web-prototype`, folder `src/`) can do, with its numbers, and where each thing stands in the native
 game. You should not need the old source to know what is missing.
 
-**How far to trust the status.** The rules were compared with the browser game by a machine: 35 recorded games, 18,962 steps, every answer
+**How far to trust the status.** The rules were compared with the browser game by a machine: 35 recorded games, 18,509 steps, every answer
 and every change to the saved game (`native/tests/sim/`). The screens were not: their status comes from reading the code in `native/` on
 30 December 2026 around 11:20, and again for every row that was open on 31 December around 03:40, while other people were working in it. "In play" means the code is connected, not that somebody has played it.
 
@@ -454,7 +454,7 @@ Status: **in play** (`play/customers.gd`, `bargain.gd`, `ui/screens/sell`). `Sim
 
 | Rule | Numbers | Native place |
 |---|---|---|
-| What strangers pay | Trust: 0.7 + 0.3 x name / 100, + 6% if you admit to anything, + 2% for each receipt up to 6%, never above 1.04 | `SimGame.trust` |
+| What strangers pay | Trust: 0.7 + 0.3 x name / 100, + 6% if you admit to anything or have put anything right (the repair counts only in the native game, on purpose), + 2% for each receipt up to 6%, never above 1.04 | `SimGame.trust` |
 | Admitting something | Costs 78% of its drop in the price | `SimGame.asking` |
 | What one buyer would pay | Looks minus what you admitted x their share x 1.06 if they like this kind, else 0.95 x 0.92 to 1.08 x trust, up to what they have | `v.max` |
 | Who comes in the morning | 0 to 3 people for each car. A good name brings more. Nobody comes whose limit is under 80% of the price | `g.visits` |

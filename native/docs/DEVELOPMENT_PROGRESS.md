@@ -18,9 +18,18 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 | 11 | Sound, moving things | in play. No person has listened to it yet |
 | 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
 | 13 | Independent review | closed. Two rounds; the last one found seven faults, all repaired |
-| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; most can in 0.2.2, 0.2.3 has the V8 gearbox too, 0.2.4 hangs panels and aligns wheels by hand, and with 0.2.5 no repair is a click any more (log, 2026-12-31). Publishing it is up to the owner. Open: acceptance by a person |
+| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; most can in 0.2.2, 0.2.3 has the V8 gearbox too, 0.2.4 hangs panels and aligns wheels by hand, and with 0.2.5 no repair is a click any more, 0.2.6 shows what each job adds to the price (log, 2026-12-31). Publishing it is up to the owner. Open: acceptance by a person |
 
 ## Log
+
+**2026-12-31, close to midnight**
+- **Repairs pay now, and the game says so.** Measured on 163 cars a new career could afford, before the change below: a car sold as it stands loses about $250 on average, one put right makes about $1,700.
+  The rules were sound, but nobody was told: the first car brought $930 untouched, and the sale screen only said what being honest costs.
+  The sale screen now lists the work that would raise the price, with time, parts and what it adds (`SimPlay.work_left`), only from what you have found out. The first-flip list names the best job.
+- **The last repair made a car worth less, also in the browser game.** Buyers trust somebody who admits a flaw, and that went away with the last flaw (192 of 300 cars, up to $500 less).
+  A repair counts for that too now. `make_golden.mjs` puts this one rule into a copy of the browser rules first, so all the rest is still compared step by step (18,509 steps).
+- The receipt after a sale says what the work you left undone would have added, if it would have paid. The clipboard names the looks that turned up nothing in one line.
+- A list with more to read below its last button can be read to the end with keys and stick (`Screen.read_on`).
 
 **2026-12-31, late night**
 - **The last two one-click repairs are done by hand.** *Weld a rotten rail*: up on the ramps, grind both holes bright, put a plate over each, weld round it with the mask down, spray

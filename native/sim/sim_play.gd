@@ -58,6 +58,66 @@ static func bill(car: Dictionary) -> Dictionary:
 	var body_hours: float = rot * 1.4 * 0.16 + m.dirt * 0.8 + dents * 0.4
 	return {"lo": lo + body, "hi": hi + body, "hlo": hlo + body_hours, "hhi": hhi + body_hours}
 
+## What you could still do to it before you sell it, going by what you know, and what each of these adds to the price:
+## {now, done, lines: [{id, label, cost, hours, gain}]}, the ones that pay best first. `now` and `done` are what it should fetch, as it stands and with all of it done.
+static func work_left(g: Dictionary, car: Dictionary) -> Dictionary:
+	var parts: float = SimModels.MODELS[car.model].parts
+	var now := _fetch(g, car)
+	var all := _copy(car)
+	var lines := []
+	var put := func(id: String, label: String, cost: float, hours: float, work: Callable) -> void:
+		var c := _copy(car)
+		work.call(c)
+		work.call(all)
+		var gain := _fetch(g, c) - now
+		if gain >= 1.0:
+			lines.append({"id": id, "label": label, "cost": cost, "hours": hours, "gain": gain})
+	for f: String in car.known.proven:
+		var x: Dictionary = SimFaults.FAULTS[f]
+		if x.fixable and not x.benign and SimCar.has_fault(car, f):
+			var cost := SimCar.part_cost(car, f)
+			put.call(f, x.name, cost, x.hours, func(c: Dictionary) -> void:
+				c.signs.erase(f)
+				SimGame._look_again(c, f)
+				c.known.fitted[f] = {"source": "new", "day": g.day}
+				c.receipts.append({"id": f, "part": x.part, "source": "new", "bonus": SimGame.receipt_for(c, f, "new", cost)}))
+	var m: Dictionary = car.body.metrics
+	if m.dirt > 0.05:
+		put.call("wash", "Wash it", 0.0, m.dirt * 0.8, func(c: Dictionary) -> void: c.body.metrics.dirt = 0.0)
+	var t := SimGame.BODY_TOOLS
+	var grind: float = t.grinder.per * (0.5 if g.tools.has("sander") else 1.0)
+	var booth := 0.5 if g.tools.has("booth") else 1.0
+	var prime: float = t.primer.per * booth
+	var spray: float = t.paint.per * booth
+	var rot: float = (m.rust + (m.hidden if car.known.magnet else 0.0)) * 140.0 # percent of the body, and the edges round it
+	var bare: float = rot + m.bare * 140.0
+	var paint: float = bare + m.primer * 140.0
+	if paint > 0.3:
+		put.call("body", "Grind off the rust and paint it" if rot > 0.3 else "Paint the bare spots", (bare * t.primer.cost + paint * t.paint.cost) * parts, rot * grind + bare * prime + paint * spray, func(c: Dictionary) -> void:
+			var k: Dictionary = c.body.metrics
+			k.merge({"rust": 0.0, "bare": 0.0, "primer": 0.0}, true)
+			if c.known.magnet:
+				k.hidden = 0.0)
+	var dents: int = car.body.dents.filter(func(d: Dictionary) -> bool: return d["out"] < 1).size()
+	if dents:
+		put.call("dents", "Pull the dent" if dents == 1 else "Pull the %d dents" % dents, 0.0, dents * 0.4, func(c: Dictionary) -> void: c.body.dents = [])
+	if m.get("patchy", 0.0) > 0.02:
+		put.call("respray", "Spray all of it one color", 100.0 * t.paint.cost * parts, 100.0 * spray, func(c: Dictionary) -> void: c.body.metrics.merge({"patchy": 0.0, "fresh": 1.0}, true))
+	return {"now": now, "done": _fetch(g, all), "lines": SimMath.sorted_by(lines, func(l: Dictionary) -> float: return l.gain - l.cost, true)}
+
+## What it should fetch if you tell people all you know.
+static func _fetch(g: Dictionary, car: Dictionary) -> float:
+	return SimGame.asking(g, car, SimGame.admissible(car).map(func(a: Dictionary) -> String: return a.id))
+
+## A car to try things on. The painted skin is not copied: it is big, and the price does not look at it.
+static func _copy(car: Dictionary) -> Dictionary:
+	var c := car.duplicate()
+	for k: String in ["signs", "known", "receipts"]:
+		c[k] = car[k].duplicate(true)
+	c.body = car.body.duplicate()
+	c.body.metrics = car.body.metrics.duplicate()
+	return c
+
 ## The most you could pay and still get your money and your time back.
 static func break_even(g: Dictionary, car: Dictionary) -> float:
 	var b := bill(car)

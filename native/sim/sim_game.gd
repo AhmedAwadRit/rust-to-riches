@@ -520,20 +520,25 @@ static func unlist(g: Dictionary, car: Dictionary) -> void:
 static func _forget_visits(g: Dictionary, car: Dictionary) -> void:
 	g.visits = g.visits.filter(func(v: Dictionary) -> bool: return v.carId != car.id)
 
-## Strangers price in the chance that you are lying. Admitting to faults, receipts and a good name all buy it back.
+## Strangers price in the chance that you are lying. Admitting to faults, showing what you have put right, receipts and a good name all buy it back.
 static func trust(g: Dictionary, car: Dictionary) -> float:
-	return _trust(g, _disclosed(car).size(), _papers(car))
+	return _trust(g, _open(car, _disclosed(car)), _papers(car))
+
+## Somebody who can point at a flaw, or at a repair, has nothing to hide. In the browser game only a flaw counted, and the last repair
+## you made took it away again: the car was worth less for being sound. Changed on purpose, see make_golden.mjs.
+static func _open(car: Dictionary, told: Array) -> bool:
+	return not told.is_empty() or not car.known.fitted.is_empty()
 
 static func _papers(car: Dictionary) -> int:
 	return car.receipts.filter(func(x: Dictionary) -> bool: return x.source != "scrap").size()
 
-static func _trust(g: Dictionary, told: int, papers: int) -> float:
-	return minf(1.04, 0.7 + (g.rep / 100.0) * 0.3 + (0.06 if told else 0.0) + minf(0.06, papers * 0.02))
+static func _trust(g: Dictionary, open: bool, papers: int) -> float:
+	return minf(1.04, 0.7 + (g.rep / 100.0) * 0.3 + (0.06 if open else 0.0) + minf(0.06, papers * 0.02))
 
 ## What it should fetch from an ordinary buyer once everything is put right.
-## It counts on one receipt to begin with, so the figure only ever goes up as you do the work.
+## It counts on one repair and its receipt to begin with, so the figure only ever goes up as you do the work.
 static func resale(g: Dictionary, car: Dictionary) -> float:
-	return SimCar.clean_value(car) * demand_for(g, car.model) * minf(1.02, maxf(trust(g, car), _trust(g, _disclosed(car).size(), 0) + 0.02))
+	return SimCar.clean_value(car) * demand_for(g, car.model) * minf(1.02, maxf(trust(g, car), _trust(g, true, 0) + 0.02))
 
 ## What admitting to these things costs you in the asking price.
 static func _told_drop(car: Dictionary, told: Array) -> float:
@@ -545,7 +550,7 @@ static func _told_drop(car: Dictionary, told: Array) -> float:
 
 ## What it should fetch as it stands, admitting to the given list.
 static func asking(g: Dictionary, car: Dictionary, told: Array) -> float:
-	return maxf(60.0, (SimCar.appraise(car).value - _told_drop(car, told)) * (demand_for(g, car.model) * _trust(g, told.size(), _papers(car)) * 1.01))
+	return maxf(60.0, (SimCar.appraise(car).value - _told_drop(car, told)) * (demand_for(g, car.model) * _trust(g, _open(car, told), _papers(car)) * 1.01))
 
 static func scrap_quote(car: Dictionary) -> int:
 	return SimMath.js_round(SimCar.scrap_value(car))

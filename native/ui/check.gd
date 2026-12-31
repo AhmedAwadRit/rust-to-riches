@@ -115,7 +115,7 @@ func _one(Data: GDScript, s: String, st: String) -> void:
 				n = await _open(Data, s, st)
 				for c: Control in _targets(n):
 					if str(c.get_meta("key")) == k and c is BaseButton:
-						if c.get_meta("chosen", false):
+						if c.get_meta("chosen", false) or c.get_meta("waits", false): # "waits" keeps the light and does nothing on purpose
 							break
 						# As a player does it: light it, then press. Lighting a line may already show what it holds.
 						var before := _words(n)
@@ -186,7 +186,7 @@ func _opening(Data: GDScript) -> void:
 func _reading(Data: GDScript) -> void:
 	root.size = Vector2i(1280, 720)
 	root.content_scale_factor = 1.4
-	for x: Array in [["credits", "all"], ["finances", "books"], ["clipboard", "mine"]]:
+	for x: Array in [["credits", "all"], ["finances", "books"], ["clipboard", "mine"], ["sell", "price"]]:
 		var n := await _open(Data, x[0], x[1])
 		for i in 10:
 			await process_frame

@@ -91,12 +91,16 @@ func _process(dt: float) -> void:
 	if absf(y) > 0.25 and not closing and is_visible_in_tree():
 		read_on(y * 1100.0 * dt)
 
-## Moves text that is longer than its place and has nothing in it to light: lists follow the light by themselves.
+## Moves text that is longer than its place. A list follows the light by itself, so it only moves here if there is more to read below the last thing to light.
 func read_on(by: float) -> bool:
 	var moved := false
 	for s: ScrollContainer in find_children("*", "ScrollContainer", true, false):
 		var bar := s.get_v_scroll_bar()
-		if not s.is_visible_in_tree() or bar.max_value <= bar.page or s.find_children("*", "Control", true, false).any(func(c: Control) -> bool: return c.focus_mode == FOCUS_ALL and c.has_meta("key")):
+		if not s.is_visible_in_tree() or bar.max_value <= bar.page:
+			continue
+		var lights := s.find_children("*", "Control", true, false).filter(func(c: Control) -> bool: return c.focus_mode == FOCUS_ALL and c.has_meta("key"))
+		var end: float = s.global_position.y - bar.value + bar.max_value
+		if lights.any(func(c: Control) -> bool: return end - c.get_global_rect().end.y < 40.0):
 			continue
 		var was := bar.value
 		bar.value += by

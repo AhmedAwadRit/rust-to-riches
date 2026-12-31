@@ -95,8 +95,11 @@ static func of(screen: String, state: String) -> Dictionary:
 			var d := {"title": "1987 Fazzari Pico", "paid": 900, "spent": 268, "lo": 1200, "hi": 3300, "price": 2450, "scrap": 310, "told": ["clutchCable"],
 				"faults": [{"id": "clutchCable", "name": "Stretched clutch cable", "off": 90}, {"id": "frameRot", "name": "Rotten chassis rail", "off": 720}, {"id": "hidden", "name": "Rust under the paint", "off": 410}],
 				"verdict": func(price: float, told: Array) -> String: return "About right for what people will see." if price < 2600 - told.size() * 100 else "Ambitious. Leaves room to come down, if anyone shows up."}
+			d.work = [{"name": "Grind off the rust and paint it", "cost": 24.0, "hours": 2.4, "gain": 610}, {"name": "Stretched clutch cable", "cost": 27.0, "hours": 1.0, "gain": 170}, {"name": "Wash it", "cost": 0.0, "hours": 0.4, "gain": 90}, {"name": "Rotten chassis rail", "cost": 480.0, "hours": 6.0, "gain": 430}]
+			d.done = 3350
 			if state == "clean":
 				d.faults = []
+				d.work = []
 			if state in ["listed", "waiting"]:
 				d.listed = true
 				d.visits = [] if state == "listed" else [{"id": "v1", "name": "Priya Lindholm", "title": "First car", "note": "Brought a friend who knows about cars"}, {"id": "v2", "name": "Walt Bergen", "title": "Retired mechanic", "note": "Has been under it already"}]
@@ -172,7 +175,7 @@ static func of(screen: String, state: String) -> Dictionary:
 				return {"car": "1984 Hauler", "buyer": "Walt Bergen", "price": 2100, "paid": 1900, "parts": 340, "hours": 9, "profit": -140, "secrets": 0, "name_word": "Decent"}
 			var d := {"car": "1987 Pico", "buyer": "Priya Lindholm", "price": 2300, "paid": 900, "parts": 268, "hours": 6.5, "profit": 1132, "secrets": 0, "name_word": "Trusted", "thanks": "It is so small. I love it.", "best": true, "rank": "Driveway dealer"}
 			if state == "quiet":
-				d.merge({"secrets": 2, "best": false, "rank": ""}, true)
+				d.merge({"secrets": 2, "best": false, "rank": "", "left": {"gain": 920, "cost": 174.0}}, true)
 			return d
 		"game_over":
 			var d := {"kind": state, "name": "Kowalski's Garage", "day": 23 if state == "broke" else 142, "profit": 1180 if state == "broke" else 153400, "sold": 4 if state == "broke" else 71, "best": {"name": "1987 Pico" if state == "broke" else "1969 Cuneo", "profit": 940 if state == "broke" else 38200}, "secrets": 5, "rank": "Tire kicker" if state == "broke" else "Rust baron"}
@@ -197,7 +200,7 @@ static func _clipboard(state: String) -> Dictionary:
 		"notes": [{"name": "Stretched clutch cable", "state": "bad"}, {"name": "Rotten chassis rail", "state": "unknown", "how": "Crawl underneath"}],
 		"proven": [{"name": "Stretched clutch cable", "off": 90, "cost": 28, "hours": 1}, {"name": "Leaking valve cover gasket", "off": 70, "cost": 22, "hours": 1}],
 		"suspected": [{"name": "White smoke", "off": 310, "causes": [{"name": "Blown head gasket"}, {"name": "Cold-morning condensation", "out": true}]}, {"name": "Rough idle", "off": 60, "causes": [{"name": "Fouled plugs and leads", "usual": true}, {"name": "Split vacuum hose"}, {"name": "Burnt exhaust valve"}]}],
-		"body": [{"name": "Visible rust", "off": 240}, {"name": "Dents", "off": 60}], "fine": ["Brakes", "Tires", "Water pump"], "value": 2270, "bill": {"lo": 98, "hi": 812, "hlo": 3.5, "hhi": 10}, "most": 1560}
+		"body": [{"name": "Visible rust", "off": 240}, {"name": "Dents", "off": 60}], "fine": ["Worn door hinge, harmless"], "looked": ["walk round it", "sit inside", "crawl underneath", "start it up", "hit the potholes"], "value": 2270, "bill": {"lo": 98, "hi": 812, "hlo": 3.5, "hhi": 10}, "most": 1560}
 	if state == "not_for_sale":
 		d.why_sell = "The engine is on the stand. Nobody buys half a car."
 	if state in ["mine", "order", "not_for_sale"]:

@@ -1,6 +1,7 @@
 extends Screen
 ## Putting a car up for sale: the price, and what you tell people. Also shows a car that is already out on the lot.
 ## data: title, paid, spent, lo, hi, price, verdict (Callable(price, told ids) -> sentence), faults [{id, name, off}] (what you know and could admit), told [ids]
+##   work [{name, cost, hours, gain}] what you could still do to it, going by what you know, and done (what it should fetch after all of that)
 ##   scrap (what the yard pays), listed (it is out on the lot), visits [{id, name, title, note}] people waiting to see it
 ## actions: list {price, told}, scrap, unlist, meet {id}, back
 
@@ -43,6 +44,11 @@ func build() -> void:
 			all.add_child(r)
 	else:
 		all.add_child(Kit.text("You know of nothing wrong with it. That is not the same as nothing being wrong.", "Body", Look.SILVER, true))
+	var work: Array = data.get("work", [])
+	if work:
+		Kit.add(all, [Kit.gap(Look.S1), Kit.text("Work that would raise the price", "Sub"), Kit.text("Going by what you know about it. All of it done, it should bring about %s." % Look.money(data.get("done", 0)), "Small", null, true), 4])
+		for w: Dictionary in work:
+			all.add_child(_job(w))
 	_go = Kit.button("", func() -> void: do("list", {"price": _price, "told": _told.keys()}), "Go", "", "list")
 	Kit.add(c, [scale, Kit.row([_verdict, _gain], Look.S3), Kit.tall(Kit.scroll(all)), Kit.row([_go, Kit.button("Scrap it for %s" % Look.money(data.get("scrap", 0)), do.bind("scrap", {}), "Plain", "", "scrap"), Kit.button("Back", func() -> void:
 		if _change:
@@ -51,6 +57,16 @@ func build() -> void:
 		else:
 			back(), "Quiet", "", "back")])])
 	_words()
+
+## One job: what it takes, and what it adds. In grey if the parts cost more than it brings.
+func _job(w: Dictionary) -> Control:
+	var takes := Kit.text("%s%s" % [Look.hours(w.hours) if w.hours > 0.95 else "%d min" % maxi(5, snappedi(roundi(w.hours * 60.0), 5)), ", %s in parts" % Look.money(w.cost) if w.cost >= 1.0 else ""], "Small")
+	var adds := Kit.text(Look.money(w.gain, true), "Figure", Look.GREEN if w.gain > w.cost else Look.SILVER)
+	adds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for l: Label in [takes, adds]:
+		l.size_flags_horizontal = SIZE_SHRINK_END
+		l.size_flags_vertical = SIZE_SHRINK_CENTER
+	return Kit.pad(Kit.row([Kit.text(w.name, "Body", null, true), takes, Kit.minw(adds, 110)], Look.S2), 16, 5, 16, 5)
 
 func _words() -> void:
 	var say: Variant = data.get("verdict")

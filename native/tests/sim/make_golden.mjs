@@ -4,20 +4,32 @@
 //   node native/tests/sim/make_golden.mjs        writes golden.json.gz next to this file and prints what it covered
 //
 // Run it again only when src/ changes, which it should not: the browser game is frozen at the tag web-prototype.
-import { writeFileSync } from 'node:fs';
+//
+// A few rules are different in the native game on purpose. CHANGED puts them into a copy of the browser rules first, so that all the rest
+// is still compared word for word.
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { makeRng } from '../../../src/sim/rng.js';
-import * as F from '../../../src/sim/faults.js';
-import * as M from '../../../src/sim/models.js';
-import * as C from '../../../src/sim/car.js';
-import * as P from '../../../src/sim/people.js';
-import * as K from '../../../src/sim/haggle.js';
-import * as G from '../../../src/sim/game.js';
-import * as A from '../../../src/sim/auction.js';
-import * as O from '../../../src/sim/orders.js';
-import * as V from '../../../src/sim/rival.js';
-import * as N from '../../../src/sim/notebook.js';
-import { buildLayout, Surface, W, H } from '../../../src/surface/surface.js';
+
+const CHANGED = [
+  // The last repair took the 6 percent for being open about a fault away with the fault. A repair you can show counts as well.
+  ['sim/game.js', "const told = (car.disclosed ?? []).length ? 0.06 : 0;", "const told = (car.disclosed ?? []).length || Object.keys(car.known.fitted).length ? 0.06 : 0;"],
+  ['sim/game.js', "trust(g, { ...car, receipts: [] }) + 0.02", "trust(g, { ...car, receipts: [], disclosed: ['one'] }) + 0.02"],
+];
+const dir = mkdtempSync(join(tmpdir(), 'rules-'));
+cpSync(fileURLToPath(new URL('../../../src', import.meta.url)), dir, { recursive: true });
+writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+for (const [file, from, to] of CHANGED) {
+  const at = join(dir, file), text = readFileSync(at, 'utf8');
+  if (text.split(from).length !== 2) throw new Error(`${file} no longer says: ${from}`);
+  writeFileSync(at, text.replace(from, () => to));
+}
+const load = (file) => import(pathToFileURL(join(dir, file)).href);
+const [{ makeRng }, F, M, C, P, K, G, A, O, V, N, { buildLayout, Surface, W, H }] = await Promise.all(
+  ['rng', 'faults', 'models', 'car', 'people', 'haggle', 'game', 'auction', 'orders', 'rival', 'notebook'].map((f) => load(`sim/${f}.js`)).concat(load('surface/surface.js')));
+rmSync(dir, { recursive: true, force: true });
 
 const { FAULTS, CHECKS } = F;
 const clone = (x) => JSON.parse(JSON.stringify(x));

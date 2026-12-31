@@ -111,6 +111,7 @@ static func clipboard(car: Dictionary, o := {}) -> Dictionary:
 	var habits := SimNotebook.habits(g, car.model)
 	var proven: Array = []
 	var fine: Array = []
+	var looked: Array = [] # and found nothing
 	for f: String in k.proven:
 		var x: Dictionary = SimFaults.FAULTS[f]
 		if x.benign:
@@ -123,7 +124,8 @@ static func clipboard(car: Dictionary, o := {}) -> Dictionary:
 		return {"name": SimFaults.SYMPTOMS[s.symptom].name, "off": SimCar.suspicion_drop(car, s.symptom), "causes": all})
 	for c: String in k.checks:
 		if SimFaults.CHECKS[c].has("shows") and not SimFaults.CHECKS[c].shows.any(func(s: String) -> bool: return k.seen.has(s)):
-			fine.append("%s: nothing" % SimFaults.CHECKS[c].name)
+			var n: String = SimFaults.CHECKS[c].name
+			looked.append(n.left(1).to_lower() + n.substr(1))
 	var fitted: Array = []
 	for f: String in k.fitted:
 		if not k.proven.has(f) and not sus.any(func(s: Dictionary) -> bool: return s.causes.has(f)):
@@ -131,7 +133,7 @@ static func clipboard(car: Dictionary, o := {}) -> Dictionary:
 			fitted.append({"name": SimFaults.FAULTS[f].part, "grade": GRADES[src][0], "receipt": src != "scrap"})
 	var b := SimPlay.bill(car)
 	var d := {
-		"title": SimModels.label(car), "miles": miles_line(car), "mine": mine, "proven": proven, "suspected": suspected, "fine": fine, "fitted": fitted,
+		"title": SimModels.label(car), "miles": miles_line(car), "mine": mine, "proven": proven, "suspected": suspected, "fine": fine, "looked": looked, "fitted": fitted,
 		"body": SimCar.body_lines(car, k.magnet).filter(func(x: Dictionary) -> bool: return x.amount < 0).map(func(x: Dictionary) -> Dictionary: return {"name": x.label, "off": -x.amount}),
 		"value": SimGame.asking(g, car, []) if mine else SimCar.your_estimate(car, SimGame.demand_for(g, car.model)).value, "bill": b, "spent": car.get("paid", 0) + car.get("spent", 0),
 		"notes": notes(g, car, o.get("may_drive", true)), "notes_title": "Your notes on the %s" % short_name(car), "can_talk": o.get("can_talk", false),
@@ -302,9 +304,11 @@ static func sell(car: Dictionary) -> Dictionary:
 	var told: Array = car.disclosed if car.get("disclosed") != null else known.map(func(a: Dictionary) -> String: return a.id)
 	var fair := SimGame.asking(g, car, told)
 	var top := SimGame.asking(g, car, [])
+	var work := SimPlay.work_left(g, car)
 	return {
 		"title": SimModels.label(car), "paid": car.paid, "spent": car.spent, "lo": maxf(50.0, fair * 0.45), "hi": top * 1.5, "price": car.get("price") if car.get("status") == "sale" and car.get("price") else SimCar.round_money(fair * 1.05),
-		"faults": known.map(func(a: Dictionary) -> Dictionary: return {"id": a.id, "name": a.label, "off": a.drop * 0.78}), "told": told, "scrap": SimGame.scrap_quote(car), "listed": car.get("status") == "sale",
+		"faults": known.map(func(a: Dictionary) -> Dictionary: return {"id": a.id, "name": a.label, "off": a.drop * 0.78}), "told": told, "scrap": SimGame.scrap_quote(car),
+		"work": work.lines.map(func(l: Dictionary) -> Dictionary: return {"name": l.label, "cost": l.cost, "hours": l.hours, "gain": SimCar.round_money(l.gain)}), "done": SimCar.round_money(work.done), "listed": car.get("status") == "sale",
 		"verdict": func(price: float, told_: Array) -> String: return SimPlay.price_word(price, SimGame.asking(g, car, told_)),
 		"visits": g.visits.filter(func(v: Dictionary) -> bool: return v.carId == car.id).map(func(v: Dictionary) -> Dictionary: return {"id": v.id, "name": v.name, "title": SimPeople.BUYERS[v.buyer].title, "note": "Meeting them takes an hour"}),
 	}
@@ -313,8 +317,18 @@ static func sold(car: Dictionary, who: String, price: float, r: Dictionary, than
 	var g := Game.g
 	var rank := SimGame.rank_of(g)
 	var s: Variant = car.get("disclosed")
-	return {"car": SimModels.label(car), "buyer": who, "price": price, "paid": car.paid, "parts": car.spent, "hours": car.hours, "profit": r.profit, "secrets": r.secrets, "told": s.size() if s else 0,
+	var d := {"car": SimModels.label(car), "buyer": who, "price": price, "paid": car.paid, "parts": car.spent, "hours": car.hours, "profit": r.profit, "secrets": r.secrets, "told": s.size() if s else 0,
 		"best": g.stats.best != null and g.stats.sold > 1 and SimMath.js_round(r.profit) == g.stats.best.profit, "rank": rank if rank != rank_before else "", "name_word": SimPlay.rep_word(g), "thanks": thanks}
+	if thanks == "": # an order pays what was agreed, whatever else you do to the car
+		var gain := 0.0
+		var cost := 0.0
+		for l: Dictionary in SimPlay.work_left(g, car).lines:
+			if l.gain > l.cost:
+				gain += l.gain
+				cost += l.cost
+		if gain - cost > maxf(100.0, price * 0.1):
+			d.left = {"gain": SimCar.round_money(gain), "cost": cost}
+	return d
 
 # ---------- talking money ----------
 
@@ -446,12 +460,20 @@ static func first_day(g: Dictionary) -> Array:
 		return []
 	var text := ["Go and see a car", "Buy it for less than they ask", "Fix it, or hide it", "Put it up for sale", "Agree on a price with a buyer"]
 	var how := ["The ads are on the computer in the office." if g.listings.any(func(l: Dictionary) -> bool: return l.get("starter", false)) else "The ads are on the computer. Pick one you can afford.",
-		"Look it over first. Everything you find is a reason to pay less.", "Open the hood, or take a tool from the wall.", "Look at the car, open the clipboard and choose a price.",
+		"Look it over first. Everything you find is a reason to pay less.", _first_job(g), "Look at the car, open the clipboard and choose a price.",
 		"Somebody is here about it. Talk to them." if g.visits else "Go home for the night. Buyers come in the morning."]
 	var out: Array = []
 	for i in text.size():
 		out.append({"text": text[i], "done": bool(f.done[i]), "now": i == f.now, "how": how[i] if i == f.now else ""})
 	return out
+
+## What to do to your first car: the job that brings the most, if it is one you can see from where you stand.
+static func _first_job(g: Dictionary) -> String:
+	if g.cars:
+		var l: Array = SimPlay.work_left(g, g.cars[0]).lines
+		if l and l[0].id in ["body", "wash", "dents"]:
+			return "%s: that adds about %s. The tools are on the wall." % [l[0].label, SimHaggle.money(SimCar.round_money(l[0].gain))]
+	return "Open the hood, or take a tool from the wall."
 
 # ---------- the auction ----------
 

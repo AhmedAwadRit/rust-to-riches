@@ -2,7 +2,7 @@ extends Screen
 ## Everything you know about one car, and what it comes to.
 ## data: title, miles ("141,200 miles"), mine (it is yours), minutes (the seller's patience left, leave out when it is yours)
 ##   notes [{name, state (bad, ok, doubt, unknown), how}], notes_title ("Your notes on the Pico")
-##   proven [{name, off, cost, hours}], suspected [{name, off, causes [{name, out (ruled out), usual}]}], fine [name], fitted [{name, grade}]
+##   proven [{name, off, cost, hours}], suspected [{name, off, causes [{name, out (ruled out), usual}]}], fine [name], looked [name] (looks that turned up nothing), fitted [{name, grade}]
 ##   body [{name, off}], order {name, lines [{name, state (ok, bad, doubt, unknown), why}]}
 ##   value, bill {lo, hi, hlo, hhi}, spent (yours: paid and spent so far), most (not yours: the most it is worth paying)
 ##   yours: sell (false: no "Put it up for sale"), why_sell (says why instead), work (false: no "Work on the engine")
@@ -84,10 +84,13 @@ func _found(c: Control) -> void:
 		for f: Dictionary in body:
 			c.add_child(Kit.state_line("body", f.name, "", true, _off(f.get("off", 0))))
 	var fine: Array = data.get("fine", [])
-	if fine:
+	var looked: Array = data.get("looked", [])
+	if fine or looked:
 		_head(c, "Checked and fine")
-		c.add_child(Kit.state_line("fine", ", ".join(fine), "", true))
-		(c.get_child(-1).get_child(1).get_child(0) as Label).theme_type_variation = "Body"
+		for t: String in [", ".join(fine), "Nothing found: %s" % ", ".join(looked) if looked else ""]:
+			if t:
+				c.add_child(Kit.state_line("fine", t, "", true))
+				(c.get_child(-1).get_child(1).get_child(0) as Label).theme_type_variation = "Body"
 	var fitted: Array = data.get("fitted", [])
 	if fitted:
 		_head(c, "New parts")

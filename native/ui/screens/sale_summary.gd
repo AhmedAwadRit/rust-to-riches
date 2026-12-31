@@ -1,6 +1,7 @@
 extends Screen
 ## A car has left with somebody. What it made, and what it may still cost.
 ## data: car, buyer, price, paid, parts, hours, profit, secrets (things you knew and did not say), told (things you did), best (your best sale yet), rank (a new rank, or ""), name_word, thanks (what they said)
+##   left {gain, cost} work you knew of and did not do, if it would have paid
 ## actions: done
 
 func build() -> void:
@@ -19,6 +20,9 @@ func build() -> void:
 		c.add_child(Kit.state_line("suspected", "You kept %s quiet" % Look.count(s, "thing"), "They may find out. If they do, they know where you live.", true))
 	else:
 		c.add_child(Kit.state_line("fine", "Nothing to hide", "People hear about that. Your name in Careen: %s." % str(data.get("name_word", "decent")).to_lower(), true))
+	if data.has("left"):
+		var l: Dictionary = data.left
+		c.add_child(Kit.state_line("parts", "There was more in it", "The work you knew of would have added about %s%s." % [Look.money(l.gain), ", for %s in parts" % Look.money(l.cost) if l.cost >= 1.0 else ""], true))
 	if data.get("best", false):
 		c.add_child(Kit.state_line("receipt", "Your best sale yet", "", true))
 	if data.get("rank", ""):
