@@ -248,7 +248,7 @@ func _input(e: InputEvent) -> void:
 			_refresh_middle()
 
 func _process(dt: float) -> void:
-	_seen += minf(dt, 0.05)
+	_seen += minf(dt, 0.12) # one long frame, while the wheel is made, does not turn a tap into a hold. Several do: at 5 frames a second a hold is still a hold
 	if closing or not _wheel:
 		return
 	var s := Look.settings()

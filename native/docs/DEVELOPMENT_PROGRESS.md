@@ -27,6 +27,8 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
   sealer over it. The plates stay on the car. *Pull a bent frame*: a clamp on the rail, a chain to a tower, pump until the needle is a little past zero, hammer the crease while the chain is
   tight, open the valve and read what is left. If you only pump, it springs back.
 - **A fault in every job on the ramps, also in 0.2.4:** whoever still held the button while the car rolled down again sent it back up, and the job set itself up a second time.
+- **The tool wheel on a slow PC:** below 20 pictures a second it counted held time too slowly, took a hold for a tap and stayed open instead of handing over the tool
+  (`tests/play/test_tool_wheel.gd`).
 - Tested on all 13 cars (`test_set_right_on_every_car` with `RTR_ALL=1`), and played with real keys and a controller (`tests/play/fix.gd`, `fix=frameRot,bentFrame`).
 
 **2026-12-31, night**

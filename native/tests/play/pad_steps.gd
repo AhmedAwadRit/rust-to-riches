@@ -54,6 +54,11 @@ func move_mouse(to_: Vector2, by := Vector2.ZERO) -> void:
 	e.relative = by
 	Input.parse_input_event(e)
 
+## The same for a place in the picture the game draws, which a window of another size shows bigger or smaller.
+func hover(at: Vector2, by := Vector2.ZERO) -> void:
+	var t := get_tree().root.get_final_transform()
+	move_mouse(t * at, t.basis_xform(by))
+
 ## Turns the wheel over a list until this line of it is there to be clicked.
 func _into_view(c: Control) -> void:
 	var list: Node = c.get_parent()
@@ -863,7 +868,7 @@ func _engine() -> void:
 	while Time.get_ticks_msec() - t < 15000 and Assembly.total(w.asm.fs(hit)) > 0.0:
 		var a := w._round().normalized() if w._bolt else Vector2.RIGHT
 		if keys:
-			move_mouse(w.cursor + a * 12.0, a * 12.0)
+			hover(w.cursor + a * 12.0, a * 12.0)
 		else:
 			stick(JOY_AXIS_RIGHT_X, a.x)
 			stick(JOY_AXIS_RIGHT_Y, a.y)
@@ -878,7 +883,7 @@ func _engine() -> void:
 ## The mark moved by the right stick, as near to p as it gets.
 func point(w: WorkMode, p: Vector2) -> bool:
 	if keys:
-		move_mouse(p, p - w.cursor)
+		hover(p, p - w.cursor)
 		await frames(3)
 		return w.cursor.distance_to(p) < 5.0
 	var t := Time.get_ticks_msec()
@@ -931,7 +936,7 @@ func follow(who: HandsOn, next: Callable, over: Callable, most: float) -> bool:
 			there = d.length() < 24.0 or step.get("drag", false) or step.get("sweep", false)
 			if keys:
 				if d.length() > 2.0:
-					move_mouse(p, (d * 0.25).limit_length(60.0) * get_tree().root.size.y / who.camera.get_viewport().get_visible_rect().size.y)
+					hover(p, (d * 0.25).limit_length(60.0))
 			else:
 				var v := Vector2.ZERO if d.length() < 9.0 else d.normalized() * clampf(0.27 + d.length() / 500.0, 0.0, 1.0)
 				if step.get("sweep", false): # a person keeps moving

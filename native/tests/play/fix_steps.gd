@@ -427,7 +427,7 @@ func _turn_view(yaw: float, pitch: float, dist: float) -> void:
 		if d.length() < 3.0:
 			break
 		if keys:
-			move_mouse(w.cursor, d.limit_length(70.0))
+			hover(w.cursor, d.limit_length(70.0))
 		else:
 			var v := d.normalized() * clampf(0.27 + d.length() / 500.0, 0.0, 1.0)
 			stick(JOY_AXIS_RIGHT_X, v.x)
@@ -479,7 +479,7 @@ func _push_on(over: Callable, most := 20.0) -> void:
 		if w._bolt and w.doing == WorkMode.Doing.TURNING:
 			var a := w._round().normalized() * (1.0 if w.loosen else -1.0)
 			if keys:
-				move_mouse(w.cursor, a * 14.0)
+				hover(w.cursor, a * 14.0)
 			else:
 				stick(JOY_AXIS_RIGHT_X, a.x)
 				stick(JOY_AXIS_RIGHT_Y, a.y)
@@ -580,7 +580,7 @@ func _scrape(q: String) -> bool:
 			var k := (Time.get_ticks_msec() - s) / 1000.0
 			var to_ := mid + Vector2(sin(k * 9.0) * 70.0, sin(k * 1.7) * 40.0)
 			if keys:
-				move_mouse(to_, to_ - w.cursor)
+				hover(to_, to_ - w.cursor)
 			else:
 				var v := (to_ - w.cursor).limit_length(60.0) / 60.0
 				stick(JOY_AXIS_RIGHT_X, v.x)
@@ -613,7 +613,7 @@ func _brush_off(q: String) -> bool:
 			var k := (Time.get_ticks_msec() - s) / 1000.0
 			var to_ := mid + Vector2(sin(k * 9.0) * 70.0, sin(k * 1.7) * 40.0)
 			if keys:
-				move_mouse(to_, to_ - w.cursor)
+				hover(to_, to_ - w.cursor)
 			else:
 				var v := (to_ - w.cursor).limit_length(60.0) / 60.0
 				stick(JOY_AXIS_RIGHT_X, v.x)
