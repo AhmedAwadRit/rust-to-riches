@@ -193,6 +193,8 @@ func test_every_place_underneath_is_there() -> void:
 
 ## Lying under any car: whatever is left to put the light on is in the picture, not beyond its edge where the hand cannot go.
 func test_every_place_underneath_is_in_the_picture() -> void:
+	var was := tree().root.size
+	tree().root.size = Vector2i(1920, 1080) # without a window the picture is square, and more fits into it than on any monitor
 	for f in DirAccess.get_files_at("res://vehicles/data"):
 		var car_id := f.get_basename()
 		if f.get_extension() != "json" or not ResourceLoader.exists("res://assets/vehicles/%s.glb" % car_id):
@@ -210,6 +212,7 @@ func test_every_place_underneath_is_in_the_picture() -> void:
 		job.up = 1.0
 		await tree().physics_frame
 		await tree().physics_frame
+		ok(m._screen().is_equal_approx(Vector2(1920, 1080)), "a real screen, not %s" % m._screen())
 		var turned := []
 		for place: String in job.places:
 			job.here = job.places.find(place)
@@ -225,6 +228,7 @@ func test_every_place_underneath_is_in_the_picture() -> void:
 				var q := view.affine_inverse() * (p.at as Vector3)
 				var on := Vector2(q.x * 9.0 / 16.0, q.y) / maxf(-q.z, 0.001) / tan(deg_to_rad(m.fov) * 0.5)
 				ok(q.z < -0.1 and maxf(absf(on.x), absf(on.y)) < 0.9, "%s: %s/%s is in the picture: %s, %.2f m away" % [car_id, place, p.id, on, -q.z])
+				ok(on.x < 1.0 - 2.0 * 420.0 / 1920.0, "%s: %s/%s is not behind the checklist: %.2f" % [car_id, place, p.id, on.x])
 				if not looks.any(func(l: Transform3D) -> bool: return l.is_equal_approx(view)):
 					looks.append(view)
 				job.seen[place + "/" + p.id] = true
@@ -235,6 +239,7 @@ func test_every_place_underneath_is_in_the_picture() -> void:
 			print("       %s: %s" % [car_id, ", ".join(turned)])
 		m.free()
 		c.free()
+	tree().root.size = was
 
 ## With two banks the camera stands on the side where the plug is, and on no engine does it look at the lid of the air cleaner instead.
 func test_every_plug_is_in_sight() -> void:

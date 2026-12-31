@@ -59,6 +59,8 @@ packs the game with `tools/package/READ ME.txt` and all licenses for handing out
 - `*_far.glb` is out of sight up close but still in the light: `Car._shade_of_far` switches its shadow.
 - `tests/play/frame_rates.gd` measures all presets, `tests/play/gpu_cost.gd` the parts of the picture. Alone on the card (`GD_ALONE=1`), or the numbers mean nothing.
 
+- Without a window (`--headless`) the screen is 1920 x 1920, not 16:9. A test that asks whether something is in the picture has to set `root.size` first.
+
 ## A new car
 
 1. `art/vehicles/<id>_*.py` builds `assets/vehicles/<id>.glb` with the node names of the contract, `<id>_far.glb`, masks and AO.

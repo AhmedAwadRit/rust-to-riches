@@ -5,7 +5,7 @@ Buy damaged cars, find out what is wrong with them, repair them, haggle and sell
 START
   Unpack the whole zip, then start RustToRiches.exe. Both big files have to stay in the same folder.
   Windows may warn you about an unknown publisher, because the game is not signed. Choose "More info", then "Run anyway".
-  The first start takes about half a minute longer. Nothing is installed, and the game does not need the internet.
+  The first start takes longer, up to two minutes. The window may not react meanwhile. Nothing is installed, and the game does not need the internet.
 
 YOU NEED
   Windows 10 or 11 (64 bit), a graphics card with Direct3D 12 (or Vulkan) and at least 3 GB of video memory (4 is better), 2 GB of free disk space.

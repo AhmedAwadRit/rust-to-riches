@@ -6,6 +6,7 @@ const HIGH := 0.50
 const RUN := 1.30       ## how far back the car starts
 const SOLID := 1 | 1 << 1 | 1 << 4 ## walls, things to use, other cars
 const LOOK := 0.42      ## seconds of light until you have seen a thing
+const LIST := 450.0     ## of the picture's 1920, from the right: the HUD's checklist and a little air
 
 ## place: [eye, target] in the car's own space, eye heights over the floor. In front you look across to the right side, where rail, arm and fender
 ## of Readings.UNDER are: from there one look takes in all four.
@@ -383,17 +384,17 @@ func view() -> Transform3D:
 
 ## From `from`, turned to where the head has to be so that all these are in the picture. The second value says whether they are.
 func _facing(from: Transform3D, these: Array) -> Array:
-	var most := _edge()
-	for i in 8:
+	var room := _room()
+	for i in 12:
 		var lo := Vector2.INF
 		var hi := -Vector2.INF
 		for p: Dictionary in these:
 			var a := _aside(from, p.at)
 			lo = lo.min(a)
 			hi = hi.max(a)
-		if maxf(-lo.x, hi.x) < most.x and maxf(-lo.y, hi.y) < most.y:
+		if room.has_point(lo) and room.has_point(hi):
 			return [from, true]
-		var mid := (lo + hi) * 0.5
+		var mid := (lo + hi) * 0.5 - room.get_center()
 		from.basis = Basis.looking_at(from.basis * Basis(Vector3.UP, -mid.x) * Basis(Vector3.RIGHT, mid.y) * Vector3.FORWARD, Vector3.UP)
 	return [from, false]
 
@@ -402,16 +403,17 @@ static func _aside(from: Transform3D, at: Vector3) -> Vector2:
 	var q := from.affine_inverse() * at
 	return Vector2(atan2(q.x, -q.z), atan2(q.y, Vector2(q.x, q.z).length()))
 
-## The angles at which the hand still gets there: the picture without its margins.
-func _edge() -> Vector2:
+## The angles at which the hand still gets there and the eye still sees it: the picture without its margins, and without the strip on the right
+## where the checklist hangs.
+func _room() -> Rect2:
 	var s := m._screen()
-	var tall := tan(deg_to_rad(m.fov) * 0.5) * 0.88
-	return Vector2(atan(tall * s.x / s.y), atan(tall))
+	var tall := tan(deg_to_rad(m.fov) * 0.5)
+	var wide := tall * s.x / s.y
+	var lo := Vector2(-atan(wide * 0.88), -atan(tall * 0.88))
+	return Rect2(lo, Vector2(atan(wide * minf(0.88, 1.0 - 2.0 * LIST / s.x)), -lo.y) - lo)
 
 func _in_picture(from: Transform3D, p: Dictionary) -> bool:
-	var a := _aside(from, p.at).abs()
-	var most := _edge() * 1.02
-	return a.x < most.x and a.y < most.y
+	return _room().grow(0.012).has_point(_aside(from, p.at))
 
 func turns() -> bool:
 	return false

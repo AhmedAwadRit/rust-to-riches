@@ -44,10 +44,10 @@ and every change to the saved game (`native/tests/sim/`). The screens were not: 
 
 Of what the browser game had:
 
-- **People do not make a sound when they talk.** Being made
-- **Ten signs are only words, as they were in the browser:** creamy oil cap, low coolant, oily block, torn seats, worn pedals, wet carpet, crooked gaps, uneven tires,
-  scored rotors, soft chassis rail. Being made
 - **The paint of an imported browser career** cannot come along: its spots only fit the browser's car shapes
+
+Everything else is in. The native game goes further in two places: people murmur when they talk, and ten signs of a fault that were only words in the browser
+can be seen on the car (`play/visible_signs.gd`).
 
 Nobody has listened to the sounds yet, and no person has played it from start to finish. A program has: buying, repairing and selling, an order, an auction, nights and
 Rico (`tests/play/career.gd`), and every car once round the town (`tests/play/town_drive.gd`).
@@ -616,7 +616,7 @@ Status: **in play**. The browser keeps one save under `rtr-save-1`. The native g
 | Old saves get the notebook, orders and Rico from here on. Rico lets go of a car marked too early | in play | `SimSave.open`, `upgrade` |
 | JSON has one kind of number. Whole ones are made whole again | in play | `SimSave.tidy` |
 | The order of keys in a save matters to the dice, so it is never sorted | in play | `SimSave.to_text`, `core/saves.gd` |
-| A browser save is checked field by field before it is used | rules only | `SimSave.from_browser` |
+| A browser save is checked field by field before it is used | in play | `SimSave.from_browser`, screen `load_career` |
 | The browser's paint map (two bytes a spot, about 90 KB a car) fits only its own car shapes. An imported car keeps its numbers and needs new spots | not started | `SimSave.FROM_BROWSER` |
 
 ## 19. Sound, controls and settings

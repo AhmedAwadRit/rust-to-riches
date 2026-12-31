@@ -34,7 +34,10 @@ preset goes through all views in this order without a break. Pictures a second:
 Video memory in use: Low 2539 MB, Medium 2617 MB, High 2789 MB, Ultra 3109 MB; at 3072 x 1920 High 2977 MB.
 
 **The finished game** (`RustToRiches.exe -- --check`, first start of a new player, 3072 x 1920, High, waiting for the monitor): title 42, empty garage 53, a car in
-the bay 44, at work on its engine 41, in the driver's seat 44. The title comes up after 29 seconds the very first time and after 8 later on. With
+the bay 44, at work on its engine 41, in the driver's seat 44. The title comes up after 29 seconds with an empty folder and after 8
+later on. On a PC that has never drawn the game the graphics driver has to translate the shaders as well, which is not in these 29 seconds, and Windows looks through a freshly
+unpacked game: 62 seconds from the zip. With Vulkan it
+took about two minutes the first time, with the window not reacting, and 15 seconds after that. With
 tests using the processor at the same time it was 23 to 30: the two share their cooling in this PC.
 
 - **The card gets slower when it is warm.** After some minutes at full load the same picture takes 40 % longer (High before the change below: 17.7 ms, then

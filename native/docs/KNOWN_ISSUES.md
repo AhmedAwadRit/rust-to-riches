@@ -45,6 +45,8 @@ What is weak in each car is in [VEHICLE_KIT.md](VEHICLE_KIT.md).
 - **Sound:** the auctioneer's chant is one loop of 7.8 seconds. The murmur of people has no consonants. Settings, Sound, Voices turns it down.
 - **On this PC the card slows down** when it is warm, after about 45 seconds of full work, with either driver. The same picture then takes about 40 % longer.
 
+- **The very first start** can take up to two minutes, and the window does not react while the graphics driver translates the shaders.
+
 ## In the game, not yet played through by a person
 
 - Test drives in the town, raising a car on stands, hoisting the engine, the measuring tools, photos in the paper, Rico's lot across the road.

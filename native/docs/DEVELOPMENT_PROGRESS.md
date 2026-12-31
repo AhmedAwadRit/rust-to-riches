@@ -18,7 +18,7 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 | 11 | Sound, moving things | in play. No person has listened to it yet |
 | 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
 | 13 | Independent review | closed. Two rounds; the last one found seven faults, all repaired |
-| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. The next build follows wave 13 |
+| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. Version 0.2.0 is built, packed, unpacked and checked; publishing it is up to the owner. Open: acceptance by a person |
 
 ## Log
 
@@ -41,12 +41,13 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
   1,382, in the seat 4,172 became 799. A standing car now comes to rest (`play/car_body.gd`), and `tests/play/test_running_car.gd` watches over it on all cars.
 - **The first frame rates measured with nothing else running.** High takes 69 pictures a second in the garage and 83 while driving at 1920 x 1080, about 51 in the
   garage once the card is warm. It now puts its picture together from several frames at that size too, which is faster and shows cleaner seams.
-- Under a car on the ramps, one look now takes in everything at the front on most cars. The flashlight had to swing from side to side.
+- Under a car on the ramps, one look now takes in everything at the front on most cars, and nothing you have to find hides behind the checklist any more. That
+  was so on all 13 cars. The test for it had passed because the screen is square without a window (`tests/mech/test_meters.gd` now sets 16:9).
 - An independent review of everything since the last commit found seven faults, all repaired. The two serious ones: whoever chose Vulkan was told at every start
   that the game had crashed, and if Vulkan broke off while loading there was no way back into the game. The others: wipers that cleared only one half when you
   got in at the wrong moment, and small things left behind by cars that are gone.
 - The V8's oil filler neck has a collar, so no gap shows with the cap off.
-- Building the finished game takes 13 minutes instead of 40, and the shaders for Direct3D 12 are prepared in it.
+- Building the finished game takes 5 to 10 minutes instead of 40, and the shaders for Direct3D 12 are prepared in it.
 
 **2026-12-31, first hours**
 - The last six cars have bodies of their own: Cuneo (V8 behind the seats, pop-up lamps), Brute, Kanzler, Goshawk with the new straight six, Magpie with a folding
