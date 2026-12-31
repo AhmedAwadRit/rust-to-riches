@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqnny64c5j3g2"
-path="res://.godot/imported/loaf_plate.png-59d0c3d20f37912509331798192779ce.ctex"
+path.s3tc="res://.godot/imported/loaf_plate.png-59d0c3d20f37912509331798192779ce.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/loaf_plate.png"
-dest_files=["res://.godot/imported/loaf_plate.png-59d0c3d20f37912509331798192779ce.ctex"]
+dest_files=["res://.godot/imported/loaf_plate.png-59d0c3d20f37912509331798192779ce.s3tc.ctex"]
 
 [params]
 

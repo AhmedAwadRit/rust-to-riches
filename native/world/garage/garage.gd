@@ -59,6 +59,9 @@ var _flick := 0.0
 var _flick_t := 6.0
 var _tries := -1
 var _thin: Array[ShaderMaterial] = []
+## What the building shows to the street. Under a shut sky these get the light of the sky from out_light, see outside.gdshaderinc.
+const SHELL := ["steel_sheet", "steel_shutter", "steel_galv", "steel_painted", "steel_rust", "steel_bare", "steel_dark", "alloy_cast", "brick_outside", "concrete_out", "wood_painted"]
+var _shell: Array[ShaderMaterial] = []
 var _probe_time := -99.0
 
 func _ready() -> void:
@@ -319,6 +322,8 @@ func _apply_time() -> void:
 		sun.visible = own_sky and sun_e > 0.01 and _before.is_empty(); sun.light_energy = sun_e; sun.light_color = sun_c; sun.basis = Basis.looking_at(-dir, Vector3.UP)
 	if _thin.is_empty(): for n: String in ["steel_sheet", "steel_shutter"]: _thin.append(load("res://assets/materials/%s.tres" % n) as ShaderMaterial)
 	for m: ShaderMaterial in _thin: m.set_shader_parameter("sun_dir", dir)
+	if _shell.is_empty() and lid.x > 0.0: for n: String in SHELL: _shell.append(load("res://assets/materials/%s.tres" % n) as ShaderMaterial)
+	for m: ShaderMaterial in _shell: m.set_shader_parameter("out_light", Vector3(sky_c.r, sky_c.g, sky_c.b) * _day * 0.62 * (1.0 - Weather.sun_through(lid.x)))
 	_sky_color = sky_c
 	var we := get_node_or_null("environment") as WorldEnvironment
 	if we and we.environment and we.environment.sky:
@@ -359,4 +364,4 @@ func _apply_lights() -> void:
 	var d := get_node_or_null("lights/door_lamp") as Light3D # shines into an open engine bay in bay 1
 	if d: d.visible = light_state == 1
 	var db := _n("lamps/door_lamp/light_bench_bulb") as MeshInstance3D
-	if db: db.set_instance_shader_parameter("on", 1.0 if light_state == 1 else
+	if db: db.set_instance_shader_parameter("on", 1.0 if light_state == 1 else 0.0)

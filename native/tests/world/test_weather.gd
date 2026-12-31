@@ -74,3 +74,29 @@ func test_light() -> void:
 	T.check(shut.sky.s < 0.09, "a gray sky, saturation %.2f" % shut.sky.s)
 	T.check(Weather.veil(noon, 1.0, 0.85).day < shut.day, "rain is darker than cloud")
 	T.near(Weather.veil(noon, 0.3, 0.0).strength, noon.strength, "broken cloud lets the sun through", 0.001)
+
+func test_people_stay_home() -> void:
+	T.check(StreetLife.in_rain(0.0) == 1.0, "nobody stays home for a dry day")
+	T.check(StreetLife.in_rain(0.6) < 0.4 and StreetLife.in_rain(1.0) > 0.25, "in the rain a third is out")
+
+## The picture that says when a blade passes: for a blade that turns round one end from flat to upright, a point halfway up its way must say so.
+func test_wiper_map() -> void:
+	var w := Blade.new()
+	var map: Array = WetGlass.paint([w], Vector3.RIGHT, Vector3.UP)
+	var img: Image = (map[0] as ImageTexture).get_image()
+	for a: float in [15.0, 45.0, 75.0]:
+		for r: float in [0.2, 0.35, 0.5]:
+			var p := Vector3(cos(deg_to_rad(a)), sin(deg_to_rad(a)), 0.0) * r
+			var c := _read(img, map, p)
+			T.check(c.b > 0.7 and absf(c.r - a / 90.0) < 0.05, "at %.0f degrees, %.2f m out: says %.2f, covered %.2f" % [a, r, c.r, c.b])
+	T.check(_read(img, map, Vector3(0.5, 0.5, 0.0)).b < 0.1, "and past the end of the blade it says nothing")
+	w.bones.free()
+
+func _read(img: Image, map: Array, p: Vector3) -> Color:
+	var q := Vector4(p.x, p.y, p.z, 1.0)
+	return img.get_pixel(clampi(int((map[1] as Vector4).dot(q) * img.get_width()), 0, img.get_width() - 1), clampi(int((map[2] as Vector4).dot(q) * img.get_height()), 0, img.get_height() - 1))
+
+class Blade extends SeatControls.Wiper:
+	func line(k: float) -> PackedVector3Array:
+		var d := Vector3(cos(k * PI * 0.5), sin(k * PI * 0.5), 0.0)
+		return PackedVector3Array([d * 0.12, d * 0.33, d * 0.55])

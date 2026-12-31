@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjhivix2leb3q"
-path="res://.godot/imported/loaf_fabric_seat.png-907f537f5f410b64710280e8cebb170c.ctex"
+path.s3tc="res://.godot/imported/loaf_fabric_seat.png-907f537f5f410b64710280e8cebb170c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/loaf_fabric_seat.png"
-dest_files=["res://.godot/imported/loaf_fabric_seat.png-907f537f5f410b64710280e8cebb170c.ctex"]
+dest_files=["res://.godot/imported/loaf_fabric_seat.png-907f537f5f410b64710280e8cebb170c.s3tc.ctex"]
 
 [params]
 

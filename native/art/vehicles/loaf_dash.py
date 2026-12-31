@@ -92,7 +92,7 @@ def carpet():
     return m
 def pillars():
     """Covers of the A pillar and the edge over the door. The rest is bare metal: see bay()."""
-    import common_cabin as C; m = C.pillars(); m.p = m.p[:2]; return m
+    import common_cabin as C; m = MB(); C.pillar_a(m); C.kick(m); C.header(m); return m
 def belts():
     """The shared strap at the post; the buckle stands on a stalk at the seat, because the seat is high."""
     import common_cabin as C; m = C.belts(); m.p = [q for q in m.p if q['P'][q['F']].reshape(-1, 3)[:, 0].mean() > .30]
@@ -153,11 +153,17 @@ def wall(more=0):
 def wall_lines():
     us = np.sort(np.r_[[c + s * (w + e) for c, w in HATS[0] for s in (-1, 1) for e in (0, .010)], YB0 - .012, YB0 - .024, YB0 - .036, -.62, -.72, -.82, -.92, -1.02, -1.20, -1.28, -1.35, -1.50, -1.56, -1.61, -1.65, -1.69, -1.73, -1.77]); z = float(zs(-1.0))
     return us, np.sort(np.r_[[c + s * (w + e) for c, w in HATS[1] for s in (-1, 1) for e in (0, .010)], .50, .58, .60, .62, .68, .76, z - .004, z + .003, z + .013, z + .026, z + .036, .90, 1.08, 1.20, 1.32, 1.44, 1.56, 1.66])
+def closing(m, F_, rear):
+    """Sheet from the frame of the door to the front edge of the wall, and from the wall's rear edge to the frame of the tailgate. Without them one looks out past both posts."""
+    L = ccw(door_loop(.045)); n = normals2(L); k = L[:, 0] < YE + .030; q = L[k] + n[k] * .0172; x = smooth_side(L[k, 0], L[k, 1]) - .078; i = np.argsort(q[:, 1]); q, x = q[i], x[i]; z = np.linspace(.420, float(RAIL_ROOF(YB0)) - .020, 18)
+    y = np.interp(z, q[:, 1], q[:, 0]); y[z > 1.60] = np.interp(1.60, q[:, 1], q[:, 0]); a = np.stack([np.interp(z, q[:, 1], x), y, z], 1); c, _ = F_(np.stack([0 * z + YB0, z], 1)); c[:, 2] = z; sheet(m, rows(a + V(.0005, .002, 0), lerp(a, c, .5) + V(-.003, 0, 0), c + V(.0005, -.002, 0)), V(-1, 0, 0), 0, PB, 60)
+    h = ccw(hatch_loop(.05)); n = normals2(h); k = (h[:, 0] > .30) & (h[:, 1] < HT.z(1.24)); g = h[k] + n[k] * .0205; P, N = HATCH(g); e = P - N * .062; e = e[np.argsort(e[:, 2])]; z = np.linspace(.440, 1.735, 18); a = np.stack([np.interp(z, e[:, 2], e[:, 0]), np.interp(z, e[:, 2], e[:, 1]), z], 1)
+    c, _ = F_(rear); c = c[np.argsort(c[:, 2])]; c = np.stack([np.interp(z, c[:, 2], c[:, 0]), np.interp(z, c[:, 2], c[:, 1]), z], 1); sheet(m, rows(a + V(-.001, .0005, 0), lerp(a, c, .5) + V(0, .003, 0), c + V(.003, .0005, 0)), V(-.4, 1, 0), 0, PB, 60)
 def bay_wall():
     """Bare inner side wall from the door post to the tailgate, with the window in it. Right side; the sliding door's seam is added by slide_inside()."""
     m = MB(); F_ = wall(); top = lambda y: float(RAIL_ROOF(y)) - .020; zz = np.linspace(.430, 1.690, 16); rear = w_tail(0 * zz + .606, zz)
     f = np.stack([np.full(14, YB0), np.linspace(.430, top(YB0), 14)], 1); yt = np.linspace(YB0, rear[-1, 0], 16); o = np.vstack([f, np.stack([yt, np.minimum([top(max(v, -1.66)) for v in yt], 1.745)], 1)[1:-1], rear[::-1], (lambda q: np.stack([q, np.maximum(arch_at(q) + .001, .430)], 1))(np.r_[np.linspace(rear[0, 0], YR - .291, 5)[1:-1], np.linspace(YR - .284, YR + .284, 24), np.linspace(YR + .291, YB0, 8)[:-1]])])
-    qw = ccw(quarter_window(.035)); us, vs = wall_lines(); panel(m, F_, o, [(offset2(qw, .012), edge(gap=0, r=.004, fold=.030))], us=us, vs=vs, cell=.09, clear=.3, e=BUTT, mat=PB); return m, F_
+    qw = ccw(quarter_window(.035)); us, vs = wall_lines(); panel(m, F_, o, [(offset2(qw, .012), edge(gap=0, r=.004, fold=.030))], us=us, vs=vs, cell=.09, clear=.3, e=BUTT, mat=PB); closing(m, F_, rear); return m, F_
 def boards():
     """Hardboard sheets screwed into the lower fields of the wall, and a rubber edge round the window."""
     m = MB(); D = Func(lambda ab: np.stack([smooth_side(ab[:, 0], ab[:, 1]) - .0550, ab[:, 0], ab[:, 1]], 1), 1); D.sign = 1 if D(np.array([[-.9, .80]]))[1][0][0] < 0 else -1; low = lambda y: max(float(arch_at(y)) + .014, .470)

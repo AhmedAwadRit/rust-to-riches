@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bt74g4326dr3f"
-path="res://.godot/imported/sedan_plate.png-03f71dc00d3841e128285de5208facfe.ctex"
+path.s3tc="res://.godot/imported/sedan_plate.png-03f71dc00d3841e128285de5208facfe.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_plate.png"
-dest_files=["res://.godot/imported/sedan_plate.png-03f71dc00d3841e128285de5208facfe.ctex"]
+dest_files=["res://.godot/imported/sedan_plate.png-03f71dc00d3841e128285de5208facfe.s3tc.ctex"]
 
 [params]
 

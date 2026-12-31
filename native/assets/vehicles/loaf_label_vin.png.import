@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cci1nmt2ifs74"
-path="res://.godot/imported/loaf_label_vin.png-ad63186d055f6ec0b9fa639e965a958c.ctex"
+path.s3tc="res://.godot/imported/loaf_label_vin.png-ad63186d055f6ec0b9fa639e965a958c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/loaf_label_vin.png"
-dest_files=["res://.godot/imported/loaf_label_vin.png-ad63186d055f6ec0b9fa639e965a958c.ctex"]
+dest_files=["res://.godot/imported/loaf_label_vin.png-ad63186d055f6ec0b9fa639e965a958c.s3tc.ctex"]
 
 [params]
 

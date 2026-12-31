@@ -13,6 +13,7 @@ signal changed          ## the clock moved, or somebody set other weather
 enum { CLEAR, OVERCAST, RAIN }
 
 const BAG := [CLEAR, CLEAR, CLEAR, CLEAR, CLEAR, OVERCAST, OVERCAST, RAIN]
+const APRON := preload("res://assets/town/materials/town_ground.tres")
 const SOAKS := 0.4      ## hours of rain until the ground is as wet as it gets
 const DRIES := 3.0      ## hours until it is dry again
 const FINE := {"sky": CLEAR, "cloud": 0.0, "dark": 0.0, "rain": 0.0, "wet": 0.0}
@@ -101,8 +102,11 @@ var now := FINE.duplicate()    ## what it is by the clock
 var rain := 0.0                ## how hard it rains, eased over seconds
 var wet := 0.0                 ## the ground, eased as well
 var falling: Rain              ## what you see of it
+var glass: WetGlass            ## and what it does to the windows you sit behind
 var _day := 0
+var _hour := 0.0
 var _look := 0.0
+var _drying := false           ## some car still has drops on it
 
 func _init() -> void:
 	name = "weather"
@@ -114,12 +118,31 @@ func _ready() -> void:
 		falling = Rain.new()
 		falling.weather = self
 		add_child(falling)
+		glass = WetGlass.new()
+		glass.weather = self
+		add_child(glass)
 
 ## The clock says so. Call it before garage and town get the hour: they light themselves by what is set here.
 func tell(hour: float) -> void:
 	var g: Dictionary = Game.g if Game.active() else {}
 	_set_to(at(int(g.get("seed", 0)), int(g.day), hour) if g else FINE, g.get("day", 0) != _day)
+	# The clock jumps over an hour of work, or a night: the drops on the cars live through that time as well.
+	var hours := hour - _hour if g.get("day", 0) == _day else 24.0
 	_day = g.get("day", 0)
+	_hour = hour
+	if falling and hours > 0.05:
+		_cars(hours * 1200.0)
+
+## Behind the loading picture everything rain needs is drawn once, or the first drop would stop the game: it rains on this car while it stands
+## before the camera. null: that is over.
+func rehearse(car: Car) -> void:
+	if falling == null:
+		return
+	held = {"rain": 0.5, "wet": 1.0} if car else {}
+	falling.rehearsing = car != null
+	glass.rehearse(car)
+	if car == null:
+		_set_to(FINE, true)
 
 ## The title has no weather.
 func clear() -> void:
@@ -136,7 +159,7 @@ func _set_to(w: Dictionary, at_once: bool) -> void:
 			n.set("lid", Vector2(now.cloud, now.dark))
 	_soak()
 	_look = 0.0
-	main.set("_air_hour", -1.0) # the haze outside is worked out again
+	main.set("_outdoors", -1.0) # the haze is worked out again
 	changed.emit()
 
 func _soak() -> void:
@@ -155,22 +178,63 @@ func _process(dt: float) -> void:
 		wet = move_toward(wet, now.wet, dt * 0.25)
 		_soak()
 	_look -= dt
-	if _look <= 0.0 and falling and falling.visible:
+	if _look <= 0.0 and falling and (falling.visible or glass.car or _drying):
 		_look = 0.25
 		var c := _seat()
 		if c != falling.car:
 			falling.sit_in(c)
+			glass.sit_in(c)
+		_cars(0.25)
 		if main.garage:
 			falling.light((main.garage.get("_sky_color") as Color) * float(main.garage.get("_day")), main.town.get("night") if main.town else 0.0)
+
+## Drops on the paint and the windows of every car that stands out in it. Under a roof they dry in two minutes.
+func _cars(dt: float) -> void:
+	_drying = false
+	for c: Car in get_tree().get_nodes_in_group("cars"):
+		var was: float = c.get_meta("rain", 0.0)
+		var out := rain > 0.0 and falling.under_the_sky(c.global_position, c.size.y)
+		var v := move_toward(was, minf(0.35 + rain * 0.6, 0.9), dt / 12.0) if out else move_toward(was, 0.0, dt / 120.0)
+		_drying = _drying or v > 0.0
+		if absf(v - float(c.get_meta("rain_shown", 0.0))) > 0.02 or v == 0.0 and was > 0.0:
+			c.set_meta("rain_shown", v)
+			if c.surface:
+				c.surface.set_rain(v)
+			for g: Node in c.model.find_children("glass_*", "MeshInstance3D", true, false):
+				CarMaterials.tell(g, {"rain": v})
+		c.set_meta("rain", v)
 
 ## The haze and the light out of the sky, on top of what main._air() has set for clear air. k: 0 in the garage, 1 outside.
 func air(e: Environment, k: float) -> void:
 	if e.has_meta("ssao"):
 		e.ssao_intensity = e.get_meta("ssao")
-	if now.cloud <= 0.0 or k <= 0.0:
-		return
 	var shut: float = 1.0 - sun_through(now.cloud)
+	var day: float = main.garage.get("_day") if main.garage else 1.0
+	# What the garage's light grid keeps from the ground before the gates: measured, 57 of 100 parts of the light from above.
+	APRON.set_shader_parameter("out_light", Vector3(0.97, 1.0, 1.04) * day * shut * lerpf(0.35, 0.64, k))
+	if now.cloud <= 0.0:
+		return
+	# Clouds over the town at night glow from its lamps, and so does the haze below them.
+	var dusk: float = shut * float(main.town.get("night") if main.town else 0.0)
+	e.fog_light_color = e.fog_light_color.lerp(Color(1.0, 0.76, 0.56), dusk)
+	e.fog_light_energy = maxf(e.fog_light_energy, 0.017 * dusk)
+	if k < 1.0 and now.rain > 0.0:      # rain hangs before the open gate too, when you look out from inside
+		e.fog_enabled = true
+		e.fog_density = lerpf(0.0006, e.fog_density, k)
+	if k <= 0.0:
+		e.fog_density *= 1.0 + 3.2 * now.rain
+		return
 	e.fog_density *= 1.0 + 1.2 * shut + 3.2 * now.rain
 	e.fog_height_density *= 1.0 + 1.5 * now.rain
 	e.fog_aerial_perspective = lerpf(e.fog_aerial_perspective, 0.25, shut)
-	e.fog_s
+	e.fog_sun_scatter *= 1.0 - shut
+	# No sun on the ground means nothing warm comes back from it, and light comes from all of the sky alike. It has to come as a color and not as
+	# more energy: the energy counts for reflections too, and the puddles were twice as bright as the sky above them.
+	var flat := shut * smoothstep(0.08, 0.4, day)
+	e.ambient_light_color = e.ambient_light_color.lerp((Color(0.97, 1.0, 1.04) * day * 1.65).linear_to_srgb(), flat)
+	e.ambient_light_sky_contribution = lerpf(e.ambient_light_sky_contribution, 0.5, flat)
+	e.ambient_light_energy = lerpf(e.ambient_light_energy, 1.0, flat)
+	# In the sun the shade between things is drawn on a tenth of the light. Under cloud there is only light out of the sky, and grass went black.
+	if not e.has_meta("ssao"):
+		e.set_meta("ssao", e.ssao_intensity)
+	e.ssao_intensity = lerpf(e.get_meta("ssao"), 1.0, shut * k)

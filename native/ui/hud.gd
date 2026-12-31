@@ -30,6 +30,7 @@ var _toasts := VBoxContainer.new()
 var _sub := PanelContainer.new()
 var _sub_t := 0.0
 var _list := VBoxContainer.new()
+var _list_low := false
 var _prog := PanelContainer.new()
 var _prog_bar: Bar
 var _prog_text: Label
@@ -426,13 +427,22 @@ func checklist(items: Array, title := "") -> void:
 	p.custom_minimum_size.x = 372
 	_list.add_child(p)
 	# In the driver's seat it hangs low, on the passenger's side: up there are the mirror and the road.
-	var low := title == "Test drive"
-	_list.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if low else Control.PRESET_TOP_RIGHT)
-	_list.grow_vertical = Control.GROW_DIRECTION_BEGIN if low else Control.GROW_DIRECTION_END
+	_list_low = title == "Test drive"
+	_list.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if _list_low else Control.PRESET_TOP_RIGHT)
+	_list.grow_vertical = Control.GROW_DIRECTION_BEGIN if _list_low else Control.GROW_DIRECTION_END
 	_list.offset_right = -EDGE
 	_list.offset_left = -EDGE - 372
-	_list.offset_top = -EDGE - 60 if low else EDGE + 112
-	_list.offset_bottom = _list.offset_top
+	_put_list(_list_height())
+
+## The keys come up in the same corner. While they are there, the list stands on top of them.
+func _list_height() -> float:
+	if not _list_low:
+		return EDGE + 112
+	return minf(-EDGE - 60, -EDGE - _keys.size.y - 14 if _keys.visible else 0.0)
+
+func _put_list(y: float) -> void:
+	_list.offset_top = y
+	_list.offset_bottom = y
 
 ## Something that takes time: "Pulling the engine", 0.4. Below zero takes it away.
 func progress(text: String, k := -1.0) -> void:
@@ -487,6 +497,9 @@ func _process(dt: float) -> void:
 		if _keys_t < 0.0:
 			_keys.modulate.a = move_toward(_keys.modulate.a, 0.0, dt / Look.NORMAL)
 			_keys.visible = _keys.modulate.a > 0.0
+	if _list_low and _list.offset_top != _list_height():
+		var y := _list_height()
+		_put_list(y if y < _list.offset_top else move_toward(_list.offset_top, y, dt * 900.0)) # makes room at once, comes down slowly
 	if _status.visible and not _status_held:
 		_status_t -= dt
 		if _status_t < 0.0:

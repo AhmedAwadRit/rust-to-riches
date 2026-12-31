@@ -17,6 +17,8 @@ What is wrong or missing in the native game today. Newest state: 2026-12-31.
    - The driver is from November 2021 (27.20.14540.15002). A newer one has not been tried; that is the owner's decision.
    - Direct3D 12 works on this card: one lap of 420 m with the Magpie came to its end, 6 good, 0 bad. One lap proves nothing about resets. It was driven in a
      smaller window than the Vulkan lap before it, so the two cannot be compared for speed either.
+   - The finished demo .exe starts with `--rendering-driver d3d12` too and passed its own check (2026-12-31, 03:33). The first start took 91 s, because the shaders
+     are only prepared for Vulkan. Full screen, at the title 16 pictures a second, with other work running on the PC.
    - What the game does about it: a run that broke off is noticed at the next start. The title says so, says when the career was last saved, and offers
      Direct3D 12. The same choice is under Settings, Display, Graphics driver (`core/last_run.gd`).
    - Not tried: an hour of play with nothing else running, with either of the two.

@@ -26,6 +26,7 @@ func _seat(car: Car) -> SeatControls:
 	var s := SeatControls.on(car)
 	s.set_physics_process(false)          # the test counts the ticks
 	car._warn_lamps()                     # as when somebody sits down
+	car.car.signs = {}                    # some come with dead wiring
 	most = 0.0
 	while s._todo:
 		var t := Time.get_ticks_usec()
@@ -64,7 +65,7 @@ func _in_car(car: Car, n: Node3D) -> Transform3D:
 func _neighbors(car: Car, near: AABB, but: Array) -> Dictionary:
 	var out := {}
 	for m: MeshInstance3D in car.model.find_children("*", "MeshInstance3D", true, false):
-		if m.mesh == null or not m.is_visible_in_tree() or String(m.name).begins_with("col_") or String(m.name).begins_with("glass_") or but.has(m) or m.get_parent() is BoneAttachment3D:
+		if m.mesh == null or not m.is_visible_in_tree() or String(m.name).begins_with("col_") or String(m.name).begins_with("glass_") or String(m.name).begins_with("far") or but.has(m) or m.get_parent() is BoneAttachment3D:
 			continue
 		var t := _in_car(car, m)
 		if not (t * m.mesh.get_aabb()).intersects(near):
@@ -274,6 +275,7 @@ func _shine(car: Car, side: String) -> float:
 	var told: float = SeatControls.SIGNAL_ENERGY * s._glow[side]
 	for g: Array in car._glow.get("indicator_" + side, []):
 		if g[0] is BaseMaterial3D and g[1] > 0.0 and absf(g[0].emission_energy_multiplier / g[1] - told) > 0.01:
+			T.check(false, "%s %s: a lamp shines %.2f instead of %.2f" % [car.car.model, side, g[0].emission_energy_multiplier / g[1], told])
 			return -1.0
 	return told
 
@@ -401,7 +403,9 @@ func test_wipers_finish_and_park() -> void:
 func test_a_dead_battery() -> void:
 	var car := await _car("sedan")
 	var s := _seat(car)
-	T.check(not s.dead(), "there is current")
+	T.check(car.asm == null and not s.dead(), "there is current, and nobody had to build the engine to know it")
+	car.add_engine()
+	T.check(car.asm != null and not s.dead(), "with the engine there it is the same")
 	s.press("l")
 	s.switch_wipers()
 	_run(s, 0.6)
@@ -414,6 +418,18 @@ func test_a_dead_battery() -> void:
 	s._start_winding()
 	_run(s, 1.0)
 	T.check(s.window > 0.2, "but a crank needs no current")
+	car.asm.state.parts.battery_lead_neg.on = true
+	T.check(not s.dead(), "and with the lead back on there is some again")
+	car.car.signs = {"wiring": ["deadElectrics"]}
+	T.check(s.dead(), "dead wiring is just as bad")
+	# a car that comes back from the saved game with its battery out
+	car.car.signs = {}
+	car.asm.state.parts.battery.on = false
+	var kept := car.remember()
+	car.free()
+	car = await _car("sedan")
+	car.extra = kept
+	T.check(car.asm == null and SeatControls.on(car).dead(), "nor does it have any when it was put away without a battery")
 	car.free()
 
 func test_the_winder() -> void:
@@ -440,4 +456,10 @@ func test_the_winder() -> void:
 		_run(s, 4.0, watch)
 		T.check(s.window == 1.0 and not s._winding, "%s: down" % id)
 		if s._winder:
-			T.near(turn.sum / 360.0, 3.5, "%s: 
+			T.near(turn.sum / 360.0, 3.5, "%s: turns of the winder" % id, 0.02)
+		else:
+			T.check(id == "cuneo", "%s has a winder" % id)
+		s._start_winding()
+		_run(s, 4.0)
+		T.check(s.window == 0.0 and s.pane.node.mesh == s.pane._was, "%s: and up again" % id)
+		car.free()

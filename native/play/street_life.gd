@@ -84,6 +84,10 @@ static func share(hour: float) -> float:
 			return remap(hour, HOURS[i - 1][0], HOURS[i][0], HOURS[i - 1][1], HOURS[i][1])
 	return 0.0
 
+## Rain empties the sidewalks: one in three has to go out all the same.
+static func in_rain(rain: float) -> float:
+	return lerpf(1.0, 0.34, smoothstep(0.0, 0.5, rain))
+
 static func _bodies() -> int:
 	return [5, 8, MOST, MOST][clampi(int(Settings.get_value("graphics", "detail", 2)), 0, 3)]
 
@@ -106,7 +110,10 @@ func _process(dt: float) -> void:
 	if cam == null or main == null or main.town == null:
 		return
 	var hour: float = main.town.get("time_of_day")
-	var want := roundi(_bodies() * share(hour))
+	var weather := main.get("weather") as Weather
+	var rain := weather.rain if weather else 0.0
+	var want := roundi(_bodies() * share(hour) * in_rain(rain))
+	crowd.haste = 1.0 + 0.38 * smoothstep(0.0, 0.5, rain)
 	var at_wheel: Driver = (main.trip as Viewing).driver if main.trip else (main.shop as Viewing).driver if main.shop else null
 	crowd.car = at_wheel.car if at_wheel and at_wheel.active else null
 	# A new day, a jump in time or a new place: nobody saw what happened in between.

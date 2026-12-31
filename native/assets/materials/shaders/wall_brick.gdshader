@@ -13,8 +13,9 @@ uniform float band_y = 0.92;
 uniform float paint_loss : hint_range(0.0, 1.0) = 0.35;
 uniform vec3 grime_color : source_color = vec3(0.09, 0.08, 0.065);
 uniform float grime : hint_range(0.0, 1.5) = 0.8;
-varying vec3 w_pos;
-void vertex() { w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+#include "outside.gdshaderinc"
+varying vec3 w_pos; varying vec3 w_normal;
+void vertex() { w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; w_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
 	vec2 uv = UV / size_m;
 	vec3 b = texture(albedo_tex, uv).rgb; vec3 orm = texture(orm_tex, uv).rgb;
@@ -37,4 +38,5 @@ void fragment() {
 	ALBEDO = col; ROUGHNESS = mix(rough, 0.92, d); SPECULAR = 0.4; METALLIC = 0.0;
 	NORMAL_MAP = texture(normal_tex, uv).rgb; NORMAL_MAP_DEPTH = mix(1.1, 0.75, pa);
 	AO = mix(0.4, 1.0, open) * mix(orm.r, 1.0, pa * 0.4); AO_LIGHT_AFFECT = 0.3;
+	if (out_light.g > 0.0) EMISSION = col * AO * out_light * outside(w_pos, w_normal);
 }

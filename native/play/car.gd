@@ -85,6 +85,7 @@ static func make(car_: Dictionary, extra_ := {}) -> Car:
 	return c
 
 func _build() -> void:
+	add_to_group("cars") # the weather wets them
 	var id: String = car.get("model", STAND_IN)
 	stand_in = not ResourceLoader.exists(MODELS % id)
 	if stand_in:

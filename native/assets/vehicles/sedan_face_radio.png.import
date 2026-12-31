@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfa0vau2c2cuf"
-path="res://.godot/imported/sedan_face_radio.png-ff9440a912174dcb553e39531df196ac.ctex"
+path.s3tc="res://.godot/imported/sedan_face_radio.png-ff9440a912174dcb553e39531df196ac.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_face_radio.png"
-dest_files=["res://.godot/imported/sedan_face_radio.png-ff9440a912174dcb553e39531df196ac.ctex"]
+dest_files=["res://.godot/imported/sedan_face_radio.png-ff9440a912174dcb553e39531df196ac.s3tc.ctex"]
 
 [params]
 

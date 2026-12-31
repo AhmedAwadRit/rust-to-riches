@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crrjwpbpo5nuj"
-path="res://.godot/imported/loaf_face_heater.png-d7d2d04ed0e5b5170b6d0784425230f5.ctex"
+path.s3tc="res://.godot/imported/loaf_face_heater.png-d7d2d04ed0e5b5170b6d0784425230f5.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/loaf_face_heater.png"
-dest_files=["res://.godot/imported/loaf_face_heater.png-d7d2d04ed0e5b5170b6d0784425230f5.ctex"]
+dest_files=["res://.godot/imported/loaf_face_heater.png-d7d2d04ed0e5b5170b6d0784425230f5.s3tc.ctex"]
 
 [params]
 

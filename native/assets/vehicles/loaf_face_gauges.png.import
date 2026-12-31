@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tbc7x7arsjib"
-path="res://.godot/imported/loaf_face_gauges.png-d81c2ab64911d336277871cc1bb6e174.ctex"
+path.s3tc="res://.godot/imported/loaf_face_gauges.png-d81c2ab64911d336277871cc1bb6e174.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/loaf_face_gauges.png"
-dest_files=["res://.godot/imported/loaf_face_gauges.png-d81c2ab64911d336277871cc1bb6e174.ctex"]
+dest_files=["res://.godot/imported/loaf_face_gauges.png-d81c2ab64911d336277871cc1bb6e174.s3tc.ctex"]
 
 [params]
 

@@ -41,7 +41,7 @@ def rear_body():
     """Frame round the hatch with its seal, tail panel, side walls, latch striker."""
     m, s = MB(), MB(); h = ccw(sh.hatch_loop(.05)); n = normals2(h); r = []
     for e, d in ((-.0036, .0026), (-.0036, .011), (-.0045, .011), (-.0045, .022), (-.0015, .025), (.0135, .0265), (.0155, .029), (.0160, .044), (.0190, .046), (.0200, .046), (.0205, .062)): P, N = sh.HATCH(h + n * e); r.append(P - N * d)
-    g = MB(); grid(g, np.stack(r), cv=True, mat=PB, ang=34); face(g.p[0], ('from', V(0, -1.2, .4))); m.join(g); P, N = sh.HATCH(h + n * .0200); sweep(s, P - N * .052, circle2((0, .004), .0072, 8), unit(N), True, mat='rubber')
+    g = MB(); grid(g, np.stack(r), cv=True, mat=PB, ang=34); face(g.p[0], ('to', V(0, -1.25, 1.06))); m.join(g); P, N = sh.HATCH(h + n * .0200); sweep(s, P - N * .052, circle2((0, .004), .0072, 8), unit(N), True, mat='rubber')
     for x0 in (-sh.XI, sh.XI, .040 - sh.XT, sh.XT - .040):               # closes the nick that two folded edges leave where they meet
         x = x0 + np.linspace(-.007, .007, 4); g = MB(); grid(g, np.stack([(lambda P, N: P - N * d)(*sh.HATCH(np.stack([x, 0 * x + sh.HZ0 - e], 1))) for e, d in ((.0110, .0006), (.0064, .0006), (.0040, .0013), (.0030, .0036), (.0030, .0110))]), mat=PB, ang=70); face(g.p[0], V(0, -.6, .8)); m.join(g)
     # tail panel: from the frame down to the floor, with two beads and a plate for the latch

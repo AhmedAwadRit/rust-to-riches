@@ -121,10 +121,11 @@ func make_all() -> void:
 func dead() -> bool:
 	if "deadElectrics" in car.signs():
 		return true
-	if car.asm:
-		for id: String in ["battery", "battery_lead_neg", "battery_lead_pos"]:
-			if car.asm.parts.has(id) and not car.asm.is_on(id):
-				return true
+	var mech: Variant = car.asm.state if car.asm else car.extra.get("mech") # with the hood shut nobody has built the engine yet
+	var parts: Dictionary = mech.get("parts", {}) if mech is Dictionary else {}
+	for id: String in ["battery", "battery_lead_neg", "battery_lead_pos"]:
+		if parts.has(id) and not parts[id].on:
+			return true
 	return false
 
 # ---------- keys ----------
@@ -726,12 +727,15 @@ class Pane:
 	const COLS := 3
 	const UNDER := 0.006           ## how far its highest point ends below where its lowest one was
 	const FLOOR := 0.045           ## room left at the bottom of the door
-	const LEAD := 0.02             ## it goes on straight that far, until it is past the slot
+	const LEAD := 0.035            ## it goes on straight that far, until it is past the slot
+	const LEVEL := 0.02            ## below the slot its way is known every two centimeters
+	const CLEAR := 0.010           ## what it keeps from the skin, and from the panel inside
+	const THICK := 0.005
 
 	var node: MeshInstance3D
 	var node_home := Transform3D.IDENTITY
 	var drop := 0.0                ## meters from shut to down
-	var inside := 0.0              ## where it hangs upright inside the door, in the door's own space
+	var inside := 0.0              ## where its lower edge ends up, in the door's own space
 	var rough := 0.0               ## how far the smooth surface it follows is off the real one at most
 	var bones := Skeleton3D.new()
 	var _was: Mesh
@@ -741,6 +745,7 @@ class Pane:
 	var _belt := PackedFloat32Array() ## its lower edge in each column
 	var _fit := PackedFloat64Array()
 	var _floor := 0.0
+	var _room: Array[PackedFloat32Array] = [] ## [column][level below the slot]: where the glass runs
 
 	static func build(n: MeshInstance3D, door: Node3D, inner: Array) -> Pane:
 		if n == null or door == null or n.mesh == null or n.get_parent() != door:
@@ -780,15 +785,9 @@ class Pane:
 		var belt := _belt[c]
 		if y >= belt:
 			return Vector3(_surface(y, p.z), y, p.z)
-		var slope := (_surface(belt + 0.01, p.z) - _surface(belt - 0.01, p.z)) / 0.02
-		var x := _surface(belt, p.z)
-		var deep := belt - y
-		if deep < LEAD:
-			return Vector3(x - slope * deep, y, p.z)
-		x -= slope * LEAD
-		deep -= LEAD
-		var bend := maxf(0.02, (x - inside) / slope) if absf(slope) > 0.01 and (x - inside) / slope > 0.0 else 0.03
-		return Vector3(x - slope * bend * (1.0 - exp(-deep / bend)), maxf(y, _floor), p.z)
+		var f := (belt - y) / LEVEL
+		var i := mini(int(f), _room[c].size() - 2)
+		return Vector3(lerpf(_room[c][i], _room[c][i + 1], minf(f - i, 1.0)), maxf(y, _floor), p.z)
 
 	func _surface(y: float, z: float) -> float:
 		var t := _terms(y, z)
@@ -867,23 +866,42 @@ class Pane:
 		# --- the room inside the door
 		var skin := _faces(door as MeshInstance3D, Transform3D.IDENTITY)
 		var cards := inner.map(func(m: MeshInstance3D) -> TriangleMesh: return _faces(m, m.transform) if m else null).filter(func(t: TriangleMesh) -> bool: return t != null)
-		var out := -INF
-		var in_ := INF
 		var bottom := INF
-		if skin:
-			for i in 9:
-				for z: float in [0.25, 0.5, 0.75]:
-					var from := Vector3(-0.4, _box.position.y - 0.05 - 0.05 * i, _box.position.z + _box.size.z * z)
-					var a := skin.intersect_ray(from, Vector3.RIGHT)
-					if a:
-						bottom = minf(bottom, from.y)
-						if i > 0:
-							out = maxf(out, a.position.x)
+		for c in COLS:
+			var z := _box.position.z + _box.size.z * clampf(float(c) / (COLS - 1), 0.08, 0.92)
+			var at := _box.position.z + _box.size.z * c / (COLS - 1)
+			var slope := (_surface(_belt[c] + 0.01, at) - _surface(_belt[c] - 0.01, at)) / 0.02
+			var way := PackedFloat32Array([_surface(_belt[c], at)])
+			var low := PackedFloat32Array([-INF])
+			var high := PackedFloat32Array([INF])
+			for i in range(1, ceili(drop / LEVEL) + 2):
+				var y := _belt[c] - i * LEVEL
+				var a := -INF
+				var b := INF
+				for side: float in [-0.05, 0.0, 0.05]:
+					var from := Vector3(-0.4, y, z + side)
+					var h := skin.intersect_ray(from, Vector3.RIGHT) if skin else {}
+					if h:
+						a = maxf(a, h.position.x)
+						bottom = minf(bottom, y)
 					for t: TriangleMesh in cards:
-						var b := t.intersect_ray(from, Vector3.RIGHT)
-						if b and i > 0:
-							in_ = minf(in_, b.position.x)
-		inside = (out + in_) * 0.5 if out > -INF and in_ < INF else out + 0.03 if out > -INF else 0.03
+						h = t.intersect_ray(from, Vector3.RIGHT)
+						if h:
+							b = minf(b, h.position.x)
+				low.append(a + CLEAR)
+				high.append(b - CLEAR - THICK)
+				if low[i] > high[i]:           # tight there: through the middle
+					low[i] = (low[i] + high[i]) * 0.5
+					high[i] = low[i]
+				var straight := way[0] - slope * i * LEVEL
+				var middle := (low[i] + high[i]) * 0.5 if low[i] > -INF and high[i] < INF else straight if low[i] == -INF else low[i] + 0.02
+				way.append(clampf(lerpf(straight, middle, smoothstep(LEAD, LEAD + 0.10, i * LEVEL)), low[i], high[i]))
+			for again in 2:                    # no kinks
+				var was := way.duplicate()
+				for i in range(2, way.size() - 1):
+					way[i] = clampf((was[i - 1] + was[i] * 2.0 + was[i + 1]) * 0.25, low[i], high[i])
+			_room.append(way)
+		inside = _room[COLS / 2][-1]
 		_floor = (bottom if bottom < INF else _box.position.y - 0.5) + FLOOR
 		# --- bones and the mesh that follows them
 		_skin = Skin.new()
@@ -1043,4 +1061,11 @@ class Cut:
 			m[i] = m[best]
 			m[best] = t
 			for j in n:
-				if j != i
+				if j != i:
+					var f := m[j][i] / m[i][i]
+					for k in range(i, n + 1):
+						m[j][k] -= f * m[i][k]
+		var out := PackedFloat64Array()
+		for i in n:
+			out.append(m[i][n] / m[i][i])
+		return out

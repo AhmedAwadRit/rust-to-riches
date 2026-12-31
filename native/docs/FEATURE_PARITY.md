@@ -5,7 +5,7 @@ game. You should not need the old source to know what is missing.
 
 **How far to trust the status.** The rules were compared with the browser game by a machine: 35 recorded games, 18,962 steps, every answer
 and every change to the saved game (`native/tests/sim/`). The screens were not: their status comes from reading the code in `native/` on
-30 December 2026 around 11:20, while other people were working in it. "In play" means the code is connected, not that somebody has played it.
+30 December 2026 around 11:20, and again for every row that was open on 31 December around 03:40, while other people were working in it. "In play" means the code is connected, not that somebody has played it.
 
 | Status | Means |
 |---|---|
@@ -44,10 +44,13 @@ and every change to the saved game (`native/tests/sim/`). The screens were not: 
 
 Of what the browser game had:
 
-- **Puddles and steam** (section 6)
-- **Twelve of the thirteen car shapes, and three of the four engines.** The other cars borrow the Pico's body and the four-cylinder
+- **People do not make a sound when they talk.** Being made
+- **Ten signs are only words, as they were in the browser:** creamy oil cap, low coolant, oily block, torn seats, worn pedals, wet carpet, crooked gaps, uneven tires,
+  scored rotors, soft chassis rail. Being made
+- **The paint of an imported browser career** cannot come along: its spots only fit the browser's car shapes
 
-What is written but has not been played through by a person: test drives in the town, the photos in the paper, raising a car, hoisting an engine.
+Nobody has listened to the sounds yet, and no person has played it from start to finish. A program has: buying, repairing and selling, an order, an auction, nights and
+Rico (`tests/play/career.gd`), and every car once round the town (`tests/play/town_drive.gd`).
 
 ## 2. Screens
 
@@ -57,33 +60,33 @@ What is written but has not been played through by a person: test drives in the 
 | Garage | `app.js hub` | Cars in bays with "Work on it", cars on the lot with price and number of buyers, bar with every other screen, rent countdown, news | in play | `play/shop.gd` | You walk through it. The computer, phone, notebook, calendar, tool chest, shelf, ledger and door open the screens |
 | Status, top left | `app.js hud` | Cash, day, hours left as ten bars | in play | `main.gd _on_changed` | A clock that starts at 8 in the morning |
 | Menu | `app.js menu` | Rank, lifetime profit, cars sold, best flip, your name in words, things kept quiet, last 8 lines of the ledger, start over | in play | `ui/screens/pause`, `finances` | 40 lines of the ledger, and what each of your cars has cost you |
-| Paper | `app.js paper` | News, each ad with photo, price, miles, seller, ad text, your notes, tags for orders and Rico, then Rico's own ads, then when the next auction is. The good first car is on top until your first sale, the rest by price | partly | `ui/screens/computer`, `Facts.ads` | On the office computer. No photos |
-| At the seller's | `app.js visit, viewing` | Car, seller, their minutes, labels on the car for the five checks at the car, start it, drive it, magnet, your tools, talk money, leave it | partly | `play/visit.gd`, `viewing.gd` | You walk round the car and reach for things. No test drive yet, no real place |
+| Paper | `app.js paper` | News, each ad with photo, price, miles, seller, ad text, your notes, tags for orders and Rico, then Rico's own ads, then when the next auction is. The good first car is on top until your first sale, the rest by price | in play | `ui/screens/computer`, `Facts.ads`, `play/photos.gd` | On the office computer, with a photo of each car |
+| At the seller's | `app.js visit, viewing` | Car, seller, their minutes, labels on the car for the five checks at the car, start it, drive it, magnet, your tools, talk money, leave it | in play | `play/visit.gd`, `viewing.gd` | You walk round the car and reach for things. Every seller lives somewhere in the town |
 | What you know, side panel | `app.js evidence` | Proof in pink, suspicions in yellow with every possible cause (ruled-out ones crossed off), harmless in green, new parts, your notes, the order list, then: sells for, repairs from-to, your time from-to, pay at most | in play | `ui/screens/clipboard`, `Facts.clipboard` | A clipboard in your hand |
-| Test drive | `app.js drive, maneuver` | Five moves on a road, the car stays put and the world goes by. Needs 3 minutes of the seller's time | partly | `play/driver.gd`, `viewing.gd _driven` | You drive it yourself, and each move you make counts as its check. Waits for the town |
+| Test drive | `app.js drive, maneuver` | Five moves on a road, the car stays put and the world goes by. Needs 3 minutes of the seller's time | in play | `play/driver.gd`, `viewing.gd _driven` | You drive it yourself through the town, and each move you make counts as its check |
 | Haggling | `app.js haggleUI` | A line with your marker and theirs, past offers, a mark where you stop earning, patience as dots, stickers to play | in play | `play/bargain.gd`, `ui/screens/negotiation` | Face to face |
 | Workshop | `app.js workUI` | Five body tools and the magnet with what is left for each, ten paint colors plus the car's own, the kid you can hire, check again, test drive, sell | in play | `play/bodywork.gd`, `shop.gd`, `ui/screens/toolbox` | Tools in your hands, pointed at the real spot |
-| Repair | `app.js repair` | For a suspicion: every part it could be. Price and hours from three sources, what a receipt adds when it is a weak spot | partly | `play/repair.gd`, `ui/screens/parts_catalog`, `parts_shelf` | Buy a part, take the old one off, fit it. The catalog says what each receipt adds |
-| Bolts | `app.js bolts` | Three bolts, hold and let go in the green | partly | `mech/work_mode.gd` | Replaced by real bolts and torque. `care` is still 0 to 1. A job done in one go counts as care 0.65 |
+| Repair | `app.js repair` | For a suspicion: every part it could be. Price and hours from three sources, what a receipt adds when it is a weak spot | in play | `play/repair.gd`, `ui/screens/parts_catalog`, `parts_shelf` | Buy a part, take the old one off, fit it. The catalog says what each receipt adds |
+| Bolts | `app.js bolts` | Three bolts, hold and let go in the green | in play | `mech/work_mode.gd` | Replaced by real bolts and torque. `care` is still 0 to 1. A job done in one go counts as care 0.65. Careless work comes back after some nights |
 | Sell it | `app.js price` | Price slider, a sentence about the price, tell or keep quiet for each thing you know, what each costs, scrap it | in play | `ui/screens/sell`, `Facts.sell` | |
 | A car on the lot | `app.js saleCar` | Who came, meet them, take it back inside, change the price | in play | `play/customers.gd`, `ui/screens/sell` | Buyers stand next to the car |
 | Buyer looks at the car | `app.js` | They walk to up to four places before they talk | in play | `play/customers.gd walk_round` | They go to what they find fault with |
 | Sold | `app.js soldSheet` | Profit, sold for, paid, parts and paint, your hours, one line about secrets | in play | `ui/screens/sale_summary` | A new rank and a new best flip are named |
 | Tools and space | `app.js shop` | Five tools for finding faults, three for the workshop, the next bay, the whole place | in play | `ui/screens/upgrades` | |
 | Somebody is back | `app.js comeback` | What was wrong, whether you knew, refund or "sold as seen" | in play | `ui/screens/letter`, `computer` | A letter in the morning, which can wait. The court writes too |
-| Auction yard and bidding | `ui/auction.js` | Section 13 | in play | `play/auction_day.gd`, `ui/screens/auction` | No real place yet |
+| Auction yard and bidding | `ui/auction.js` | Section 13 | in play | `play/auction_day.gd`, `ui/screens/auction` | In the railway yard |
 | Rico's ads and news | `ui/rival.js` | Section 14 | in play | `Facts._ad`, `_rico_news` | |
 | Car orders | `ui/orders.js` | Section 15 | in play | `ui/screens/orders`, `customers.gd hand_over` | |
 | Notebook | `ui/notebook.js` | Section 16 | in play | `ui/screens/notebook` | |
 | End of the day | `app.js endDay` | Fade with day and news, then a line for everything that happened: rent, seized car, rust coming back, buyers, auction, Rico, orders | in play | `shop.gd end_day`, `Facts.morning` | Asks first when there is more than an hour left |
-| Broke | `app.js broke` | Days lasted, cars sold, best flip, a tip. The save is deleted | partly | `ui/screens/game_over` | The save stays in the list |
+| Broke | `app.js broke` | Days lasted, cars sold, best flip, a tip. The save is deleted | in play | `ui/screens/game_over` | The save stays in the list, on purpose |
 | It is yours | `app.js riches` | The ending: $1,500 and a fridge magnet to owning the building. You can go on playing | in play | `ui/screens/game_over` | |
 | Import a browser save | none | | in play | `Load career`, `Game.from_browser`, `docs/import-browser-save.md` | New |
 
 ## 3. First flip and one-time tips
 
-The first-flip list is **in play** (`Facts.first_day`, in the corner of the picture). The good first car is **in play**. The eleven tips are **not started**:
-nothing native reads or writes `g.tips`, though saves keep it.
+The first-flip list is **in play** (`Facts.first_day`, in the corner of the picture). The good first car is **in play**. Ten tips are **in play**
+(`viewing.gd tip`, `shop.gd`); they can be switched off in the settings. The one for the workshop is a different one here, because the tools are.
 
 | Thing | When | What it says |
 |---|---|---|
@@ -246,7 +249,8 @@ The last column is what the browser game shows or plays. A native car needs at l
 player should see the sludge under the cap, not read about it.
 
 The native car (`play/car.gd`, `car_body.gd`, `audio/engine_voice.gd`) has the smoke, all the engine sounds, all the driving faults and the odd panel
-(`shaders/body_surface.gd`). **Missing:** the green and the black puddle, and the steam from the radiator. Every symptom is also said in words when it is found.
+(`shaders/body_surface.gd`), the puddles with a drop that falls (`play/leak.gd`), the steam, the lamps on the dash and bald tires. Every symptom is also said in words
+when it is found.
 
 | Symptom | Short name | Check that shows it | What it could be | What the browser game shows or plays, besides the text |
 |---|---|---|---|---|
@@ -619,17 +623,17 @@ Status: **in play**. The browser keeps one save under `rtr-save-1`. The native g
 
 | Feature | Browser | Native status | Native place |
 |---|---|---|---|
-| 21 short sounds, all made by code: tap, page, slap, door, latch, clack, tok, ratchet, torque, strip, pop, cash, spend, no, good, bad, murmur, clonk, screech, crunch, night | `audio.js SFX` | partly | `audio/sfx.gd`, `sound_bank.gd` |
-| Loops while you hold a tool: grinder, washer, primer, paint. And the road | `audio.js hold` | partly | `audio/sfx.gd` |
-| Engine by kind of engine, with starter, idle, revs and six signs you can hear (section 6) | `audio.js engineOn` | partly | `audio/engine_voice.gd` |
-| Wind and gulls | `ambience` | partly | audio owner |
-| People mumble while their words are on screen | `murmur`, `speak` | not started | The stand-ins move while they talk, without a sound |
+| 21 short sounds, all made by code: tap, page, slap, door, latch, clack, tok, ratchet, torque, strip, pop, cash, spend, no, good, bad, murmur, clonk, screech, crunch, night | `audio.js SFX` | in play | `audio/sfx.gd`, `sound_bank.gd` |
+| Loops while you hold a tool: grinder, washer, primer, paint. And the road | `audio.js hold` | in play | `audio/sfx.gd` |
+| Engine by kind of engine, with starter, idle, revs and six signs you can hear (section 6) | `audio.js engineOn` | in play | `audio/engine_voice.gd` |
+| Wind and gulls | `ambience` | in play | `audio/sfx.gd`, `assets/audio/ambience` |
+| People mumble while their words are on screen | `murmur`, `speak` | not started | They move their mouths while they talk, without a sound. Being made |
 | Sound off, remembered | `rtr-mute` | in play | sound settings |
 | Drag to look, wheel or pinch to zoom, Escape to go back, arrows and Enter on the price line, Space for bolts | `app.js input` | not needed | First person, with mouse and keyboard or controller (`core/controls.gd`) |
 | Phones and tablets | CSS, `PRESS` | not needed | |
-| Photos of cars in ads | `render/photo.js` | not started | The paper is a text screen |
-| Four places to visit: garage, street, barn, lot | `render/world.js` | partly | `world/garage`. The town is a plan so far (`world/town/plan.json`) |
-| People with moods and poses, who walk to you, round the car and away | `render/person.js` | partly | `play/stand_in.gd`: plain figures that do all of it |
+| Photos of cars in ads | `render/photo.js` | in play | `play/photos.gd`: taken in the game, of the very car |
+| Four places to visit: garage, street, barn, lot | `render/world.js` | in play | `world/garage`, `world/town`: one town you can walk and drive through, without loading in between |
+| People with moods and poses, who walk to you, round the car and away | `render/person.js` | in play | `people/`: people with faces, clothes and hands of their own |
 
 ## 20. Bugs in the browser game
 

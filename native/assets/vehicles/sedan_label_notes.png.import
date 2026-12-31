@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqlpa7anlwm3x"
-path="res://.godot/imported/sedan_label_notes.png-a94ff0ea9cf0d864a977e03169c243f1.ctex"
+path.s3tc="res://.godot/imported/sedan_label_notes.png-a94ff0ea9cf0d864a977e03169c243f1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_label_notes.png"
-dest_files=["res://.godot/imported/sedan_label_notes.png-a94ff0ea9cf0d864a977e03169c243f1.ctex"]
+dest_files=["res://.godot/imported/sedan_label_notes.png-a94ff0ea9cf0d864a977e03169c243f1.s3tc.ctex"]
 
 [params]
 

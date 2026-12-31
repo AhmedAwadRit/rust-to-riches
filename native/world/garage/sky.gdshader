@@ -34,5 +34,7 @@ void sky() {
 		c += LIGHT0_COLOR * smoothstep(0.99994, 0.99998, dot(EYEDIR, LIGHT0_DIRECTION)) * mix(12.0, 2.0, night);
 		if (night > 0.3 && y > 0.05) { vec2 q = EYEDIR.xz / (y + 0.4) * 60.0; vec2 f = floor(q); float h = fract(sin(dot(f, vec2(12.99, 78.23))) * 43758.5); if (h > 0.985) c += vec3(0.5) * smoothstep(0.18, 0.0, length(fract(q) - 0.5)) * night * h; }
 	}
-	COLOR = c * energy;
+	c *= energy;
+	if (lid.x > 0.0 && night > 0.0 && y > -0.12) c += vec3(1.0, 0.75, 0.55) * 0.026 * night * lid.x * mix(1.0, 0.45, up) * (0.72 + 0.56 * n(EYEDIR.xz / (max(y, 0.0) + 0.22) * 0.05 + vec2(0.31, 0.12))); // clouds hold the light of the street lamps
+	COLOR = c;
 }

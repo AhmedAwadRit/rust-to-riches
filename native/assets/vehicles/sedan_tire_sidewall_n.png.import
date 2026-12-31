@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6qy6wt5lw4ck"
-path="res://.godot/imported/sedan_tire_sidewall_n.png-78e8bfd2852ae514e286f94f65720c5a.ctex"
+path.s3tc="res://.godot/imported/sedan_tire_sidewall_n.png-78e8bfd2852ae514e286f94f65720c5a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_tire_sidewall_n.png"
-dest_files=["res://.godot/imported/sedan_tire_sidewall_n.png-78e8bfd2852ae514e286f94f65720c5a.ctex"]
+dest_files=["res://.godot/imported/sedan_tire_sidewall_n.png-78e8bfd2852ae514e286f94f65720c5a.s3tc.ctex"]
 
 [params]
 

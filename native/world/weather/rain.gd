@@ -12,7 +12,7 @@ const NEAR := 4200                 ## drops
 const WIDE := 4200
 const EDGE := 150
 const SPLASHES := 1800
-const RAYS := 150                  ## a physics frame, while the grid has holes
+const RAYS := 150                  ## a physics frame, while the grid has holes. Three times as many after a jump
 const AGAIN := 26                  ## and all the time: cars move
 const GATES := [-5.2, -0.8, 3.6]   ## of the garage, each 3.4 m wide
 
@@ -33,6 +33,7 @@ var _round := 0
 var _fresh := false
 var _eye := Vector3.INF
 var _speed := Vector3.ZERO
+var rehearsing := false            ## drawn whatever the weather is, see Weather.rehearse
 var car: Car                       ## whose driver you are, or null: nothing falls inside it
 
 func _init() -> void:
@@ -123,8 +124,8 @@ func sit_in(c: Car) -> void:
 
 func _process(dt: float) -> void:
 	var edge := clampf((weather.wet - 0.5) * 2.0, 0.0, 1.0) * (1.0 if weather.rain > 0.0 else 0.55)
-	visible = weather.rain > 0.0 or edge > 0.0
-	splash.visible = weather.rain > 0.0
+	visible = weather.rain > 0.0 or edge > 0.0 or rehearsing
+	splash.visible = weather.rain > 0.0 or rehearsing
 	if not visible:
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -173,7 +174,7 @@ func _physics_process(_dt: float) -> void:
 	q.collision_mask = 1 | 16
 	if car:
 		q.exclude = [car.get_rid()]
-	var left := RAYS
+	var left := RAYS * (3 if _queue.size() > CELLS * CELLS / 2 else 1)
 	while left > 0 and _done < _queue.size():
 		var c := _queue[_done]
 		_done += 1
@@ -205,6 +206,13 @@ func _roll(by: Vector2i, mid: Vector2i) -> void:
 		var y := mid.y + H - 1 - i if by.y > 0 else mid.y - H + i
 		for x in range(mid.x - H, mid.x + H):
 			_queue.append(Vector2i(x, y))
+
+## Whether rain falls on something at this place that is so high. Only known near the eye: elsewhere everything outside the garage is out in it.
+func under_the_sky(p: Vector3, high: float) -> bool:
+	if p.z < 0.0 and p.z > -10.2 and p.x > -14.1 and p.x < 7.95:
+		return false
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	return _holds[_slot(c)] != c or _map[_slot(c) * 4] < p.y + high + 0.4
 
 func _slot(c: Vector2i) -> int:
 	return posmod(c.y, CELLS) * CELLS + posmod(c.x, CELLS)

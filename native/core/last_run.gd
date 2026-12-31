@@ -49,5 +49,5 @@ static func words(saved: int, driver: String) -> Dictionary:
 	if saved > 0:
 		var t := Time.get_datetime_dict_from_unix_time(saved + int(Time.get_time_zone_from_system().bias) * 60)
 		when = "Your career is there as it was saved at %d:%02d. " % [t.hour, t.minute]
-	return {"title": "The game crashed last time", "text": when + "If it keeps happening, the graphics driver may be the reason. %s uses it in another way and may run better. The first start with it takes a few minutes." % NAMES[other(driver)],
+	return {"title": "The game crashed last time", "text": when + "If it keeps happening, the graphics driver may be the reason. %s uses it in another way and may run better. The first start with it takes a minute or two." % NAMES[other(driver)],
 		"yes": "Use %s" % NAMES[other(driver)], "no": "Carry on", "calm": true}

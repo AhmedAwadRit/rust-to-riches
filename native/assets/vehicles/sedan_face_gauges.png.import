@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0rybdtfkyf4k"
-path="res://.godot/imported/sedan_face_gauges.png-b7527e4c89eb0339f607f42d9965749f.ctex"
+path.s3tc="res://.godot/imported/sedan_face_gauges.png-b7527e4c89eb0339f607f42d9965749f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_face_gauges.png"
-dest_files=["res://.godot/imported/sedan_face_gauges.png-b7527e4c89eb0339f607f42d9965749f.ctex"]
+dest_files=["res://.godot/imported/sedan_face_gauges.png-b7527e4c89eb0339f607f42d9965749f.s3tc.ctex"]
 
 [params]
 

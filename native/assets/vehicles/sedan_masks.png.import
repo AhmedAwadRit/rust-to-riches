@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bv3bim25llsbk"
-path="res://.godot/imported/sedan_masks.png-72b75cb47fe3512d19f27b1723c233db.ctex"
+path.bptc="res://.godot/imported/sedan_masks.png-72b75cb47fe3512d19f27b1723c233db.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_masks.png"
-dest_files=["res://.godot/imported/sedan_masks.png-72b75cb47fe3512d19f27b1723c233db.ctex"]
+dest_files=["res://.godot/imported/sedan_masks.png-72b75cb47fe3512d19f27b1723c233db.bptc.ctex"]
 
 [params]
 

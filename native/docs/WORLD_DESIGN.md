@@ -282,7 +282,12 @@ This keeps the rule that nothing punishes you for thinking, and lets the town be
 | 18:00 on | Lamps come on one by one from the west. Shops dark but diner, bar, gas. Your open shutter is the brightest thing on the street |
 | Night | From the apron, count: harbor light (one flash every 6 s), Rico's bulbs, gas canopy, landlord's window, the glass room on the headland. The rest is dark |
 
-One day in four is overcast, one in eight it rains (calls). Rain fills the potholes and finds the screen seals.
+One day in four is overcast, one in eight it rains. Days 1 to 3 are clear, day 4 or 5 has the first rain. Rain fills the potholes and finds the screen seals.
+
+`world/weather/weather.gd` works it out from the career's seed and the day, so no save holds it: rain comes and goes by the hour, the ground is wet after 25 minutes and dry again three hours after the last drop, from the high spots down, puddles last. For pictures and tests set `main.weather.held` (`{"cloud": 1.0, "dark": 0.85, "rain": 0.85, "wet": 1.0}`). `tests/play/weather.gd` takes them.
+
+- **The garage's light grid** ("gi" in garage.tscn) reaches four meters out onto the apron and turns black there once the sun is off. The ground and the walls get the missing light from `out_light`. A town mesh that touches the box but lies outside of it goes black as well: keep it in pieces around the box, as town_import.gd does with the grass.
+- **Roofs:** rays measure what lies highest around the eye. Whatever has a collision shape keeps the rain off; an awning without one lets it through.
 
 ## How places change
 | When | What you see |

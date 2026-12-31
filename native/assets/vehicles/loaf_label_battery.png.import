@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ds1n0wrufce88"
-path="res://.godot/imported/loaf_label_battery.png-a9ea043db539beda36134f9ed22668a2.ctex"
+path.s3tc="res://.godot/imported/loaf_label_battery.png-a9ea043db539beda36134f9ed22668a2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/loaf_label_battery.png"
-dest_files=["res://.godot/imported/loaf_label_battery.png-a9ea043db539beda36134f9ed22668a2.ctex"]
+dest_files=["res://.godot/imported/loaf_label_battery.png-a9ea043db539beda36134f9ed22668a2.s3tc.ctex"]
 
 [params]
 

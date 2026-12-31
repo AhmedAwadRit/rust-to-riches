@@ -168,7 +168,9 @@ func _first_look() -> void:
 		car.set_lights(h > 18.0)
 		if gi:
 			gi.visible = false
+	weather.rehearse(car)
 	await town.warm_up(clock, things)
+	weather.rehearse(null)
 	car.set_lights(false)
 	car.reset_physics_interpolation()
 	if gi:

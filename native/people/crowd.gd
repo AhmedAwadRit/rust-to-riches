@@ -32,6 +32,7 @@ class Walker:
 var walkers: Array[Walker] = []
 var stop_for: Node3D        ## people walk around this node; the current camera if empty
 var car: Node3D             ## a car that is being driven: they jump out of its way
+var haste := 1.0            ## how much faster than usual everybody walks: rain
 var _t := 0
 
 func walk(points: PackedVector3Array, how := {}) -> Actor:
@@ -186,7 +187,7 @@ func _process(dt: float) -> void:
 		elif w.wait > 0.0:
 			w.wait -= dt
 		else:
-			w.at += w.pace * slow * w.way * dt
+			w.at += w.pace * haste * slow * w.way * dt
 			if w.at < 0.0 or w.at > w.long:
 				if w.loop:
 					w.at = fposmod(w.at, w.long)

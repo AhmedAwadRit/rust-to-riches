@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvet2esanmybm"
-path="res://.godot/imported/sedan_fabric_seat.png-576d16a9b9b6b965f46725a6d5e85648.ctex"
+path.s3tc="res://.godot/imported/sedan_fabric_seat.png-576d16a9b9b6b965f46725a6d5e85648.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_fabric_seat.png"
-dest_files=["res://.godot/imported/sedan_fabric_seat.png-576d16a9b9b6b965f46725a6d5e85648.ctex"]
+dest_files=["res://.godot/imported/sedan_fabric_seat.png-576d16a9b9b6b965f46725a6d5e85648.s3tc.ctex"]
 
 [params]
 

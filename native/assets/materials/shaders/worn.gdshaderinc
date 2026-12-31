@@ -33,6 +33,8 @@ uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform bool slats = false;
 #endif
 
+#include "outside.gdshaderinc"
+
 varying vec3 w_normal;
 varying vec3 w_pos;
 
@@ -92,4 +94,5 @@ void fragment() {
 	NORMAL_MAP_DEPTH = normal_depth;
 	AO = mix(0.35, 1.0, open) * orm.r;
 	AO_LIGHT_AFFECT = 0.35;
+	if (out_light.g > 0.0) EMISSION = col * (1.0 - 0.45 * metal) * AO * out_light * outside(w_pos, FRONT_FACING ? w_normal : -w_normal);
 }

@@ -86,7 +86,7 @@ def front_beam():
     m = MB(); x = F['x']; bd, bh = F.get('beam', (.072, .062)); zc = EZ - .21 - bd; bar(m, [(-x - .01, YF, zr(YF) - .02), (-x + .03, YF, zr(YF) - .085), (-x + .13, YF, zc + .010), (-.14, YF, zc), (.14, YF, zc), (x - .13, YF, zc + .010), (x - .03, YF, zr(YF) - .085), (x + .01, YF, zr(YF) - .02)], .150, bh, ds=.07); xl, dl, zl = F['lower']; xu, du, zu = F['upper']; sx, _, zt = F['spring']
     for s in (-1, 1):
         for q in (-1, 1): rbox(m, (s * xl, YF + q * (dl - .034), zl + .004), (.060, .010, .066), .003, 1, None, BL); rbox(m, (s * (xl - .010), YF + q * .085, zl + .016), (.090, .080, .030), .004, 1, None, BL)
-        lathe(m, [(.018, zt + .010), (.055, zt + .010), (.068, zt + .002), (.070, zt - .050), (.067, zt - .050), (.065, zt - .001), (.018, zt + .004)], 22, xf((s * sx, YF, 0)), BL); rbox(m, (s * (x + .045), YF, zt - .022), (.060, .150, .050), .006, 1, None, BL); bar(m, [(s * xu, YF - du + .036, zu - .018), (s * xu, YF + du - .036, zu - .018)], .044, .032)
+        lathe(m, [(.018, zt + .004), (.065, zt - .001), (.067, zt - .050), (.070, zt - .050), (.068, zt + .002), (.055, zt + .010), (.018, zt + .010)], 22, xf((s * sx, YF, 0)), BL); rbox(m, (s * (x + .045), YF, zt - .022), (.060, .150, .050), .006, 1, None, BL); bar(m, [(s * xu, YF - du + .036, zu - .018), (s * xu, YF + du - .036, zu - .018)], .044, .032)
         zb = zu - .070; rt = float(zr(YF) + hr(YF) / 2) - .004; zb = min(zb, rt) if xu - .027 < x + .030 else zb; rbox(m, (s * (xu - .012), YF, (zu - .020 + zb) / 2), (.030, .150, zu - .020 - zb), .004, 1, None, BL)          # stands on the rail where the bolts are above it
     return m
 def spring_front(): sx, z0, z1 = F['spring']; return coil(xf((sx, YF, z0)), .054, 0, z1 - z0, 5.4, .0076)

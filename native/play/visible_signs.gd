@@ -1,19 +1,27 @@
 class_name VisibleSigns
 extends RefCounted
-## Three symptoms of the hood check that you see on the car itself, not only read:
+## What you can see on the car itself of what the rules say is wrong with it, instead of only reading it:
 ##   mayoCap     take the oil filler cap off: creamy sludge under it and in the neck. A sound engine has a thin film of clear oil there.
 ##   lowCoolant  the coolant stands near the bottom of its tank.
 ##   oilyBlock   fresh oil below the place it comes from. Which place that is, the fault says, and the player has to find out.
+##   tornSeats   a seam of the driver's seat has opened, and one more place on one of the front seats. Every car has its own.
+##   wornPedals  clutch and brake trodden smooth, bare steel at one corner.
+##   dampCarpet  a wet patch in one front footwell: at the bulkhead if the heater leaks, at the pillar if the windshield does.
+##   panelGap    the hood or the right front fender hangs crooked, so its gap runs from narrow to wide.
+##   unevenTire  one edge of the tread is gone on the axle the fault is about. baldTires: all of it, on all four.
+##   scoredDisc  grooves and a rusty lip on the front rotors, on the car and in your hand.
+##   rottenRail  a hole in the left chassis rail.
 ## The rules decide what a car shows, `follow` makes it look like that. Call it when the signs or the parts have changed; it does only what is new.
 ##
-## What it costs: the oil is projected (decals), so it takes the shape of whatever is there and is no draw call. The low coolant is the tank's own
-## mesh with less in it. The sludge is one small mesh under the cap and one in the neck, and only while the cap is off.
+## What it costs: whatever is painted on is projected (decals), so it takes the shape of what is there and is no draw call. Coolant and tires are
+## the model's own meshes with other points in them, and a crooked panel is the same panel. The sludge is one small mesh under the cap and one in
+## the neck, and only while the cap is off. Where it sits, the meshes of the car say themselves: there is no list with places for every car.
 
 const NEAR := 7.0                  ## meters. From farther away nobody sees any of it
 const LOW := 0.095                 ## how full the tank is with lowCoolant, as a share of its height
-const OIL := "res://assets/engines/%s%s.png"
+const PICTURE := "res://assets/engines/%s%s.png"
 const TANK := "part_coolant_tank"
-const PLASTIC := Color(0.76, 0.76, 0.70, 0.24) ## of the tank: thin enough to see the liquid stand in it
+const PLASTIC := Color(0.76, 0.76, 0.70, 0.30) ## of the tank: thin enough to see the liquid stand in it
 const COOLANT := Color(0.0, 0.42, 0.11)
 const CAP := "oil_cap"
 
@@ -24,19 +32,20 @@ const NECKS := {"v8": [18.8, 8.0, 19.0, 17.0], "": [16.6, 10.0, 17.5, 17.0]}
 ## A run hangs from its joint; a pool lies round its point and looks down.
 const LEAKS := {
 	"i4": {
-		"rockerGasket": [[Vector3(-0.03, 0.316, -0.062), Vector3(0, 0.6, -1), 0.30, 0.24, "oil_run", 0.16], [Vector3(0.0, 0.316, 0.062), Vector3(0, 0.6, 1), 0.28, 0.24, "oil_run", 0.16]],
+		"rockerGasket": [[Vector3(-0.03, 0.318, -0.050), Vector3(0, 0.6, -1), 0.30, 0.25, "oil_run", 0.16], [Vector3(0.0, 0.318, 0.050), Vector3(0, 0.6, 1), 0.28, 0.25, "oil_run", 0.16]],
 		"rearMain": [[Vector3(-0.185, -0.11, 0.0), Vector3.DOWN, 0.26, 0.22, "oil_pool", 0.14], [Vector3(-0.20, 0.02, -0.11), Vector3(0, 0.35, -1), 0.16, 0.17, "oil_run", 0.12]],
 	},
 	"i6": {
-		"rockerGasket": [[Vector3(0.06, 0.371, -0.062), Vector3(0, 0.6, -1), 0.40, 0.26, "oil_run", 0.16], [Vector3(0.05, 0.371, 0.062), Vector3(0, 0.6, 1), 0.38, 0.26, "oil_run", 0.16]],
+		"rockerGasket": [[Vector3(0.06, 0.373, -0.050), Vector3(0, 0.6, -1), 0.40, 0.27, "oil_run", 0.16], [Vector3(0.05, 0.373, 0.050), Vector3(0, 0.6, 1), 0.38, 0.27, "oil_run", 0.16]],
 		"rearMain": [[Vector3(-0.30, -0.13, 0.0), Vector3.DOWN, 0.28, 0.24, "oil_pool", 0.20], [Vector3(-0.31, 0.02, -0.14), Vector3(0, 0.35, -1), 0.17, 0.19, "oil_run", 0.14]],
 	},
 	"v8": {
-		"rockerGasket": [[Vector3(0.02, 0.188, -0.285), Vector3(0, 0.6, -1), 0.36, 0.24, "oil_run", 0.16], [Vector3(0.0, 0.188, 0.285), Vector3(0, 0.6, 1), 0.34, 0.24, "oil_run", 0.16], [Vector3(0.245, 0.235, -0.225), Vector3(1, 0.3, 0), 0.15, 0.22, "oil_run", 0.07]],
+		"rockerGasket": [[Vector3(0.226, 0.262, 0.215), Vector3(1, 0.25, 0), 0.17, 0.22, "oil_run", 0.08], [Vector3(-0.227, 0.262, -0.215), Vector3(-1, 0.25, 0), 0.17, 0.22, "oil_run", 0.08],
+			 [Vector3(0.0, 0.192, 0.278), Vector3(0, 0.6, 1), 0.36, 0.25, "oil_run", 0.16], [Vector3(0.02, 0.192, -0.278), Vector3(0, 0.6, -1), 0.36, 0.25, "oil_run", 0.16]],
 		"rearMain": [[Vector3(-0.26, -0.13, 0.0), Vector3.DOWN, 0.28, 0.24, "oil_pool", 0.20], [Vector3(-0.27, 0.02, -0.14), Vector3(0, 0.35, -1), 0.17, 0.19, "oil_run", 0.14]],
 	},
 	"i2": {
-		"rockerGasket": [[Vector3(0.0, 0.316, -0.062), Vector3(0, 0.6, -1), 0.19, 0.24, "oil_run", 0.16], [Vector3(0.0, 0.316, 0.062), Vector3(0, 0.6, 1), 0.19, 0.24, "oil_run", 0.16]],
+		"rockerGasket": [[Vector3(0.01, 0.318, -0.050), Vector3(0, 0.6, -1), 0.20, 0.25, "oil_run", 0.16], [Vector3(0.085, 0.318, 0.050), Vector3(0, 0.6, 1), 0.24, 0.30, "oil_run", 0.18]],
 		"rearMain": [[Vector3(-0.105, -0.11, 0.0), Vector3.DOWN, 0.24, 0.22, "oil_pool", 0.14], [Vector3(-0.12, 0.02, -0.11), Vector3(0, 0.35, -1), 0.16, 0.17, "oil_run", 0.12]],
 	},
 }
@@ -44,6 +53,9 @@ const LEAKS := {
 var shown := {}                    ## what can be seen now: sign or fault that leaks -> true. For tests and for whoever wants to know
 var car: Car
 var _oil := {}                     ## fault: its Decals
+var _prints := {}                  ## sign, or fault with its place: its Decals
+var _tires := {}                   ## wheel: [its tire, the mesh it came with]
+var _crooked := {}                 ## the panel that hangs crooked: {"node", "home"}
 var _full: Mesh                    ## the tank as it came, filled
 var _in_cap: MeshInstance3D
 var _in_neck: MeshInstance3D
@@ -55,6 +67,15 @@ func _init(of: Car) -> void:
 func follow() -> void:
 	var signs := car.signs()
 	_coolant("lowCoolant" in signs)
+	_print_on("tornSeats", "tornSeats" in signs, _tears)
+	_print_on("wornPedals", "wornPedals" in signs, _pads)
+	_print_on("scoredDisc", "scoredDisc" in signs, _rotors)
+	_print_on("rottenRail", "rottenRail" in signs, _rot)
+	for fault: String in ["heaterCore", "screenSeal"]:
+		_print_on(fault, _shows(fault, "dampCarpet"), _wet.bind(fault))
+	_tell("dampCarpet", _prints.has("heaterCore") or _prints.has("screenSeal"))
+	_tread(signs)
+	_panel("panelGap" in signs)
 	if car.engine == null:
 		return
 	if not car.engine.part_moved.is_connected(_moved):
@@ -65,6 +86,10 @@ func follow() -> void:
 func _moved(part: String, _to: String) -> void:
 	if part == CAP or part.begins_with("valve_cover"):
 		_neck("mayoCap" in car.signs())
+
+## Does this fault, and not another one, make the car show this sign?
+func _shows(fault: String, sign_: String) -> bool:
+	return sign_ in car.car.get("signs", {}).get(fault, []) and sign_ in car.signs()
 
 func _tell(what: String, on: bool) -> void:
 	if on:
@@ -137,32 +162,384 @@ func _leaks() -> void:
 			_oil[fault] = at[fault].map(_patch)
 		else:
 			for d: Decal in _oil[fault]:
-				d.queue_free()
+				d.free()
 			_oil.erase(fault)
 		_tell(fault, on)
 	_tell("oilyBlock", not _oil.is_empty())
 
 func _patch(p: Array) -> Decal:
-	var d := Decal.new()
-	d.name = p[4]
-	d.texture_albedo = load(OIL % [p[4], ""])
-	d.texture_orm = load(OIL % [p[4], "_orm"])
-	d.texture_normal = load(OIL % [p[4], "_normal"])
 	var out: Vector3 = p[1].normalized()
 	var hangs: bool = p[4] == "oil_run"
 	var down := (Vector3.DOWN - out * out.dot(Vector3.DOWN)).normalized() if hangs else Vector3.BACK # the picture's own "down", along the metal
-	d.basis = Basis(out.cross(down), out, down)
-	d.size = Vector3(p[2], p[5] if p.size() > 5 else 0.10, p[3])
-	d.position = p[0] + (down * float(p[3]) * 0.5 if hangs else Vector3.ZERO)
+	var d := _decal(p[4], Transform3D(Basis(out.cross(down), out, down), p[0] + (down * float(p[3]) * 0.5 if hangs else Vector3.ZERO)), Vector3(p[2], p[5], p[3]))
 	d.cull_mask = Car.SMALL        # the engine and what is bolted to it; not the floor, not the body
+	d.normal_fade = 0.18           # less on faces that look away from the leak. More than this, and bare metal shines through the oil
+	car.engine_model.add_child(d)
+	return d
+
+## `at`: the picture's right, the way out of the surface, and the picture's down.
+func _decal(picture: String, at: Transform3D, size: Vector3) -> Decal:
+	var d := Decal.new()
+	d.name = picture
+	d.texture_albedo = load(PICTURE % [picture, ""])
+	d.texture_orm = load(PICTURE % [picture, "_orm"])
+	d.texture_normal = load(PICTURE % [picture, "_normal"])
+	d.transform = at
+	d.size = size
+	d.cull_mask = 1 | Car.SMALL
 	d.upper_fade = 0.05
 	d.lower_fade = 0.05
-	d.normal_fade = 0.35           # not on faces that look away from the leak
 	d.distance_fade_enabled = true
 	d.distance_fade_begin = NEAR
 	d.distance_fade_length = 2.0
-	car.engine_model.add_child(d)
 	return d
+
+# ---------- seats, pedals, carpet, rotors, rail ----------
+
+func _print_on(what: String, on: bool, make: Callable) -> void:
+	if on == _prints.has(what):
+		return
+	if on:
+		_prints[what] = make.call()
+	else:
+		for d: Variant in _prints[what]:
+			if is_instance_valid(d):       # it goes with the part, and a part may be sold
+				d.free()
+		_prints.erase(what)
+	if not what in ["heaterCore", "screenSeal"]:
+		_tell(what, on)
+
+func _dice(salt: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(car.car.get("seed", 1)) * 7919 + salt
+	return r
+
+## The triangles of a mesh that wear one of these materials: three points each, in the mesh's own space.
+static func _faces(mesh: Mesh, stuff: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k in mesh.get_surface_count():
+		var m := mesh.surface_get_material(k)
+		if m == null or not m.resource_name in stuff:
+			continue
+		var a := mesh.surface_get_arrays(k)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			out.append(v[i])
+	return out
+
+static func _normal(f: PackedVector3Array, i: int) -> Vector3:
+	return (f[i + 2] - f[i]).cross(f[i + 1] - f[i])     # as long as twice the area; Godot's front is the clockwise side
+
+## Where cloth meets vinyl on a seat, a place every centimeter and a half: [point, along the seam, way out]. The edge of the cloth is the seam.
+static func _seams(seat: Mesh) -> Array:
+	var f := _faces(seat, ["fabric_seat"])
+	var edges := {}
+	for i in range(0, f.size(), 3):
+		for k in 3:
+			var a := f[i + k]
+			var b := f[i + (k + 1) % 3]
+			var ka := Vector3i((a * 5000.0).round())
+			var kb := Vector3i((b * 5000.0).round())
+			var key := [ka, kb] if ka < kb else [kb, ka]
+			edges[key] = null if edges.has(key) else [a, b, _normal(f, i).normalized()]
+	var out: Array = []
+	for e: Variant in edges.values():
+		if e == null:
+			continue
+		var l: float = e[0].distance_to(e[1])
+		for k in maxi(1, int(l / 0.015)):
+			out.append([e[0].lerp(e[1], (k + 0.5) / maxi(1, int(l / 0.015))), (e[1] - e[0]) / maxf(l, 1e-6), e[2]])
+	return out
+
+## From where you look into the car: beside the open driver's door.
+func _at_the_door() -> Vector3:
+	return Vector3(-car.size.x * 0.5 - 0.55, 1.2, car.spots.eye.z - 0.15)
+
+func _tears() -> Array:
+	var r := _dice(11)
+	var out: Array = []
+	var mine := car.find("part_seat_l") as MeshInstance3D
+	var other := car.find("part_seat_r") as MeshInstance3D
+	out.append(_tear(mine, r))
+	out.append(_tear(other, r) if r.randf() < 0.5 else _split(mine, r))
+	return out.filter(func(d: Decal) -> bool: return d != null)
+
+func _tear(seat: MeshInstance3D, r: RandomNumberGenerator) -> Decal:
+	if seat == null:
+		return null
+	var eye := car._to_model(seat).affine_inverse() * _at_the_door()
+	var all := _seams(seat.mesh)
+	var good := all.filter(func(s: Array) -> bool:
+		if (eye - s[0]).normalized().dot(s[2]) < 0.42:
+			return false
+		for way: float in [-0.055, 0.055]: # it has to run straight for the length of the tear
+			var q: Vector3 = s[0] + s[1] * way
+			if not all.any(func(o: Array) -> bool: return o[0].distance_to(q) < 0.013 and absf(o[1].dot(s[1])) > 0.9 and o[2].dot(s[2]) > 0.75):
+				return false
+		return true)
+	if good.is_empty():
+		return null
+	var s: Array = good[r.randi() % good.size()]
+	return _on_seat(seat, "sign_tear", s[0], s[1], s[2], r)
+
+## The skin beside the seam, where you slide in and out.
+func _split(seat: MeshInstance3D, r: RandomNumberGenerator) -> Decal:
+	var f := _faces(seat.mesh, ["vinyl"])
+	var eye := car._to_model(seat).affine_inverse() * _at_the_door()
+	var box := seat.get_aabb()
+	var good: Array = []
+	for i in range(0, f.size(), 3):
+		var n := _normal(f, i)
+		var p := (f[i] + f[i + 1] + f[i + 2]) / 3.0
+		var out := n.normalized()
+		if n.length() > 0.0008 and p.x < box.position.x + box.size.x * 0.24 and out.dot((eye - p).normalized()) > 0.5 and p.y > box.position.y + box.size.y * 0.16:
+			good.append([p, out])
+	if good.is_empty():
+		return null
+	var s: Array = good[r.randi() % good.size()]
+	return _on_seat(seat, "sign_split", s[0], (Vector3.BACK if absf(s[1].z) < 0.6 else Vector3.UP), s[1], r)
+
+func _on_seat(seat: Node3D, picture: String, at: Vector3, along: Vector3, out: Vector3, r: RandomNumberGenerator) -> Decal:
+	var x := (along - out * along.dot(out)).normalized()
+	if x.cross(out).y > 0.0:           # the lip that throws the shadow is the upper one
+		x = -x
+	var size := r.randf_range(0.95, 1.25)
+	var d := _decal(picture, Transform3D(Basis(x, out, x.cross(out)), at), Vector3(0.16 * size, 0.07, 0.08 * size))
+	d.normal_fade = 0.12
+	seat.add_child(d)
+	return d
+
+func _pads() -> Array:
+	var out: Array = []
+	for id: String in ["pedal_brake", "pedal_clutch"]:
+		var p := car.find(id) as MeshInstance3D
+		if p == null:
+			continue
+		var f := _faces(p.mesh, ["rubber_pedal"])
+		var n := Vector3.ZERO
+		for i in range(0, f.size(), 3):    # its face looks at the sole of your shoe
+			var a := _normal(f, i)
+			if a.normalized().dot(Vector3(0, 0.5, 0.85)) > 0.6:
+				n += a
+		if n == Vector3.ZERO:
+			continue
+		n = n.normalized()
+		var x := (Vector3.RIGHT - n * n.x).normalized()
+		var b := Basis(x, n, x.cross(n))
+		var box := AABB(b.inverse() * f[0], Vector3.ZERO)
+		for v in f:
+			box = box.expand(b.inverse() * v)
+		var top := box.end.y
+		if id == "pedal_clutch":           # the left foot wears the other corner
+			b = b * Basis(Vector3.UP, PI)
+		var c := box.get_center()
+		var d := _decal("sign_pedal", Transform3D(b, Basis(x, n, x.cross(n)) * Vector3(c.x, top - 0.004, c.z)), Vector3(box.size.x, 0.022, box.size.z))
+		d.normal_fade = 0.3
+		p.add_child(d)
+		out.append(d)
+	return out
+
+func _wet(fault: String) -> Array:
+	var floor_ := car.find("carpet") as MeshInstance3D
+	var brake := car.find("pedal_brake")
+	if floor_ == null:
+		return []
+	var to := car._to_model(floor_)
+	var r := _dice(23)
+	var side := 1.0 if fault == "heaterCore" or r.randf() < 0.5 else -1.0      # the heater sits on the passenger's side
+	var wide := absf(car.spots.eye.x)
+	var x := side * (wide - 0.02 if fault == "heaterCore" else wide + 0.10)
+	var z: float = (car.here(brake).z if brake else car.spots.dash.z - 0.3) + (0.17 if fault == "heaterCore" else 0.20)
+	var best := -1.0
+	var stuff := ""
+	for k: String in ["carpet", "rubber_mat"]:
+		var f := _faces(floor_.mesh, [k])
+		for i in range(0, f.size(), 3):    # straight down onto it
+			var hit: Variant = Geometry3D.ray_intersects_triangle(to.affine_inverse() * Vector3(x, car.spots.eye.y, z), Vector3.DOWN, f[i], f[i + 1], f[i + 2])
+			if hit != null and (to * (hit as Vector3)).y > best:
+				best = (to * (hit as Vector3)).y
+				stuff = k
+	if best < 0.0:
+		return []
+	var out := Vector3(-0.18 * side if fault == "screenSeal" else 0.0, 0.86, 0.5).normalized()    # floor and toe board both
+	var right := (Vector3.RIGHT - out * out.x).normalized()
+	var d := _decal("sign_damp", Transform3D(Basis(right, out, right.cross(out)).rotated(out, r.randf_range(-0.5, 0.5)), Vector3(x, best + 0.02, z)), Vector3(0.48, 0.24, 0.48))
+	d.normal_fade = 0.25
+	if stuff == "rubber_mat":              # no pile: the ribs of the mat stay what they are
+		d.texture_normal = null
+	car.model.add_child(d)
+	return [d]
+
+func _rotors() -> Array:
+	var out: Array = []
+	for id: String in ["fl", "fr"]:
+		var disc := car.find("part_disc_" + id) as MeshInstance3D
+		if disc == null:
+			continue
+		var f := _faces(disc.mesh, ["steel_disc"])
+		if f.is_empty():
+			continue
+		var rim := 0.0
+		for v in f:
+			rim = maxf(rim, Vector2(v.y, v.z).length())
+		var way := Vector3(-1.0 if id == "fl" else 1.0, 0, 0)
+		var d := _decal("sign_rotor", Transform3D(Basis(Vector3.UP.cross(way), way, Vector3.UP), Vector3(f[0].x - way.x * 0.0055, 0, 0)), Vector3(rim * 2.0, 0.017, rim * 2.0))
+		d.normal_fade = 0.0                # both sides, for when you hold it
+		disc.add_child(d)
+		out.append(d)
+	return out
+
+## On the lower outer edge of the left rail, where the road throws its water: you see it from beside the car and from underneath.
+func _rot() -> Array:
+	var rail := car.find("part_rail_l") as MeshInstance3D
+	if rail == null:
+		return []
+	var r := _dice(31)
+	var to := car._to_model(rail)
+	var z := r.randf_range(0.28, 0.46)
+	var low := Vector3(9, 9, 0)
+	for f in [_faces(rail.mesh, ["paint_under", "steel_black"])]:
+		for i in range(0, f.size(), 3):
+			var a: Vector3 = to * f[i]
+			var b: Vector3 = to * f[i + 1]
+			var c: Vector3 = to * f[i + 2]
+			if minf(a.z, minf(b.z, c.z)) < z and maxf(a.z, maxf(b.z, c.z)) > z:
+				low.x = minf(low.x, minf(a.x, minf(b.x, c.x)))
+				low.y = minf(low.y, minf(a.y, minf(b.y, c.y)))
+	if low.x > 8.0:
+		return []
+	var out := Vector3(-0.74, -0.67, 0).normalized()
+	var d := _decal("sign_rot", to.affine_inverse() * Transform3D(Basis(Vector3.BACK.cross(out).cross(out) * -1.0, out, Vector3.BACK.cross(out)), Vector3(low.x + 0.012, low.y + 0.012, z)), Vector3(0.22, 0.10, 0.11))
+	d.normal_fade = 0.0
+	rail.add_child(d)
+	return [d]
+
+# ---------- tires ----------
+
+## fault: the axle it wears
+const AXLE := {"alignment": "f", "bentFrame": "f", "shocks": "r"}
+
+func _tread(signs: Array) -> void:
+	var look := {}                     ## wheel: "bald", or the side of the tire that is gone: -1.0, 1.0 along the axle
+	if "unevenTire" in signs:
+		for fault: String in AXLE:
+			if _shows(fault, "unevenTire"):
+				for side: String in ["l", "r"]: # both lost their outer edge, or the car would not have gone straight for so long
+					look[AXLE[fault] + side] = 1.0
+	if "baldTires" in signs:
+		for id: String in Car.IDS:
+			look[id] = "bald"
+	for id: String in Car.IDS:
+		if not _tires.has(id):
+			if not look.has(id):
+				continue
+			var t := car.find("tire_" + id) as MeshInstance3D
+			if t == null:
+				continue
+			_tires[id] = [t, t.mesh]
+		var had: Array = _tires[id]
+		if not is_instance_valid(had[0]):
+			continue
+		(had[0] as MeshInstance3D).mesh = _worn(had[1], look[id]) if look.has(id) else had[1]
+	_tell("unevenTire", look.values().any(func(x: Variant) -> bool: return x is float))
+	_tell("baldTires", look.values().any(func(x: Variant) -> bool: return x is String))
+
+static var _worn_ones := {}        ## [mesh, how]: the same, worn. Tires of a kind share it
+
+## The same tire with less tread. Bald: the grooves are nearly gone, the tire is as big as before. Otherwise one edge is down to the bottom of the
+## grooves, up to the groove nearest to a third of its width, and there the good part begins with a sharp step.
+static func _worn(tire: Mesh, how: Variant) -> Mesh:
+	var key := "%d/%s" % [tire.get_instance_id(), how]
+	var old: Variant = _worn_ones.get(key)
+	if old is WeakRef and (old as WeakRef).get_ref():
+		return (old as WeakRef).get_ref()
+	var m := ArrayMesh.new()
+	for k in tire.get_surface_count():
+		var a := tire.surface_get_arrays(k)
+		var look := tire.surface_get_material(k)
+		if look and look.resource_name == "tire_tread":
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var full := 0.0
+			var half := 0.0
+			for p in v:
+				full = maxf(full, Vector2(p.y, p.z).length())
+			var ground := full             # the bottom of the grooves
+			for p in v:
+				var r := Vector2(p.y, p.z).length()
+				if r > full - 0.002:
+					half = maxf(half, absf(p.x))
+				if absf(p.x) < 0.036:
+					ground = minf(ground, r)
+			var from := 0.012 if absf(half - 0.012 - half / 1.5) < absf(half - 0.033 - half / 1.5) else 0.033 # it has a groove there
+			for i in v.size():
+				var r := Vector2(v[i].y, v[i].z).length()
+				var to := r
+				if how is String:
+					if r > ground - 0.0015 and r < full - 0.0008:
+						to = full - 0.0008
+				elif v[i].x * float(how) > from:
+					to = minf(r, ground + 0.0004)
+				if to != r:
+					v[i] = Vector3(v[i].x, v[i].y * to / r, v[i].z * to / r)
+					var up := Vector3(0, v[i].y, v[i].z) / to
+					if n[i].dot(up) > 0.5 or how is String:
+						n[i] = up
+			a[Mesh.ARRAY_VERTEX] = v
+			a[Mesh.ARRAY_NORMAL] = n
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.surface_set_material(k, look)
+	_worn_ones[key] = weakref(m)
+	return m
+
+# ---------- a panel that hangs crooked ----------
+
+func _panel(on: bool) -> void:
+	if on == not _crooked.is_empty():
+		return
+	if on:
+		var r := _dice(47)
+		var hood := r.randf() < 0.5
+		var n := car.find("hinge_hood" if hood else "fender_r")
+		if n == null:
+			hood = not hood
+			n = car.find("hinge_hood" if hood else "fender_r")
+		if n == null:
+			return
+		var h: Hinge = car.hinges.get("hood") if hood else null
+		var home: Transform3D = h._home if h else n.transform
+		var box := AABB()
+		for m in Hinge.meshes_of(n):
+			var b := (home * Hinge._seen_from(m, n)) * m.get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+		_crooked = {"node": n, "home": home, "hinge": h, "box": box}
+		_hang(_off(box, hood, r))
+	else:
+		_hang(Transform3D.IDENTITY)
+		_crooked.clear()
+	_tell("panelGap", on)
+
+## How it hangs. The hood is turned about its middle: wide in front on one side, wide behind on the other. The fender stands off at its upper rear
+## corner, so its gap to the hood opens toward the windshield. It only ever moves away from its neighbors.
+static func _off(box: AABB, hood: bool, r: RandomNumberGenerator) -> Transform3D:
+	var turn: Basis
+	var about: Vector3
+	if hood:
+		turn = Basis(Vector3.UP, deg_to_rad(r.randf_range(0.30, 0.36)) * (1.0 if r.randf() < 0.5 else -1.0))
+		about = box.get_center()
+	else:
+		turn = Basis(Vector3.BACK, -deg_to_rad(r.randf_range(0.27, 0.32))) * Basis(Vector3.UP, deg_to_rad(r.randf_range(0.10, 0.13)))
+		about = Vector3(box.get_center().x, box.position.y, box.position.z)
+	return Transform3D(turn, about - turn * about)
+
+func _hang(off: Transform3D) -> void:
+	if not is_instance_valid(_crooked.node):
+		return
+	if _crooked.hinge:
+		_crooked.hinge._home = off * (_crooked.home as Transform3D)
+		_crooked.hinge._place()
+	else:
+		(_crooked.node as Node3D).transform = off * (_crooked.home as Transform3D)
 
 # ---------- under the filler cap ----------
 
@@ -175,7 +552,7 @@ func _neck(mayo: bool) -> void:
 	_look = look
 	for m: MeshInstance3D in [_in_cap, _in_neck]:
 		if m:
-			m.queue_free()
+			m.free()
 	_in_cap = null
 	_in_neck = null
 	if look == "":
@@ -276,7 +653,7 @@ static func coat(profile: PackedVector2Array, look: String, seed_: int) -> Array
 			var thick := 0.0
 			if mayo:
 				thick = (0.46 + 1.7 * n1 + 0.4 * maxf(0.0, n2) + 0.30 * fine.get_noise_3dv(p) + bump * 0.36) * last - 0.10
-				var c := Color("a88a5e").lerp(Color("805e36"), clampf(0.40 - n2 * 1.3, 0.0, 1.0)).lerp(Color("4a301a"), clampf(0.62 - thick * 1.1, 0.0, 0.85))
+				var c := Color("b5a283").lerp(Color("8f7855"), clampf(0.40 - n2 * 1.3, 0.0, 1.0)).lerp(Color("4c3926"), clampf(0.62 - thick * 1.1, 0.0, 0.85))
 				tint.append(c)
 			else:
 				thick = 0.10 + 0.10 * n1 + (bump * 0.34 if bump > 0.6 else 0.0)

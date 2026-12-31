@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpw32bhxhge0q"
-path="res://.godot/imported/loaf_pile_n.png-6c48007ab9ad00a2af62acf0d4f3ca11.ctex"
+path.s3tc="res://.godot/imported/loaf_pile_n.png-6c48007ab9ad00a2af62acf0d4f3ca11.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/loaf_pile_n.png"
-dest_files=["res://.godot/imported/loaf_pile_n.png-6c48007ab9ad00a2af62acf0d4f3ca11.ctex"]
+dest_files=["res://.godot/imported/loaf_pile_n.png-6c48007ab9ad00a2af62acf0d4f3ca11.s3tc.ctex"]
 
 [params]
 

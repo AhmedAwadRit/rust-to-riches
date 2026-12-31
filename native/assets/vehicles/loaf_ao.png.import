@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6okoi17488xy"
-path="res://.godot/imported/loaf_ao.png-e54219faa24cb8ce2a96c08bfd559e20.ctex"
+path.bptc="res://.godot/imported/loaf_ao.png-e54219faa24cb8ce2a96c08bfd559e20.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/loaf_ao.png"
-dest_files=["res://.godot/imported/loaf_ao.png-e54219faa24cb8ce2a96c08bfd559e20.ctex"]
+dest_files=["res://.godot/imported/loaf_ao.png-e54219faa24cb8ce2a96c08bfd559e20.bptc.ctex"]
 
 [params]
 

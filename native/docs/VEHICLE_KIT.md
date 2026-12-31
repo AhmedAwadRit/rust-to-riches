@@ -82,8 +82,8 @@ The same part has the same id on every chassis. If you need a new one, ask the V
 ## Budgets
 | | Limit | Pico | Sedan | Wagon | Kanzler |
 |---|---|---|---|---|---|
-| Triangles with hood and hatch shut | 120,000 | 118,091 in 454 surfaces | 118,489 in 541 | 117,811 in 539 | 118,043 in 543 |
-| Triangles, everything visible | 200,000 | 136,559 in 541 surfaces | 136,241 in 633 | 134,451 in 628 | 136,993 in 636 |
+| Triangles with hood and hatch shut | 120,000 | 118,091 in 454 surfaces | 118,494 in 541 | 117,811 in 539 | 118,053 in 543 |
+| Triangles, everything visible | 200,000 | 136,559 in 541 surfaces | 136,246 in 633 | 134,451 in 628 | 137,003 in 636 |
 | Far version, from 14 m | 6,000, at most 3 surfaces | 5,716 in 2 | 5,991 in 2 | 5,911 in 2 | 5,836 in 2 |
 | Textures | masks and shade 2048, cabin 2048, trim 1024 | 14 pictures, `.glb` 12 MB | the same, 14 MB | the same, 14 MB | the same, 14 MB |
 

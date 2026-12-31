@@ -18,7 +18,7 @@ def skins():
     out = {}; e = edge(); under = edge(gap=.001, r=.002, fold=.010); arc_ = edge(gap=0, r=.0035, fold=.020, hem=.010); rows_ = [.012, .0165, .022, .028, .034, .042, .054]
     # hood
     f = .245; m = MB(); us = np.r_[-.775, -.755, -.735, -.71, -.68, W(-.62, -.40, 6), W(-.36, -.24, 5), W(-.18, .18, 6), W(.24, .36, 5), W(.40, .62, 6), .68, .71, .735, .755, .775]
-    panel(m, HOOD, hood_outline(), us=us, vs=np.r_[W(.86, 1.86, 20), 1.91, 1.95, 1.985, 2.015, 2.045], e=edge(fold=.014, hem=.012), back=.0011, warp=lambda g: g + np.stack([np.sign(g[:, 0]) * .075 * (g[:, 1] - 1.35) * (1 - sstep((np.abs(np.abs(g[:, 0]) - .30) - .08) / .12)), 0 * g[:, 0]], 1)); out['hood'] = m
+    panel(m, HOOD, hood_outline(), us=us, vs=np.r_[W(.86, 1.86, 20), 1.91, 1.95, 1.985, 2.015, 2.045, 2.072, 2.095, 2.114], e=edge(fold=.014, hem=.012), back=.0011, warp=lambda g: g + np.stack([np.sign(g[:, 0]) * .075 * (g[:, 1] - 1.35) * (1 - sstep((np.abs(np.abs(g[:, 0]) - .30) - .08) / .12)), 0 * g[:, 0]], 1)); out['hood'] = m
     # fender: crease, lamp edge, wheel opening, door gap
     m = MB(); a = arch(YF, .50, .175); w = W(YD, YL, 28); top = np.stack([w, zs(w)], 1)
     o = [(top, e), (np.array([[YL, zs(YL)], [YL, .57], [YL, .50]]), under), (np.array([[YL, .50], [a[0, 0] + .004, .50]]), under), (a, arc_), (np.array([a[-1], [.80, .175], [YD, .175]]), under), (np.array([[YD, .175], [YD, .262], [YD, .40], [YD, .55], [YD, .68], [YD, zs(YD)]]), e)]
@@ -45,9 +45,9 @@ def skins():
     o = [(fb[::-1], e), (s, BUTT), (np.vstack([s[-1:], bt, s[-1:] * [-1, 1]]), BUTT), ((s * [-1, 1])[::-1], BUTT)]
     panel(m, BACK, o, [(back_window(), edge(gap=0, r=.002, fold=.012))], us=np.r_[-A([.99, .96, .925, .89, .855, .82]), W(-.78, .78, 25), .82, .855, .89, .925, .96, .99], vs=np.r_[-.03, -.015, 0, .012, .022, .032, .042, .054, .068, W(.10, .60, 9), .625, .645, .665, .69], e=e, cell=.04, layers=layers_for(o, 1, [.007, .014, .022, .031], (3, 0)) + layers_for(o, 3, [.007, .014, .022, .031], (0, 3)), warp=lambda g: g * np.stack([np.interp(g[:, 1], s[:, 1], s[:, 0]), 1 + 0 * g[:, 0]], 1)); out['back'] = m
     # trunk lid
-    m = MB(); us = np.r_[-.765, -.745, -.72, -.69, W(-.64, .64, 25), .69, .72, .745, .765]; panel(m, LIDC, lid_loop(), us=us, vs=np.r_[W(-1.60, -1.98, 9), -2.02, -2.05, -2.08, -2.11, -2.14], e=edge(fold=.014, hem=.012), back=.0011); out['trunk'] = m
+    m = MB(); us = np.r_[-.765, -.745, -.72, -.69, W(-.64, .64, 25), .69, .72, .745, .765]; panel(m, LIDC, lid_loop(), us=us, vs=np.r_[W(-1.60, -1.98, 9), -2.02, -2.05, -2.08, -2.11, -2.135, -2.16, -2.18, -2.196], e=edge(fold=.014, hem=.012), back=.0011); out['trunk'] = m
     # strip under the lamps, and the middle of the tail
     m = MB(); w = W(YL, YA + Q + float(S(YA, .53)) - .17, 24); G = np.stack([np.stack([w, np.full(24, z)], 1) for z in (.500, .520, .545, .570)], 1); Pf, Nf = SIDE(G.reshape(-1, 2)); Pf, Nf = Pf.reshape(24, 4, 3), Nf.reshape(24, 4, 3)
-    grid(m, Pf, mat='paint_body', N=Nf, flip=orient_flip(Pf, Nf)); g = MB(); g.p = m.p; m.join(g.mirrored()); out['nose'] = m
+    Pf[-1, :, 0] = 0; Nf[-1] = unit(Nf[-1] * [0, 1, 1]); grid(m, Pf, mat='paint_body', N=Nf, flip=orient_flip(Pf, Nf)); g = MB(); g.p = m.p; m.join(g.mirrored()); out['nose'] = m
     m = MB(); x = np.r_[-XT + .002, W(-XT, XT, 12)[1:-1], XT - .002]; zl = lid[0, 1]; panel(m, TAIL, [(np.array([(-XT, .26), *[(q, .26) for q in x], (XT, .26)]), under), (np.stack([0 * lz + XT, lz[::-1]], 1), BUTT), (np.array([(XT, zl), *[(q, zl) for q in x[::-1]], (-XT, zl)]), e), (np.stack([0 * lz - XT, lz], 1), BUTT)], us=W(-.33, .33, 10), vs=W(.30, .84, 10), e=e); out['tail'] = m
     return out

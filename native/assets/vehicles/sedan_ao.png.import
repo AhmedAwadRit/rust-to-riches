@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dp5oc85u1mbk"
-path="res://.godot/imported/sedan_ao.png-633769590196215de93a5f00155c4041.ctex"
+path.bptc="res://.godot/imported/sedan_ao.png-633769590196215de93a5f00155c4041.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_ao.png"
-dest_files=["res://.godot/imported/sedan_ao.png-633769590196215de93a5f00155c4041.ctex"]
+dest_files=["res://.godot/imported/sedan_ao.png-633769590196215de93a5f00155c4041.bptc.ctex"]
 
 [params]
 

@@ -30,4 +30,5 @@ void fragment() {
 	}
 	float r = length((q - vec2(0.0, 0.11)) * vec2(1.0, 2.8));      // the ring at its foot
 	a = max(a, (1.0 - smoothstep(0.02, 0.02 + soft * 1.4, abs(r - 0.12 - f * 0.5))) * 0.55);
-	ALBEDO = v_c.rgb; ALPHA = clamp(v_c.a * a * (1.0 - f * 
+	ALBEDO = v_c.rgb; ALPHA = clamp(v_c.a * a * (1.0 - f * f), 0.0, 1.0);
+}

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wuntibnysvog"
-path="res://.godot/imported/sedan_label_battery.png-3762cd625a61b9bb441d77cd5e62504a.ctex"
+path.s3tc="res://.godot/imported/sedan_label_battery.png-3762cd625a61b9bb441d77cd5e62504a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_label_battery.png"
-dest_files=["res://.godot/imported/sedan_label_battery.png-3762cd625a61b9bb441d77cd5e62504a.ctex"]
+dest_files=["res://.godot/imported/sedan_label_battery.png-3762cd625a61b9bb441d77cd5e62504a.s3tc.ctex"]
 
 [params]
 
