@@ -7,6 +7,7 @@ var car: Car
 var r: Readings
 var ready := false
 var made: Array[Node] = [] ## nodes to clear away
+var result := ""          ## of work that sets something right: what came of it
 
 func begin() -> void:
 	ready = true
@@ -30,6 +31,10 @@ func done() -> bool:
 
 func end() -> void:
 	pass
+
+## 0 to 1: how well it was done, for work that sets something right.
+func care() -> float:
+	return 0.6
 
 ## A camera of its own, or IDENTITY for the usual look over the engine.
 func view() -> Transform3D:

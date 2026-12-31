@@ -16,7 +16,8 @@ extends HandsOn
 signal read_off(id: String, text: String) ## a value you have read, for the notebook
 
 const KINDS := ["multimeter", "compression", "stethoscope", "scanner", "ramps"]
-const TITLES := {"multimeter": "Multimeter", "compression": "Compression test", "stethoscope": "Stethoscope", "scanner": "Engine analyser", "ramps": "On the ramps"}
+const SETTING := ["panel", "align"] ## not to measure with: work that sets something right, step by step in the same way
+const TITLES := {"panel": "Hang the panel", "align": "Wheel alignment", "multimeter": "Multimeter", "compression": "Compression test", "stethoscope": "Stethoscope", "scanner": "Engine analyser", "ramps": "On the ramps"}
 const SMALL := 0.4 ## what you hold is this much smaller and nearer, so that it does not stick into a fender
 const APART := 1.2 ## meters from the engine: a place this far off is at the other end of the car
 const NEAR := 58.0 ## pixels at 1080p from which the hand finds a place by itself
@@ -33,6 +34,8 @@ var pitch := 50.0
 var dist := 0.85
 var fov := 44.0
 var steer := true            ## the view follows the next step
+var result := ""             ## what came of the last work that sets something right, "" if it was put away early
+var care := 0.0              ## and how well it was done, 0 to 1
 var _pose := {}
 var _patience := 0.0
 var _taps := 0.0
@@ -52,12 +55,18 @@ static func _job(k: String) -> MeterJob:
 		"stethoscope": return preload("res://mech/meters/stethoscope.gd").new()
 		"scanner": return preload("res://mech/meters/analyser.gd").new()
 		"ramps": return preload("res://mech/meters/ramps.gd").new()
+		"panel": return preload("res://mech/meters/panel.gd").new()
+		"align": return preload("res://mech/meters/align.gd").new()
 	return null
 
 ## Why this cannot be measured on this car now, or "". Ask before you take the player's hands off.
 func refusal(k: String, c: Car) -> String:
-	if not k in KINDS:
+	if not k in KINDS and not k in SETTING:
 		return "There is no such instrument."
+	if k == "panel":
+		return preload("res://mech/meters/panel.gd").refusal(c)
+	if k == "align":
+		return preload("res://mech/meters/align.gd").refusal(c)
 	if k == "ramps":
 		return "It is up on stands already." if c.asm and c.asm.state.get("raised", "") != "" else ""
 	c.add_engine()
@@ -97,13 +106,16 @@ func run(k: String, c: Car, from_cam: Camera3D) -> bool:
 	await job.begin()
 	MyHands.mine(held)
 	lamp.visible = true
-	while not _away and not (auto and job.done()):
+	var alone := auto or k in SETTING # an instrument you put away yourself, when you have read it. Work that is finished is finished
+	while not _away and not (alone and job.done()):
 		await get_tree().process_frame
 		if not is_instance_valid(car) or not car.is_inside_tree():
 			_away = true
-	if auto and job.done():
-		await wait(1.4)
+	if alone and job.done():
+		await wait(1.6)
 	var ok := job.done()
+	result = job.result if ok else ""
+	care = job.care()
 	hud.emit("tags", [[]])
 	hud.emit("checklist", [[], ""])
 	set_process_input(false)
@@ -339,7 +351,7 @@ func _sticks(step: Dictionary, dt: float) -> void:
 			_turn(v * dt * 90.0)
 		else:
 			_move_hand(v * v.length() * 900.0 * u * dt)
-	elif step.has("at") and not camera.is_position_behind(step.at) and _setting_pad():
+	elif step.has("at") and not step.get("drag", false) and not camera.is_position_behind(step.at) and _setting_pad():
 		var to := camera.unproject_position(step.at) # a stick lets go a little beside the place: the hand finds it
 		if cursor.distance_to(to) < NEAR * 2.2 * u:
 			cursor = cursor.lerp(to, 1.0 - exp(-6.0 * dt))
@@ -369,7 +381,7 @@ func _play(step: Dictionary, dt: float) -> void:
 		var to := camera.unproject_position(step.at)
 		var u := _screen().y / 1080.0
 		cursor = cursor.lerp(to, 1.0 - exp(-7.0 * dt)).move_toward(to, 240.0 * u * dt).clamp(Vector2(30, 30), _screen() - Vector2(30, 30)) # no further than your own hand
-		if cursor.distance_to(to) > 24.0 * u or _blend < 1.0 or walking():
+		if cursor.distance_to(to) > 24.0 * u and not step.get("drag", false) or _blend < 1.0 or walking():
 			return
 	_taps += dt
 	for a: String in step.get("hold", {}): # "tap": a press, and another one if the first came to nothing
@@ -381,7 +393,7 @@ func following() -> bool:
 func _tell(step: Dictionary) -> void:
 	var list := job.items()
 	var p: Dictionary = step.get("prompt", {})
-	if job.done():
+	if job.done() and not kind in SETTING:
 		list.append({"text": "Put it away", "done": false, "now": step.is_empty(), "how": _words({"action": "cancel", "name": "that is all of it"})})
 	for it: Dictionary in list:
 		if it.get("now", false) and p and not it.has("how"):

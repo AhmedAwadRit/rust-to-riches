@@ -46,7 +46,8 @@ Of what the browser game had:
 
 - **The paint of an imported browser career** cannot come along: its spots only fit the browser's car shapes
 
-Everything else is in. The native game goes further in two places: people murmur when they talk, and ten signs of a fault that were only words in the browser
+Everything else is in. Until 0.2.3 the badly hung panel was not: the native game showed it and no screen could repair it. Two repairs are still a click with a price and
+hours, as in the browser: pulling a bent frame and welding a rotten rail. The native game goes further in two places: people murmur when they talk, and ten signs of a fault that were only words in the browser
 can be seen on the car (`play/visible_signs.gd`).
 
 Nobody has listened to the sounds yet, and no person has played it from start to finish. A program has: buying, repairing and selling, an order, an auction, nights and

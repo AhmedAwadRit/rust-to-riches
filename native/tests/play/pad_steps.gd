@@ -926,7 +926,7 @@ func follow(who: HandsOn, next: Callable, over: Callable, most: float) -> bool:
 		if step.has("at") and not who.camera.is_position_behind(step.at):
 			var p := who.camera.unproject_position(step.at)
 			var d: Vector2 = p - who.get("cursor")
-			there = d.length() < 24.0
+			there = d.length() < 24.0 or step.get("drag", false)
 			if keys:
 				if d.length() > 2.0:
 					move_mouse(p, (d * 0.25).limit_length(60.0) * get_tree().root.size.y / who.camera.get_viewport().get_visible_rect().size.y)

@@ -90,4 +90,5 @@ func _fill() -> void:
 			else:
 				do("buy", {"part": p.id, "grade": g.id}), "buy " + g.id)
 		_right.add_child(b)
-	_right.add_child(Kit.text("Choose one to buy it. It goes on the shelf until you fit it.", "Small", null, true))
+	if not p.get("yourself", false):
+		_right.add_child(Kit.text("Choose one to buy it. It goes on the shelf until you fit it.", "Small", null, true))

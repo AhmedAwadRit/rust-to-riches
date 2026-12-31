@@ -18,9 +18,17 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 | 11 | Sound, moving things | in play. No person has listened to it yet |
 | 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
 | 13 | Independent review | closed. Two rounds; the last one found seven faults, all repaired |
-| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; most can in 0.2.2, and 0.2.3 has the V8 gearbox too (log, 2026-12-31, evening). Publishing it is up to the owner. Open: acceptance by a person |
+| 14 | Corrections, finished .exe, acceptance | demo 0.1 published on 2026-12-30. It cannot be used in the garage ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Version 0.2.1 took keys again, but many repairs still could not be finished in it; most can in 0.2.2, 0.2.3 has the V8 gearbox too, and 0.2.4 hangs panels and aligns wheels by hand (log, 2026-12-31). Publishing it is up to the owner. Open: acceptance by a person |
 
 ## Log
+
+**2026-12-31, night**
+- **Two more repairs by hand.** *Hang a panel*: undo the two bolts of the crooked hood or fender, shut the hood, lever the gap even to half a millimeter at
+  both ends (one end moves the other), do the bolts up. *Wheel alignment*: up on the ramps, under the car with a gauge, free the lock nut, turn the tie rod until the
+  needle is in the green, both sides. Until then the alignment was a click, and the crooked panel could not be repaired at all, although the browser game could.
+- On a car with a bent frame neither comes right: the panel springs back, the thread of the tie rod ends too early. That is how you find out about the frame,
+  and you pay nothing for the part.
+- Tested on all 13 cars with a sound and a bent frame (`test_set_right_on_every_car`, all of them with `RTR_ALL=1`), and played with real keys and a controller (`tests/play/fix.gd`, `fix=bentFrame>alignment`).
 
 **2026-12-31, evening**
 - **The repairs inside the V8, the straight-six and the two-cylinder played from start to finish**, with real keys. Until then that was only done on the

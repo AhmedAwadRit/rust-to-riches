@@ -54,17 +54,86 @@ func _with(model: String, f: String) -> Car:
 	game.g.cash = 5000.0
 	for i in 4000:
 		var c: Dictionary = SimCar.create(SimRng.make(i), model, "fix%d" % i, 0.45)
-		if c.signs.has(f) and SimCar.true_worth(c).value > SimCar.scrap_value(c) * 1.3: # a wreck is worth its weight, whatever you repair
+		if c.signs.has(f) and (f == "bentFrame" or SimCar.true_worth(c).value > SimCar.scrap_value(c) * 1.3): # a wreck is worth its weight, whatever you repair
 			SimGame.buy(game.g, {"car": c, "sellerName": "a test"}, 100)
 			SimPlay.take_slot(game.g, c)
 			c.known.checks.append_array(["hood", "cabin", "wheels", "under", "panels", "start"])
 			c.known.proven.append(f)
+			if opts.has("seed"): # 2 hangs one of hood and fender crooked, 4 the other
+				c.seed = int(opts.seed)
 			break
 	main.shop.place_cars()
 	await sec(0.6)
 	return first_car()
 
+## Work without a part in a box. "bentFrame>alignment": the car has a bent frame, you do not know, and you try the alignment.
+func _by_hand(model: String, has_: String, f: String) -> void:
+	print("- %s has a %s, %s" % [model, has_, SimFaults.FAULTS[f].part])
+	var g: Dictionary = game.g
+	var car: Car = await _with(model, has_)
+	if has_ != f:
+		car.car.known.proven.erase(has_)
+	var worth: float = SimCar.true_worth(car.car).value
+	await walk(car.to_global(Vector3(-1.6, 0, -0.3)), 0.4)
+	await press(JOY_BUTTON_DPAD_LEFT)
+	await until(func() -> bool: return has("clipboard"), "the clipboard", 5)
+	await sec(0.3)
+	await choose("parts")
+	if not await until(func() -> bool: return has("parts_catalog"), "the catalog", 5):
+		return
+	await sec(0.3)
+	var cash: float = g.cash
+	var used: float = g.used
+	await _pick_part("part job:" + f)
+	await shot("%s_catalog_%s" % [model, f])
+	await choose("buy new")
+	var m: Meters = main.shop.meters
+	if not await until(func() -> bool: return m.job != null and m.job.ready, "getting at it", 20):
+		return
+	ok(g.cash == cash, "nothing is paid before it is done")
+	var stage := {"was": null, "n": 0, "film": 0, "t": Time.get_ticks_msec()}
+	var over := func() -> bool:
+		var now: Array = m.job.items().map(func(x: Dictionary) -> String: return "%s%s" % [x.text.get_slice(":", 0), x.get("done", false)]) if m.job else []
+		var said: String = str(now)
+		if said != stage.was:
+			stage.was = said
+			stage.n += 1
+			_picture.call_deferred("%s_%s_%s_%d" % [model, has_, f, stage.n])
+		if Time.get_ticks_msec() - stage.t > 5000: # and in the middle of things
+			stage.t = Time.get_ticks_msec()
+			stage.film += 1
+			shot.call_deferred("%s_%s_%s_film%02d" % [model, has_, f, stage.film])
+		return m.job == null or m.job.done()
+	ok(await follow(m, func() -> Dictionary: return m.job.next() if m.job else {}, over, 120), "the work is done")
+	await shot("%s_%s_%s_end" % [model, has_, f])
+	await until(free_hands, "hands free after it", 20)
+	await sec(1.2)
+	await shot("%s_%s_%s_after" % [model, has_, f])
+	ok(g.used > used, "it took %.1f hours" % (g.used - used))
+	if has_ == f:
+		ok(not car.car.signs.has(f) and car.car.known.cleared.has(f), "%s: cured" % SimFaults.FAULTS[f].name)
+		ok(g.cash < cash, "for %d" % (cash - g.cash))
+		var now: float = SimCar.true_worth(car.car).value
+		ok(now >= worth, "the car is worth %d, it was %d" % [now, worth])
+	else:
+		ok(g.cash == cash, "nothing came right, nothing is paid")
+		ok(car.car.known.proven.has(has_), "but now you know: %s" % SimFaults.FAULTS[has_].name)
+	await _legs()
+
+func _picture(name_: String) -> void:
+	await sec(0.7)
+	await shot(name_)
+
+## You can walk away from it.
+func _legs() -> void:
+	var from: Vector3 = main.player.global_position
+	await walk(from + Vector3(0, 0, -0.9), 0.3)
+	ok(main.player.global_position.distance_to(from) > 0.3, "and you can walk away")
+
 func _cure(model: String, f: String) -> void:
+	if f.get_slice(">", f.count(">")) in Repair.BY_HAND:
+		await _by_hand(model, f.get_slice(">", 0), f.get_slice(">", f.count(">")))
+		return
 	print("- %s, %s" % [model, SimFaults.FAULTS[f].name])
 	var g: Dictionary = game.g
 	var car: Car = await _with(model, f)

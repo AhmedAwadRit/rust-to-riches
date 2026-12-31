@@ -33,6 +33,7 @@ What is wrong or missing in the native game today. Newest state: 2026-12-31.
 
 ## Missing
 
+- Pulling a bent frame and welding a rotten rail are one click with a price and hours. Every other repair is done by hand.
 - The passenger windows stay shut. The driver's own window, the wipers and the turn signals work (`play/seat_controls.gd`). The window is up again after loading.
 - Closed shutters, car doors and hoods muffle ([AUDIO.md](AUDIO.md)). Not covered: the office wall, houses in the town, and other cars' closed doors.
 

@@ -10,6 +10,8 @@ var lay := Callable() ## (car): puts the engine somewhere else first
 
 func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	var d := SimCar.create(SimRng.make(7), model, "bench", 0.3)
+	if dice:
+		d.seed = dice
 	d.signs = {}
 	for f: String in faults:
 		d.signs[f] = SimFaults.FAULTS[f].signs.keys()
@@ -41,6 +43,8 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	eq(m.refusal(kind, car), "", "%s can be used now" % kind)
 	_engine = car.asm.data.get("id", "")
 	var step := {"text": ""}
+	var hung := car.visible_signs._crooked.duplicate()
+	var hangs: Transform3D = (hung.node as Node3D).transform if hung else Transform3D.IDENTITY
 	m.hud.connect(func(method: String, args: Array) -> void:
 		if method == "checklist":
 			step.text = str(args[0]))
@@ -56,6 +60,7 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 			m._away = true
 	tree().process_frame.connect(tick)
 	var done := await m.run(kind, car, cam)
+	var out := {"result": m.result, "care": m.care}
 	tree().process_frame.disconnect(tick)
 	await m.done(cam)
 	Engine.time_scale = 1.0
@@ -71,12 +76,18 @@ func _use(kind: String, faults: Array, stop_after := 0.0) -> Dictionary:
 	eq(moved, [], "%s: every part is where it was" % kind)
 	ok(not car.engine_on, "%s: the engine is off again" % kind)
 	ok(cam.current, "%s: you have your eyes back" % kind)
+	if hung:
+		hung_ones[String((hung.node as Node3D).name)] = true
+		var goal: Transform3D = hung.home if m.result == "right" else hangs
+		await tree().create_timer(1.0).timeout # its hood closes again
+		var is_: Transform3D = (hung.node as Node3D).transform
+		ok(is_.origin.distance_to(goal.origin) < 0.0004 and (is_.basis.x - goal.basis.x).length() + (is_.basis.z - goal.basis.z).length() < 0.0005, "%s: %s hangs %s" % [kind, (hung.node as Node3D).name, "straight" if m.result == "right" else "as before"])
 	var left := m.get_children().filter(func(n: Node) -> bool: return n is VisualInstance3D and (n as Node3D).is_visible_in_tree())
 	eq(left.size(), 0, "%s: nothing left lying about" % kind)
 	m.free()
 	car.free()
 	cam.free()
-	return {"done": done, "took": clock.t, "notes": notes}
+	return {"done": done, "took": clock.t, "notes": notes, "result": out.result, "care": out.care}
 
 func test_all_five_measure() -> void:
 	for j: Array in [["multimeter", ["alternator"], 5], ["compression", ["rings"], 5], ["stethoscope", ["waterPump"], 1], ["scanner", ["vacuumLeak"], 9], ["ramps", ["exhaust"], 10]]:
@@ -270,3 +281,53 @@ func test_every_plug_is_in_sight() -> void:
 				ok(hit.is_empty() or not str(hit.collider.get_meta("part", "")).begins_with("air_"), "%s: %s is not under the air cleaner from there" % [car_id, id])
 		m.free()
 		c.free()
+
+# ---------- work that sets something right ----------
+
+const SET := [["panel", "sloppyFit", "right"], ["panel", "bentFrame", "frame"], ["align", "alignment", "right"], ["align", "bentFrame", "frame"], ["align", "shocks", "fine"]]
+var dice := 0     ## the car's own number, if it matters
+var hung_ones := {} ## what hung crooked
+const FEW := ["pico", "cuneo", "brute"] ## engine in front, engine in the tail, a big one. All of them take a quarter of an hour: RTR_ALL=1
+var only: Array = [] ## models, for whoever looks into one of them
+
+## Every car: the panel comes straight, the wheels come into line, and on a bent frame neither does and the job says so.
+func test_set_right_on_every_car() -> void:
+	for id: String in only if only else SimModels.MODELS.keys() if OS.has_environment("RTR_ALL") else FEW:
+		model = id
+		for row: Array in SET:
+			for n: int in [2, 4] if row[0] == "panel" else [0]: # one of the two hangs its hood crooked, the other one its fender
+				dice = n
+				await _sets_right(id, row)
+	dice = 0
+	model = "pico"
+	eq(hung_ones.size(), 2, "hoods and fenders: %s" % [hung_ones])
+
+func _sets_right(id: String, row: Array) -> void:
+	var r := await _use(row[0], [row[1]])
+	ok(r.done and r.result == row[2], "%s, %s with %s: %s" % [id, row[0], row[1], r.result])
+	ok(r.took < 70.0, "%s, %s: in %.0f s" % [id, row[0], r.took])
+	if row[2] == "right":
+		ok(r.care > 0.4, "%s, %s: done well, %.2f" % [id, row[0], r.care])
+	print("       %s, %s with %s: %s in %.0f s, care %.2f" % [id, row[0], row[1], r.result, r.took, r.care])
+
+func test_set_right_put_away_halfway() -> void:
+	model = "pico"
+	for row: Array in [["panel", "sloppyFit"], ["align", "alignment"]]:
+		var r := await _use(row[0], [row[1]], 3.0)
+		ok(not r.done and r.result == "", "%s: put away, so nothing was set right" % row[0])
+
+## Nothing to do is said before you walk over.
+func test_set_right_refuses() -> void:
+	var d := SimCar.create(SimRng.make(7), "pico", "bench", 0.3)
+	d.signs = {}
+	var car := Car.make(d)
+	tree().root.add_child(car)
+	car.add_engine()
+	var m := Meters.new()
+	tree().root.add_child(m)
+	ok(m.refusal("panel", car) != "", "straight panels: %s" % m.refusal("panel", car))
+	eq(m.refusal("align", car), "", "the wheels can always be measured")
+	car.asm.raise("stands")
+	ok(m.refusal("align", car) != "", "on stands: %s" % m.refusal("align", car))
+	m.free()
+	car.free()

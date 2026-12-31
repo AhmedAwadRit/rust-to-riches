@@ -6,7 +6,7 @@ extends RefCounted
 
 const CYLINDERS := {"i2": 2, "i4": 4, "i6": 6, "v8": 8}
 const GOOD := {"rest": [12.4, 12.8], "crank": [9.6, 11.2], "charge": [13.8, 14.5], "fuse": [12.2, 12.8], "loom": [12.2, 12.8], "compression": [145.0, 185.0],
-	"mixture": [14.0, 15.4], "vacuum": [17.0, 21.0], "temp": [82.0, 95.0], "spark": [8.0, 13.0], "pressure": [14.0, 15.5]}
+	"mixture": [14.0, 15.4], "vacuum": [17.0, 21.0], "temp": [82.0, 95.0], "spark": [8.0, 13.0], "pressure": [14.0, 15.5], "toe": [0.0, 2.0]}
 const HOT := 118.0 ## where the temperature trace stops climbing on a stuck thermostat, degrees C
 
 var car := {}
@@ -43,6 +43,21 @@ func layout() -> String:
 
 func cylinders() -> int:
 	return CYLINDERS.get(layout(), 4)
+
+# ---------- the front wheels ----------
+
+## How far a front wheel stands out of line, as toe-in in millimeters. One of them is worse: that is the edge its tire loses.
+func toe(wheel: String) -> float:
+	var first := roll("toe side") < 0.5
+	if has("bentFrame"):
+		return between("toe bent", 8.5, 10.5) if wheel == "fr" else between("toe fl", 0.6, 1.5)
+	if has("alignment"):
+		return between("toe worse", 5.5, 8.5) if (wheel == "fl") == first else between("toe other", -4.5, -2.0)
+	return between("toe " + wheel, 0.6, 1.5)
+
+## Where the thread of its tie rod ends before the wheel stands straight, or INF. Only a frame that is bent takes it that far.
+func thread(wheel: String) -> float:
+	return between("thread", 4.0, 5.5) if has("bentFrame") and wheel == "fr" else INF
 
 # ---------- multimeter ----------
 

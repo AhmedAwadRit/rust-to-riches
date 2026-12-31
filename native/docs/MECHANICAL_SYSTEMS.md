@@ -127,7 +127,13 @@ Two tools of kind `clean`. Hold `use` and rub; what counts is how far the tool m
 A gasket (id contains `gasket`, or `"gasket": true` in the data) remembers in `soil` what it was put on: what was left of the old one, plus dirt above 25% on the part
 that clamps it. `soil` takes up to 55% off its quality, so it lowers `care`, and is a risk of up to 60% in `risks()`. `can_fit` warns above 15% left.
 
-## Meters
+## Meters, and work that sets something right
+
+Besides the five instruments there are two repairs without a part in a box, `Meters.SETTING`: `panel` (a crooked hood or fender) and `align` (toe-in of the front
+wheels). They run the same way, but end by themselves, and say in `meters.result` what came of it and in `meters.care` how well: `right`, `fine` (nothing was
+wrong) or `frame` (it cannot come right, the frame is bent). `Shop.set_right` turns that into money, hours and knowledge. What they share is in `meters/grip.gd`: a tool on a nut, metal
+that follows the hand by the millimeter, rays that hit the metal you see, and the search for a place to look from. A step with `"drag": true` in `next()` is one
+where the hand goes along while the button is held.
 
 ```gdscript
 var meters := Meters.new(); add_child(meters)

@@ -626,11 +626,72 @@ func _order(part: String, grade: String) -> void:
 		var p := part.trim_prefix("part:")
 		r = repair.buy(node, p, grade)
 		_said(r, node.asm.about(p, "The {name} {is} on the shelf. Take the old part off first.") if r.get("waiting", false) else "On the bench, next to the engine." , "cash")
+	elif Repair.BY_HAND.has(part.trim_prefix("job:")):
+		await set_right(node, part.trim_prefix("job:"))
+		return
 	else:
 		var f := part.trim_prefix("job:")
 		r = repair.job(node, f, grade)
 		_said(r, "%s fitted: %s and %s. Check it again to be sure." % [SimFaults.FAULTS[f].part, Facts.money(r.cost), Facts.hours(r.hours)] if r.ok else "", "register")
 	main.stack.refresh("parts_catalog", Facts.parts(node.car, node, part))
+
+## A panel to hang, wheels to set. You do it yourself, and what you learn on the way counts even when nothing comes right.
+func set_right(c: Car, fault: String) -> void:
+	var g := Game.g
+	var kind: String = Repair.BY_HAND[fault]
+	var cost := SimCar.part_cost(c.car, fault, "new")
+	var why := meters.refusal(kind, c)
+	if c.car.get("status") == "sale":
+		why = "It is outside. Bring it in first."
+	elif cost > g.cash:
+		why = "It costs %s. You have %s." % [Facts.money(cost), Facts.money(g.cash)]
+	elif Game.hours_left() <= 0.0 and not Game.free:
+		why = "The day is over."
+	if why:
+		_said({"ok": false, "why": why}, "")
+		return
+	main.stack.close_all()
+	busy = true
+	focus = c
+	main.hands(false)
+	Controls.mouse = Input.MOUSE_MODE_CAPTURED
+	await main.fade(true, 0.3)
+	var at := c.to_global(Vector3(c.size.x * 0.5, 0.75, -c.size.z * 0.32))
+	main.player.place(_beside(c, at))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	main.player.face(at)
+	main.fade(false, 0.35)
+	if await meters.run(kind, c, main.player.cam):
+		await _set_right(c, fault, cost, meters.result, meters.care)
+	await meters.done(main.player.cam)
+	Game.soon()
+	busy = false
+	main.hands(true)
+	_guide()
+
+func _set_right(c: Car, fault: String, cost: int, result: String, care: float) -> void:
+	var g := Game.g
+	var hours := 0.0 if Game.free else SimGame.fit_hours(fault, "new", care, g)
+	var f: Dictionary = SimFaults.FAULTS[fault]
+	if result == "right":
+		SimGame.spend(g, cost, "%s for the %s" % [f.part, SimModels.MODELS[c.car.model].name])
+		c.car.spent += cost
+		SimGame.fit_part(g, c.car, fault, "new", care, {"cost": cost, "hours": hours})
+		c.set_condition(c.signs(), int(c.car.get("seed", 1)))
+		if c.asm:
+			c.asm.set_faults(c.car.signs.keys())
+		SimGame.found(g, c.car, [], [fault]) # you watched it come right
+		Game.tell("%s: %s and %s. That is in order now." % ["Panel hung" if fault == "sloppyFit" else "Wheels aligned", Facts.money(cost), Facts.hours(hours)], "good")
+		Sfx.play("register")
+		return
+	# Nothing was set, so nothing is paid. But the car has told you something.
+	Game.spend_minutes(hours * 30.0)
+	c.car.hours += hours * 0.5
+	var r: Dictionary = SimGame.found(g, c.car, ["bentFrame"] if result == "frame" else [], [fault])
+	await findings(r)
+	for line: Array in Facts.learned(g, c.car, r.get("learned", [])):
+		Game.tell(line[0], line[1])
 
 func _deliver(order: String, car_id: String) -> void:
 	var g := Game.g

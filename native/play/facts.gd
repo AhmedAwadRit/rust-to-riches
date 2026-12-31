@@ -342,6 +342,9 @@ static func talk(h: Dictionary, car: Dictionary, offer: float, note := "") -> Di
 
 # ---------- parts ----------
 
+const YOURSELF := {"sloppyFit": "Undo it, lever it until the gap is even, do it up. On a bent frame it will not come right.",
+	"alignment": "The price rents the gauge and the ramps. On a bent frame the thread ends too early."}
+
 ## Parts you fit with your own hands come from the engine's data. For the rest there is one line per fault, and the job is done in one go.
 static func parts(car: Dictionary, node: Car, part := "", system := "") -> Dictionary:
 	var g := Game.g
@@ -357,9 +360,10 @@ static func parts(car: Dictionary, node: Car, part := "", system := "") -> Dicti
 	var used := {}
 	for f: Dictionary in SimFaults.FAULTS.values():
 		var by_hand: Array = node.asm.cure_parts(f.id) if node and node.asm else []
-		if not f.fixable or f.benign and by_hand.is_empty(): # a rattling heat shield does no harm, but it scares buyers, and it is a part like any other
+		if not f.fixable: # what does no harm still scares buyers: a rattling heat shield, a crooked panel
 			continue
-		used[f.sys] = true
+		var sys: String = f.sys if f.sys != "none" else "structure"
+		used[sys] = true
 		var state := "proven" if k.proven.has(f.id) else "suspected" if maybe.has(f.id) else ""
 		var note: String = {"proven": "It needs this: %s.", "suspected": "It may be this: %s.", "": "Cures %s."}[state] % low(f.id)
 		for p: String in by_hand:
@@ -372,7 +376,10 @@ static func parts(car: Dictionary, node: Car, part := "", system := "") -> Dicti
 			real[p] = {"id": "part:" + p, "name": up(node.asm.name_of(p)), "system": f.sys, "state": state, "note": note, "fitted": shelf.any(func(x: Dictionary) -> bool: return x.part == p),
 				"grades": ["scrap", "new", "oem"].map(func(s: String) -> Dictionary: return {"id": s, "name": GRADES[s][0], "note": GRADES[s][1], "price": Assembly.price_of(data, s, share), "hours": SimGame.fit_hours(f.id, s, 0.6, g), "receipt": SimGame.receipt_for(car, f.id, s, Assembly.price_of(data, s, share))})}
 			out.append(real[p])
-		if by_hand.is_empty():
+		if Repair.BY_HAND.has(f.id):
+			out.append({"id": "job:" + f.id, "name": f.part, "system": sys, "state": state, "note": note + " " + YOURSELF[f.id], "fitted": false, "yourself": true,
+				"grades": [{"id": "new", "name": "Do it yourself", "note": "You start right away.", "price": SimCar.part_cost(car, f.id, "new"), "hours": SimGame.fit_hours(f.id, "new", 0.7, g), "receipt": 0 if f.benign else SimGame.receipt_for(car, f.id, "new", SimCar.part_cost(car, f.id, "new"))}]})
+		elif by_hand.is_empty():
 			out.append({"id": "job:" + f.id, "name": f.part, "system": f.sys, "state": state, "note": note + " You fit it right away.", "fitted": false,
 				"grades": ["scrap", "new", "oem"].map(func(s: String) -> Dictionary: return {"id": s, "name": GRADES[s][0], "note": GRADES[s][1], "price": SimCar.part_cost(car, f.id, s), "hours": SimGame.fit_hours(f.id, s, 0.6, g), "receipt": SimGame.receipt_for(car, f.id, s, SimCar.part_cost(car, f.id, s))})})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return rank[a.state] < rank[b.state] if a.state != b.state else a.name < b.name)
