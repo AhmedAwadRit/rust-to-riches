@@ -8,7 +8,7 @@ Demo 0.3.0, a zip of 892 MB. Unpack all of it and start `RustToRiches.exe`. Wind
 
 ### [Download for Mac](https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.3.0/RustToRiches-demo-0.3.0-mac.zip)
 
-The same demo for Macs with an Apple chip, a zip of 866 MB. Unpack it and drag **Rust to Riches** into your Applications folder. The game is not signed by Apple, so macOS stops it the first time: close the message, open **System Settings, Privacy & Security**, scroll down and choose **Open Anyway**. The first start takes several minutes. This version is new: it passed the game's own check on a virtual Mac, but no person has played it on one yet, and Intel Macs are untested.
+The same demo for Macs, a zip of 866 MB. It needs macOS 11 or newer on an Intel Mac, and macOS 13 or newer on a Mac with an Apple chip. Unpack it and drag **Rust to Riches** into your Applications folder. The game is not signed by Apple, so macOS stops it the first time: close the message, open **System Settings, Privacy & Security**, scroll down and choose **Open Anyway**. On macOS 12 and older, hold Control, click the game, choose **Open**, and then **Open** once more. The first start takes several minutes. This version is new: it passed the game's own check on a virtual Mac, but no person has played it on one yet, and Intel Macs are untested.
 
 ![A rusty yellow convertible in the garage, the harbor behind it](public/windows/found.webp)
 
@@ -26,7 +26,7 @@ A new career begins with a guided first flip, and **H** says what to do next whe
 | ![A wrench on a bolt in a rusty engine bay](public/windows/bolt.webp) | ![A compression gauge on an engine, with the four readings on a card](public/windows/gauge.webp) |
 | ![A seller next to their car on a driveway](public/windows/visit.webp) | ![Haggling with a buyer over the price](public/windows/buyer.webp) |
 
-**You need** Windows 10 or 11 (64 bit), a graphics card with Direct3D 12 and at least 3 GB of video memory (4 is better), and 2 GB of disk space. Or a Mac with an Apple chip. Keyboard and mouse, or a controller. No account, no internet.
+**You need** Windows 10 or 11 (64 bit), a graphics card with Direct3D 12 and at least 3 GB of video memory (4 is better), and 2 GB of disk space. Or a Mac: an Intel Mac with macOS 11 or newer and a graphics card of its own with 4 GB, or a Mac with an Apple chip and macOS 13 or newer. Keyboard and mouse, or a controller. No account, no internet.
 
 **It is a demo.** Nobody has judged the sounds by ear yet. If something goes wrong, please [say so](https://github.com/AhmedAwadRit/rust-to-riches/issues).
 
