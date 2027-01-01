@@ -603,7 +603,7 @@ func _flip() -> void:
 	ok(h.over == "deal", "a deal by D-pad after %d offers (%s, they want %s)" % [n, h.over, h.theirs])
 	await sec(0.4)
 	await choose("done")
-	if not await until(func() -> bool: return main.trip == null and free_hands(), "driving home", 40):
+	if not await home():
 		return
 	ok(g.cars.size() == 1, "the car is home")
 	await _pause()
@@ -716,6 +716,21 @@ func _pause() -> void:
 	await shot("pad_pause")
 	await press(JOY_BUTTON_B)
 	await until(free_hands, "and B goes on", 5)
+
+## The sum before you pay and the receipt at home both want a yes.
+func home() -> bool:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 60000:
+		if asked():
+			await sec(0.5)
+			await all_in_reach("the slip")
+			await choose("yes")
+			await sec(0.5)
+		elif main.trip == null and free_hands():
+			return true
+		await get_tree().process_frame
+	ok(false, "waited 60 s for: driving home")
+	return false
 
 func first_car() -> Car:
 	return main.shop.cars[game.g.cars[0].id]
