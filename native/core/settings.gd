@@ -50,6 +50,7 @@ func _init() -> void:
 					values[s][k] = v
 		_picked = f.get_value("start", "picked", false) or values.graphics != DEFAULTS.graphics
 		values.display.driver = driver_of(f)
+	values.display.driver = LastRun.known(values.display.driver)
 	Controls.install(values.controls.bindings)
 
 ## Vulkan was the standard up to demo 0.1 and is in every file saved with it. On an AMD card with an old driver it broke off within a minute or two

@@ -56,14 +56,19 @@ func _ready() -> void:
 	Game.told.connect(func(t: String, k: String) -> void: hud_call("toast", [t, k]))
 	Game.changed.connect(_on_changed)
 	Game.paid.connect(func(e: Dictionary) -> void: hud_call("paid", [e]))
+	_wait = LoadingBolt.new()
+	_fade.add_child(_wait)
+	if LastRun.mac and LastRun.can_choose():
+		if LastRun.stuck >= LastRun.STUCK and LastRun.give_up(get_tree(), Settings, LastRun.NEVER):
+			return
+		if not await PictureTest.right(self) and LastRun.give_up(get_tree(), Settings, LastRun.WRONG):
+			return
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 1 and args[0] == "--check":
 		var c: Node = (load("res://main/self_check.gd") as GDScript).new()
 		c.main = self
 		c.out = args[1]
 		add_child(c)
-	_wait = LoadingBolt.new()
-	_fade.add_child(_wait)
 	await _load_world()
 	await title(true)
 
@@ -262,20 +267,28 @@ func title(intro := false) -> void:
 		_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_wait.queue_free()
 		_wait = null
-		if _broke_off:
+		if LastRun.counts():
+			LastRun.arrived()
 			_say_it_broke_off()
 		return
 	await fade(false, 0.6)
 
-## Once the opening is through.
+## Once the opening is through: that the game before this one broke off, or that the graphics go another way now.
 func _say_it_broke_off() -> void:
+	var broke := _broke_off
+	var changed := LastRun.words_changed(OS.get_cmdline_user_args(), RenderingServer.get_current_rendering_driver_name())
 	_broke_off = false
+	if not broke and changed.is_empty():
+		return
 	while mode == Mode.TITLE and stack.find_screen("title") and stack.find_screen("title").data.get("intro", false):
 		await get_tree().process_frame
 	if mode != Mode.TITLE:
 		return
+	if not broke:
+		await stack.ask(changed)
+		return
 	var save: Dictionary = _title_data().save
-	var driver: String = Settings.get_value("display", "driver", LastRun.FIRST) # the one that broke off. After that the engine's own choice runs
+	var driver: String = Settings.get_value("display", "driver", LastRun.first()) # the one that broke off. After that the engine's own choice runs
 	if await stack.ask(LastRun.words(int(save.get("saved_at", 0)), driver)) and LastRun.can_choose():
 		Settings.set_value("display", "driver", LastRun.other(driver))
 		Settings.save()

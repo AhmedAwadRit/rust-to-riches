@@ -451,7 +451,10 @@ func go_car(car: Car, zone: String, from: Vector3, spot: Vector3) -> bool:
 			opened = true
 			await press(JOY_BUTTON_A)
 			await sec(1.6)
-	ok(false, "getting the %s of the car in view from %s, saw %s" % [zone, car.to_local(eye().global_position), seen])
+	var lids := {}
+	for h: String in car.hinges:
+		lids[h] = "%s %.2f" % [Hinge.State.keys()[car.hinges[h].state], car.hinges[h].at]
+	ok(false, "getting the %s of the %s in view from %s, saw %s, last at %s, lids %s" % [zone, car.car.model, car.to_local(eye().global_position), seen, car.to_local(main.player.ray.get_collision_point()), lids])
 	return false
 
 # ---------- the run ----------

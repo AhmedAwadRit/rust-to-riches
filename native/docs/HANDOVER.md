@@ -65,7 +65,10 @@ The app is not signed by Apple (that takes a paid account), so macOS stops it on
 graphics card is a stand-in on which even an empty game crashes.
 
 The program for Intel is checked on the Mac with the Apple chip (`arch -x86_64`), always with `MVK_CONFIG_USE_MTLHEAP=0`. Without it even a plain box comes out torn on the virtual
-graphics card there. On AMD cards MoltenVK does without these heaps by itself. **Look at the pictures, too:** the check only notices black ones and said "all good" to torn ones.
+graphics card there. On AMD cards MoltenVK does without these heaps by itself. Look at the pictures, too.
+
+On an Intel Mac the game first draws a red box and a green ball where nobody sees them (`core/picture_test.gd`). Torn: it starts itself again with OpenGL, keeps that and says so at
+the title. Two starts in a row that break off before the title lead there as well (`core/last_run.gd`). Windows never changes the driver by itself.
 
 ## The page
 

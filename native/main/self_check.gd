@@ -101,7 +101,8 @@ func free_hands() -> bool:
 
 func _go() -> void:
 	say("Rust to Riches %s, Godot %s, %s, %s" % [ProjectSettings.get_setting("application/config/version", ""), Engine.get_version_info().string, OS.get_processor_name(), RenderingServer.get_video_adapter_name()])
-	say("window %s, quality %s" % [get_tree().root.size, Settings.get_value("graphics", "preset", "")])
+	say("window %s, quality %s, %s" % [get_tree().root.size, Settings.get_value("graphics", "preset", ""), RenderingServer.get_current_rendering_driver_name()])
+	ok(await PictureTest.right(self), "shapes are drawn where they belong")
 	# A computer that has to work out everything for the first time, without a real graphics card, needs ten minutes and more. Going on before the
 	# title stands would take the car away from under it.
 	if not await until(func() -> bool: return main.mode == 1 and main.stack.find_screen("title") != null, "the title comes up", 1800.0):

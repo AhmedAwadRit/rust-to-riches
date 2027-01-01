@@ -38,7 +38,7 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
 5. **In Windows demo 0.2.7, paint, clothes and beards fail with OpenGL**, which the engine falls back to on a PC without Direct3D 12 and Vulkan. Repaired in 0.3.0.
 6. **No real Mac has run the Mac version yet.** On GitHub's virtual Mac both programs in it pass their check with the right pictures: the one for Apple chips (Metal) and the one for
    Intel (Vulkan through MoltenVK). Intel needs macOS 11 or newer, Apple chips need macOS 13 or newer: that is how the engine is built. Intel's own graphics chips may draw badly;
-   the way out is OpenGL, started from the Terminal: `open -a "Rust to Riches" --args --rendering-method gl_compatibility`.
+   the way out is OpenGL. After 0.3.0 the game finds it by itself. 0.3.0 needs the Terminal: `open -a "Rust to Riches" --args --rendering-method gl_compatibility`.
 
 7. **Until 0.2.7, washing, grinding and painting your own car never changed its price.** The surface measured itself, but nobody wrote the result down.
    Repaired in 0.3.0 (`play/car.gd`); careers from before are measured again when they load. `tests/play/test_body_counts.gd`.

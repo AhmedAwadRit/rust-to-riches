@@ -35,6 +35,9 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 - Wanted for a 16-inch MacBook Pro of 2019 (Intel, Radeon Pro 5500M). The published 0.3.0 fits: its program for Intel asks for macOS 11, only the one for Apple chips for macOS 13.
 - Its Intel program passed the check on GitHub's virtual Mac at about 60 pictures a second (Low, 1024 x 768), and the pictures are right. With OpenGL it passes as well.
   It has not been started on the real MacBook yet.
+- After 0.3.0, not published: **on an Intel Mac the game looks at its own picture first.** Torn, it starts itself again with OpenGL, keeps that and says so. Two starts that break off
+  before the title lead there too, and the settings offer both ways. Tried on GitHub's virtual Mac with the program for Intel: 19 % of the picture wrong, noticed 8 seconds after the
+  first sign of life, back with OpenGL, "all good", pictures right. The second start goes straight to OpenGL. With a right picture it stays with the full graphics.
 
 **2027-01-01, version 0.3.0: knowing what to do**
 - Asked for after the owner had played 0.2.7 and did not find out how to play it.
