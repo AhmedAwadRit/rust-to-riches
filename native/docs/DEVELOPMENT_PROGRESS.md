@@ -22,6 +22,21 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-01, 0.3.1: the last jobs, and a hint key that begins them**
+- Welding, wheel alignment, a crooked panel, a bent frame and the five instruments wait for one click a step: "Click here" stands at the place, the hands know how, and then it waits
+  again (`Meters._may`, `MeterJob.beat`). A weld is nine clicks, an alignment seven, a compression test six. Since 0.3.0 they had run by themselves without a click, whatever the
+  settings said: `gameplay/assist` became a word, and every word counts as yes. With "Hold to turn" and "Turn it yourself" you do them by hand again.
+- Next to your own car the hint key does not only say what comes next, it begins it: looks under the car, opens the hood at the right part, puts it on stands, buys the tool or the
+  part after asking, starts the weld (`Shop._do_it`). For the test drive it sets you behind the wheel. At a seller's it takes the next look. Driving, selling and sleeping stay your own.
+- What glows shines faintly through whatever stands in front of it (`mech/through.gdshader`), also while the view is still on its way. What does not glow has a name under the mouse and
+  no "Unscrew it" any more. Measured on five cars, at rest: in 94 of 100 steps or more a good part of what glows is in plain sight (`test_simple.gd`, `_in_sight`).
+- After the jack you stand at the wheel you go on with. Before, the view flew close over the hood to the other side.
+- Bargaining: their number has a button of its own ("Pay $1,180", "Take $1,800"). Before, you had to drag your marker exactly onto it to agree. A line says what the things you found are
+  for. In the lesson the full price is refused once, because the lesson is that you can pay less.
+- While a job runs, the list of keys shows the keys of the job and not those of walking, and the blue mark of the washer is gone.
+- Proof: `fix.gd -- keys how=simple car=pico fix=sloppyFit,alignment,frameRot,bentFrame`, the same with the five instruments, and `fix=hints`: a car with three faults and rust,
+  repaired with the hint key and one button.
+
 **2027-01-01, 0.3.1: one voice at a time**
 - The whole lesson was looked at once more, picture by picture, as somebody who has never played. It has 37 steps with one button for everything instead of 45: running, crouching,
   the flashlight and the menu are said along the way, filler and sanding are left to the handbook. A lesson saved at one of the old steps goes on at the next one (`Tutorial.ONCE`).

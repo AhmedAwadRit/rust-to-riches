@@ -311,8 +311,8 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 		if hands:
 			return {"do": "engine", "fault": f}.merged(_way_to(car, f, x.name))
 		if Repair.BY_HAND.has(f):
-			return {"do": "buy_part", "fault": f, "say": "%s. %s" % [x.name, HAND_SAY[Repair.BY_HAND[f]]], "how": "Choose it in the parts store on the computer. What you need for it costs %s, and you start right away." % cost}
-		return {"do": "buy_part", "fault": f, "say": "%s. Order the part for %s and it is fitted right away." % [x.name, cost], "how": "Parts are on the computer in the office."}
+			return {"do": "buy_part", "fault": f, "say": "%s. %s" % [x.name, HAND_SAY[Repair.BY_HAND[f]]], "how": ("Stand next to the car and press {key:next_job}. What you need for it costs %s, and you start right away." if simple() else "Choose it in the parts store on the computer. What you need for it costs %s, and you start right away.") % cost}
+		return {"do": "buy_part", "fault": f, "say": "%s. Order the part for %s and it is fitted right away." % [x.name, cost], "how": "Stand next to the car and press {key:next_job}." if simple() else "Parts are on the computer in the office."}
 	if later:
 		return later
 	for s: Dictionary in SimCar.suspicions(c):

@@ -309,6 +309,13 @@ func switch_keys() -> void:
 		toast(("Hold %s again to bring the keys back" % Controls.words("next_job", true)) if Look.on_pad() else "%s brings the keys back" % Controls.words("legend", false), "", 3.5)
 		_toasts.get_child(-1).set_meta("id", "legend")
 
+## What was said before has been heard. Something new begins.
+func hush() -> void:
+	for k in _toasts.get_children():
+		if k.get_meta("id", "") != "legend":
+			_toasts.remove_child(k)
+			k.queue_free()
+
 func _drop_toast(id: String) -> void:
 	for k in _toasts.get_children():
 		if k.get_meta("id", "") == id:

@@ -17,6 +17,17 @@ func begin() -> void:
 func next() -> Dictionary:
 	return {}
 
+## With one button for everything: what one click does. As long as this stays the same the hands go on by themselves.
+func beat(_step: Dictionary) -> String:
+	return line()
+
+## The line of the list that is being worked on, without its numbers.
+func line() -> String:
+	for it: Dictionary in items():
+		if it.get("now", false):
+			return String(it.text).get_slice(":", 0)
+	return ""
+
 func tick(_dt: float) -> void:
 	pass
 

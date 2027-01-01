@@ -310,6 +310,11 @@ func _steer(w: String) -> void:
 		var a: float = asin(clampf((toe[w] - _middle_toe()) * 0.001 / (2.0 * float(car.spec.radius)), -0.2, 0.2)) * SHOWN
 		n.basis = Basis(Vector3.UP, a * (-1.0 if w == "fl" else 1.0))
 
+## Each thing the hands do there is a click of its own: one for all of it would be half a minute of watching.
+func beat(step: Dictionary) -> String:
+	var p: Dictionary = step.get("prompt", {})
+	return line() + p.get("verb", "") + p.get("how", "")
+
 func items() -> Array:
 	var out := [{"text": "Up on the ramps", "done": up >= 1.0, "now": up < 1.0}]
 	for i in places.size():

@@ -8,7 +8,7 @@ signal hud(method: String, args: Array)
 var camera := Camera3D.new()
 var lamp := SpotLight3D.new()
 var busy := false
-var always_assist := false   ## for tests and pictures: as if gameplay/assist were on
+var always_assist := false   ## for tests and pictures: as if one button did everything
 var auto := false            ## the hands know what to do
 var _from := Transform3D.IDENTITY
 var _from_fov := 60.0
@@ -43,7 +43,7 @@ func _ready() -> void:
 ## Takes the player's eyes and mouse, starting from where they are.
 func _take_over(from_cam: Camera3D) -> void:
 	busy = true
-	auto = always_assist or _setting("assist", false)
+	auto = always_assist or _setting("wrench", "manual") == "simple"
 	_away = false
 	_ghost.clear()
 	_was.clear()
@@ -127,10 +127,12 @@ func _list(list: Array, title: String) -> void:
 
 ## "Hold E: crank it with the remote starter". What to press stands with the step, not over the engine.
 func _words(p: Dictionary) -> String:
-	if auto:
+	if auto and get("stepped") != true:
 		return ""
 	var key := Controls.words(p.action, _setting_pad())
 	var what := ("%s %s" % [p.get("verb", ""), p.get("name", "")]).strip_edges()
+	if auto: # where to click is shown at the place itself
+		return Facts.up(what)
 	return "%s%s: %s%s" % ["Hold " if p.get("hold", 0.0) > 0.0 else "", key, what.left(1).to_lower() + what.substr(1), ". " + p.detail if p.get("detail", "") else ""]
 
 func say(text: String, tone := "") -> void:

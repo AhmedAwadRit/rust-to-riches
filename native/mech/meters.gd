@@ -34,6 +34,10 @@ var pitch := 50.0
 var dist := 0.85
 var fov := 44.0
 var steer := true            ## the view follows the next step
+var stepped := false         ## one click for each step, and the hands know how
+var _beat := "-"             ## the step that had its click
+var _clicked := -9999        ## when the last click was, in case the eyes were still on the way
+var _asking := false         ## waits for a click
 var result := ""             ## what came of the last work that sets something right, "" if it was put away early
 var care := 0.0              ## and how well it was done, 0 to 1
 var _pose := {}
@@ -98,6 +102,10 @@ func run(k: String, c: Car, from_cam: Camera3D) -> bool:
 	car = c
 	r = Readings.of(car.car)
 	_take_over(from_cam)
+	stepped = auto and not always_assist
+	_beat = "-"
+	_clicked = -9999
+	_asking = false
 	cursor = _screen() * 0.5
 	held.position = Vector3(0, -0.12, 0)
 	_leg = {}
@@ -124,6 +132,7 @@ func run(k: String, c: Car, from_cam: Camera3D) -> bool:
 	care = job.care()
 	hud.emit("tags", [[]])
 	hud.emit("checklist", [[], ""])
+	_ask({})
 	set_process_input(false)
 	if is_instance_valid(car):
 		await job.end()
@@ -139,6 +148,10 @@ func _input(e: InputEvent) -> void:
 	if auto:
 		if e.is_action_pressed("cancel"):
 			_away = true
+			get_viewport().set_input_as_handled()
+		elif ["use", "interact", "inspect", "rotate_part"].any(func(a: String) -> bool: return e.is_action(a)):
+			if e.is_pressed() and not e.is_echo():
+				_clicked = Time.get_ticks_msec()
 			get_viewport().set_input_as_handled()
 		return
 	var mm := e as InputEventMouseMotion
@@ -335,7 +348,7 @@ func _process(dt: float) -> void:
 	var step := job.next() if job.ready else {}
 	if auto:
 		_ghost.clear()
-		if step:
+		if step and _may(step):
 			_play(step, dt)
 	else:
 		_sticks(step, dt)
@@ -393,6 +406,44 @@ func _play(step: Dictionary, dt: float) -> void:
 	for a: String in step.get("hold", {}): # "tap": a press, and another one if the first came to nothing
 		_ghost[a] = fmod(_taps, 0.45) > 0.12 if step.hold[a] is String else step.hold[a]
 
+## Has this step had its click? Whoever keeps the button down goes straight on. What needs no hand needs no click.
+func _may(step: Dictionary) -> bool:
+	if not stepped:
+		return true
+	var hold: Dictionary = step.get("hold", {})
+	if hold.is_empty() and not step.has("at") or step.id == "go":
+		_ask({})
+		return true
+	var now := job.beat(step)
+	if now != _beat:
+		if _blend < 1.0 or walking():
+			_ask({})
+			return false
+		if Time.get_ticks_msec() - _clicked > 1500 and not Input.is_action_pressed("use"):
+			_ask(step)
+			return false
+		_beat = now
+		_clicked = -9999
+		sound("ui_move")
+	_ask({})
+	return true
+
+## "Click here", at the place itself, or in the middle when it is about no place.
+func _ask(step: Dictionary) -> void:
+	if step.is_empty():
+		if _asking:
+			_asking = false
+			hud.emit("pointer", [{}])
+			hud.emit("prompt", [{}])
+			hud.emit("crosshair", ["none"])
+		return
+	_asking = true
+	if step.has("at"):
+		hud.emit("pointer", [{"world": step.at, "text": "Click here", "color": "blue"}])
+	else:
+		var p: Dictionary = step.get("prompt", {})
+		hud.emit("prompt", [{"action": "use", "verb": Facts.up(p.get("verb", "Go on")), "name": p.get("name", "")}])
+
 func following() -> bool:
 	return auto or (steer and _patience <= 0.0)
 
@@ -405,4 +456,4 @@ func _tell(step: Dictionary) -> void:
 		if it.get("now", false) and p and not it.has("how"):
 			it.how = p.how if p.has("how") else _words(p)
 	_list(list, TITLES[kind])
-	hud.emit("tags", [job.tags()])
+	hud.emit("tags", [job.tags().filter(func(t: Dictionary) -> bool: return not _asking or not step.has("at") or (t.world as Vector3).distance_to(step.at) > 0.05)])

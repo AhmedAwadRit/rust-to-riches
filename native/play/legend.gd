@@ -7,6 +7,8 @@ static func now(v: Viewing) -> Array:
 	var main := v.main
 	if v.driver.active:
 		return SeatControls.keys(v.driver.car) if v.driver.car else []
+	if v.busy: # what to press stands with the step, and while you only look there is nothing to press
+		return [["cancel", "Stop"]] if v.meters.busy or v is Shop and v.lifting.busy else []
 	if v is Shop and v.repair.work.active:
 		return _work(v.repair.work)
 	var out: Array = []

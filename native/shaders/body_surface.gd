@@ -351,7 +351,12 @@ var cleared := {}   ## tool -> true: nothing left that a hand can get at, whatev
 
 func nearest_left(tool: String, from: Vector3, done: Callable) -> void:
 	tool = ALIAS.get(tool, tool)
-	maps.read_later(func(m: Array) -> void: done.call(_nearest_in(m, tool, from)))
+	maps.read_later(_near_read.bind(tool, from, done))
+
+## The car may be sold, and whoever asked may be gone, by the time the graphics card answers.
+func _near_read(m: Array, tool: String, from: Vector3, done: Callable) -> void:
+	if is_instance_valid(root) and root.is_inside_tree() and nodes.all(is_instance_valid) and done.is_valid():
+		done.call(_nearest_in(m, tool, from))
 
 func _nearest_in(m: Array, tool: String, from: Vector3) -> Dictionary:
 	var a: PackedByteArray = m[0]

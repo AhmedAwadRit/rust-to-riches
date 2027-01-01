@@ -105,11 +105,12 @@ func point() -> void:
 	w.target = {"kind": "part", "id": aim.part} if aim else {"kind": "", "id": ""}
 	var i := {}
 	if aim:
-		i = {"kind": "part", "id": aim.part, "part": aim.part, "name": w.asm.parts[aim.part].name, "can": true, "why": "", "verb": _verb(), "at": place(aim.part)}
+		i = {"kind": "part", "id": aim.part, "part": aim.part, "name": w.asm.parts[aim.part].name, "can": true, "why": "", "verb": _verb() if aim.lit or _anyway == aim.part else "", "at": place(aim.part)}
 	if i.hash() != _told:
 		_told = i.hash()
 		w.hover_changed.emit(i)
 
+## Only what glows says what a click does. The rest has a name and no more, or two places would ask for it at the same time.
 func _verb() -> String:
 	if aim.lit:
 		match n.do:

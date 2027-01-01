@@ -16,6 +16,7 @@ const REPLY := {
 
 var _scale: PriceScale
 var _go: Button
+var _take: Button ## their number, without moving anything
 var _hint: Label
 var _mine := NAN
 var _last_offers := -1
@@ -71,7 +72,8 @@ func build() -> void:
 	_hint.size_flags_vertical = SIZE_SHRINK_CENTER
 	_go = Kit.button("", _offer, "Go", "", "offer")
 	_go.custom_minimum_size.x = 220
-	var r := Kit.row([_go, Kit.button("Say nothing", do.bind("silence", {}), "Plain", "silence", "silence"), Kit.button("Walk away", do.bind("walk", {}), "Plain", "leave", "walk")], Look.S2)
+	_take = Kit.button("", func() -> void: do("offer", {"price": float(data.get("theirs", 0))}), "Plain", "handshake", "take")
+	var r := Kit.row([_go, _take, Kit.button("Say nothing", do.bind("silence", {}), "Plain", "silence", "silence"), Kit.button("Walk away", do.bind("walk", {}), "Plain", "leave", "walk")], Look.S2)
 	var cards: Array = data.get("cards", [])
 	var on_table: Array = []
 	if cards.is_empty():
@@ -80,6 +82,7 @@ func build() -> void:
 			c.add_child(Kit.text("You have nothing to argue with. Look the car over first and you will.", "Small"))
 	else:
 		c.add_child(Kit.row([r, _hint], Look.S4))
+		c.add_child(Kit.text("Tell them what you found. It brings the price down." if buy else "Tell them about it.", "Small"))
 		var flow := HFlowContainer.new()
 		flow.add_theme_constant_override("h_separation", 8)
 		flow.add_theme_constant_override("v_separation", 8)
@@ -109,6 +112,9 @@ func _words() -> void:
 	var theirs: float = data.get("theirs", 0)
 	var agree := v >= theirs if buy else v <= theirs
 	_go.text = ("Shake on %s" % Look.money(theirs)) if agree else ("Offer %s" if buy else "Ask %s") % Look.money(v)
+	_take.visible = not agree and theirs > 0.0
+	_take.text = ("Pay %s" if buy else "Take %s") % Look.money(theirs)
+	Kit.off(_take, buy and (not data.get("room", true) or theirs > data.get("cash", INF)))
 	var stop := ""
 	var bad := false
 	if buy:

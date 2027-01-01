@@ -75,6 +75,10 @@ func ask_rules(_c: Car, id: String) -> Dictionary:
 
 func hint() -> void:
 	var n := Guide.visit(self)
+	if Guide.simple() and n.do == "check" and nearest() == car:
+		begin_step(n.say)
+		await check(car, n.check)
+		return
 	show_hint(n, who.global_position + Vector3.UP * 1.9 if n.do == "talk" else car.at_spot({"hood": "engine", "wheels": "wheel_fl", "under": "under", "cabin": "cabin"}.get(n.get("check", ""), "body")))
 
 func may_test_drive(_c: Car) -> bool:
@@ -112,7 +116,8 @@ func _talk() -> void:
 func on_screen(screen: String, id: String, d: Dictionary) -> void:
 	match screen:
 		"negotiation":
-			if id != "walk" or not main.refused("walk"):
+			var full: bool = id == "offer" and d.price >= talk.h.theirs
+			if not (id == "walk" and main.refused("walk") or full and main.refused("full_price")):
 				await talk.act(id, d)
 		"clipboard":
 			main.stack.close_top()

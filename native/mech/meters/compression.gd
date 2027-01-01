@@ -298,7 +298,7 @@ func items() -> Array:
 		if wet[i] >= 0.0:
 			out.append({"text": "Cylinder %d with oil: %d psi" % [i + 1, roundi(wet[i])], "done": true})
 	if s >= 0:
-		out.append({"text": "A spoonful of oil in %d (if you like)" % (s + 1), "done": false, "now": true})
+		out.append({"text": ("A drop of oil in %d, and once more" if m.auto else "A spoonful of oil in %d (if you like)") % (s + 1), "done": false, "now": true})
 	return out
 
 func tags() -> Array:

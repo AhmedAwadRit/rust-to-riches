@@ -13,7 +13,7 @@ const STEPS: Array = [
 	["inside", 0, "Go into the garage, through the open gate.", "Follow the blue mark. If you turn away from it, an arrow shows where it is."],
 	["door", 0, "Open the office door. Look at it and press {key:interact}.", "It is the same key for everything you can use. The words in the middle of the screen say what it will do."],
 	["money", 1, "This is your money. It is always up here, and every dollar that comes or goes is written under it. Press {key:use} to go on.", "Below it: the day and the time. Only business takes time, your own work does not."],
-	["hint", 1, "Do you ever wonder what comes next? Press {key:next_job}.", "It tells you the next step, now and in every career. The list at the bottom right shows the other keys."],
+	["hint", 1, "Do you ever wonder what comes next? Press {key:next_job}.", "It tells you the next step, now and in every career. Next to your own car it even begins it. The list at the bottom right shows the other keys."],
 	["tools", 2, "Press {key:tool_wheel} to open your tools.", ""],
 	["magnet", 2, "Choose the fridge magnet. It is marked.", "It finds hidden rust. You can keep walking while the tools are open."],
 	["empty", 2, "Put it away: open the tools again and take your bare hands.", ""],
@@ -44,7 +44,7 @@ const STEPS: Array = [
 	["list", 10, "Choose what you tell buyers, set a price and put the car on the row.", "Say what you know: the tires are bald. It costs a little now. If you keep quiet, somebody comes back angry."],
 	["night", 10, "Buyers come in the morning. Close up for the night at the side door.", ""],
 	["meet", 10, "{buyer} is here about your car. Go and talk to them.", ""],
-	["sell", 10, "Answer what they say and agree on a price.", "Now you are the one who has to stay calm. Come down slowly, or let them wait."],
+	["sell", 10, "Answer what they say and agree on a price.", "Take what they offer, or ask for more. If you ask for too much for too long, they leave."],
 	["sum", 11, "This is what the car cost you and what it brought. Read it, then close it.", "What the buyer paid is not what you made. Everything you put into the car comes off first."],
 	["catalog", 12, "Open the filing cabinet in the office: the tool catalog.", "Every tool there lets you take on faults you had to leave alone until now."],
 	["end", 12, "", ""],
@@ -320,6 +320,8 @@ func refuses(what: String, d := {}) -> bool:
 			return id != "night" and _say_no("Not yet. The night is for when the car is up for sale." if _at < _index("night") else "Somebody is here about the car.")
 		"leave":
 			return _say_no("Stay. This is a good first car, and you have not agreed yet.")
+		"full_price": # the lesson is that you can pay less
+			return id in ["talk", "argue", "offer"] and _say_no("That is all they ask. Try a lower price first.")
 		"walk":
 			return _say_no("Walking away can work, but not today. Make an offer, or wait.")
 		"order":

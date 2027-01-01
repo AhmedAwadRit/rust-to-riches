@@ -507,6 +507,11 @@ func _move_car() -> void:
 
 # ---------- what you are told ----------
 
+## Each thing the hands do there is a click of its own: one for all of it would be half a minute of watching.
+func beat(step: Dictionary) -> String:
+	var p: Dictionary = step.get("prompt", {})
+	return line() + p.get("verb", "") + p.get("how", "")
+
 func items() -> Array:
 	var out := [{"text": "Up on the ramps", "done": up >= 1.0, "now": up < 1.0}]
 	if up < 1.0 or _settle > 0:

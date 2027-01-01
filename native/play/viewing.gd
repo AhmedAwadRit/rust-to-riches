@@ -140,6 +140,7 @@ func check(car: Car, id: String) -> void:
 		return
 	busy = true
 	focus = car
+	_free_the_hands()
 	main.hands(false)
 	Controls.mouse = Input.MOUSE_MODE_CAPTURED
 	if id in Meters.KINDS:
@@ -157,6 +158,10 @@ func check(car: Car, id: String) -> void:
 	Game.soon()
 	busy = false
 	main.hands(true)
+
+## Before the hands take something else: whatever they hold is put away.
+func _free_the_hands() -> void:
+	pass
 
 func _tell(car: Car, id: String, r: Dictionary) -> void:
 	if not r.get("ok", false):
@@ -264,7 +269,7 @@ func _process(_dt: float) -> void:
 	_look_again -= _dt
 	if _look_again <= 0.0:
 		_look_again = 0.2
-		if not busy and main.stack.top() == null:
+		if main.stack.top() == null:
 			main.hud_call("keys", [Legend.now(self)])
 	var h: MyHands = main.player.hands
 	if h.tool != in_hand():
@@ -385,6 +390,14 @@ func back_to_hands() -> void:
 ## The hint key while you walk: what comes next, and where.
 func hint() -> void:
 	pass
+
+## The step that was told begins. What was said and shown about it has done its work.
+func begin_step(say := "") -> void:
+	_pointing = 0
+	main.hud_call("pointer", [{}])
+	main.hud_call("hush", [])
+	if say:
+		Game.tell(say, "note")
 
 ## Says a step of the guide and points at the place for a few seconds.
 func show_hint(n: Dictionary, at := Vector3.INF) -> void:

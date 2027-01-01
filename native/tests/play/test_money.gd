@@ -80,8 +80,9 @@ func test_tools_are_bought_one_by_one() -> void:
 	game.close()
 
 func test_the_handbook_knows_real_keys() -> void:
-	for id: String in Lessons.PAGES:
-		var p: Array = Lessons.PAGES[id]
+	for q: Array in Lessons.PAGES.keys().map(func(i: String) -> Array: return [i, Lessons.PAGES[i]]) + Lessons.SIMPLE.keys().map(func(i: String) -> Array: return [i, Lessons.SIMPLE[i]]):
+		var id: String = q[0]
+		var p: Array = q[1]
 		T.check(p[2].size() == 3, "%s: what it does, where, and the usual mistake" % id)
 		T.check(ResourceLoader.exists("res://ui/icons/%s.svg" % p[1]) or Look.icon(p[1]) != null, "%s: a picture %s" % [id, p[1]])
 		for k: Array in p[3]:
@@ -97,3 +98,22 @@ func test_the_first_car_is_within_reach() -> void:
 		T.check(not asm.cure_parts(Tutorial.FAULT).is_empty(), "there is a gasket to change")
 		T.check(Toolkit.needs(asm, Repair.toolbox(), Tutorial.FAULT).is_empty(), "and it needs no tool you do not have: %s" % [Toolkit.needs(asm, Repair.toolbox(), Tutorial.FAULT)])
 		game.close()
+
+## Agreeing is one button, whatever your own number says. It is there only while the two differ, and not when you cannot pay.
+func test_their_number_is_one_click() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	for state: String in ["buy", "poor", "sell"]:
+		var d: Dictionary = load("res://ui/preview_data.gd").of("negotiation", state)
+		var s: Screen = load("res://ui/screens/negotiation.gd").new()
+		tree.root.add_child(s)
+		s.open(d)
+		await tree.process_frame
+		var said: Array = []
+		s.action.connect(func(id: String, x: Dictionary) -> void: said.append([id, x]))
+		var b: Button = s.find_children("*", "Button", true, false).filter(func(k: Button) -> bool: return k.get_meta("key", "") == "take").front()
+		T.check(b.visible and b.text.contains(Look.money(d.theirs)), "%s: the button says what they want: %s" % [state, b.text])
+		T.check(b.disabled == (state == "poor"), "%s: and it can be pressed when you have the money" % state)
+		if not b.disabled:
+			b.pressed.emit()
+			T.check(said.size() == 1 and said[0][0] == "offer" and said[0][1].price == float(d.theirs), "%s: it agrees on their number: %s" % [state, said])
+		s.queue_free()

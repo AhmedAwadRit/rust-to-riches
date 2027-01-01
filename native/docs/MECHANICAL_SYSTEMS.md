@@ -156,7 +156,8 @@ if meters.refusal("compression", car) == "":            # a sentence when it can
 ```
 
 `use` works the instrument, `interact` and `alt` do what the list at the side says, the mouse or right stick moves the hand, `cancel` or B puts it away.
-With `gameplay/assist` on (or `always_assist`), it does itself. Everything it changes on the car is put back.
+With `gameplay/wrench` on `simple` it waits for one click a step and then does that step itself (`stepped`; what one click covers is `MeterJob.beat`). `always_assist`, for tests, does
+not wait. Everything it changes on the car is put back.
 A `MeterJob` answers `view()` with where the eye belongs. A new answer is walked to in one second, never cut; `via()` can name a point to swing round by, for example past the
 front door to the rear wheel, or round the bumper and in between the ramps. With `reduced_motion` it jumps. Clocks take at most 0.1 s a frame, so down to 10 frames a second nothing slows down.
 

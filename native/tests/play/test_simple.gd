@@ -12,6 +12,9 @@ var over := false
 var said := []
 var asked := []
 var seconds := 0.0 ## of watching the hands at work
+const HANDS_ON: Array[String] = ["loosen", "pull", "blocked", "take", "fit", "tighten"]
+var shown := [0]   ## how often something glowed
+var dim := []      ## and where hardly any of it could be seen when the eyes had got there
 
 func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
@@ -115,12 +118,18 @@ func _clicks(what: String, most := 400) -> int:
 		w._blend = 1.0
 		w.cursor = Vector2(-5000, -5000)
 		if p != "":
+			await _tree().physics_frame # the car may just have gone up, and rays ask where it was
 			w.focus_part(p)
 			w._way.clear()
 			w._blend = 1.0
 			w._now = {"focus": w._focus, "yaw": w._yaw, "pitch": w._pitch, "dist": w._dist}
 			w._place_camera(0.0)
 			w.cursor = w.camera.unproject_position(h.place(p))
+			if h.n.do in HANDS_ON:
+				var open_ := h._open(p, w.camera.global_position)
+				shown[0] += 1
+				if open_ < 0.12:
+					dim.append("%s: %s %s, %d%%, %s" % [what, h.n.do, p, open_ * 100.0, w.asm.state.raised])
 		clicks += 1
 		var were := asked.size()
 		h.press()
@@ -151,6 +160,12 @@ func _all(model: String) -> void:
 		if SimFaults.FAULTS[f].fixable and not SimFaults.FAULTS[f].benign and not f in Repair.BY_HAND:
 			await _repair_it(model, f)
 	Engine.time_scale = 1.0
+	_in_sight(model)
+
+func _in_sight(model: String) -> void:
+	T.check(dim.size() <= shown[0] * 0.06, "%s: %d of %d that glow are hidden from where you look: %s" % [model, dim.size(), shown[0], dim])
+	dim.clear()
+	shown[0] = 0
 
 func test_four_cylinders() -> void:
 	await _all("pico")
@@ -167,6 +182,7 @@ func test_two_cylinders() -> void:
 func test_engine_behind_the_seats() -> void:
 	for f: String in ["clutch", "waterPump", "headGasket", "discs", "exhaust"]:
 		await _repair_it("cuneo", f)
+	_in_sight("cuneo")
 
 ## Wherever you stand when you bend over it: what glows is there to be seen and not behind a fender.
 func test_the_first_look_shows_what_glows() -> void:
@@ -187,4 +203,47 @@ func test_the_first_look_shows_what_glows() -> void:
 			var seen := w.hands._open(p, w._eye(w._focus, w._yaw, w._pitch, w._dist))
 			T.check(p != "" and seen > 0.2, "%s from %s: %d%% of the %s can be seen" % [model, at, seen * 100.0, p])
 			w.leave()
+		await _end()
+
+## Measuring, welding, setting the wheels: it waits for a click, does one thing, and waits again. Nobody has to aim or to know how.
+func test_measuring_and_hand_jobs_take_a_click_a_step() -> void:
+	for job: Array in [["compression", "headGasket", 8], ["align", "alignment", 8], ["panel", "sloppyFit", 4]]:
+		await _begin("pico", [job[1]])
+		var m := Meters.new()
+		_tree().root.add_child(m)
+		var told := {"pointer": {}, "prompt": {}}
+		m.hud.connect(func(method: String, args: Array) -> void:
+			if told.has(method):
+				told[method] = args[0])
+		var went := {"ended": false, "fine": false}
+		var go := func() -> void:
+			went.fine = await m.run(job[0], car, player.cam)
+			went.ended = true
+		go.call()
+		var clicks := 0
+		var waited := 0.0
+		var list := ""
+		Engine.time_scale = 6.0
+		while not went.ended and waited < 300.0:
+			await _tree().process_frame
+			waited += m.get_process_delta_time()
+			if not m._asking:
+				continue
+			T.check(told.pointer or told.prompt, "%s: it says where to click" % job[0])
+			if clicks == 1: # hands off, and nothing moves on
+				list = str(m.job.items())
+				await _tree().create_timer(3.0).timeout
+				T.check(str(m.job.items()) == list, "%s waits for you" % job[0])
+			var e := InputEventAction.new()
+			e.action = "use"
+			e.pressed = true
+			m._input(e)
+			clicks += 1
+			await _wait(3)
+		Engine.time_scale = 1.0
+		T.check(went.fine, "%s: done with %d clicks" % [job[0], clicks])
+		T.check(clicks >= 2 and clicks <= job[2], "%s: %d clicks" % [job[0], clicks])
+		T.check(told.pointer.is_empty() and told.prompt.is_empty(), "%s: nothing is left on the screen" % job[0])
+		await m.done(player.cam)
+		m.free()
 		await _end()

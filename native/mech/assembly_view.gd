@@ -775,8 +775,23 @@ func _overlay(kind: String) -> ShaderMaterial:
 		var s := get_node_or_null("/root/Settings")
 		if s and s.call("get_value", "gameplay", "reduced_motion", false):
 			m.set_shader_parameter("pulse", 0.0)
+		if kind == "click":
+			m.next_pass = _through()
 		_overlays[kind] = m
 	return _overlays[kind]
+
+## The same glow, faint, where something stands in front of it.
+func _through() -> ShaderMaterial:
+	if not _overlays.has("through"):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://mech/through.gdshader")
+		m.set_shader_parameter("tint", COLORS.click)
+		m.render_priority = 19
+		var s := get_node_or_null("/root/Settings")
+		if s and s.call("get_value", "gameplay", "reduced_motion", false):
+			m.set_shader_parameter("pulse", 0.0)
+		_overlays["through"] = m
+	return _overlays["through"]
 
 var _pointed := {}
 var _marked := {}
@@ -836,6 +851,8 @@ func show_ghost(part: String, kind := "ready") -> void:
 	m.shader = preload("res://mech/ghost.gdshader")
 	m.set_shader_parameter("tint", COLORS[kind])
 	m.set_shader_parameter("strength", 2.4 if kind == "click" else 1.0)
+	if kind == "click":
+		m.next_pass = _through()
 	var inv: Transform3D = part_nodes[part].global_transform.affine_inverse()
 	for i: MeshInstance3D in _own[part]:
 		var g := MechShapes.instance(i.mesh)

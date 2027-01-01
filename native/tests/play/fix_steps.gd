@@ -42,6 +42,12 @@ func _all_of(model: String) -> void:
 		var was := bad.size()
 		if f == "paint":
 			await _paint_by_hint(model)
+		elif f == "hints":
+			await _all_by_hint(model)
+		elif how() == "simple" and f in Meters.KINDS:
+			await _measure_by_clicking(model, f)
+		elif how() == "simple" and Repair.BY_HAND.has(f.get_slice(">", f.count(">"))):
+			await _job_by_clicking(model, f.get_slice(">", 0), f.get_slice(">", f.count(">")))
 		elif how() == "simple":
 			await _cure_by_clicking(model, f)
 		else:
@@ -72,6 +78,69 @@ func _with(model: String, f: String) -> Car:
 	main.shop.place_cars()
 	await sec(0.6)
 	return first_car()
+
+## A whole car by one key and one button: what it needs, it asks for, and nothing has to be looked up anywhere.
+func _all_by_hint(model: String) -> void:
+	print("- %s, everything by the hint key" % model)
+	var car: Car = await _with(model, "frameRot")
+	car.car.signs = {}
+	for f: String in ["frameRot", "tires", "thermostat"]:
+		car.car.signs[f] = SimFaults.FAULTS[f].signs.keys()
+	car.car.known.proven = ["frameRot", "tires", "thermostat"]
+	car.car.known.checks = ["panels"]
+	Toolkit.give(Toolkit.KIT)
+	w = main.shop.repair.work
+	var b: Bodywork = main.shop.bodywork
+	var shop: Shop = main.shop
+	var did := {}
+	for i in 40:
+		if not await until(func() -> bool: return free_hands() and not shop.busy and shop.nearest() != null or b.tool != "", "free hands", 30):
+			return
+		await sec(0.6)
+		if shop.nearest() != car:
+			await walk(car.to_global(Vector3(-1.7, 0, 0.3)), 0.4)
+		if b.tool != "":
+			var t := b.tool
+			car.surface.finish(t, 100.0)
+			car.surface.measure_later()
+			await until(func() -> bool: return b.tool != t, "something else after the %s" % t, 8)
+			continue
+		var n := Guide.home(shop)
+		var what := "%s %s %s" % [n.do, n.get("fault", n.get("check", "")), n.get("tool", n.get("buy", ""))]
+		print("      H: %s | %s" % [what, n.say])
+		did[what] = did.get(what, 0) + 1
+		ok(did[what] < 3, "not again and again: %s" % what)
+		if did[what] > 2 or n.do in ["sell", "night"]:
+			break
+		var road: bool = n.do in ["check", "try"] and SimFaults.CHECKS[n.check].get("drive", false)
+		key(KEY_H, true)
+		await frames(3)
+		key(KEY_H, false)
+		await until(func() -> bool: return asked() != null or shop.busy or w.active or b.tool != "", "something begins: %s" % what, 6)
+		await sec(0.9)
+		if road: # the drive itself has its own test
+			await until(func() -> bool: return shop.driver.active, "sitting at the wheel", 8)
+			await sec(0.8)
+			await shot("hint_%02d_%s" % [i, what.strip_edges().replace(" ", "_")])
+			game.untimed(func() -> Dictionary: return SimGame.check_own(game.g, car.car, n.check))
+			shop.driver.leave()
+			continue
+		await shot("hint_%02d_%s" % [i, what.strip_edges().replace(" ", "_")])
+		if asked():
+			await choose("yes")
+			await sec(0.8)
+		await until(func() -> bool: return shop.meters.job != null or w.active or not shop.busy, "getting at it", 60)
+		if shop.meters.job != null:
+			await _click_through(shop.meters, "hint_%02d_job" % i)
+		elif w.active:
+			for k in 5: # what you see while your eyes go there
+				await shot("hint_%02d_eyes_%d" % [i, k])
+				await sec(0.35)
+			await _as_clicked(car)
+	ok(car.car.signs.is_empty(), "nothing is wrong with it any more: %s" % [car.car.signs.keys()])
+	ok(shop.grounded_by(car) == "", "and it stands on its wheels %s" % shop.grounded_by(car))
+	ok(Guide.home(shop).do == "sell", "all that is left is to sell it")
+	await shot("hint_end")
 
 ## One key on a dirty, rusty car: the right tool is in your hand, and the next one after it, until they are empty. The strokes themselves have their own test.
 func _paint_by_hint(model: String) -> void:
@@ -123,6 +192,80 @@ func _paint_by_hint(model: String) -> void:
 	ok(not main.shop._spotting, "the mark is gone")
 	ok(b.tool == "" and had.size() >= 3 and had[0] == "wash" and had[-1] == "spray", "one after the other, and then empty hands: %s" % [had])
 
+## Clicks whenever the hands wait for one, and for nothing else. How many that took.
+func _click_through(m: Meters, name_: String) -> int:
+	var n := 0
+	var idle := 0.0
+	var began := Time.get_ticks_msec()
+	while m.job and Time.get_ticks_msec() - began < 400000:
+		if m._asking and m.job.ready:
+			idle = 0.0
+			await sec(0.35)
+			if not m._asking or m.job == null:
+				continue
+			n += 1
+			var what: String = m.job.beat(m.job.next())
+			print("      click %d: %s" % [n, what])
+			await shot("%s_%02d" % [name_, n])
+			hand("use", 1.0)
+			await frames(3)
+			hand("use", 0.0)
+			await sec(0.9)
+			await shot("%s_%02d_then" % [name_, n])
+			if n > 40:
+				break
+		else:
+			idle += get_process_delta_time()
+			await get_tree().process_frame
+	ok(m.job == null, "%s: done with %d clicks in %.0f s" % [name_, n, (Time.get_ticks_msec() - began) / 1000.0])
+	return n
+
+func _job_by_clicking(model: String, has_: String, f: String) -> void:
+	print("- %s has a %s, %s, by clicking" % [model, has_, SimFaults.FAULTS[f].part])
+	var car: Car = await _with(model, has_)
+	if has_ != f:
+		car.car.known.proven.erase(has_)
+		car.car.known.proven.append(f)
+	var cash: float = game.g.cash
+	await walk(car.to_global(Vector3(-1.7, 0, -0.3)), 0.4)
+	if SimFaults.FAULTS[f].get("benign", false): # nothing the guide would send you to: you picked it in the parts store
+		main.shop.set_right(car, f)
+	else:
+		key(KEY_H, true)
+		await frames(3)
+		key(KEY_H, false)
+		if not await until(func() -> bool: return asked() != null, "the hint key offers to do it", 5):
+			return
+		await sec(0.3)
+		await shot("%s_ask" % f)
+		await choose("yes")
+	var m: Meters = main.shop.meters
+	if not await until(func() -> bool: return m.job != null and m.job.ready, "getting at it", 20):
+		return
+	ok(game.g.cash == cash, "nothing is paid before it is done")
+	await _click_through(m, "%s_%s" % [model, f])
+	await until(free_hands, "hands free after it", 20)
+	await sec(0.8)
+	await shot("%s_after" % f)
+	if has_ == f:
+		ok(not car.car.signs.has(f) and car.car.known.cleared.has(f), "%s: cured" % SimFaults.FAULTS[f].name)
+		ok(game.g.cash < cash, "for %d" % (cash - game.g.cash))
+	else:
+		ok(game.g.cash == cash and car.car.known.proven.has(has_), "nothing to pay, and you know now: %s" % SimFaults.FAULTS[has_].name)
+
+func _measure_by_clicking(model: String, kind: String) -> void:
+	print("- %s: %s, by clicking" % [model, kind])
+	var car: Car = await _with(model, {"multimeter": "alternator", "compression": "headGasket", "stethoscope": "bearing", "scanner": "fuelling", "ramps": "exhaust"}[kind])
+	car.car.known.checks.erase(kind)
+	await walk(car.to_global(Vector3(-1.7, 0, -0.3)), 0.4)
+	main.shop.check(car, kind)
+	var m: Meters = main.shop.meters
+	if not await until(func() -> bool: return m.job != null and m.job.ready, "getting at it", 20):
+		return
+	await _click_through(m, "%s_%s" % [model, kind])
+	await until(free_hands, "hands free after it", 20)
+	ok(car.car.known.checks.has(kind), "and it counts as measured")
+
 ## Work without a part in a box. "bentFrame>alignment": the car has a bent frame, you do not know, and you try the alignment.
 func _by_hand(model: String, has_: String, f: String) -> void:
 	print("- %s has a %s, %s" % [model, has_, SimFaults.FAULTS[f].part])
@@ -166,7 +309,7 @@ func _by_hand(model: String, has_: String, f: String) -> void:
 	await until(free_hands, "hands free after it", 20)
 	await sec(1.2)
 	await shot("%s_%s_%s_after" % [model, has_, f])
-	ok(g.used > used, "it took %.1f hours" % (g.used - used))
+	ok(is_equal_approx(g.used, used), "the work costs nothing of the day")
 	if has_ == f:
 		ok(not car.car.signs.has(f) and car.car.known.cleared.has(f), "%s: cured" % SimFaults.FAULTS[f].name)
 		ok(g.cash < cash, "for %d" % (cash - g.cash))
@@ -313,12 +456,15 @@ func _as_clicked(car: Car, clumsy := false) -> void:
 			continue
 		idle = 0
 		await sec(0.3) # until it is known what comes next
+		if not clumsy and not opts.has("hasty"): # and your eyes are there
+			await until(func() -> bool: return not w.active or w._way.is_empty() and w._blend >= 1.0, "the view comes to rest", 6)
+			await sec(0.1)
 		if not w.active or w.hands.at_work():
 			continue
 		var n: Dictionary = w.hands.n
 		var said := Guide.words(str(n.get("say", "")))
 		var at := w.hands.place()
-		var now := "%s %s" % [{"loosen": "off", "pull": "off", "blocked": "off", "take": "on", "fit": "on", "tighten": "on"}.get(n.get("do", ""), n.get("do", "")), n.get("part", n.get("fluid", ""))]
+		var now := "%s %s%s" % [{"loosen": "off", "pull": "off", "blocked": "off", "take": "on", "fit": "on", "tighten": "on"}.get(n.get("do", ""), n.get("do", "")), n.get("part", n.get("fluid", "")), n.get("buy", "")]
 		if had.has(now):
 			ok(false, "it asks for the same thing again: %s (%s)" % [now, said])
 			if had[now] > 2:

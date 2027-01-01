@@ -183,8 +183,8 @@ func home_of(c: Dictionary) -> Transform3D:
 	var i := int(c.slot) % 4 + 1
 	return main.spot("bay_%d" % i, Transform3D(Basis(Vector3.UP, PI), Vector3(-10.9 if i == 4 else -4.4 + (i - 1) * 4.4, 0, -4.6)))
 
-## Jack, stands and hoist. `what` as in Lifting: up, down, out, in.
-func lift(what: String, c: Car = null) -> void:
+## Jack, stands and hoist. `what` as in Lifting: up, down, out, in. `then`: a part you go on with. You stand in front of it afterwards.
+func lift(what: String, c: Car = null, then := "") -> void:
 	c = c if c else nearest()
 	if c == null:
 		Game.tell("Stand next to a car first.", "warn")
@@ -196,12 +196,19 @@ func lift(what: String, c: Car = null) -> void:
 		return
 	busy = true
 	focus = c
+	_hands_empty()
 	main.hands(false)
 	match what:
 		"up": await lifting.up(c, main.player.cam)
 		"down": await lifting.down(c, main.player.cam)
 		"out": await lifting.engine_out(c, main.player.cam)
 		"in": await lifting.engine_in(c, main.player.cam)
+	if then and is_instance_valid(c) and c.engine and c.engine.part_nodes.has(then): # or your eyes would have to go right over the car to the other side
+		var at := c.engine.part_center(then)
+		main.player.place(_beside(c, at))
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		main.player.face(at)
 	await lifting.done(main.player.cam)
 	_tried({"up": "ramps", "out": "engine_hoist"}.get(what, ""))
 	busy = false
@@ -464,15 +471,17 @@ func _hands_ask(n: Dictionary) -> void:
 			if up:
 				await lift("down", c)
 			if not (main.tutorial and main.tutorial.on):
-				hint()
+				_say_next(Guide.home(self))
 
-func _may_pay(what: String, price: int) -> bool:
+func _may_pay(what: String, price: int, why := "") -> bool:
 	repair.work.hold_on(true)
+	main.hands(false)
 	var yes := false
+	var text := "%sIt costs %s. You have %s." % [why + "\n\n" if why else "", Facts.money(price), Facts.money(Game.g.cash)]
 	if price > Game.g.cash:
-		await main.stack.ask({"title": what, "text": "It costs %s. You have %s." % [Facts.money(price), Facts.money(Game.g.cash)], "yes": "All right", "no": ""})
+		await main.stack.ask({"title": what, "text": text, "yes": "All right", "no": ""})
 	else:
-		yes = await main.stack.ask({"title": what, "text": "It costs %s. You have %s." % [Facts.money(price), Facts.money(Game.g.cash)], "yes": "Buy it for %s" % Facts.money(price), "no": "Not now"})
+		yes = await main.stack.ask({"title": what, "text": text, "yes": "Buy it for %s" % Facts.money(price), "no": "Not now"})
 	back_to_hands()
 	return yes
 
@@ -497,26 +506,103 @@ func _move_car(c: Car, part: String, how: Array) -> void:
 	for what: String in how:
 		if what == "down" and c.asm.state.raised == "":
 			continue
-		await lift(what, c)
+		await lift(what, c, part if what == "up" else "")
 		if not is_instance_valid(c):
 			return
 	work_on(c, part)
 
 func hint() -> void:
 	var n := Guide.home(self)
-	if n.do == "body" and Guide.simple() and n.get("car") and nearest() == n.car:
+	if _by_key(n) and nearest() == n.car:
+		if await _do_it(n):
+			return
 		if bodywork.tool != n.tool:
 			pick("body:" + n.tool)
+		_led = n.tool
 		n.how = "Here is the %s. Hold {key:use} on the car." % String(Bodywork.NAMES[n.tool]).to_lower()
+	elif _by_key(n):
+		n.how = BESIDE
+	_point(n)
+
+## Only tells what comes next. Nothing begins without a key.
+func _say_next(n: Dictionary) -> void:
+	if _by_key(n):
+		n.how = "Press {key:next_job} and it begins." if nearest() == n.car else BESIDE
+	_point(n)
+
+const BESIDE := "Stand next to the car and press {key:next_job}."
+
+func _point(n: Dictionary) -> void:
 	if n.do == "body" and n.get("car") and n.tool in ["wash", "grind", "prime", "spray"]: # the very spot, not only the car
 		var c: Car = n.car
 		c.surface.nearest_left(n.tool, main.player.cam.global_position, func(d: Dictionary) -> void: show_hint(n, d.get("at", _place_of(n))))
 		return
 	show_hint(n, _place_of(n))
 
+## One button for everything: is this something the hint key begins when you stand next to the car?
+func _by_key(n: Dictionary) -> bool:
+	if not Guide.simple() or not n.get("car"):
+		return false
+	match n.do:
+		"body", "engine", "again", "magnet", "buy_tool", "fill": return true
+		"check", "try": return not SimFaults.CHECKS[n.check].get("drive", false) or may_test_drive(n.car)
+		"buy_part": return n.has("fault")
+	return false
+
+## Begins it. False: that was only a tool for the hand, and there is more to say.
+func _do_it(n: Dictionary) -> bool:
+	var c: Car = n.car
+	match n.do:
+		"body": return false
+		"fill":
+			fill_up(c, n.fluid)
+			return true
+		"magnet":
+			pick("magnet")
+			n.how = "Here it is. Slide it along the paint."
+			_point(n)
+			return true
+		"check", "try":
+			if SimFaults.CHECKS[n.check].get("drive", false): # the road is yours
+				begin_step()
+				sit(c)
+				return true
+			begin_step(Guide.CHECK_SAY[n.check] % Facts.short_name(c.car))
+			await check(c, n.check)
+			if main.player.enabled:
+				_say_next(Guide.home(self))
+			return true
+		"engine", "again":
+			var part: String = n.get("part", c.asm.cure_parts(n.fault)[0] if n.has("fault") else "")
+			begin_step()
+			if part and c.asm.parts[part].get("where", "bay") in ["wheel", "under"] and c.asm.state.get("raised", "") == "":
+				await lift("up", c, part)
+				if not is_instance_valid(c) or c.asm.state.get("raised", "") == "":
+					return true
+			work_on(c, part)
+			return true
+		"buy_tool":
+			var t := Toolkit.item(n.buy)
+			if await _may_pay(Facts.up(t.name), t.price, n.say.replace(" (%s)" % Facts.money(t.price), "")):
+				_said(_get_tool(n.buy), "%s: yours." % Facts.up(t.name), "cash")
+				_say_next(Guide.home(self))
+			return true
+	var hands: bool = Repair.BY_HAND.has(n.fault)
+	var cost := SimCar.part_cost(c.car, n.fault, "new")
+	var d := {"title": SimFaults.FAULTS[n.fault].name, "text": "%s\n\nIt costs %s. You have %s." % [Guide.HAND_SAY[Repair.BY_HAND[n.fault]] if hands else "The new part is fitted right away.", Facts.money(cost), Facts.money(Game.g.cash)]}
+	d.merge({"yes": "All right", "no": ""} if cost > Game.g.cash else {"yes": "Do it for %s" % Facts.money(cost), "no": "Not now"})
+	main.hands(false)
+	var yes: bool = await main.stack.ask(d)
+	back_to_hands()
+	if yes and cost <= Game.g.cash:
+		begin_step()
+		focus = c
+		await _order("job:" + n.fault, "new")
+	return true
+
 ## Where in the garage a step of the guide happens.
 func _place_of(n: Dictionary) -> Vector3:
-	match n.do:
+	match "" if _by_key(n) else n.do:
 		"ads", "buy_part", "letter", "auction": return thing("computer")
 		"order", "deliver": return thing("phone")
 		"buy_tool": return thing("catalog")
@@ -567,6 +653,9 @@ func _repaired() -> void:
 		main.hud_call("objective", [{}])
 	main.hands(true)
 	_guide()
+
+func _free_the_hands() -> void:
+	_hands_empty()
 
 func _hands_empty() -> void:
 	magnet.on = false
@@ -827,15 +916,20 @@ func _lead_the_hand(dt: float) -> void:
 	if n.get("tool", "") == t:
 		_led = t
 	elif _led == t:
-		_led = ""
 		pick("body:" + n.tool if n else "hand")
-		Game.tell("Done. %s" % n.say if n else "Done. Nothing is left for the tools you have.", "good")
+		_led = n.get("tool", "")
+		main.hud_call("hush", [])
+		if n:
+			Game.tell("Done. %s" % n.say, "good")
+		else:
+			Game.tell("Done. The tools are put away.", "good")
+			_say_next(Guide.home(self))
 
 var _spotting := false
 
 ## "4% of the body still needs it": here.
 func _show_spot() -> void:
-	if repair.work.active:
+	if repair.work.active or meters.busy or lifting.busy:
 		_spotting = false
 		return
 	var at := bodywork.todo(nearest()) if Guide.simple() and bodywork.tool else Vector3.INF
@@ -1254,6 +1348,7 @@ func set_right(c: Car, fault: String) -> void:
 	main.stack.close_all()
 	busy = true
 	focus = c
+	_hands_empty()
 	main.hands(false)
 	Controls.mouse = Input.MOUSE_MODE_CAPTURED
 	await main.fade(true, 0.3)
