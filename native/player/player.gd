@@ -226,7 +226,8 @@ func _reach() -> void:
 	if held:
 		_say({"verb": "Put down", "name": held.get_meta("label", ""), "action": "interact", "detail": "", "hold": 0.0, "blocked": "", "also": [["rotate_part", "Turn it"], ["alt", "Throw"]]})
 	elif n:
-		_say(Interact.prompt_for(n, self))
+		var p := Interact.prompt_for(n, self)
+		_say({} if p.get("quiet", false) else p) # quiet: it can be used, but there is something better to look at
 	elif hit is RigidBody3D and hit.is_in_group("carry"):
 		looking_at = hit
 		_say({"verb": "Pick up", "name": hit.get_meta("label", ""), "action": "interact", "detail": "", "hold": 0.0, "blocked": "Too heavy to lift" if hit.mass > CARRY_MAX else ""})

@@ -425,7 +425,10 @@ func _as_guided() -> void:
 ## Works on the paint until the lesson is content.
 func _paint(car: Car, tool: String, what: String) -> void:
 	await walk(car.to_global(Vector3(-1.6, 0, 0.3)), 0.4)
-	ok(await take("body:" + tool), "the %s is in the tools" % tool)
+	if Guide.simple() and tool != "wash":
+		await until(func() -> bool: return main.shop.bodywork.tool == tool, "the %s comes by itself" % tool, 5)
+	else:
+		ok(await take("body:" + tool), "the %s is in the tools" % tool)
 	await sec(0.3)
 	ok(main.shop.bodywork.tool == tool, "and in your hand")
 	await press(JOY_BUTTON_DPAD_UP)

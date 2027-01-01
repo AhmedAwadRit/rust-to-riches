@@ -40,7 +40,9 @@ func _all_of(model: String) -> void:
 		_looks = 0
 		_asks = 0
 		var was := bad.size()
-		if how() == "simple":
+		if f == "paint":
+			await _paint_by_hint(model)
+		elif how() == "simple":
 			await _cure_by_clicking(model, f)
 		else:
 			await _cure(model, f)
@@ -70,6 +72,56 @@ func _with(model: String, f: String) -> Car:
 	main.shop.place_cars()
 	await sec(0.6)
 	return first_car()
+
+## One key on a dirty, rusty car: the right tool is in your hand, and the next one after it, until they are empty. The strokes themselves have their own test.
+func _paint_by_hint(model: String) -> void:
+	print("- %s, washed and painted by the hint key" % model)
+	var car: Car = await _with(model, "tires")
+	car.car.signs = {}
+	car.car.known.proven = []
+	Toolkit.give(Toolkit.KIT)
+	var b: Bodywork = main.shop.bodywork
+	await walk(car.to_global(Vector3(-1.7, 0, 0.3)), 0.4)
+	await aim(car.to_global(Vector3(-0.7, 0.75, 0.6)))
+	await shot("paint_before")
+	ok(b.tool == "", "nothing in your hand")
+	key(KEY_H, true)
+	await frames(3)
+	key(KEY_H, false)
+	await until(func() -> bool: return b.tool != "", "a tool after the hint key", 5)
+	var had: Array = []
+	for i in 6:
+		var t := b.tool
+		if t == "":
+			break
+		had.append(t)
+		ok(Guide.body_step(car).get("tool", "") == t, "the %s is what it needs" % t)
+		await sec(1.2)
+		await shot("paint_%d_%s" % [i, t])
+		if t == "dent":
+			for d: Dictionary in car.car.body.dents:
+				d["out"] = 1
+		else:
+			ok(b.spot.is_finite() and main.shop._spotting, "and a mark where the %s has something to do" % t)
+			stick(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+			var seen := [0, 0, 0] # frames at work, with something written there, and how many of those in the first quarter of a second
+			var since := 0
+			for k in 60:
+				await get_tree().process_frame
+				if b._on:
+					since = since if since else Time.get_ticks_msec()
+					seen[0] += 1
+					if main.hud.get("_prompt").visible:
+						seen[1] += 1
+						seen[2] += 1 if Time.get_ticks_msec() - since < 250 else 0
+			ok(seen[0] > 5 and seen[1] == seen[2], "nothing is written over the place you work on: %s" % [seen])
+			still()
+			car.surface.finish(t, 100.0)
+			car.surface.measure_later()
+		await until(func() -> bool: return b.tool != t, "something else after the %s" % t, 8)
+	await shot("paint_after")
+	ok(not main.shop._spotting, "the mark is gone")
+	ok(b.tool == "" and had.size() >= 3 and had[0] == "wash" and had[-1] == "spray", "one after the other, and then empty hands: %s" % [had])
 
 ## Work without a part in a box. "bentFrame>alignment": the car has a bent frame, you do not know, and you try the alignment.
 func _by_hand(model: String, has_: String, f: String) -> void:

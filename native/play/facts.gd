@@ -71,6 +71,8 @@ static func findings(r: Dictionary) -> Array:
 			out.append(["%s. Harmless." % x.name, "good"] if x.benign else ["Proven: %s" % x.name.to_lower(), "bad"])
 	if out.is_empty():
 		var c: Array = r.get("cleared", [])
+		if Guide.simple(): # the clipboard has the rest
+			return [["Nothing wrong there.", "good"]]
 		out.append(["Nothing wrong there. That rules out %s." % listed(c.slice(0, 3).map(low)) if c else "Nothing odd there.", "good" if c else "info"])
 	return out
 

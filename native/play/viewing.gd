@@ -188,7 +188,7 @@ func sit(car: Car) -> void:
 	main.player.visible = false
 	main.player.process_mode = Node.PROCESS_MODE_DISABLED
 	driver.may_drive = may_test_drive(car)
-	main.hud_call("checklist", [_drive_list(car), "Test drive"] if driver.may_drive else [[], ""])
+	_drive_note(car)
 	driver.enter(car)
 	main.player.hands.to(driver.camera, driver)
 	main.player.hands.steer(car.find("part_steering_wheel"), driver.wheel_axis(), driver.camera.global_position)
@@ -252,8 +252,12 @@ func _driven(id: String) -> void:
 		Game.tell(why, "warn")
 		return
 	await _tell(car, id, ask_rules(car, id))
-	main.hud_call("checklist", [_drive_list(car), "Test drive"])
+	_drive_note(car)
 	Game.soon()
+
+## What to try out on the road. In your first flip there is one thing to do, and it is not this.
+func _drive_note(car: Car) -> void:
+	main.hud_call("checklist", [_drive_list(car), "Test drive"] if driver.may_drive and not (main.tutorial and main.tutorial.on) else [[], ""])
 
 ## The engine has been running long enough to hear it, and you are looking out of the back window.
 func _process(_dt: float) -> void:
@@ -339,6 +343,8 @@ func _magnet_done(car: Car) -> void:
 
 func tip(id: String, text: String) -> void:
 	var g := Game.g
+	if main.tutorial and main.tutorial.on: # one voice at a time. They come later, when nobody else is talking
+		return
 	if g.tips.get(id) or not Settings.get_value("gameplay", "hints", true):
 		return
 	g.tips[id] = 1

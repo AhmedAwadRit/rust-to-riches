@@ -8,6 +8,8 @@ const PAINTS := {"The color it has": "", "Signal red": "#b3322a", "Harbor blue":
 const BODY_TOOLS := {"wash": ["Pressure washer", "pressure_washer", "Dirt hides rust. Start here."], "grind": ["Grinder", "grinder", "Takes rust and paint down to clean metal."], "sand": ["Sanding block", "sanding_block", "Flattens filler and primer. The paint goes on smoother."],
 	"fill": ["Filler", "filler", "Fills what the grinder left. A magnet will know."], "prime": ["Primer", "primer", "Seals bare metal. Skip it and rust comes back."], "spray": ["Spray gun", "spray_gun", "Covers anything. Anything at all."],
 	"polish": ["Polish", "polish", "Shine. It is not a repair, but it sells like one."], "dent": ["Dent puller", "dent_puller", "Hold it on a dent until it pops."]}
+## What holding the button does with it.
+const WITH := {"wash": "Hold to wash", "grind": "Hold to grind", "sand": "Hold to sand", "fill": "Hold to fill", "prime": "Hold to prime", "spray": "Hold to paint", "polish": "Hold to polish", "dent": "Hold on a dent of"}
 ## What the kid can finish for you, in the rules' words.
 ## What runs out of an engine: name, icon, price of a fill, the puddle it makes (Leak), its color in the pan.
 const FLUIDS := {"oil": ["Engine oil", "engine_oil", 22, "oilPuddle", Color("0b0806")], "coolant": ["Coolant", "cooling", 14, "greenPuddle", Color("1f5a2b")]}
@@ -125,9 +127,11 @@ func _note_open(c: Car) -> void:
 ## What the hands do is written down every two minutes: bolts, parts, paint. Deals, repairs and nights are saved at once anyway.
 func _process(dt: float) -> void:
 	super(dt)
+	_lead_the_hand(dt)
 	if _look_again == 0.2 and main.stack.top() == null:
 		if not (main.tutorial and main.tutorial.on):
 			_keep_trying()
+			_show_spot()
 		if repair.work.active:
 			_show_step()
 	_unwritten += dt
@@ -331,13 +335,19 @@ func _car_prompt(car: Car, zone: String) -> Dictionary:
 	if car.car.get("status") == "sale":
 		var n: int = Game.g.visits.filter(func(v: Dictionary) -> bool: return v.carId == car.car.id).size()
 		return {"verb": "Change the sign on", "name": "the %s" % Facts.short_name(car.car), "detail": "Up for %s. %s" % [Facts.money(car.car.price), "Somebody is here about it" if n else "Buyers come overnight"]}
+	if bodywork._on: # nothing stands in the middle of what you are doing
+		return {"quiet": true}
 	if zone == "engine" and car.car.known.checks.has("hood"):
 		return {"verb": "Work on", "name": "the engine"}
+	if bodywork.tool:
+		return {"verb": WITH[bodywork.tool], "name": "the %s" % Facts.short_name(car.car), "action": "use"}
 	if _works_at(car, zone):
 		return {"verb": "Work on", "name": "this wheel" if zone.begins_with("wheel_") else "the underside"}
 	var p: Dictionary = super(car, zone)
 	if zone == "cabin" and main.has_town() and p.get("detail", "") and grounded_by(car):
 		p.detail = "It stays here. %s." % grounded_by(car)
+	elif zone != "cabin" and not zone.begins_with("wheel_") and zone != "under" and car.car.known.checks.has("panels"):
+		p.detail = "What is wrong, what it is worth, and selling it"
 	return p
 
 func _car_use(car: Car, zone: String) -> void:
@@ -494,6 +504,10 @@ func _move_car(c: Car, part: String, how: Array) -> void:
 
 func hint() -> void:
 	var n := Guide.home(self)
+	if n.do == "body" and Guide.simple() and n.get("car") and nearest() == n.car:
+		if bodywork.tool != n.tool:
+			pick("body:" + n.tool)
+		n.how = "Here is the %s. Hold {key:use} on the car." % String(Bodywork.NAMES[n.tool]).to_lower()
 	if n.do == "body" and n.get("car") and n.tool in ["wash", "grind", "prime", "spray"]: # the very spot, not only the car
 		var c: Car = n.car
 		c.surface.nearest_left(n.tool, main.player.cam.global_position, func(d: Dictionary) -> void: show_hint(n, d.get("at", _place_of(n))))
@@ -791,6 +805,45 @@ func pick(id: String, size := "") -> void:
 		bodywork.tool = t
 	else:
 		await super(id)
+
+var _led := ""      ## the tool in your hand was the right one for what comes next
+var _rest := 0.0    ## seconds since you last worked with it
+
+## One button for everything, on the metal too: once a tool has nothing left to do the next one is in your hand, and after the last one it is empty.
+## A tool you chose for something else stays.
+func _lead_the_hand(dt: float) -> void:
+	var t := bodywork.tool
+	if t == "" or not Guide.simple() or busy or main.tutorial and main.tutorial.on:
+		return
+	var c := nearest()
+	if c == null or bodywork._on or main.stack.top() or not main.player.enabled:
+		_rest = 0.0
+		return
+	_rest += dt
+	if _rest < 0.8:
+		return
+	_rest = 0.0
+	var n := Guide.body_step(c)
+	if n.get("tool", "") == t:
+		_led = t
+	elif _led == t:
+		_led = ""
+		pick("body:" + n.tool if n else "hand")
+		Game.tell("Done. %s" % n.say if n else "Done. Nothing is left for the tools you have.", "good")
+
+var _spotting := false
+
+## "4% of the body still needs it": here.
+func _show_spot() -> void:
+	if repair.work.active:
+		_spotting = false
+		return
+	var at := bodywork.todo(nearest()) if Guide.simple() and bodywork.tool else Vector3.INF
+	if at.is_finite():
+		main.hud_call("pointer", [{"world": at, "text": "", "color": "blue", "far": true}])
+	elif _spotting:
+		main.hud_call("pointer", [{}])
+	_spotting = at.is_finite()
 
 func _body_note(i: Dictionary) -> void:
 	if i.tool == "":

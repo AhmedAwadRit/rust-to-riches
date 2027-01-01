@@ -22,6 +22,14 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-01, 0.3.1: one voice at a time**
+- The whole lesson was looked at once more, picture by picture, as somebody who has never played. It has 37 steps with one button for everything instead of 45: running, crouching,
+  the flashlight and the menu are said along the way, filler and sanding are left to the handbook. A lesson saved at one of the old steps goes on at the next one (`Tutorial.ONCE`).
+- While the lesson talks, nobody else does: no tips, no list for the test drive (`Viewing.tip`, `_drive_note`). "Nothing wrong there." is the whole sentence now.
+- Messages that had their time go away when a screen opens. They used to lie on the prices of the clipboard.
+- Paint works like the engine: the hint key puts the right tool in your hand, the next one follows when it is done, a blue mark shows the next spot, and what you work on has nothing
+  written over it (`Shop._lead_the_hand`, `_show_spot`). Proof: `fix.gd -- keys how=simple car=pico fix=paint`.
+
 **2027-01-01, after 0.3.0: click what glows**
 - The user played 0.3.0 and got stuck in the first repair, at the lid of the air cleaner: bare hands drew nothing, a screw ran out too fast to be seen turning, moving the mouse
   the wrong way did nothing and said nothing, and taking the lid in the hand again sent the guide round in circles. "It makes it as if you have to have a degree in engineering."

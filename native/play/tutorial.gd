@@ -9,28 +9,22 @@ const FAULT := "rockerGasket"
 ## [id, stage, what to do, how]
 const STEPS: Array = [
 	["look", 0, "This is your garage. Look around.", ""],
-	["walk", 0, "Walk a few steps with %s." % WALK, ""],
-	["run", 0, "Now run: {key:sprint} while you walk.", ""],
-	["crouch", 0, "Crouch with {key:crouch}, then stand up again.", "You will need it to look under a car."],
+	["walk", 0, "Walk a few steps with %s." % WALK, "Hold {key:sprint} as well, and you run."],
 	["inside", 0, "Go into the garage, through the open gate.", "Follow the blue mark. If you turn away from it, an arrow shows where it is."],
 	["door", 0, "Open the office door. Look at it and press {key:interact}.", "It is the same key for everything you can use. The words in the middle of the screen say what it will do."],
 	["money", 1, "This is your money. It is always up here, and every dollar that comes or goes is written under it. Press {key:use} to go on.", "Below it: the day and the time. Only business takes time, your own work does not."],
-	["keys", 1, "This list shows the keys that do something where you are. Put it away with {key:legend}, then bring it back.", "It changes with what you do. You can also switch it off in the settings."],
-	["hint", 1, "Do you ever wonder what comes next? Press {key:next_job}.", "It looks at your garage and your car and tells you the next step, now and in every career."],
-	["pause", 1, "{key:cancel} stops the game. Open the menu, then close it again.", "Save, settings, your books and the mechanic's handbook are in there."],
+	["hint", 1, "Do you ever wonder what comes next? Press {key:next_job}.", "It tells you the next step, now and in every career. The list at the bottom right shows the other keys."],
 	["tools", 2, "Press {key:tool_wheel} to open your tools.", ""],
-	["tools_walk", 2, "Leave the tools open and walk a few steps with %s." % WALK, "Your feet stay free while you choose. Close it with {key:tool_wheel} or {key:cancel}."],
-	["magnet", 2, "Choose the fridge magnet. It is marked.", "It sticks to steel and falls off filler. That tells you where somebody has hidden rust."],
-	["empty", 2, "Put it away: open the tools again and take your bare hands.", "You only have what you own. Everything else is in the tool catalog, for later."],
-	["torch", 2, "Dark corner? Switch on your flashlight with {key:flashlight}.", ""],
+	["magnet", 2, "Choose the fridge magnet. It is marked.", "It finds hidden rust. You can keep walking while the tools are open."],
+	["empty", 2, "Put it away: open the tools again and take your bare hands.", ""],
 	["computer", 3, "Use the computer in the office. That is where you find cars.", "Look at it and press {key:interact}."],
-	["ad", 3, "Open the ad of the Pico, the good first car, and go and see it.", "The ad says what they ask, how far it has gone, and what they want you to know. What is wrong with it you find out there."],
+	["ad", 3, "Open the ad of the Pico, the good first car, and go and see it.", "What is wrong with it you find out there."],
 	["panels", 4, "Walk up to the car, look at its side and press {key:interact}.", "Look as long as you like, it costs nothing. What you find makes the car cheaper."],
-	["hood", 4, "Now the engine. Look at the front of the car and press {key:interact}.", "Orange is a suspicion: a sign that can have more than one cause. Red is proof."],
-	["wheels", 4, "Look at a wheel and press {key:interact}.", "Nobody can argue with a bald tire."],
-	["card", 4, "Press {key:notebook} next to the car. This is all you know about it.", "Suspected, proven, and what it takes off the price. It also says what you should pay at most."],
+	["hood", 4, "Now the engine. Look at the front of the car and press {key:interact}.", "Too dark? {key:flashlight} is your flashlight."],
+	["wheels", 4, "Look at a wheel and press {key:interact}.", "Crouch with {key:crouch} if you want to see it better."],
+	["card", 4, "Press {key:notebook} next to the car. This is all you know about it.", "Red is certain, orange is only a guess. It also says what you should pay at most."],
 	["talk", 5, "Talk to {who}.", "{who} asks {ask}. You have {cash}, and you need some of it for parts and paint."],
-	["argue", 5, "Say what you found: choose \"{card}\".", "With proof they have to come down. With a suspicion they may wave it away, and that costs patience."],
+	["argue", 5, "Say what you found: choose \"{card}\".", "It is true, so they have to come down."],
 	["offer", 5, "Now make an offer below what they want.", "Move the price and press the button. A very low one makes them angry."],
 	["deal", 5, "Go on until you agree. Come up a little, or say nothing and wait.", "The bar shows their patience. When it is empty they leave, but not today."],
 	["pay", 6, "Read the sum before you pay. Then pay.", "Talk to {who} again if you closed it."],
@@ -39,13 +33,13 @@ const STEPS: Array = [
 	["repair", 8, "", ""],
 	["test", 8, "Done. Now see if it worked: sit in the car, start the engine with {key:inspect} and listen.", "A repair is not finished before you have tried it."],
 	["out", 8, "It runs, and the leak is gone. Get out with {key:interact}.", ""],
-	["wash", 9, "Wash the car. Take the pressure washer from your tools and hold {key:use} on the dirt.", "Dirt hides rust. Go over it in long strokes."],
+	["wash", 9, "Wash the car. Press {key:tool_wheel} and take the pressure washer.", "Dirt hides rust."],
 	["box", 9, "Somebody left a box in the back. Open the {lid} and see.", ""],
-	["grind", 9, "Grind the brown spots until they are bright metal. Take the grinder.", "The ring shows where it works. The words by the tool say how much is left."],
+	["grind", 9, "Grind the brown spots until they are bright metal.", "The ring shows where it works."],
 	["fill", 9, "The grinder leaves hollows. Put filler on a bare spot.", "Only a little. A magnet falls off filler, and some buyers bring one."],
 	["sand", 9, "Sand the filler flat with the sanding block.", "On rough filler paint looks like the moon."],
 	["prime", 9, "Spray primer on the bare metal.", "Without it the rust is back in a few days."],
-	["spray", 9, "Now paint over the primer with the spray gun. It has the color of the car in it.", "Keep it moving."],
+	["spray", 9, "Now paint over the primer. The gun has the color of the car in it.", "Keep it moving."],
 	["sign", 10, "Good enough to sell. Look at the side of the car, press {key:interact} and choose Sell.", ""],
 	["list", 10, "Choose what you tell buyers, set a price and put the car on the row.", "Say what you know: the tires are bald. It costs a little now. If you keep quiet, somebody comes back angry."],
 	["night", 10, "Buyers come in the morning. Close up for the night at the side door.", ""],
@@ -56,8 +50,12 @@ const STEPS: Array = [
 	["end", 12, "", ""],
 ]
 ## What you can take in your hand in a step. The first is the one that is marked.
-const TOOLS := {"magnet": ["magnet"], "empty": ["hand"], "tools_walk": ["magnet"], "tools": ["magnet"], "wash": ["body:wash"], "grind": ["body:grind"], "fill": ["body:fill"], "sand": ["body:sand"], "prime": ["body:prime"], "spray": ["body:spray"]}
-const SPOTS := {"money": "money", "keys": "keys", "hint": "objective"}
+const TOOLS := {"magnet": ["magnet"], "empty": ["hand"], "tools": ["magnet"], "wash": ["body:wash"], "grind": ["body:grind"], "fill": ["body:fill"], "sand": ["body:sand"], "prime": ["body:prime"], "spray": ["body:spray"]}
+const SPOTS := {"money": "money", "hint": "objective"}
+## With one button for everything the paint goes on without these. They are in the handbook.
+const FINE: Array[String] = ["fill", "sand"]
+## Steps there were up to 0.3.1, for a lesson that was saved at one of them.
+const ONCE := {"run": "inside", "crouch": "inside", "keys": "hint", "pause": "tools", "tools_walk": "magnet", "torch": "computer"}
 const WHY := {"magnet": "It tells you where the paint hides filler.", "empty": "Nothing in your hands.", "wash": "Dirt first.", "grind": "Takes the rust down to metal.", "fill": "Fills the hollow.", "sand": "Makes it flat.", "prime": "Keeps the rust away.", "spray": "The color goes on last."}
 
 var main: Node
@@ -81,6 +79,7 @@ func state() -> Dictionary:
 func begin() -> void:
 	Settings.set_value("gameplay", "legend", true)
 	var s: String = state().get("step", "")
+	s = ONCE.get(s, s)
 	_go(s if _index(s) >= 0 else "look")
 	if _at <= _index("inside"):
 		main.player.place(Transform3D(Basis.IDENTITY, Where.grounded(main.get_world_3d(), Transform3D(Basis.IDENTITY, Vector3(-2.0, 0.3, 9.5))).origin + Vector3.UP * 0.05))
@@ -114,6 +113,8 @@ func _enter() -> void:
 	match id:
 		"meet":
 			_visitor()
+		"box", "sign": # the next thing is for bare hands
+			shop()._hands_empty()
 		"end":
 			_finish.call_deferred()
 
@@ -206,8 +207,6 @@ func _show() -> void:
 	var how: String = s[3]
 	if id == "look":
 		how = "Tilt the right stick." if Settings.pad else "Move the mouse."
-	elif id == "keys" and Settings.pad:
-		text = "This list shows the buttons that do something where you are. Hold {key:next_job} for a moment to put it away, and once more to bring it back."
 	elif id == "repair":
 		text = _n.get("say", "Go back to the engine. Look at it and press {key:interact}.")
 		how = _n.get("how", "")
@@ -222,15 +221,39 @@ func _show() -> void:
 		text = "Use the computer again and open the ad of the Pico."
 	elif id in ["argue", "offer", "deal"] and visit() and not visit().talk.active:
 		text = "Talk to {who} again."
-	elif id == "tools_walk" and main.stack.find_screen("toolbox") == null:
-		text = "Open the tools again with {key:tool_wheel}, leave them open and walk a few steps."
-	elif TOOLS.has(id) and id not in ["magnet", "empty", "tools", "tools_walk"] and shop() and shop().bodywork.tool == String(TOOLS[id][0]).trim_prefix("body:"):
-		how = "Hold {key:use} on it. " + how
+	elif _brush() and shop() and shop().bodywork.tool == id:
+		if id == "wash":
+			text = "Wash the car. Hold {key:use} on the dirt."
+			how = "Go over it in long strokes."
+		else:
+			how = "Hold {key:use} on it. " + how
+	elif _brush() and id != "wash":
+		how = "Press {key:tool_wheel} and take the %s." % String(Bodywork.NAMES[id]).to_lower()
 	main.hud_call("objective", [{"title": STAGES[s[1]], "step": s[1] + 1, "of": STAGES.size(), "text": _words(text), "how": _words(how), "part": _part(), "wrong": _wrong, "done": _tick > 0.0}])
 	if shop().repair.work.active:
 		return # there the garage points at the part itself
 	var at := _where()
 	main.hud_call("pointer", [{"world": at, "text": "", "color": "blue", "far": true} if at.is_finite() and _tick <= 0.0 and main.stack.top() == null else {}])
+
+## Is this step about a tool for the body of the car?
+func _brush() -> bool:
+	return TOOLS.has(id) and String(TOOLS[id][0]).begins_with("body:")
+
+## The first time you take a tool yourself. After that the right one is in your hand.
+func _hand_over() -> void:
+	if not Guide.simple() or not _brush() or id == "wash" or _mem.get("given", false):
+		return
+	if main.stack.top() or not main.player.enabled or shop().busy or shop().nearest() == null:
+		return
+	_mem.given = true
+	if shop().bodywork.tool != id:
+		shop().pick("body:" + id)
+
+func _after_this() -> String:
+	var i := _at + 1
+	while Guide.simple() and STEPS[i][0] in FINE:
+		i += 1
+	return STEPS[i][0]
 
 ## How far you are in this part of it.
 func _part() -> float:
@@ -353,9 +376,10 @@ func _process(dt: float) -> void:
 	if _tick > 0.0:
 		_tick -= dt
 		if _tick <= 0.0:
-			_go(STEPS[_at + 1][0])
+			_go(_after_this())
 	else:
 		_keep_going()
+		_hand_over()
 		if _done(dt):
 			_tick = 0.9
 			_wrong = ""
@@ -389,36 +413,18 @@ func _done(dt: float) -> bool:
 			var by := absf(angle_difference(_mem.get("yaw", y), y))
 			_mem.yaw = y
 			return _grown("turned", by, 1.2)
-		"walk", "run", "tools_walk":
+		"walk":
 			var q := Vector2(p.global_position.x, p.global_position.z)
 			var by: float = q.distance_to(_mem.get("was", q))
 			_mem.was = q
-			if by > 1.0 or id == "run" and not p.running or id == "tools_walk" and top != "toolbox":
-				by = 0.0
-			return _grown("way", by, {"walk": 2.5, "run": 4.0, "tools_walk": 1.2}[id])
-		"crouch":
-			if p.crouching:
-				_mem.low = true
-				_mem.part = 0.5
-			return _mem.get("low", false) and not p.crouching
+			return _grown("way", by if by < 1.0 else 0.0, 2.5)
 		"inside": return p.global_position.z < -1.0 and absf(p.global_position.x) < 9.0
 		"door": return main.garage.is_on("office_door")
 		"money": return _seen() and Input.is_action_just_pressed("use") and top == ""
-		"keys":
-			if not Settings.get_value("gameplay", "legend", true):
-				_mem.off = true
-				_mem.part = 0.5
-			return _mem.get("off", false) and Settings.get_value("gameplay", "legend", true)
 		"hint": return _mem.get("asked", false)
-		"pause":
-			if top == "pause":
-				_mem.open = true
-				_mem.part = 0.5
-			return _mem.get("open", false) and top == ""
 		"tools": return top == "toolbox"
 		"magnet": return shop().magnet.on
 		"empty": return not shop().magnet.on and top == ""
-		"torch": return p.torch.visible
 		"computer": return top == "computer"
 		"ad": return visit() != null and not main.stack.find_screen("loading") and p.enabled
 		"panels", "hood", "wheels": return _looked(id)
@@ -516,7 +522,7 @@ func _finish() -> void:
 	Game.save()
 	main.hands(false)
 	var profit: float = Game.g.stats.profit
-	var text := "One car bought, repaired and sold, and %s. That is the whole trade.\n\nFrom here on it is your garage. Every tool you buy opens up new repairs, and with it comes one page on how to use it. More bays mean more cars at once. There are auctions, people who order a certain car, and before long somebody opens a lot across the road.\n\n{key:next_job} tells you the next step at any time." % ("%s earned" % Facts.money(profit) if profit > 0 else "%s paid for the lesson" % Facts.money(-profit))
+	var text := "One car bought, repaired and sold, and %s. That is the whole trade.\n\nFrom here on it is your garage. Every tool you buy opens up new repairs, and with it comes one page on how to use it. More bays mean more cars at once. There are auctions, people who order a certain car, and before long somebody opens a lot across the road.\n\n{key:next_job} tells you the next step at any time. {key:cancel} stops the game: saving, the settings and the handbook are in there." % ("%s earned" % Facts.money(profit) if profit > 0 else "%s paid for the lesson" % Facts.money(-profit))
 	if Game.practice:
 		await main.stack.ask({"title": "That was your first flip", "text": Guide.words(text), "yes": "Back to my own garage", "no": ""})
 		main.end_practice()

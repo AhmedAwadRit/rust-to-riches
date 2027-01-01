@@ -683,6 +683,7 @@ func toast(text: String, kind := "", seconds := 4.5) -> void:
 	var c := Look.tone("bad" if kind == "bad" else "good" if kind == "good" else "")
 	p.add_theme_stylebox_override("panel", Look.cut(Color(Look.CARBON, 0.9), 18, 12, 7))
 	p.set_meta("text", text)
+	p.set_meta("since", Time.get_ticks_msec())
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size_flags_horizontal = Control.SIZE_SHRINK_END if _covered else Control.SIZE_SHRINK_BEGIN
 	var l := Kit.text(text, "Body")
@@ -791,6 +792,9 @@ func covered(on: bool) -> void:
 		_put_status()
 		_build_goal()
 		for k: Control in _toasts.get_children():
+			if on and Time.get_ticks_msec() - int(k.get_meta("since", 0)) > 1000: # it had its time, and would only lie on what you opened
+				k.queue_free()
+				continue
 			k.size_flags_horizontal = Control.SIZE_SHRINK_END if on else Control.SIZE_SHRINK_BEGIN
 	_show()
 
