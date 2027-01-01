@@ -238,3 +238,14 @@ func test_you_can_get_in() -> void:
 		c.free()
 	p.free()
 	ground.free()
+
+func test_prompts_read_like_a_sentence() -> void:
+	var n := Node.new()
+	for x: Array in [["Look through", "Tool catalog", "Look through the tool catalog"], ["Open", "The books", "Open the books"], ["Close", "Roller shutter 1", "Close roller shutter 1"],
+			["Wash hands", "Sink", "Wash your hands at the sink"], ["Go home", "Side door", "Go home through the side door"], ["Open", "driver's door", "Open driver's door"]]:
+		Interact.mark(n, "thing", x[1], x[0])
+		var p := Interact.prompt_for(n, null)
+		T.check("%s %s" % [p.verb, p.name] == x[2], "%s: %s %s" % [x[2], p.verb, p.name])
+	Interact.mark(n, "person", "Dana Okafor", "Talk to")
+	T.check(Interact.prompt_for(n, null).name == "Dana Okafor", "people keep their name")
+	n.free()

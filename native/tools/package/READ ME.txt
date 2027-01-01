@@ -36,7 +36,7 @@ IN THE CAR
   F             start or stop        Space         handbrake
   L             headlights           H             horn
   Z, X          turn signals         V             wipers
-  B (hold)      your window          E             get out
+  B (hold)      window you face       E             get out
   Both turn signals at once are the hazard lights.
 
 WITH A CONTROLLER
@@ -47,7 +47,9 @@ WITH A CONTROLLER
   Y             look closely, or start and stop the engine
   D-pad left    notebook             D-pad down    flashlight, headlights
   X             turn a part, handbrake             Menu    pause
-  Press the right stick: show what comes next, at work on a car
+  At work on a car D-pad right and down change the socket, D-pad left calls the parts store.
+  Press the right stick: what to do next. Hold it: show or hide the buttons on the screen. In the car it winds the window.
+  View: throw a punch
 
   You can change every key and button in the settings.
 

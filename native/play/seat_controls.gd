@@ -1,6 +1,6 @@
 class_name SeatControls
 extends Node3D
-## What the driver works without looking: turn signals, wipers and the window of their own door. One node on the car, made when somebody sits
+## What the driver works without looking: turn signals, wipers, and the windows of both front doors. One node on the car, made when somebody sits
 ## down in it. It stays there, so a window that was left open is open when you get in again.
 ## Without electricity signals and wipers are dead. A window with a crank does not care.
 ##
@@ -22,6 +22,9 @@ const TILT := 8.0                  ## degrees a stalk moves
 const CRANKS := 3.5                ## turns of the winder from top to bottom
 const WIND_TIME := 3.7             ## seconds for that
 const MOTOR_TIME := 3.2
+const SIDES := {"l": "your window", "r": "the far window"}
+const REACH := {"l": 1.3, "r": 1.7} ## meters from your eyes to the winder. For the far one you lean over
+const TOWARD := 35.0               ## degrees next to the far window in which the key means that one
 const AIM := 8.0                   ## degrees next to the winder that still count as looking at it
 
 var car: Car
@@ -29,23 +32,29 @@ var driver: Driver
 var signals := {"l": false, "r": false}
 var wiping := 0                    ## 0 off, 1 slow, 2 fast
 var phase := 0.0                   ## of the wipers, 0..1 in sweeps: the blades are at 0.5 - 0.5 * cos(TAU * phase)
-var window := 0.0                  ## the driver's: 0 shut, 1 down
+var glasses: Array[Glass] = []    ## the windows somebody can reach from this seat. The first one is the driver's own
+var window: float:                 ## the driver's: 0 shut, 1 down
+	get: return glasses[0].at if glasses else 0.0
+	set(v): if glasses: glasses[0].at = v
 var wipers: Array[Wiper] = []
-var pane: Pane
+var pane: Pane:
+	get: return glasses[0].pane if glasses else null
 var _clock := 0.0                  ## of the relay
 var _shines := false
 var _glow := {"l": 0.0, "r": 0.0}
 var _pressed := {"l": -9.0, "r": -9.0}
 var _turned := false
-var _way := 1.0                    ## where the window goes next: 1 down
-var _winding := false
+var _way: float:
+	get: return glasses[0].way
+	set(v): glasses[0].way = v
+var _winding: Glass                ## the one that moves now
 var _by_key := false
 var _loop := -1
-var _aimed := false
+var _aimed: Glass                  ## whose winder is in front of your eyes
 var _told := {}
 var _stalks := {}
-var _winder: Node3D
-var _winder_home := Transform3D.IDENTITY
+var _winder: Node3D:
+	get: return glasses[0].winder if glasses else null
 var _todo: Array[Callable] = []
 var _charts := {}                  ## glass → its map. Both wipers in front use the same one
 
@@ -62,7 +71,7 @@ static func on(c: Car) -> SeatControls:
 static func keys(c: Car) -> Array:
 	var out := [["inspect", "Stop the engine" if c.engine_on else "Start the engine"], ["flashlight", "Headlights"], ["signal_left", "Turn signal left"], ["signal_right", "Turn signal right"], ["wipers", "Wipers"]]
 	if c.find("glass_door_l"):
-		out.append(["window", "Your window, hold"])
+		out.append(["window", "The window you face, hold"])
 	return out + [["horn", "Horn"], ["interact", "Get out"]]
 
 func _ready() -> void:
@@ -70,15 +79,15 @@ func _ready() -> void:
 		var n := car.find(id)
 		if n:
 			_stalks[id] = {"node": n, "home": n.transform, "at": 0.0, "to": 0.0}
-	_winder = car.find("winder_l")
-	if _winder:
-		_winder_home = _winder.transform
+	for id: String in SIDES:
+		if car.find("glass_door_" + id):
+			glasses.append(Glass.new(id, car.find("winder_" + id)))
 	# Their shapes take a few milliseconds each. One a frame, while the picture is still dark.
 	for id: String in ["wiper_l", "wiper_r", "wiper_rear"]:
 		if car.find(id):
 			_todo.append(_make_wiper.bind(id))
-	if car.find("glass_door_l"):
-		_todo.append(_make_pane)
+	for g in glasses:
+		_todo.append(_make_pane.bind(g))
 	set_process_unhandled_input(driver != null)
 
 func enter(d: Driver) -> void:
@@ -86,14 +95,14 @@ func enter(d: Driver) -> void:
 	set_process_unhandled_input(true)
 	set_physics_process(true)
 
-## The wipers finish and the window stays. Everything else is off.
+## The wipers finish and the windows stay. Everything else is off.
 func leave() -> void:
 	driver = null
 	set_process_unhandled_input(false)
 	signal_to("")
 	wiping = 0
 	_stop_winding()
-	_aimed = false
+	_aimed = null
 	_say({})
 
 func _make_wiper(id: String) -> void:
@@ -107,8 +116,8 @@ func _make_wiper(id: String) -> void:
 	if w:
 		wipers.append(w)
 
-func _make_pane() -> void:
-	pane = Pane.build(car.find("glass_door_l") as MeshInstance3D, car.find("hinge_door_l"), [car.find("door_inner_l"), car.find("door_card_l")])
+func _make_pane(g: Glass) -> void:
+	g.pane = Pane.build(car.find("glass_door_" + g.id) as MeshInstance3D, car.find("hinge_door_" + g.id), [car.find("door_inner_" + g.id), car.find("door_card_" + g.id)], 1.0 if g.id == "l" else -1.0)
 
 ## Everything at once, for whoever cannot wait.
 func make_all() -> void:
@@ -139,12 +148,12 @@ func _unhandled_input(e: InputEvent) -> void:
 		switch_wipers()
 	elif e.is_action_pressed("window"):
 		_by_key = true
-		_start_winding()
+		_start_winding(_faced())
 	elif e.is_action_released("window"):
 		_by_key = false
 		_stop_winding()
 	elif e.is_action_pressed("use") and _aimed and not e is InputEventJoypadMotion: # on a controller that is the accelerator
-		_start_winding()
+		_start_winding(_aimed)
 	elif e.is_action_released("use") and not _by_key:
 		_stop_winding()
 
@@ -200,7 +209,7 @@ func _physics_process(dt: float) -> void:
 
 ## Nothing moves any more, and nobody is here to start it again.
 func _rests() -> bool:
-	return phase == 0.0 and _glow.l + _glow.r == 0.0 and not (window > 0.0 and car.hinges.has("top")) and _stalks.values().all(func(s: Dictionary) -> bool: return s.at == s.to)
+	return phase == 0.0 and _glow.l + _glow.r == 0.0 and not (car.hinges.has("top") and _open()) and _stalks.values().all(func(s: Dictionary) -> bool: return s.at == s.to)
 
 func _flash(dt: float, live: bool) -> void:
 	var any: bool = signals.l or signals.r
@@ -247,17 +256,37 @@ func place_wipers(k: float) -> void:
 	for w in wipers:
 		w.pose(k)
 
-## In front of your eyes: is it the winder?
+## In front of your eyes: is it a winder? A window without one says which key it wants, when it is not your own.
 func _look() -> void:
-	var seen := false
-	if driver and driver.active and _winder and _winder.is_visible_in_tree():
+	var seen: Glass = null
+	var near := INF
+	if driver and driver.active:
 		var c := driver.camera
-		var to := _winder.global_transform * Vector3(0.03, 0.03, 0.0) - c.global_position
-		seen = to.length() < 1.3 and rad_to_deg((-c.global_basis.z).angle_to(to)) < (AIM if not _winding else AIM * 2.5)
-	if _aimed and not seen and not _by_key:
+		for g in glasses:
+			if g.winder and g.winder.is_visible_in_tree():
+				var to := g.winder.global_transform * Vector3(0.03, 0.03, 0.0) - c.global_position
+				var off := rad_to_deg((-c.global_basis.z).angle_to(to))
+				if to.length() < REACH[g.id] and off < minf(near, AIM if g != _winding else AIM * 2.5):
+					seen = g
+					near = off
+	if _aimed and seen != _aimed and not _by_key:
 		_stop_winding()
 	_aimed = seen
-	_say({"action": "window" if Settings.pad else "use", "verb": "Wind down" if _way > 0.0 else "Wind up", "name": "the window", "hold": 1.0, "blocked": "It went down with the roof" if _roof_down() else ""} if seen else {})
+	var far := _faced()
+	if seen == null and far and far != glasses[0] and far.winder == null and not dead():
+		seen = far
+	_say({"action": "window" if Settings.pad or seen.winder == null else "use", "verb": "Wind down" if seen.way > 0.0 else "Wind up", "name": SIDES[seen.id], "hold": 1.0, "blocked": "It went down with the roof" if _roof_down() else ""} if seen else {})
+
+## The window the key means: the passenger's while you look at it, or your own.
+func _faced() -> Glass:
+	if _aimed:
+		return _aimed
+	if driver and driver.active:
+		var c := driver.camera
+		for g in glasses.slice(1):
+			if g.pane and rad_to_deg((-c.global_basis.z).angle_to(g.pane.middle() - c.global_position)) < TOWARD:
+				return g
+	return glasses[0] if glasses else null
 
 func _say(d: Dictionary) -> void:
 	if d != _told:
@@ -267,45 +296,50 @@ func _say(d: Dictionary) -> void:
 func _roof_down() -> bool:
 	return car.hinges.has("top") and car.hinges.top.at > 0.0
 
-func _start_winding() -> void:
-	if _winding or pane == null or _roof_down():
+func _start_winding(g: Glass = null) -> void:
+	g = g if g or glasses.is_empty() else glasses[0]
+	if _winding or g == null or g.pane == null or _roof_down():
 		return
-	if window >= 1.0:
-		_way = -1.0
-	elif window <= 0.0:
-		_way = 1.0
-	_winding = true
-	_loop = _hum("window_wind" if _winder else "window_motor")
+	if g.at >= 1.0:
+		g.way = -1.0
+	elif g.at <= 0.0:
+		g.way = 1.0
+	_winding = g
+	_loop = _hum("window_wind" if g.winder else "window_motor", g)
 
 ## The next time it goes back, unless it is all the way up or down anyway.
 func _stop_winding(arrived := false) -> void:
 	if not _winding:
 		return
-	_winding = false
-	_way = -_way
+	_winding.way = -_winding.way
+	_winding = null
 	if _loop >= 0:
 		_sfx().call("stop", _loop, 0.12, arrived) # only then one hears the glass meet the rubber
 		_loop = -1
 
 func _wind(dt: float) -> void:
 	if _winding:
-		if _winder == null and dead():
+		var g := _winding
+		if g.winder == null and dead():
 			_stop_winding()
 			return
-		window = clampf(window + _way * dt / (WIND_TIME if _winder else MOTOR_TIME), 0.0, 1.0)
+		g.at = clampf(g.at + g.way * dt / (WIND_TIME if g.winder else MOTOR_TIME), 0.0, 1.0)
 		place_window()
-		if window == (1.0 if _way > 0.0 else 0.0):
+		if g.at == (1.0 if g.way > 0.0 else 0.0):
 			_stop_winding(true)
-	elif window > 0.0 and car.hinges.has("top"):
+	elif car.hinges.has("top") and _open():
 		place_window()
+
+func _open() -> bool:
+	return glasses.any(func(g: Glass) -> bool: return g.at > 0.0)
 
 ## The folding roof takes the door glasses down by itself, all of the way. What is down already has less left to go.
 func place_window() -> void:
-	if pane == null:
-		return
-	pane.pose(window * pane.drop - (pane.node_home.origin.y - pane.node.position.y))
-	if _winder:
-		_winder.transform = _winder_home * Transform3D(Basis(Vector3.RIGHT, window * CRANKS * TAU), Vector3.ZERO)
+	for g in glasses:
+		if g.pane:
+			g.pane.pose(g.at * g.pane.drop - (g.pane.node_home.origin.y - g.pane.node.position.y))
+			if g.winder:
+				g.winder.transform = g.winder_home * Transform3D(Basis(Vector3.RIGHT, g.at * CRANKS * TAU), Vector3.ZERO)
 
 # ---------- stalks ----------
 
@@ -334,14 +368,14 @@ func _sound(id: String, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 	if s and SoundBank.table().has(id):
 		s.call("play", id, at, db, pitch)
 
-func _hum(id: String) -> int:
+func _hum(id: String, g: Glass) -> int:
 	var s := _sfx()
 	if s == null or not SoundBank.table().has(id):
 		return -1
-	var n: Node3D = _winder if _winder else pane.node
+	var n: Node3D = g.winder if g.winder else g.pane.node
 	var h: int = s.call("loop", id, n.global_position)
 	s.call("follow", h, n)
-	if _winder:
+	if g.winder:
 		s.call("tune", h, 0.0, CRANKS / WIND_TIME) # it was recorded at one turn a second
 	return h
 
@@ -722,6 +756,21 @@ class Chart:
 
 
 ## A door glass. It goes down along its own slope. Inside the door it bends upright, because the door is no thicker than a hand.
+## A window of a door: how far down it is, and where it goes next (1 down, -1 up).
+class Glass:
+	var id := ""
+	var at := 0.0
+	var way := 1.0
+	var pane: Pane
+	var winder: Node3D
+	var winder_home := Transform3D.IDENTITY
+
+	func _init(id_: String, winder_: Node3D) -> void:
+		id = id_
+		winder = winder_
+		if winder:
+			winder_home = winder.transform
+
 class Pane:
 	const ROWS := 12
 	const COLS := 5
@@ -735,6 +784,7 @@ class Pane:
 
 	var node: MeshInstance3D
 	var node_home := Transform3D.IDENTITY
+	var side := 1.0                ## 1 on the left. A door on the right, -1, is worked out as its mirror image, with its outside at minus x as well
 	var drop := 0.0                ## meters from shut to down
 	var inside := 0.0              ## where its lower edge ends up, in the door's own space
 	var rough := 0.0               ## how far the smooth surface it follows is off the real one at most
@@ -749,14 +799,22 @@ class Pane:
 	var _room: Array[PackedFloat32Array] = [] ## [column][level below the slot]: where the glass runs
 	var aside := 0.0               ## how far its rail takes it forward or back, where an end of the door stands in its way
 
-	static func build(n: MeshInstance3D, door: Node3D, inner: Array) -> Pane:
+	static func build(n: MeshInstance3D, door: Node3D, inner: Array, side_ := 1.0) -> Pane:
 		if n == null or door == null or n.mesh == null or n.get_parent() != door:
 			return null
 		var p := Pane.new()
 		p.node = n
+		p.side = side_
 		p.node_home = n.transform
 		p._was = n.mesh
 		return p if p._work_out(door, inner) else null
+
+	func mirrored(v: Vector3) -> Vector3:
+		return Vector3(v.x * side, v.y, v.z)
+
+	## The middle of the window when it is shut, in the world.
+	func middle() -> Vector3:
+		return (node.get_parent() as Node3D).global_transform * mirrored(_box.get_center())
 
 	func pose(down: float) -> void:
 		if down <= 0.0001:
@@ -774,7 +832,7 @@ class Pane:
 		var back := node_home.affine_inverse()
 		for r in ROWS:
 			for c in COLS:
-				bones.set_bone_pose_position(r * COLS + c, back * _way(grid(r, c), c, down))
+				bones.set_bone_pose_position(r * COLS + c, back * mirrored(_way(grid(r, c), c, down)))
 
 	func grid(r: int, c: int) -> Vector3:
 		var y := _box.position.y + _box.size.y * r / (ROWS - 1)
@@ -811,9 +869,9 @@ class Pane:
 		for s in _was.get_surface_count():
 			srf.append(Cut.shorter(_was.surface_get_arrays(s), 0.09))
 			for v: Vector3 in srf[s][Mesh.ARRAY_VERTEX]:
-				pts.append(node_home * v)
+				pts.append(mirrored(node_home * v))
 			for v: Vector3 in srf[s][Mesh.ARRAY_NORMAL]:
-				nrm.append(node_home.basis * v)
+				nrm.append(mirrored(node_home.basis * v))
 		_box = AABB(pts[0], Vector3.ZERO)
 		for v in pts:
 			_box = _box.expand(v)
@@ -867,8 +925,9 @@ class Pane:
 					_belt[c] = minf(_belt[c], lows[b])
 		drop = tall + UNDER
 		# --- the room inside the door
-		var skin := _faces(door as MeshInstance3D, Transform3D.IDENTITY)
-		var cards := inner.map(func(m: MeshInstance3D) -> TriangleMesh: return _faces(m, m.transform) if m else null).filter(func(t: TriangleMesh) -> bool: return t != null)
+		var flip := Transform3D(Basis.from_scale(Vector3(side, 1.0, 1.0)), Vector3.ZERO)
+		var skin := _faces(door as MeshInstance3D, flip)
+		var cards := inner.map(func(m: MeshInstance3D) -> TriangleMesh: return _faces(m, flip * m.transform) if m else null).filter(func(t: TriangleMesh) -> bool: return t != null)
 		var bottom := INF
 		for c in COLS:
 			var at := _box.position.z + _box.size.z * c / (COLS - 1)
@@ -880,9 +939,9 @@ class Pane:
 				var y := _belt[c] - i * LEVEL
 				var a := -INF
 				var b := INF
-				for side: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+				for along: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
 					for up: float in ([0.0] if i > 4 else [-0.5, 0.0, 0.5]):   # right under the slot everything is round
-						var from := Vector3(-0.4, y + up * LEVEL, clampf(at + side * _box.size.z / (COLS - 1), _box.position.z + 0.02, _box.end.z - 0.02))
+						var from := Vector3(-0.4, y + up * LEVEL, clampf(at + along * _box.size.z / (COLS - 1), _box.position.z + 0.02, _box.end.z - 0.02))
 						var h := skin.intersect_ray(from, Vector3.RIGHT) if skin else {}
 						if h:
 							a = maxf(a, h.position.x)
@@ -927,7 +986,7 @@ class Pane:
 		for r in ROWS:
 			for c in COLS:
 				var b := bones.add_bone("b%d_%d" % [r, c])
-				var home := Transform3D(Basis.IDENTITY, back * grid(r, c))
+				var home := Transform3D(Basis.IDENTITY, back * mirrored(grid(r, c)))
 				_skin.add_bind(b, home.affine_inverse())
 				bones.set_bone_rest(b, home)
 				bones.set_bone_pose(b, home)
@@ -937,7 +996,7 @@ class Pane:
 			var which := PackedInt32Array()
 			var how := PackedFloat32Array()
 			for x in v:
-				var p := node_home * x
+				var p := mirrored(node_home * x)
 				var a := clampf((p.y - _box.position.y) / _box.size.y, 0.0, 1.0) * (ROWS - 1)
 				var b := clampf((p.z - _box.position.z) / _box.size.z, 0.0, 1.0) * (COLS - 1)
 				var i := mini(int(a), ROWS - 2)

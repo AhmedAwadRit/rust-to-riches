@@ -1,6 +1,7 @@
 extends SceneTree
 ## Runs every test in the project: bash native/tools/gd.sh --headless -s res://tests/run.gd
 ## One folder or file: ... -s res://tests/run.gd -- sim        ... -- test_golden
+## Single tests of it: ... -- test_seat_controls only=test_the_window_you_face
 ##
 ## A test is a method that starts with test_, in a script called test_*.gd that extends RefCounted. It reports through tests/t.gd.
 ## An error in the script itself also counts as a failure. Without that a test that crashes halfway would look fine.
@@ -21,12 +22,18 @@ func _initialize() -> void:
 func _run() -> void:
 	var ear := Ear.new()
 	OS.add_logger(ear)
-	var want: PackedStringArray = OS.get_cmdline_user_args()
+	var want: Array[String] = []
+	var only: Array[String] = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only.append(a.trim_prefix("only="))
+		else:
+			want.append(a)
 	var passed := 0
 	var failed := 0
 	var files := _find("res://tests")
 	for path in files:
-		if want and not Array(want).any(func(w: String) -> bool: return ("/%s/" % w) in path or path.get_file().trim_suffix(".gd") == w):
+		if want and not want.any(func(w: String) -> bool: return ("/%s/" % w) in path or path.get_file().trim_suffix(".gd") == w):
 			continue
 		var script: GDScript = load(path)
 		if script == null or not script.can_instantiate():
@@ -35,7 +42,7 @@ func _run() -> void:
 			continue
 		var test: Object = script.new()
 		for m in script.get_script_method_list():
-			if not m.name.begins_with("test_"):
+			if not m.name.begins_with("test_") or only and m.name not in only:
 				continue
 			T.failed.clear()
 			ear.heard.clear()

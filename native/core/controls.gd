@@ -38,7 +38,7 @@ const ACTIONS := {
 	"tool_next": ["Next tool", "Hands", [[M, MOUSE_BUTTON_WHEEL_UP], [B, JOY_BUTTON_RIGHT_SHOULDER]]],
 	"tool_prev": ["Previous tool", "Hands", [[M, MOUSE_BUTTON_WHEEL_DOWN], [B, JOY_BUTTON_LEFT_SHOULDER]]],
 	"size_up": ["Bigger socket", "Hands", [[K, KEY_X], [B, JOY_BUTTON_DPAD_RIGHT]]],
-	"size_down": ["Smaller socket", "Hands", [[K, KEY_Z], [B, JOY_BUTTON_DPAD_LEFT]]],
+	"size_down": ["Smaller socket", "Hands", [[K, KEY_Z], [B, JOY_BUTTON_DPAD_DOWN]]], # left is the parts store there
 	"tool_wheel": ["Open the toolbox", "Hands", [[K, KEY_TAB], [B, JOY_BUTTON_DPAD_UP]]],
 	"notebook": ["Notebook", "Screens", [[K, KEY_N], [B, JOY_BUTTON_DPAD_LEFT]]],
 	"flashlight": ["Flashlight", "Hands", [[K, KEY_L], [B, JOY_BUTTON_DPAD_DOWN]]],
@@ -52,7 +52,7 @@ const ACTIONS := {
 	"signal_left": ["Turn signal left", "Driving", [[K, KEY_Z], [B, JOY_BUTTON_LEFT_SHOULDER]]],
 	"signal_right": ["Turn signal right", "Driving", [[K, KEY_X], [B, JOY_BUTTON_RIGHT_SHOULDER]]],
 	"wipers": ["Wipers", "Driving", [[K, KEY_V], [B, JOY_BUTTON_DPAD_RIGHT]]],
-	"window": ["Your window", "Driving", [[K, KEY_B], [B, JOY_BUTTON_RIGHT_STICK]]],
+	"window": ["The window you face", "Driving", [[K, KEY_B], [B, JOY_BUTTON_RIGHT_STICK]]],
 	"cancel": ["Back, or pause", "Screens", [[K, KEY_ESCAPE], [B, JOY_BUTTON_START]]],
 }
 

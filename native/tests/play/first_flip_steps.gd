@@ -91,7 +91,15 @@ func _in() -> void:
 		await go_use("door")
 		await sec(1.5)
 
+const PAD := {KEY_H: JOY_BUTTON_RIGHT_STICK, KEY_ESCAPE: JOY_BUTTON_START, KEY_TAB: JOY_BUTTON_DPAD_UP, KEY_L: JOY_BUTTON_DPAD_DOWN, KEY_N: JOY_BUTTON_DPAD_LEFT}
+
 func _tap(k: int) -> void:
+	if not keys:
+		if k == KEY_F1:
+			await press(JOY_BUTTON_RIGHT_STICK, 0.9)
+		else:
+			await press(JOY_BUTTON_B if k == KEY_ESCAPE and shown() and not has("pause") else PAD[k])
+		return
 	key(k, true)
 	await frames(3)
 	key(k, false)
@@ -114,11 +122,17 @@ func _do(step: String) -> void:
 			still()
 		"run":
 			await aim(Vector3(2.0, 1.5, 12.0), 0.2) # along the forecourt
-			key(KEY_SHIFT, true)
+			if keys:
+				key(KEY_SHIFT, true)
+			else:
+				button(JOY_BUTTON_LEFT_STICK, true)
 			stick(JOY_AXIS_LEFT_Y, -1.0)
 			await sec(1.8)
 			still()
-			key(KEY_SHIFT, false)
+			if keys:
+				key(KEY_SHIFT, false)
+			else:
+				button(JOY_BUTTON_LEFT_STICK, false)
 		"crouch":
 			await press(JOY_BUTTON_B)
 			await sec(0.4)
@@ -130,9 +144,9 @@ func _do(step: String) -> void:
 		"money":
 			await sec(0.6)
 			await press(JOY_BUTTON_A) # the wrong key does nothing
-			mouse(MOUSE_BUTTON_LEFT, true)
+			hand("use", 1.0)
 			await frames(4)
-			mouse(MOUSE_BUTTON_LEFT, false)
+			hand("use", 0.0)
 		"keys":
 			await _tap(KEY_F1)
 			await sec(0.4)
@@ -151,10 +165,11 @@ func _do(step: String) -> void:
 			await sec(0.4)
 			await shot("tut_toolbox")
 			var from := p.global_position
-			for k: int in [KEY_S, KEY_A, KEY_D, KEY_W]:
-				key(k, true)
+			for way: Vector2 in [Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT, Vector2.UP]:
+				stick(JOY_AXIS_LEFT_X, way.x)
+				stick(JOY_AXIS_LEFT_Y, way.y)
 				await sec(1.0)
-				key(k, false)
+				still()
 				if t().id != "tools_walk" or t()._tick > 0.0:
 					break
 			ok(has("toolbox") and p.global_position.distance_to(from) > 0.4 or t().id != step, "you walk with the tools open (%.1f m)" % p.global_position.distance_to(from))
@@ -476,7 +491,9 @@ func _after() -> void:
 	var now: float = g.cash
 	await main._start(func() -> bool: return game.load_career(id))
 	await until(free_hands, "loaded", 40)
-	ok(game.g.cash == now and Toolkit.has("dent") and game.g.stats.sold == 1, "money, tools and sales are as they were")
+	# The engine reads one number in eight back with its last digit changed. That is a trillionth of a dollar, and it does not add up.
+	ok(absf(game.g.cash - now) < 0.0001, "the money is as it was (%s, %s)" % [game.g.cash, now])
+	ok(Toolkit.has("dent") and game.g.stats.sold == 1, "and so are tools and sales: %s, %s sold" % [Toolkit.body(), game.g.stats.sold])
 	ok(main.tutorial == null, "and the first flip does not begin again")
 
 ## From the pause menu once more, in a practice garage. Your own is not touched.

@@ -29,7 +29,7 @@ func _key(b: JoyButton) -> int:
 		return {JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT, JOY_BUTTON_DPAD_UP: KEY_UP, JOY_BUTTON_DPAD_DOWN: KEY_DOWN,
 			JOY_BUTTON_START: KEY_ESCAPE, JOY_BUTTON_RIGHT_SHOULDER: KEY_PAGEDOWN}[b]
 	var seat := seated()
-	return {JOY_BUTTON_A: KEY_E, JOY_BUTTON_B: KEY_C, JOY_BUTTON_Y: KEY_F, JOY_BUTTON_X: KEY_R, JOY_BUTTON_RIGHT_STICK: KEY_Q, JOY_BUTTON_START: KEY_ESCAPE, JOY_BUTTON_DPAD_UP: KEY_TAB, JOY_BUTTON_DPAD_LEFT: KEY_Z if main.shop and main.shop.repair.work.active else KEY_N,
+	return {JOY_BUTTON_A: KEY_E, JOY_BUTTON_B: KEY_C, JOY_BUTTON_Y: KEY_F, JOY_BUTTON_X: KEY_R, JOY_BUTTON_RIGHT_STICK: KEY_Q, JOY_BUTTON_START: KEY_ESCAPE, JOY_BUTTON_DPAD_UP: KEY_TAB, JOY_BUTTON_DPAD_LEFT: KEY_N, JOY_BUTTON_DPAD_DOWN: KEY_Z if main.shop and main.shop.repair.work.active else KEY_L,
 		JOY_BUTTON_DPAD_RIGHT: KEY_V if seat else KEY_X}.get(b, 0)
 
 func key(k: int, down: bool) -> void:
@@ -332,7 +332,7 @@ func route(goal: Vector3, near: float, what: Node = null) -> Array:
 		var c := line[at]
 		at += 1
 		var p := from + Vector3(c.x, 0, c.y) * CELL
-		if flat(p, goal) < near and (what == null or _in_view(space, p + Vector3.UP * 1.67, goal, what)):
+		if (what == null or c != Vector2i.ZERO) and flat(p, goal) < near and (what == null or _in_view(space, p + Vector3.UP * 1.67, goal, what)):
 			var out_: Array = []
 			while c != Vector2i.ZERO:
 				out_.push_front(from + Vector3(c.x, 0, c.y) * CELL)
@@ -859,7 +859,7 @@ func _engine() -> void:
 	for i in 30:
 		if best.socket <= 0.0 or is_equal_approx(w.socket, best.socket):
 			break
-		await press(JOY_BUTTON_DPAD_RIGHT if w.socket < best.socket else JOY_BUTTON_DPAD_LEFT)
+		await press(JOY_BUTTON_DPAD_RIGHT if w.socket < best.socket else JOY_BUTTON_DPAD_DOWN)
 	ok(w.tool == best.tool and (best.socket <= 0.0 or is_equal_approx(w.socket, best.socket)), "RB and the D-pad choose %s %s" % [w.tool, w.socket])
 	var s := w.asm.fs(hit)
 	var was := Assembly.total(s)

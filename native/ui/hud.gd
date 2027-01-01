@@ -5,6 +5,7 @@ class_name Hud extends CanvasLayer
 const Marks := preload("res://ui/hud_marks.gd")
 const EDGE := 48.0
 const FEED := 6.0             ## seconds a line about money stays
+const HOLD := 0.6            ## seconds the hint button is held to put the list of keys away
 const BESIDE := "beside_hud"  ## group of a screen that leaves you walking, such as the toolbox: the HUD stays, but not what is about aiming
 
 var root := Control.new()     ## hidden while a screen is open
@@ -35,6 +36,7 @@ var _count: Tween
 var _feed := VBoxContainer.new()
 var _lines: Array[Dictionary] = []  ## of the feed, oldest first: {n, t, node}
 var _toasts := VBoxContainer.new()
+var _hold := -1.0 ## how long the hint button of a controller has been down
 var _goal := PanelContainer.new()
 var _goal_now := {}
 var _goal_bar: Steps
@@ -284,11 +286,18 @@ func _show_keys() -> void:
 	_keys.visible = not _keys_now.is_empty() and not _beside and bool(Look.setting("gameplay", "legend", true))
 	_over_tool()
 
-## F1 puts the list of keys away, and brings it back. The game remembers it.
+## F1 puts the list of keys away, and brings it back. The game remembers it. A controller has no button left for it: there the hint button does it when
+## it is held, wherever there is a hint. In the driver's seat the same button winds the window.
 func _input(e: InputEvent) -> void:
-	if not visible or not InputMap.has_action("legend") or not e.is_action_pressed("legend"):
+	if not visible or not InputMap.has_action("legend"):
 		return
-	get_viewport().set_input_as_handled()
+	if e is InputEventJoypadButton and e.is_action("next_job"):
+		_hold = 0.0 if e.pressed and _keys_now.any(func(k: Array) -> bool: return k[0] == "next_job") else -1.0
+	if e.is_action_pressed("legend"):
+		get_viewport().set_input_as_handled()
+		switch_keys()
+
+func switch_keys() -> void:
 	var set_ := Look.settings()
 	if set_ == null:
 		return
@@ -297,7 +306,7 @@ func _input(e: InputEvent) -> void:
 	set_.save()
 	_drop_toast("legend")
 	if not on:
-		toast("%s brings the keys back" % Controls.words("legend", false), "", 3.5)
+		toast(("Hold %s again to bring the keys back" % Controls.words("next_job", true)) if Look.on_pad() else "%s brings the keys back" % Controls.words("legend", false), "", 3.5)
 		_toasts.get_child(-1).set_meta("id", "legend")
 
 func _drop_toast(id: String) -> void:
@@ -804,6 +813,11 @@ func _arrange() -> void:
 		_put_list(_list_height())
 
 func _process(dt: float) -> void:
+	if _hold >= 0.0:
+		_hold += dt
+		if _hold > HOLD:
+			_hold = -1.0
+			switch_keys()
 	var beside := get_tree().get_node_count_in_group(BESIDE) > 0
 	if beside != _beside:
 		_beside = beside

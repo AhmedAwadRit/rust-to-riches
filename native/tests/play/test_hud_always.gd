@@ -100,6 +100,20 @@ func test_the_keys_stay_and_f1_puts_them_away() -> void:
 	ok(not h._keys.is_visible_in_tree(), "another list stays away too")
 	await _press("legend")
 	ok(h._keys.is_visible_in_tree(), "F1 brings it back")
+	# a controller
+	var b := InputEventJoypadButton.new()
+	b.button_index = JOY_BUTTON_RIGHT_STICK
+	for seat: bool in [true, false]:
+		h.keys([["window", "Window"]] if seat else [["next_job", "Hint"]])
+		for short: bool in [true, false]:
+			b.pressed = true
+			h._input(b)
+			h._process(0.2 if short else Hud.HOLD + 0.1)
+			b.pressed = false
+			h._input(b)
+			h._process(1.0)
+			ok(h._keys.is_visible_in_tree() == (seat or short), "%s, %s" % ["in the seat the button is for the window" if seat else "on foot", "a tap leaves the list" if short else "held it puts the list away"])
+	Settings.set_value("gameplay", "legend", true)
 	h.keys([])
 	ok(not h._keys.visible, "nothing to say, nothing there")
 	Settings.set_value("gameplay", "legend", was)

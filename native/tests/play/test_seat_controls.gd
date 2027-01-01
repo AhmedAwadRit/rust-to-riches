@@ -215,55 +215,58 @@ func test_window_goes_into_the_door() -> void:
 	for id: String in _cars():
 		var car := await _car(id)
 		var s := _seat(car)
-		T.check(s.pane != null, "%s: the driver's window moves" % id)
-		if s.pane == null:
-			car.free()
-			continue
-		var door := car.find("hinge_door_l") as MeshInstance3D
-		var skin := door.mesh.generate_triangle_mesh()
-		var inner: Array[TriangleMesh] = []
-		for n: String in ["door_inner_l", "door_card_l"]:
-			var m := car.find(n) as MeshInstance3D
-			if m:
-				inner.append(SeatControls.Pane._faces(m, m.transform))
-		var out := {}
-		var proud := -INF
-		var through := -INF
-		var worst := Vector3.ZERO      # x, how far under the slot, z
-		var p := s.pane
-		for step in 9:
-			var k := step / 8.0
-			s.window = k
-			s.place_window()
-			if k == 0.0:
-				continue
-			for q in p._bent.get_surface_count():
-				for v in _bent(p._bent, p.bones, p._skin, q):
-					var at := p.node.transform * v
-					var a := skin.intersect_ray(Vector3(-0.5, at.y, at.z), Vector3.RIGHT)
-					var below: bool = at.y < _belt(p, at.z) - 0.02
-					if not below and k < 1.0:
-						continue
-					if a.is_empty():
-						out[step] = out.get(step, 0) + 1
-						continue
-					proud = maxf(proud, a.position.x - at.x)
-					var in_ := INF
-					for t in inner:
-						var b := t.intersect_ray(Vector3(-0.5, at.y, at.z), Vector3.RIGHT)
-						if b:
-							in_ = minf(in_, b.position.x)
-					if at.x - in_ > through:
-						through = at.x - in_
-						worst = Vector3(at.x, at.y - _belt(p, at.z), at.z)
-		print("  %-8s down %3.0f mm, surface off by %.1f mm, hangs at x %.3f, through the skin %.1f mm, through the card %.1f mm, outside %s, aside %.1f mm, winder %s" % [id, p.drop * MM, p.rough * MM, p.inside, proud * MM, through * MM, out, p.aside * MM, s._winder != null])
-		T.check(out.is_empty(), "%s: all of the glass is in the door: %s" % [id, out])
-		T.check(proud < 0.0, "%s: the glass never comes through the outside of the door, %.1f mm" % [id, proud * MM])
-		T.check(through < 0.0, "%s: nor through the inside, %.1f mm at %s" % [id, through * MM, worst])
-		s.window = 0.0
-		s.place_window()
-		T.check(p.node.mesh == p._was and p.node.transform.is_equal_approx(p.node_home), "%s: shut again" % id)
+		T.check(s.glasses.size() == 2 and s.glasses.all(func(g: SeatControls.Glass) -> bool: return g.pane != null), "%s: both windows in front move" % id)
+		for g: SeatControls.Glass in s.glasses:
+			if g.pane:
+				_into_the_door("%s %s" % [id, g.id], car, s, g)
 		car.free()
+
+func _into_the_door(id: String, car: Car, s: SeatControls, g: SeatControls.Glass) -> void:
+	var door := car.find("hinge_door_" + g.id) as MeshInstance3D
+	var flip := Transform3D(Basis.from_scale(Vector3(g.pane.side, 1.0, 1.0)), Vector3.ZERO) # a door on the right as its mirror image
+	var skin := SeatControls.Pane._faces(door, flip)
+	var inner: Array[TriangleMesh] = []
+	for n: String in ["door_inner_" + g.id, "door_card_" + g.id]:
+		var m := car.find(n) as MeshInstance3D
+		if m:
+			inner.append(SeatControls.Pane._faces(m, flip * m.transform))
+	var out := {}
+	var proud := -INF
+	var through := -INF
+	var worst := Vector3.ZERO      # x, how far under the slot, z
+	var p := g.pane
+	for step in 9:
+		var k := step / 8.0
+		g.at = k
+		s.place_window()
+		if k == 0.0:
+			continue
+		for q in p._bent.get_surface_count():
+			for v in _bent(p._bent, p.bones, p._skin, q):
+				var at := flip * (p.node.transform * v)
+				var a := skin.intersect_ray(Vector3(-0.5, at.y, at.z), Vector3.RIGHT)
+				var below: bool = at.y < _belt(p, at.z) - 0.02
+				if not below and k < 1.0:
+					continue
+				if a.is_empty():
+					out[step] = out.get(step, 0) + 1
+					continue
+				proud = maxf(proud, a.position.x - at.x)
+				var in_ := INF
+				for t in inner:
+					var b := t.intersect_ray(Vector3(-0.5, at.y, at.z), Vector3.RIGHT)
+					if b:
+						in_ = minf(in_, b.position.x)
+				if at.x - in_ > through:
+					through = at.x - in_
+					worst = Vector3(at.x, at.y - _belt(p, at.z), at.z)
+	print("  %-8s down %3.0f mm, surface off by %.1f mm, hangs at x %.3f, through the skin %.1f mm, through the card %.1f mm, outside %s, aside %.1f mm, winder %s" % [id, p.drop * MM, p.rough * MM, p.inside, proud * MM, through * MM, out, p.aside * MM, g.winder != null])
+	T.check(out.is_empty(), "%s: all of the glass is in the door: %s" % [id, out])
+	T.check(proud < 0.0, "%s: the glass never comes through the outside of the door, %.1f mm" % [id, proud * MM])
+	T.check(through < 0.0, "%s: nor through the inside, %.1f mm at %s" % [id, through * MM, worst])
+	g.at = 0.0
+	s.place_window()
+	T.check(p.node.mesh == p._was and p.node.transform.is_equal_approx(p.node_home), "%s: shut again" % id)
 
 func _belt(p: SeatControls.Pane, z: float) -> float:
 	var f := clampf((z - p._box.position.z) / p._box.size.z, 0.0, 1.0) * (p._belt.size() - 1)
@@ -434,6 +437,38 @@ func test_a_dead_battery() -> void:
 	car.extra = kept
 	T.check(car.asm == null and SeatControls.on(car).dead(), "nor does it have any when it was put away without a battery")
 	car.free()
+
+## From the seat: the key means your own window, and the other one while you look at it.
+func test_the_window_you_face() -> void:
+	for id: String in _cars():
+		var car := await _car(id)
+		var s := _seat(car)
+		var d := Driver.new()
+		d.camera = Camera3D.new()
+		car.add_child(d.camera)
+		d.camera.position = car.spots.eye
+		d.active = true
+		s.driver = d
+		var say := [{}]
+		s.prompt.connect(func(p: Dictionary) -> void: say[0] = p)
+		s._look()
+		T.check(s._faced() == s.glasses[0], "%s: straight on it is your own" % id)
+		var far: SeatControls.Glass = s.glasses[1]
+		d.camera.look_at(far.pane.middle())
+		s._look()
+		T.check(s._faced() == far, "%s: to the right it is the passenger's" % id)
+		if far.winder:
+			d.camera.look_at(far.winder.global_transform * Vector3(0.03, 0.03, 0.0))
+			s._look()
+			T.check(s._aimed == far, "%s: its winder can be reached, %.2f m away" % [id, far.winder.global_position.distance_to(d.camera.global_position)])
+		T.check(say[0].get("name", "") == "the far window", "%s: and the screen says so: %s" % [id, say[0]])
+		s._start_winding(s._faced())
+		_run(s, 1.0)
+		s._stop_winding()
+		T.check(far.at > 0.2 and s.window == 0.0, "%s: that one goes down, yours stays: %.2f" % [id, far.at])
+		s.driver = null
+		d.free()
+		car.free()
 
 func test_the_winder() -> void:
 	for id: String in _cars():

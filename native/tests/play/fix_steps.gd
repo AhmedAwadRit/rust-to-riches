@@ -468,7 +468,7 @@ func _want(tool: String, socket: float) -> bool:
 	for i in 40:
 		if not wrench or absf(w.socket - socket) < 0.05:
 			break
-		await press(JOY_BUTTON_DPAD_RIGHT if w.socket < socket else JOY_BUTTON_DPAD_LEFT)
+		await press(JOY_BUTTON_DPAD_RIGHT if w.socket < socket else JOY_BUTTON_DPAD_DOWN)
 	return w.tool == tool and (not wrench or absf(w.socket - socket) < 0.05)
 
 ## Holds the button and pushes the handle round until the bolts are done or something stops it.

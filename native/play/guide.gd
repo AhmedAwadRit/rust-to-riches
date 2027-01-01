@@ -94,7 +94,7 @@ static func _worded(repair: Repair, n: Dictionary) -> Dictionary:
 				return n
 			var many: String = " and ".join(Array(asm.count_text(n.bolts).split(" and ")).map(func(x: String) -> String: return x.trim_prefix("1 ")))
 			n.say = ("Undo the %s of the %s." if n.do == "loosen" else "Do up the %s of the %s until %s.") % ([many, name_] if n.do == "loosen" else [many, name_, "they are tight" if n.bolts.size() > 1 else "it is tight"])
-			n.how = "Point at a lit one, hold {key:use} and %s." % ("move the mouse in the direction it turns" if work.manual() else "keep it down")
+			n.how = "Point at a lit one, hold {key:use} and %s." % ("move %s in the direction it turns" % ("the right stick" if Settings.pad else "the mouse") if work.manual() else "keep it down")
 		"pull":
 			n.say = asm.about(n.part, "The {name} {is} free. Take {it} out.")
 			n.how = "Point at it and hold {key:use}, then pull it out."

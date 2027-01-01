@@ -47,3 +47,20 @@ func test_an_old_file_did_not_choose_the_driver() -> void:
 	T.check(S.driver_of(f) == "vulkan", "from now on it is the player's word")
 	f.set_value("display", "driver", 7)
 	T.check(S.driver_of(f) == S.DEFAULTS.display.driver, "a broken file does no harm")
+
+## What can be pressed at the same time. The parts store could not be called with a controller for weeks: the smaller socket had the same button.
+const AT_ONCE := {
+	"on foot": ["move_forward", "move_back", "move_left", "move_right", "look_up", "look_down", "look_left", "look_right", "sprint", "crouch", "interact", "use", "alt", "inspect", "rotate_part",
+		"next_job", "punch", "tool_next", "tool_prev", "tool_wheel", "notebook", "flashlight", "legend", "cancel"],
+	"at the engine": ["move_forward", "move_back", "move_left", "move_right", "look_up", "look_down", "look_left", "look_right", "interact", "use", "alt", "inspect", "rotate_part", "next_job",
+		"tool_next", "tool_prev", "size_up", "size_down", "tool_wheel", "notebook", "legend", "cancel"],
+	"at the wheel": ["gas", "brake", "steer_left", "steer_right", "look_up", "look_down", "look_left", "look_right", "horn", "handbrake", "signal_left", "signal_right", "wipers", "window", "flashlight",
+		"inspect", "interact", "legend", "cancel"]}
+
+func test_no_button_does_two_things() -> void:
+	for where: String in AT_ONCE:
+		var who := {}
+		for a: String in AT_ONCE[where]:
+			for d: Array in Controls.ACTIONS[a][2]:
+				T.check(not who.has(d), "%s: %s is %s, and %s" % [where, d, a, who.get(d, "")])
+				who[d] = a

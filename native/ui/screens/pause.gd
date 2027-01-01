@@ -45,3 +45,16 @@ func _ago() -> String:
 
 func back() -> void:
 	do("resume")
+
+## The button that stopped the game goes on with it. On the keyboard that is Escape, which closes every screen anyway; a controller has Menu for it.
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("cancel") and not e.is_action_pressed("ui_cancel") and not closing and is_visible_in_tree() and _in_front():
+		get_viewport().set_input_as_handled()
+		Look.sound("ui_back")
+		back()
+		return
+	super(e)
+
+## No question and no other screen lies over it.
+func _in_front() -> bool:
+	return get_parent().get_children().all(func(n: Node) -> bool: return not n is Screen or n.get_index() <= get_index() or (n as Screen).closing)

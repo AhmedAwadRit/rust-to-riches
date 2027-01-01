@@ -44,10 +44,10 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
 
 ## Missing
 
-- F1 (the list of keys) has no button on a controller; there it is in the settings.
+- The list of keys has no button of its own on a controller: there the button for hints does it when it is held.
 - Somebody who falls down in the rain keeps the umbrella upright.
 
-- The passenger windows stay shut. The driver's own window, the wipers and the turn signals work (`play/seat_controls.gd`). The window is up again after loading.
+- The rear windows stay shut: nobody can reach their winders from the driver's seat. Both front windows, the wipers and the turn signals work (`play/seat_controls.gd`). The windows are up again after loading.
 - Closed shutters, car doors and hoods muffle ([AUDIO.md](AUDIO.md)). Not covered: the office wall, houses in the town, and other cars' closed doors.
 
 ## Small things

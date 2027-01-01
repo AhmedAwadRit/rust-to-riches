@@ -206,6 +206,8 @@ func _show() -> void:
 	var how: String = s[3]
 	if id == "look":
 		how = "Tilt the right stick." if Settings.pad else "Move the mouse."
+	elif id == "keys" and Settings.pad:
+		text = "This list shows the buttons that do something where you are. Hold {key:next_job} for a moment to put it away, and once more to bring it back."
 	elif id == "repair":
 		text = _n.get("say", "Go back to the engine. Look at it and press {key:interact}.")
 		how = _n.get("how", "")
