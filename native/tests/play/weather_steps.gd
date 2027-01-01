@@ -127,6 +127,31 @@ func meet(p: PackedStringArray) -> void:
 	look(at + front * float(p[3]) + who.global_basis.x * float(p[3]) * 0.35 + Vector3(0, 1.6, 0), at + front * 0.4 + Vector3(0, 1.25, 0), 50.0)
 	await sec(0.35)
 	await shot(p[0])
+	if p.size() > 4:
+		await over(who, p[0])
+
+## They are knocked over: the umbrella has to leave the hand, lie on the ground and come back.
+func over(who: Actor, id: String) -> void:
+	var crowd: Crowd = main.life.crowd
+	var w: Crowd.Walker = crowd.walkers.filter(func(x: Crowd.Walker) -> bool: return x.body == who)[0]
+	var up: Umbrellas = get_tree().root.find_children("*", "Umbrellas", true, false)[0]
+	var m: MeshInstance3D = up._up[who]
+	crowd.go_on(w)
+	ok(crowd.knock(w, who.global_basis.x * 3.5), "%s goes down" % id)
+	for at: float in [0.3, 0.5, 1.0]:
+		await sec(at)
+		look(who.global_position + Vector3(2.6, 1.9, 2.2), m.global_position.lerp(w.tumble.middle() if w.tumble else who.global_position, 0.5), 50.0)
+		await shot("%s_%.1f" % [id, at])
+	var lean := m.global_basis.y.normalized().angle_to(Vector3.UP)
+	ok(lean > 0.8 and who.touch == null, "the umbrella lies on its side, %.0f degrees, and nobody holds it" % rad_to_deg(lean))
+	ok(m.global_position.y - w.ground - crowd.global_position.y < 0.6, "on the ground: %.2f m above it" % (m.global_position.y - w.ground - crowd.global_position.y))
+	ok(await until(func() -> bool: return w.tumble == null, "they get up again", 15.0), "they get up again")
+	await sec(1.0)
+	look(who.global_position - who.global_basis.z * 2.6 + Vector3(0, 1.6, 0), who.global_position + Vector3(0, 1.25, 0), 50.0)
+	await sec(0.2)
+	await shot(id + "_again")
+	ok(is_instance_valid(m) and who.touch != null and m.scale.x > 0.9, "and hold it over their head again")
+	ok(m.global_position.distance_to(who.palm().origin) < 0.05, "it is in their hand")
 
 ## The card's time for one picture in milliseconds: the middle of 45 pictures.
 func cost() -> float:
@@ -208,7 +233,7 @@ func _go() -> void:
 			continue
 		if not "|" in x:
 			continue
-		if x.begins_with("meet:"):       # meet:name|weather|hour|how far  somebody who walks with an umbrella
+		if x.begins_with("meet:"):       # meet:name|weather|hour|how far[|over]  somebody who walks with an umbrella, and with `over` is knocked down
 			await meet(x.trim_prefix("meet:").split("|"))
 			continue
 		if x.begins_with("seat:"):

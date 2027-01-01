@@ -204,6 +204,24 @@ The first switch to FSR 2 stops the picture for five seconds, once. Later ones t
 
 See [GRAPHICS_PIPELINE.md](GRAPHICS_PIPELINE.md): a stroke costs 0.2 to 0.3 ms on the card and as much on the processor, 16 MB of maps for each car.
 
+## 0.3.0 against 0.2.7
+
+2027-01-01, both finished games in turn, twice each, at 1600 x 900, other programs 10 to 14 % busy. **The PC ran on battery**, which slows it down and makes the numbers jump, so only
+compare the two with each other. Pictures a second, first and second run:
+
+| Place | 0.2.7 | 0.3.0 |
+|---|---|---|
+| Title | 30, 45 | 24, 42 |
+| Garage | 30, 46 | 32, 49 |
+| One car | 30, 41 | 35, 41 |
+| At work on the engine | 44, 43 | 40, 29 |
+| Driver's seat | 44, 42 | 39, 46 |
+
+Nothing got clearly slower. The engine looked worse, so every script was timed there without drawing: of 7 ms a picture, 6.4 were `WorkMode`, and most of that was finding the bolt
+under the mouse. For each of the 254 bolts it asked whether it can be turned right now before it looked whether it is near the mouse at all. 0.2.7 did the same. Now it asks only for the
+few that are near: 1.9 ms instead of 4.9, and 6.9 ms from picture to picture instead of 10.6, without drawing. The old and the new way gave the same answer at 2,482 places. How many
+pictures a second that makes has not been measured yet.
+
 ## Still to do
 
 1. A long run (an hour) with nothing else drawing, to see whether the graphics driver still resets. See the first point in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

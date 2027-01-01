@@ -25,6 +25,7 @@ var down := 0.0                ## seconds since the hit
 var rising := -1.0             ## seconds since they began to get up, below 0 while they fall
 var floor_y := 0.0
 var speed := 0.0
+var push := Vector3.ZERO       ## what hit them
 var _from := Vector3.ZERO      ## where it happened
 var _p := PackedVector3Array()
 var _was := PackedVector3Array()
@@ -39,8 +40,9 @@ var _lay := Transform3D.IDENTITY
 var _to := Transform3D.IDENTITY
 var _stay := 2.6
 
-func _init(who: Actor, push: Vector3) -> void:
+func _init(who: Actor, push_: Vector3) -> void:
 	actor = who
+	push = push_
 	var sk := actor.skeleton
 	var world := sk.global_transform
 	var at := func(b: String) -> Vector3: return world * sk.get_bone_global_pose(actor.bone[b]).origin

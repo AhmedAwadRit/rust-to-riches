@@ -943,16 +943,19 @@ func pick(cam: Camera3D, at: Vector2, reach_px := 26.0) -> Dictionary:
 	var scale := cam.get_viewport().get_visible_rect().size.y / 1080.0
 	var best := ""
 	var score := reach_px * scale
+	var across := cam.global_basis.x * 0.0007
 	for fid: String in asm.fasteners:
 		if not can_point(fid):
 			continue
 		var seat := seat_of(fid)
 		if cam.is_position_behind(seat.origin):
 			continue
-		var d := cam.unproject_position(seat.origin).distance_to(at)
-		var wide := cam.unproject_position(seat.origin + cam.global_basis.x * float(asm.fasteners[fid].get("size", 10)) * 0.0007).distance_to(cam.unproject_position(seat.origin))
-		d = maxf(0.0, d - wide)
-		if not asm.can_turn(fid).ok:
+		var mid := cam.unproject_position(seat.origin)
+		var wide := cam.unproject_position(seat.origin + across * float(asm.fasteners[fid].get("size", 10))).distance_to(mid)
+		var d := maxf(0.0, mid.distance_to(at) - wide)
+		if d >= score:
+			continue
+		if not asm.can_turn(fid).ok: # slow, so only for the few under the mouse
 			d += 9.0 * scale
 		if d >= score:
 			continue

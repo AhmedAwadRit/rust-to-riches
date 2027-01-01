@@ -37,6 +37,9 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
   engine the smaller socket lay on the button of the parts store. `test_no_button_does_two_things` looks at all of them now.
 - The passenger's window opens as well. A door on the right is worked out as the mirror image of one on the left.
 - The phone in the office rings in the morning when somebody new wants a certain car (`play/office_phone.gd`). Handbrake and hatch have sounds of their own; those were made long ago and never used.
+- Whoever is knocked over in the rain loses the umbrella. It sails off, lies on its rim, and is folded up and opened again (`Umbrellas.Loose`, `test_umbrella`,
+  `weather.gd "meet:name|rain|15|2.5|over"`).
+- Working on an engine costs the processor 1.9 ms instead of 4.9 ms a picture, see [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
 
 **2027-01-01, the Mac version**
 - Demo 0.2.7 for Windows was published on 2026-12-31: https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.2.7

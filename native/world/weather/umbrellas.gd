@@ -1,16 +1,69 @@
 class_name Umbrellas
 extends Node
 ## Every other one of those who are out in the rain has an umbrella up. It is led by the right hand, stays upright while they walk, opens when the
-## rain begins and is gone soon after it.
+## rain begins and is gone soon after it. Who is knocked over loses it: it sails off, lies on its rim, and is folded up and opened again when they get up.
 
 const LOOKS := [[Color(0.030, 0.031, 0.036), Color(0.030, 0.031, 0.036)], [Color(0.33, 0.045, 0.040), Color(0.62, 0.60, 0.54)], [Color(0.028, 0.075, 0.058), Color(0.028, 0.075, 0.058)]]
 const HAND := Vector3(0.15, 1.20, -0.25)     ## where it is held, on a person of 1.75 m: before the right shoulder
 const RIBS := 8
+const RIM := Vector2(0.51, 0.615)            ## the edge of the cloth, seen from the hand: how far out, how high
+const CROOK := 0.115                         ## the handle below the hand
+const LYING := 0.96                          ## radians: on the rim and the handle at once
+const PICK := 0.75                           ## seconds into getting up, when they take it
+const GATHER := 0.5                          ## seconds from the ground into the hand
 
 var weather: Weather
 var _mat := StandardMaterial3D.new()
 var _meshes: Array[ArrayMesh] = []
 var _up := {}                                ## body: its umbrella
+var _loose := {}                             ## body: Loose, while it is not in the hand
+
+## An umbrella nobody holds. The cloth brakes it, so it comes down slowly.
+class Loose:
+	var at := Vector3.ZERO                   ## where the hand was
+	var v := Vector3.ZERO
+	var way := Vector3.FORWARD               ## the side it tips over to
+	var lean := 0.1
+	var turn := 0.0
+	var ground := 0.0
+	var lies := false
+	var back := -1.0                         ## 0 to 1 on its way into the hand
+
+	func _init(from: Vector3, push: Vector3, ground_: float) -> void:
+		at = from
+		ground = ground_
+		v = push.limit_length(4.6) * 1.05 + Vector3.UP * 2.1
+		var flat := Vector3(push.x, 0.0, push.z)
+		way = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+
+	## How high the hand's place is above the ground when it touches it, leaning like this.
+	static func rest(lean_: float) -> float:
+		return maxf(CROOK * cos(lean_), RIM.x * sin(lean_) - RIM.y * cos(lean_))
+
+	func fly(dt: float, space: PhysicsDirectSpaceState3D) -> void:
+		lean = move_toward(lean, LYING, dt * 1.9)
+		if space and not lies:
+			var middle := at + pose().y * 0.6
+			var ahead := Vector3(v.x, 0.0, v.z)
+			if ahead.length() > 0.2:
+				var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(middle, middle + ahead.normalized() * (RIM.x + ahead.length() * dt), Tumble.HITS))
+				if wall:
+					v = v.bounce(wall.normal) * 0.3
+			var below := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 4.0, Tumble.HITS))
+			if below:
+				ground = below.position.y
+		v.y -= 9.81 * dt
+		v *= exp(-3.0 * dt)
+		at += v * dt
+		var low := ground + rest(lean)
+		if at.y <= low:
+			at.y = low
+			v = Vector3(v.x, 0.0, v.z) * exp(-4.0 * dt)
+			turn += v.length() * dt * 1.5
+			lies = lean >= LYING and v.length() < 0.05
+
+	func pose() -> Basis:
+		return Basis(Vector3.UP.cross(way).normalized(), lean) * Basis(Vector3.UP, turn)
 
 func _init() -> void:
 	name = "umbrellas"
@@ -42,18 +95,60 @@ func _process(dt: float) -> void:
 			_up[w.body] = m
 	for b: Actor in _up.keys():
 		var m: MeshInstance3D = _up[b]
-		var i := crowd.walkers.find_custom(func(w: Crowd.Walker) -> bool: return w.body == b)
-		var open := i >= 0 and not crowd.walkers[i].off and (weather.rain > 0.0 or weather.falling.rehearsing)
+		var i := crowd.walkers.find_custom(func(x: Crowd.Walker) -> bool: return x.body == b)
+		var w: Crowd.Walker = crowd.walkers[i] if i >= 0 else null
+		var open := w != null and not w.off and (weather.rain > 0.0 or weather.falling.rehearsing)
+		if w and w.tumble and w.tumble.rising < PICK and not _loose.has(b):
+			_loose[b] = Loose.new(m.global_position, w.tumble.push, b.global_position.y)
+			b.touch = null
+			m.top_level = true
+			m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		if _loose.has(b) and _off_hand(b, m, w, open, dt):
+			continue
 		var k := move_toward(m.scale.x, 1.0 if open else 0.1, dt * 2.6)
 		if not open and k <= 0.12:
 			b.touch = null
 			m.queue_free()
 			_up.erase(b)
 			continue
-		b.touch = b.global_transform * (HAND * b.size)
+		if w and w.tumble: # not on their feet yet: it stays folded
+			k = 0.12
+		else:
+			b.touch = b.global_transform * (HAND * b.size)
 		m.scale = Vector3(k, lerpf(1.12, 1.0, k), k)
 		m.position = b.to_local(b.palm().origin)
 		m.rotation = Vector3(0.10, 0.0, 0.05)   # leans back over the head
+
+## One that lies about or is being picked up. False once it is in the hand again.
+func _off_hand(b: Actor, m: MeshInstance3D, w: Crowd.Walker, open: bool, dt: float) -> bool:
+	var l: Loose = _loose[b]
+	if not open: # they are gone, or the rain is over
+		var k := move_toward(m.scale.x, 0.1, dt * 2.6)
+		if k <= 0.12:
+			m.queue_free()
+			_up.erase(b)
+			_loose.erase(b)
+		else:
+			m.global_transform = Transform3D(l.pose() * Basis.from_scale(Vector3(k, 1.0, k)), l.at)
+		return true
+	if l.back < 0.0:
+		l.fly(dt, b.get_world_3d().direct_space_state)
+		m.global_transform = Transform3D(l.pose() * Basis.from_scale(Vector3(m.scale.x, 1.0, m.scale.x)), l.at)
+		if w.tumble == null or w.tumble.rising >= PICK:
+			l.back = 0.0
+		return true
+	l.back = minf(l.back + dt / GATHER, 1.0)
+	var s := smoothstep(0.0, 1.0, l.back)
+	var shut := lerpf(1.0, 0.12, minf(s * 1.6, 1.0))
+	var at := l.at.lerp(b.palm().origin, s) + Vector3.UP * sin(s * PI) * 0.12
+	m.global_transform = Transform3D(l.pose().slerp(b.global_basis.orthonormalized(), s) * Basis.from_scale(Vector3(shut, 1.0, shut)), at)
+	if l.back < 1.0:
+		return true
+	_loose.erase(b)
+	m.top_level = false
+	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	m.scale = Vector3(0.12, 1.0, 0.12)
+	return false
 
 func _exit_tree() -> void:
 	for b: Actor in _up.keys():
