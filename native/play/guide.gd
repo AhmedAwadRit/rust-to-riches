@@ -58,10 +58,14 @@ static func engine(repair: Repair, goal := "") -> Dictionary:
 		if want.is_empty() or not SimCar.has_fault(c, f) or (goal != "" and not c.known.proven.has(f)):
 			continue
 		var off := want.filter(func(p: String) -> bool: return not asm.is_on(p))
-		if off or n.is_empty():
+		if goal == "" and simple() and put_off(c, f):
+			continue # it stays as it is
+		var need := Toolkit.needs(asm, work.tools, f)
+		# What is in the way is off already: now or never, or the lid would go on and come off again.
+		var open: bool = goal == "" and simple() and off.is_empty() and need.is_empty() and pays(c, f) and SimCar.part_cost(c, f) * 1.5 < Game.g.cash and asm.before(want[0]).any(func(q: String) -> bool: return not asm.is_on(q))
+		if off or n.is_empty() or open:
 			var p: String = off[0] if off else want[0]
 			var price := Assembly.price_of(asm.parts[p], "new", SimModels.MODELS[c.model].parts)
-			var need := Toolkit.needs(asm, work.tools, f)
 			if need and off.is_empty() and simple():
 				return {"do": "buy_tool", "part": p, "buy": need[0], "fault": f, "price": Toolkit.item(need[0]).price, "say": "The %s is bad. To change it you need %s." % [asm.name_of(p), Toolkit.priced([need[0]])], "how": "Click to buy it."}
 			if simple(): # all of them at once: nobody wants to open an engine four times for four pistons
@@ -273,6 +277,19 @@ static func _dry(car: Car, at_engine := false) -> Dictionary:
 
 # ---------- the car as a whole ----------
 
+## Does this repair bring more than it costs? Somebody who waits for the car wants it right, whatever that costs.
+static func pays(c: Dictionary, f: String) -> bool:
+	return SimCar.part_cost(c, f) <= SimPlay.worth(Game.g, c, f).gain or not ordered(c).is_empty()
+
+static var _later := {}
+
+## "Not now": the hint does not ask for the same thing again today. `thing`: a fault or a tool.
+static func not_now(c: Dictionary, thing: String) -> void:
+	_later["%s/%s/%s" % [Game.id, c.id, thing]] = int(Game.g.day)
+
+static func put_off(c: Dictionary, thing: String) -> bool:
+	return _later.get("%s/%s/%s" % [Game.id, c.id, thing], -1) == int(Game.g.day)
+
 ## What a car of yours still wants once the wrenches are down. `at_engine`: you stand with your head under the hood.
 static func after(car: Car, at_engine := false) -> Dictionary:
 	var c := car.car
@@ -293,15 +310,24 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 	for f: String in k.fitted:
 		if not k.proven.has(f) and not k.cleared.has(f):
 			var id: Variant = SimNotebook.next_check(Game.g, c, f)
+			if id != null and simple() and SimFaults.CHECKS[id].get("drive", false) and k.checks.any(func(x: String) -> bool: return SimMath.overlap(SimFaults.CHECKS[x].get("shows", []), SimFaults.FAULTS[f].signs.keys())):
+				continue # one look at it is enough, nobody has to go out on the road as well
 			if id != null and (later.is_empty() or SimFaults.CHECKS[later.check].get("drive", false)): # on the road last
 				later = {"do": "try", "check": id, "fault": f, "say": "See if the repair worked. " + (DRIVE if SimFaults.CHECKS[id].get("drive", false) else CHECK_SAY[id]) % name_, "how": step_back}
+	var open := false # something stays as it is
 	for f: String in k.proven:
 		var x: Dictionary = SimFaults.FAULTS[f]
 		if x.benign or not x.fixable or not SimCar.has_fault(c, f):
 			continue
+		if put_off(c, f) or not pays(c, f): # cheaper to say so
+			open = true
+			continue
 		var cost := Facts.money(SimCar.part_cost(c, f))
 		var hands: bool = car.asm != null and not car.asm.cure_parts(f).is_empty()
 		var need: Array = Toolkit.needs(car.asm, Repair.toolbox(), f) if hands else []
+		if need and put_off(c, need[0]):
+			open = true
+			continue
 		if need and later:
 			return later
 		if need:
@@ -320,6 +346,8 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 			var id: Variant = null if k.cleared.has(f) else SimNotebook.next_check(Game.g, c, f)
 			if id != null:
 				var drive: bool = SimFaults.CHECKS[id].get("drive", false)
+				if drive and simple() and LOOKS.any(func(x: String) -> bool: return not k.checks.has(x)):
+					continue # what you can see standing still comes first
 				return {"do": "check", "check": id, "say": "%s: you do not know why yet. %s" % [SimFaults.SYMPTOMS[s.symptom].name, (DRIVE if drive else CHECK_SAY[id]) % name_], "how": step_back}
 	for id in LOOKS:
 		if not k.checks.has(id):
@@ -329,13 +357,34 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 		b.say = ("The engine is in order as far as you know. " if at_engine else "") + b.say
 		b.how = step_back if step_back else b.how
 		return b
+	var why := _find_out(c)
+	if why:
+		why.how = step_back if step_back else why.how
+		return why
 	if SimCar.suspicions(c):
 		var s: Dictionary = SimCar.suspicions(c)[0]
 		for id: String in SimFaults.CHECKS:
 			var x: Dictionary = SimFaults.CHECKS[id]
 			if x.has("tool") and not Game.g.tools.has(x.tool) and SimMath.overlap(x.settles, s.causes):
 				return {"do": "sell", "done": true, "say": "%s: %s would tell you why." % [SimFaults.SYMPTOMS[s.symptom].name, Toolkit.priced([x.tool])], "how": "Or put the car up for sale and say what you know."}
-	return {"do": "sell", "done": true, "say": "Nothing you know of is left to do on the %s. Put it up for sale." % name_, "how": "Look at the body and press {key:interact}, then choose Sell." if not at_engine else step_back}
+	return {"do": "sell", "done": true, "say": ("That is enough for the %s. Put it up for sale, and say what is still wrong with it." if open else "Nothing you know of is left to do on the %s. Put it up for sale.") % name_, "how": "Look at the body and press {key:interact}, then choose \"Put it up for sale\"." if not at_engine else step_back}
+
+## A sign without a cause makes people pay less than most causes would. Is there a tool that pays for itself with this one car?
+static func _find_out(c: Dictionary) -> Dictionary:
+	var best := {}
+	var most := 0.0
+	for s: Dictionary in SimCar.suspicions(c):
+		for id: String in SimFaults.CHECKS:
+			var x: Dictionary = SimFaults.CHECKS[id]
+			if not x.has("tool") or Game.g.tools.has(x.tool) or put_off(c, x.tool) or c.known.checks.has(id) or not s.causes.all(func(f: String) -> bool: return c.known.cleared.has(f) or f in x.settles):
+				continue
+			var price: float = SimFaults.TOOLS[x.tool].cost
+			var gain := SimPlay.known_gain(Game.g, c, s.causes)
+			if gain > price * 1.25 and Game.g.cash > price * 1.5 and gain - price > most:
+				most = gain - price
+				best = {"do": "buy_tool", "buy": x.tool, "say": "%s, and you do not know why. With %s you find out, and people pay about %s more when you can tell them." % [SimFaults.SYMPTOMS[s.symptom].name, Toolkit.priced([x.tool]), Facts.money(SimCar.round_money(gain))],
+					"how": "The tool catalog is in the office."}
+	return best
 
 ## Where on the car a repair begins. Not every part is under the hood.
 static func _way_to(car: Car, f: String, name_: String) -> Dictionary:
@@ -379,7 +428,7 @@ static func _hand_over(car: Car) -> Dictionary:
 			if n:
 				n.say = "%s asked for this: %s. %s" % [who, String(row.name).to_lower(), n.say]
 				return n
-			return {"do": "sell", "done": true, "say": "%s would send this one back: %s. Put it up for sale for somebody else." % [who, String(row.why).to_lower()], "how": "Look at the body and press {key:interact}, then choose Sell."}
+			return {"do": "sell", "done": true, "say": "%s would send this one back: %s. Put it up for sale for somebody else." % [who, String(row.why).to_lower()], "how": "Look at the body and press {key:interact}, then choose \"Put it up for sale\"."}
 	if Game.hours_left() < SimOrders.ORDER_HOURS:
 		return {"do": "night", "done": true, "say": "The %s is for %s. It is too late to hand it over today." % [Facts.short_name(c), who], "how": "Close up for the night at the side door."}
 	var open: Array = rows.map(func(n: Dictionary) -> String: return String(n.name).to_lower())
@@ -446,6 +495,10 @@ static func day(shop: Shop) -> Dictionary:
 	var out := {"do": "night", "how": "Close up for the night at the side door."}
 	if sale:
 		out.say = "Your car is up for sale. Buyers come in the morning." if sale == 1 else "Your cars are up for sale. Buyers come in the morning."
+		var c: Dictionary = g.cars[0]
+		if sale == 1 and c.get("listedDay", g.day) < g.day: # it stood outside last night as well
+			var fair := SimPlay.fetch(g, c)
+			out.say = "The %s is not sold yet. %s" % [Facts.short_name(c), "Your sign says %s, and people pay about %s. Ask for less, or wait another night." % [Facts.money(c.price), Facts.money(SimCar.round_money(fair))] if c.price > fair * 1.12 else "Somebody else may come tomorrow."]
 	elif near.is_empty():
 		out.say = "No car in the paper is within your reach today. New ads come in the morning."
 	else:
@@ -474,6 +527,13 @@ static func body_step(car: Car) -> Dictionary:
 		next = "prime"
 	elif m.primer > 0.004 and not over.has("spray"):
 		next = "spray"
+	if next == "" and dents and not put_off(car.car, "dent"):
+		var t := Toolkit.item("dent")
+		var gain := 0.0
+		for l: Dictionary in SimPlay.work_left(Game.g, car.car).lines:
+			gain += l.gain if l.id == "dents" else 0.0
+		if gain > t.price * 1.25 and Game.g.cash > t.price * 1.5:
+			return {"do": "buy_tool", "buy": "dent", "say": "The dents take about %s off the %s. To pull them out you need a %s." % [Facts.money(SimCar.round_money(gain)), Facts.short_name(car.car), Toolkit.priced(["dent"])], "how": "The tool catalog is in the office."}
 	if next == "":
 		return {}
 	if not Toolkit.has(next):
@@ -516,9 +576,41 @@ static func _for(c: Car, n: Dictionary) -> Dictionary:
 static func visit(v: Visit) -> Dictionary:
 	var k: Dictionary = v.car.car.known
 	for id: String in LOOKS:
-		if not k.checks.has(id) and id != "start" and v.refusal(v.car, id) == "":
+		if not k.checks.has(id) and v.refusal(v.car, id) == "":
 			return {"do": "check", "check": id, "say": CHECK_SAY[id] % Facts.short_name(v.car.car), "how": "What you find now is a reason to pay less."}
+	var most := SimPlay.break_even(Game.g, v.car.car)
+	if most < v.l.ask * HOPELESS and not v.agreed():
+		return {"do": "leave", "say": "Leave this one. %s" % ("It is worth %s to you at most, and they want %s." % [Facts.money(SimCar.round_money(most)), Facts.money(v.l.ask)] if most > 0.0 else "It would cost more to put right than it brings."),
+			"how": "There are other cars in the paper. Your moped takes you home."}
 	return {"do": "talk", "say": "Talk to %s about the price." % Facts.first(v.l.sellerName), "how": "Everything you found is on your side."}
+
+## Nobody comes down further than this, whatever you have found.
+const HOPELESS := 0.35
+
+## On a test drive: one thing after the other, until the list is done. `stood`: it has not been out of the garage yet.
+static func drive(d: Driver, stood: bool) -> Dictionary:
+	var c := d.car
+	if not c.engine_on:
+		if d.cranking > 0.0:
+			return {}
+		if d.wont() != "":
+			return {"say": "It does not start. Get out and see why.", "how": "Press {key:interact}."}
+		return {"say": "Start the engine.", "how": "Press {key:inspect}."}
+	var left: Array = SimFaults.CHECKS.keys().filter(func(id: String) -> bool: return SimFaults.CHECKS[id].get("drive", false) and not c.car.known.checks.has(id))
+	if left.is_empty():
+		return {"say": "That was all of it. Stop and get out.", "how": "Hold {key:brake}, then press {key:interact}. The car is back in its place by itself."}
+	if stood:
+		return {"say": "Drive out on the road.", "how": "{key:gas} goes, {key:brake} stops and backs up, {key:steer_left} and {key:steer_right} steer."}
+	for id: String in ROAD:
+		if id in left:
+			if not d.fast_enough(id):
+				return {"say": "Go a little faster.", "how": "%s Keep {key:gas} down." % ROAD[id][2]}
+			return {"say": ROAD[id][0], "how": ROAD[id][1], "part": d.part_of(id)}
+	return {}
+
+const ROAD := {"gears": ["Speed up until it is in third gear.", "Keep {key:gas} down."], "floorIt": ["Press the gas all the way.", "Keep {key:gas} down for three seconds."],
+	"brakeHard": ["Now brake hard.", "Hold {key:brake} until it stands.", "Next you brake hard."], "handsOff": ["Let go of the wheel.", "Do not steer for three seconds, and see if it stays straight.", "Next you let go of the wheel, on a straight road."],
+	"potholes": ["Drive over something rough.", "Potholes, a curb or the grass. Three good bumps."]}
 
 # ---------- what the words beside a part say ----------
 

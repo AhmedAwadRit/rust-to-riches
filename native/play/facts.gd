@@ -103,6 +103,11 @@ static func _need_line(n: Dictionary) -> Dictionary:
 		why = "%s, and you do not know why" % up(n.why.to_lower())
 	return {"name": n.name, "state": n.state, "why": why}
 
+## The most it is worth paying, or 0 when it costs more to put right than it brings.
+static func _most(g: Dictionary, car: Dictionary) -> float:
+	var v := SimPlay.break_even(g, car)
+	return float(SimCar.round_money(v)) if v >= 5.0 else 0.0
+
 ## Everything you know about one car. o: mine, listing, can_talk, may_drive
 static func clipboard(car: Dictionary, o := {}) -> Dictionary:
 	var g := Game.g
@@ -137,11 +142,12 @@ static func clipboard(car: Dictionary, o := {}) -> Dictionary:
 	var d := {
 		"title": SimModels.label(car), "miles": miles_line(car), "mine": mine, "proven": proven, "suspected": suspected, "fine": fine, "looked": looked, "fitted": fitted,
 		"body": SimCar.body_lines(car, k.magnet).filter(func(x: Dictionary) -> bool: return x.amount < 0).map(func(x: Dictionary) -> Dictionary: return {"name": x.label, "off": -x.amount}),
-		"value": SimGame.asking(g, car, []) if mine else SimCar.your_estimate(car, SimGame.demand_for(g, car.model)).value, "bill": b, "spent": car.get("paid", 0) + car.get("spent", 0),
+		"value": SimPlay.fetch(g, car) if mine else SimGame.resale(g, car), "bill": b, "spent": car.get("paid", 0) + car.get("spent", 0),
 		"notes": notes(g, car, o.get("may_drive", true)), "notes_title": "Your notes on the %s" % short_name(car), "can_talk": o.get("can_talk", false),
 	}
 	if not mine:
-		d.most = maxf(0.0, SimCar.round_money(SimPlay.break_even(g, car)))
+		d.most = _most(g, car)
+		d.leave = o.get("leave", false)
 	if l.get("left") != null and not mine:
 		d.minutes = l.left
 	for x: Dictionary in SimOrders.taken(g):
@@ -326,7 +332,7 @@ static func sell(car: Dictionary) -> Dictionary:
 	return {
 		"title": SimModels.label(car), "paid": car.paid, "spent": car.spent, "lo": maxf(50.0, fair * 0.45), "hi": top * 1.5, "price": car.get("price") if car.get("status") == "sale" and car.get("price") else SimCar.round_money(fair * 1.05),
 		"faults": known.map(func(a: Dictionary) -> Dictionary: return {"id": a.id, "name": a.label, "off": a.drop * 0.78}), "told": told, "scrap": SimGame.scrap_quote(car),
-		"work": work.lines.map(func(l: Dictionary) -> Dictionary: return {"name": l.label, "cost": l.cost, "hours": l.hours, "gain": SimCar.round_money(maxf(l.gain, SimPlay.worth(g, car, l.id).gain) if SimFaults.FAULTS.has(l.id) else l.gain)}), "done": SimCar.round_money(work.done), "listed": car.get("status") == "sale",
+		"work": work.lines.map(func(l: Dictionary) -> Dictionary: return {"name": l.label, "cost": l.cost, "tool": Toolkit.item("dent").price if l.id == "dents" and not Toolkit.has("dent") else 0, "hours": l.hours, "gain": SimCar.round_money(maxf(l.gain, SimPlay.worth(g, car, l.id).gain) if SimFaults.FAULTS.has(l.id) else l.gain)}), "done": SimCar.round_money(work.done), "listed": car.get("status") == "sale",
 		"verdict": func(price: float, told_: Array) -> String: return SimPlay.price_word(price, SimGame.asking(g, car, told_)),
 		"visits": g.visits.filter(func(v: Dictionary) -> bool: return v.carId == car.id).map(func(v: Dictionary) -> Dictionary: return {"id": v.id, "name": v.name, "title": SimPeople.BUYERS[v.buyer].title, "note": "Meeting them takes an hour"}),
 	}
@@ -375,9 +381,10 @@ static func talk(h: Dictionary, car: Dictionary, offer: float, note := "") -> Di
 	var p := SimPlay.person_of(h)
 	var r := SimPlay.offer_range(h)
 	var d := {"role": h.role, "name": h.who, "title": p.title, "line": h.line, "temper": h.temper, "max_temper": h.maxTemper, "theirs": h.theirs, "lo": r.lo, "hi": r.hi, "offer": clampf(offer, r.lo, r.hi), "offers": h.offers,
-		"car": short_name(car), "over": h.over if h.over else null, "price": h.get("price", 0), "note": note, "cash": g.cash}
+		"car": short_name(car), "over": h.over if h.over else null, "price": h.get("price", 0), "note": note, "cash": g.cash,
+		"raised": null} # said out loud: a screen keeps what nobody takes back, and the question they just had would stay there for ever
 	if h.role == "buy":
-		d.most = maxf(0.0, SimCar.round_money(SimPlay.break_even(g, car)))
+		d.most = _most(g, car)
 		d.room = SimGame.has_room(g)
 		d.cards = SimPlay.cards(g, car).map(func(c: Dictionary) -> Dictionary: return {"id": c.id, "kind": c.kind if c.kind in ["suspect", "habit"] else "proven", "label": c.label, "played": h.played.has(c.id) or (c.kind == "habit" and h.get("bluffed", false))})
 	else:
@@ -533,6 +540,6 @@ static func auction_bid(g: Dictionary, a: Dictionary, line: String) -> Dictionar
 	var mine: bool = a.high == "you"
 	return {"phase": "bid", "cash": g.cash, "title": SimModels.label(car), "note": "Lot %d of %d, %s miles" % [g.auction.lots.find(a.lot) + 1, g.auction.lots.size(), miles(car.miles)], "price": a.price, "high": bidder(a.high), "count": a.count, "next": next,
 		"jump": SimAuction.jump_price(a), "can": room and not mine and next <= g.cash and not a.get("pass", false), "why": "No free bay to put it in." if not room else "You are winning." if mine else "You let this one go." if a.get("pass", false) else "You have %s." % money(g.cash),
-		"most": maxf(0.0, SimCar.round_money(SimPlay.break_even(g, car))), "line": line,
+		"most": _most(g, car), "line": line,
 		"bidders": g.auction.crowd.map(func(id: String) -> Dictionary: return {"id": id, "name": bidder(id), "about": SimAuction.BIDDERS[id].tell, "out": a.out.has(id)}),
 		"proof": SimHaggle.evidence_cards(car).filter(func(c: Dictionary) -> bool: return c.kind != "suspect").map(func(c: Dictionary) -> Dictionary: return {"id": c.id, "label": c.label, "told": a.told.has(c.id)})}

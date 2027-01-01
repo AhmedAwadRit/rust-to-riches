@@ -93,7 +93,19 @@ var spot_out := Vector3.UP ## which way the metal looks there
 var _spot_at := -9999
 var _rubbed := 0.0 ## seconds the tool has been at that spot
 
+func _nearest_dent(c: Car) -> Vector3:
+	var best := Vector3.INF
+	if c and c.surface:
+		for d: Dictionary in c.surface.dents:
+			var at: Vector3 = c.surface.root.to_global(d.at)
+			if float(d.ref.out) < 1.0 and (not best.is_finite() or at.distance_to(player.cam.global_position) < best.distance_to(player.cam.global_position)):
+				best = at
+				spot_out = c.surface.root.global_basis * (d.normal as Vector3)
+	return best
+
 func todo(c: Car, t := tool) -> Vector3:
+	if t == "dent":
+		return _nearest_dent(c)
 	if c == null or c.surface == null or not t in ["wash", "grind", "prime", "spray"]:
 		return Vector3.INF
 	var now := Time.get_ticks_msec()

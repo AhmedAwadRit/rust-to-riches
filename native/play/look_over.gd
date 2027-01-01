@@ -14,6 +14,7 @@ var _skip := false
 var _pace := 1.0
 var _car: Car
 var _tool: Node3D
+var enough := false ## Escape was pressed: no further look after this one
 
 func _init() -> void:
 	camera.fov = 48.0
@@ -26,6 +27,7 @@ func _ready() -> void: # not in _init, see mech/hands_on.gd
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("use") or e.is_action_pressed("interact") or e.is_action_pressed("cancel"):
 		_skip = true
+		enough = enough or e.is_action_pressed("cancel")
 		get_viewport().set_input_as_handled()
 
 ## Shows check `id` on this car, starting from where the player's eyes are and going back there.

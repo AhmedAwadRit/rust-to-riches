@@ -446,19 +446,23 @@ func _hands_ask(n: Dictionary) -> void:
 			if main.refused("order", {"part": "part:" + n.part, "grade": "new"}):
 				return
 			var name_: String = c.asm.set_name_of(n.parts)
-			if await _may_pay("New %s" % name_, n.price):
+			if await _may_pay("New %s" % name_, n.price, "" if not n.has("fault") or Guide.pays(c.car, n.fault) else "This repair costs more than it adds to the price of the car."):
 				var r := {}
 				for p: String in n.parts:
 					r = repair.buy(c, p, "new")
 				_said(r, "%s: yours." % Facts.up(name_), "cash")
 				if r.ok and not c.asm.is_on(n.part):
 					w.hands.start(n.part, false)
+			elif n.has("fault"):
+				Guide.not_now(c.car, n.fault)
 		"buy_tool":
 			if main.refused("catalog"):
 				return
 			if await _may_pay(Facts.up(Toolkit.item(n.buy).name), Toolkit.item(n.buy).price):
 				_said(_get_tool(n.buy), "%s: yours." % Toolkit.item(n.buy).name, "cash")
 				_new_wrench()
+			elif n.has("fault"):
+				Guide.not_now(c.car, n.fault)
 		"reach":
 			await _move_car(c, n.part, ["up"])
 		"hoist_out":
@@ -513,6 +517,7 @@ func _move_car(c: Car, part: String, how: Array) -> void:
 
 func hint() -> void:
 	var n := Guide.home(self)
+	main.hud_call("hush", []) # whoever asks wants one answer, not that and three old ones
 	if _by_key(n) and nearest() == n.car:
 		if await _do_it(n):
 			return
@@ -537,6 +542,9 @@ func _point(n: Dictionary) -> void:
 		var c: Car = n.car
 		c.surface.nearest_left(n.tool, main.player.cam.global_position, func(d: Dictionary) -> void: show_hint(n, d.get("at", _place_of(n))))
 		return
+	if n.do == "body" and n.get("car") and n.tool == "dent":
+		show_hint(n, bodywork.todo(n.car, "dent"))
+		return
 	show_hint(n, _place_of(n))
 
 ## One button for everything: is this something the hint key begins when you stand next to the car?
@@ -544,7 +552,7 @@ func _by_key(n: Dictionary) -> bool:
 	if not Guide.simple() or not n.get("car"):
 		return false
 	match n.do:
-		"body", "engine", "again", "magnet", "buy_tool", "fill": return true
+		"body", "engine", "again", "magnet", "buy_tool", "fill", "sell": return true
 		"check", "try": return not SimFaults.CHECKS[n.check].get("drive", false) or may_test_drive(n.car)
 		"buy_part": return n.has("fault")
 	return false
@@ -554,6 +562,14 @@ func _do_it(n: Dictionary) -> bool:
 	var c: Car = n.car
 	match n.do:
 		"body": return false
+		"sell":
+			if main.refused("sell"):
+				return true
+			begin_step()
+			focus = c
+			main.hands(false)
+			main.stack.show_screen("sell", Facts.sell(c.car))
+			return true
 		"fill":
 			fill_up(c, n.fluid)
 			return true
@@ -567,8 +583,13 @@ func _do_it(n: Dictionary) -> bool:
 				begin_step()
 				sit(c)
 				return true
-			begin_step(Guide.CHECK_SAY[n.check] % Facts.short_name(c.car))
-			await check(c, n.check)
+			if main.tutorial and main.tutorial.on or n.check in Meters.KINDS:
+				begin_step(Guide.CHECK_SAY[n.check] % Facts.short_name(c.car))
+				await check(c, n.check)
+			else:
+				await look_on(c, func() -> Dictionary:
+					var m := Guide.home(self)
+					return m if m.get("car") == c else {})
 			if main.player.enabled:
 				_say_next(Guide.home(self))
 			return true
@@ -584,8 +605,15 @@ func _do_it(n: Dictionary) -> bool:
 		"buy_tool":
 			var t := Toolkit.item(n.buy)
 			if await _may_pay(Facts.up(t.name), t.price, n.say.replace(" (%s)" % Facts.money(t.price), "")):
+				begin_step()
 				_said(_get_tool(n.buy), "%s: yours." % Facts.up(t.name), "cash")
-				_say_next(Guide.home(self))
+				var next := Guide.home(self)
+				if next.do == "body" and next.get("car") == c and next.tool == n.buy: # you bought it to use it
+					await hint()
+					return true
+			else:
+				Guide.not_now(c.car, n.buy)
+			_say_next(Guide.home(self))
 			return true
 	var hands: bool = Repair.BY_HAND.has(n.fault)
 	var cost := SimCar.part_cost(c.car, n.fault, "new")
@@ -598,6 +626,9 @@ func _do_it(n: Dictionary) -> bool:
 		begin_step()
 		focus = c
 		await _order("job:" + n.fault, "new")
+	else:
+		Guide.not_now(c.car, n.fault)
+		_say_next(Guide.home(self))
 	return true
 
 ## Where in the garage a step of the guide happens.
@@ -913,6 +944,8 @@ func _lead_the_hand(dt: float) -> void:
 		return
 	_rest = 0.0
 	var n := Guide.body_step(c)
+	if n.get("do", "") != "body": # a tool to buy is not a tool in the hand
+		n = {}
 	if n.get("tool", "") == t:
 		_led = t
 	elif _led == t:

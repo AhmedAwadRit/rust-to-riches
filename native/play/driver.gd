@@ -156,6 +156,25 @@ func turn_key() -> void:
 	_start_after = car.crank(_catches)
 	cranking = 0.001
 
+## Why the engine did not start the last time, or "".
+func wont() -> String:
+	return _wont
+
+var _ready_for := {}
+
+## Some checks only count from a certain speed on. A little over it to begin with, so that the words do not change back and forth.
+func fast_enough(id: String) -> bool:
+	var least: float = {"brakeHard": 10.0, "handsOff": 8.5}.get(id, 0.0)
+	var v := maxf(absf(car.speed), _fast if id == "brakeHard" and _brake >= 0.7 else 0.0)
+	_ready_for[id] = v >= least + (0.0 if _ready_for.get(id, false) else 1.0) if least > 0.0 else true
+	return _ready_for[id]
+
+## How far you are with it, 0 to 1.
+func part_of(id: String) -> float:
+	if _held.has(id):
+		return clampf(_held[id] / EFFORT[id], 0.0, 1.0)
+	return clampf(_bumps / 3.0, 0.0, 1.0) if id == "potholes" else clampf(_gears / 3.0, 0.0, 1.0) if id == "gears" else 0.0
+
 func _tell_why() -> void:
 	var g := get_node_or_null("/root/Game")
 	if g:

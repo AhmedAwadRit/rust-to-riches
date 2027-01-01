@@ -187,6 +187,11 @@ func _buy(n: Dictionary) -> void:
 		if q.do != "check":
 			break
 		SimGame.check_listing(g, v.l, q.check)
+	if Guide.visit(v).do == "leave":
+		print("       %s, asked %d: left it there, worth %d at most" % [SimModels.label(v.l.car), v.l.ask, SimPlay.break_even(g, v.l.car)])
+		v.leave()
+		await until(func() -> bool: return main.trip == null and free_hands(), "driving home without it", 60)
+		return
 	v.clipboard(v.car)
 	await act("clipboard", "talk")
 	var h: Dictionary = v.talk.h

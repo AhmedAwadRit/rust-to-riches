@@ -32,6 +32,8 @@ func open(h_: Dictionary, car_: Car, person: Node3D) -> void:
 	_busy = false
 	_note = ""
 	offer = SimPlay.first_offer(h)
+	if h.role == "buy": # the button that is lit never asks you to lose money
+		offer = minf(offer, maxf(SimCar.round_money(SimPlay.break_even(Game.g, car.car)), SimPlay.offer_range(h).lo))
 	main.hands(false)
 	who.call("look_at_point", main.player.cam.global_position)
 	_frame()

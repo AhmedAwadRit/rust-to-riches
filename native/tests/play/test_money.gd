@@ -117,3 +117,29 @@ func test_their_number_is_one_click() -> void:
 			b.pressed.emit()
 			T.check(said.size() == 1 and said[0][0] == "offer" and said[0][1].price == float(d.theirs), "%s: it agrees on their number: %s" % [state, said])
 		s.queue_free()
+
+## A buyer found something, you answered, and the talk goes on. The screen used to keep the answered question for ever: no click did anything any more.
+func test_an_answered_question_goes_away() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var game := _career()
+	var g: Dictionary = game.g
+	var car: Dictionary = SimCar.create(SimRng.make(5), "pico", "sold1", 0.5)
+	car.merge({"paid": 400.0, "spent": 0.0, "price": 1500, "disclosed": [], "status": "sale"}, true)
+	g.cars.append(car)
+	var visit := {"id": "v1", "carId": car.id, "buyer": SimPeople.BUYERS.keys()[0], "name": "Somebody", "price": 1500, "max": 1400.0,
+		"findings": [{"fault": "tires", "label": "Bald tires", "drop": 100.0, "benign": false}]}
+	var h := SimPlay.open_sell(g, visit)
+	T.check(h.raised != null, "they open with what they found")
+	var s: Screen = load("res://ui/screens/negotiation.gd").new()
+	tree.root.add_child(s)
+	s.open(Facts.talk(h, car, 1500.0))
+	await tree.process_frame
+	var keys := func() -> Array: return s.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return not b.is_queued_for_deletion()).map(func(b: Button) -> String: return b.get_meta("key", ""))
+	T.check("own" in keys.call() and not "offer" in keys.call(), "the screen asks for an answer: %s" % [keys.call()])
+	SimPlay.reply(g, h, "own")
+	T.check(h.raised == null, "answered")
+	s.refresh(Facts.talk(h, car, 1500.0))
+	await tree.process_frame
+	T.check("offer" in keys.call() and "walk" in keys.call() and not "own" in keys.call(), "and the price is next: %s" % [keys.call()])
+	s.queue_free()
+	game.close()

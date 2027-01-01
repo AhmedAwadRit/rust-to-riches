@@ -57,8 +57,8 @@ func build() -> void:
 	var marks: Array = [{"at": data.get("theirs", 0), "text": "They want" if buy else "They offer", "kind": "them"}]
 	for o: float in data.get("offers", []):
 		marks.append({"at": o, "kind": "past"})
-	if buy and data.has("most") and data.most > data.get("lo", 0):
-		marks.append({"at": data.most, "text": "Worth it up to", "kind": "limit", "tone": "good"})
+	if buy and data.get("most", 0) > 0:
+		marks.append({"at": data.most, "text": "Worth it up to", "kind": "limit", "tone": "good" if data.most >= data.get("theirs", 0) else "bad"})
 	elif not buy:
 		marks.append({"at": data.get("paid", 0) + data.get("spent", 0), "text": "It cost you", "kind": "limit"})
 	_scale = PriceScale.make(data.get("lo", 0), data.get("hi", 1000), clampf(_mine, data.get("lo", 0), data.get("hi", 1000)), marks)
@@ -82,7 +82,11 @@ func build() -> void:
 			c.add_child(Kit.text("You have nothing to argue with. Look the car over first and you will.", "Small"))
 	else:
 		c.add_child(Kit.row([r, _hint], Look.S4))
-		c.add_child(Kit.text("Tell them what you found. It brings the price down." if buy else "Tell them about it.", "Small"))
+		var more: bool = cards.any(func(k: Dictionary) -> bool: return not k.get("played", false))
+		if buy and data.has("most") and data.get("theirs", 0) > data.most:
+			c.add_child(Kit.text("For %s you would lose money on this car. %s, or walk away." % [Look.money(data.theirs), "Tell them what you found" if more else "Offer less"], "Small", Look.RED_TEXT, true))
+		else:
+			c.add_child(Kit.text("You have told them everything." if not more else "Tell them what you found. It brings the price down." if buy else "Tell them about it.", "Small"))
 		var flow := HFlowContainer.new()
 		flow.add_theme_constant_override("h_separation", 8)
 		flow.add_theme_constant_override("v_separation", 8)
@@ -123,7 +127,7 @@ func _words() -> void:
 		elif minf(v, theirs) > data.get("cash", INF):
 			stop = "You have %s." % Look.money(data.cash)
 		elif data.has("most") and minf(v, theirs) > data.most:
-			_hint.text = "%s more than it is worth to you." % Look.money(minf(v, theirs) - data.most)
+			_hint.text = "%s more than it is worth to you." % Look.money(minf(v, theirs) - data.most) if data.most > 0 else "It costs more to put right than it brings."
 			bad = true
 		else:
 			_hint.text = "%s under what they want." % Look.money(theirs - v) if not agree else "That is their price."

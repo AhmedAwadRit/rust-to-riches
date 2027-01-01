@@ -1,7 +1,7 @@
 extends "res://tests/play/career_steps.gd"
 ## Drives the test loop of the plan from the driver's seat, with the player's own controls: pedals and wheel, nothing else.
 ## Says for every stretch how fast the picture was, what the longest frame took, how far the car got off its lane and how hard it was shaken.
-##   gd_copy.sh <mirror> -s res://tests/play/town_drive.gd -- <folder> [model=pico] [hour=10.5] [wet] [from=<meter>] [probe=<meter>] [mirrors|nomirrors] [to=<meter>]
+##   gd_copy.sh <mirror> -s res://tests/play/town_drive.gd -- <folder> [model=pico] [hour=10.5] [wet] [hints (do what the box says)] [from=<meter>] [probe=<meter>] [mirrors|nomirrors] [to=<meter>]
 
 var car: Car
 var route := PackedVector2Array()      ## the middle of the lane, a point every meter
@@ -102,6 +102,9 @@ func plan_route() -> void:
 	for i in range(route.size() - 2, -1, -1):
 		pace[i] = minf(pace[i], sqrt(pace[i + 1] * pace[i + 1] + 2.0 * 2.5 * route[i].distance_to(route[i + 1])))
 
+var _said := ""
+var _says := 0
+
 func press(action: String, k: float) -> void:
 	if k > 0.02:
 		Input.action_press(action, clampf(k, 0.0, 1.0))
@@ -127,6 +130,8 @@ func _go() -> void:
 			probe = int(x.trim_prefix("probe="))
 	DirAccess.make_dir_recursive_absolute(out)
 	get_node("/root/Saves").set("folder", "user://test_saves")
+	if "hints" in a: # the box is for those who let the game do the bolts
+		(get_node("/root/Settings").get("values") as Dictionary).gameplay.merge({"wrench": "simple", "hints": true}, true)
 	main = (load(MAIN) as PackedScene).instantiate()
 	get_tree().root.add_child(main)
 	get_tree().current_scene = main
@@ -217,11 +222,32 @@ func _go() -> void:
 		var to := car.global_basis.inverse() * (Vector3(aim.x, car.global_position.y, aim.y) - car.global_position)
 		var bend := 2.0 * to.x / maxf(to.length_squared(), 1.0)          # of the circle through the point ahead
 		var want := clampf(atan(bend * float(car.info.get("wheelbase", 2.4))) / 0.56, -1.0, 1.0)
-		press("move_right", want)
-		press("move_left", -want)
 		var goal := pace[i]
-		press("move_forward", clampf((goal - v) * 0.5 + 0.25, 0.0, 1.0) if v < goal + 0.3 else 0.0)
-		press("move_back", clampf((v - goal - 0.8) * 0.4, 0.0, 1.0))
+		var gas := clampf((goal - v) * 0.5 + 0.25, 0.0, 1.0) if v < goal + 0.3 else 0.0
+		var brake := clampf((v - goal - 0.8) * 0.4, 0.0, 1.0)
+		if "hints" in a: # do as the box at the top left says
+			var say: String = main.hud.get("_goal_now").get("text", "")
+			if say != _said:
+				_said = say
+				print("      %4d m, %4.1f m/s: %s | %s" % [i, v, say, main.hud.get("_goal_now").get("how", "")])
+				await shot("said_%02d" % _says)
+				_says += 1
+				last = Time.get_ticks_usec()
+			match say:
+				"Press the gas all the way.", "Go a little faster.", "Speed up until it is in third gear.":
+					if brake == 0.0:
+						gas = 1.0
+				"Now brake hard.":
+					gas = 0.0
+					brake = 1.0
+					stood = 0.0
+				"Let go of the wheel.":
+					if absf(want) < 0.12 and here.distance_to(route[i]) < 1.4:
+						want = 0.0
+		press("steer_right", want)
+		press("steer_left", -want)
+		press("gas", gas)
+		press("brake", brake)
 		stood = stood + ms / 1000.0 if v < 0.4 else 0.0
 		if stood > 6.0:
 			ok(false, "stuck at %s on %s, %.1f m off the lane, gear %d, engine %s" % [car.global_position, stretch[i], here.distance_to(route[i]), car.gear, car.engine_on])
@@ -281,7 +307,7 @@ func _go() -> void:
 		ok(b.off < 1.9, "%s: stays in its lane" % k)
 	ok(i >= end, "all the way round (%d of %d m) in %d s" % [i, route.size(), (Time.get_ticks_msec() - from) / 1000])
 	ok(worst_y < 0.45, "always on the road (%.2f m at most)" % worst_y)
-	for x: String in ["move_left", "move_right", "move_forward", "move_back"]:
+	for x: String in ["steer_left", "steer_right", "gas", "brake"]:
 		Input.action_release(x)
 	print("  seen on the way: %s" % [driver._done.keys()])
 	print("drive: %d good, %d bad, video memory %d MB" % [good, bad.size(), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])

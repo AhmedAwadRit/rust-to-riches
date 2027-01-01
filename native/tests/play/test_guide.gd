@@ -174,7 +174,7 @@ func test_one_drive_for_all_of_it() -> void:
 	await _begin("pico", {"battery": []})
 	var k: Dictionary = car.car.known
 	k.checks = Guide.LOOKS.duplicate()
-	k.fitted = {"alignment": {}}
+	k.fitted = {"bushes": {}} # they only clonk on the road
 	k.proven = ["battery"]
 	var n := Guide.after(car)
 	T.check(n.do == "engine" and n.fault == "battery", "first the other repair: %s" % n.say)
@@ -182,6 +182,9 @@ func test_one_drive_for_all_of_it() -> void:
 	k.proven = []
 	n = Guide.after(car)
 	T.check(n.do == "try", "then see if it worked: %s" % n.say)
+	k.fitted = {"alignment": {}} # the tires say so as well, and somebody has looked at them since
+	n = Guide.after(car)
+	T.check(n.do != "try", "one look at it is enough: %s" % n.say)
 	_end()
 
 ## The finished car goes to whoever ordered it.

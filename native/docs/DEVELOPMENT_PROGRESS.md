@@ -22,6 +22,26 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-01, 0.3.1: the second car**
+- The first car has a lesson, the second has not. A test now plays it from the ad to the sale with the hint key and plain clicks (`tests/play/second.gd`), and what follows is what its
+  pictures showed.
+- **A buyer who had found something could not be answered.** After "Take something off for it" the two answers stayed on the screen for ever, with no price, no "Walk away", and Escape did
+  nothing. `Facts.talk` left `raised` out once it was answered, and `Screen.refresh` keeps what nobody takes back. 0.3.0 has the same lines. No test saw it: they all answered by calling
+  the rules, not by clicking what is there. `test_money.gd`, `test_an_answered_question_goes_away`.
+- The card, the sign in the window and the buyers speak of the same price now: what the car brings when you tell people what you know. Before, the card said $2,555 and the sign $800. At a
+  seller's the card is a sum that adds up: put right it sells for, less repairs, less your work, is the most to pay.
+- A car that is worth less than a third of its price is not haggled over: the hint says to leave it and go home. In the talk, the lit button never offers more than the car is worth to
+  you, and a red line says when their price would lose you money.
+- The hint buys a tool that pays for itself with this one car: a dent puller, or the tester that tells you why it smokes. "Not now" is an answer: it does not ask again that day. Repairs
+  that cost more than they bring are left out, unless somebody ordered the car.
+- **One press of the hint key looks everywhere.** At a seller's it walks round, opens the hood, checks the wheels, sits inside, starts the engine and looks underneath, one after the other,
+  and ends with the card. A click hurries a look along, Escape ends it (`Viewing.look_on`). Until now the hint never told anybody to start the engine before they bought. In the garage
+  the same press looks whether a repair worked; one look is enough, nobody has to go out on the road as well.
+- Found under a lid, mended while it is open: the new part is offered before the lid goes back on. Before, it went on and came off again. "Not now" counts here too, and closes the car up.
+- The hint key opens the sale, and starts the talk when you stand next to the seller. The mark shows the next dent. A car that did not sell overnight says why, if its price is the reason.
+- On a test drive one line at a time says what to do, with how far you are. `town_drive.gd -- <folder> hints` does as it says and is done after 124 m. The hood shuts when you sit down to drive.
+- One press of the hint key gives one message: the older ones go. Nobody stands in front of the lens any more in the picture of the car as it left.
+
 **2027-01-01, 0.3.1: the last jobs, and a hint key that begins them**
 - Welding, wheel alignment, a crooked panel, a bent frame and the five instruments wait for one click a step: "Click here" stands at the place, the hands know how, and then it waits
   again (`Meters._may`, `MeterJob.beat`). A weld is nine clicks, an alignment seven, a compression test six. Since 0.3.0 they had run by themselves without a click, whatever the

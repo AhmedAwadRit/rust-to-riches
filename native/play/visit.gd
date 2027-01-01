@@ -63,6 +63,7 @@ func greet() -> void:
 		line = "Remember this one? Look what a bit of paint does." if l.car.get("paid", 0) > 0 else "You again. It looks better now, no?"
 	who.call("say", minf(2.6, line.length() * 0.05), line)
 	main.hud_call("say", [l.sellerName, line])
+	main.shop._guide() # the list says what comes next, and that is not to go and see a car
 	tip("view", "Look at the engine, the wheels, the cabin or the body and press %s. Take all the time you want: everything you find is a reason to pay less." % key("interact"))
 
 # ---------- looking ----------
@@ -75,17 +76,35 @@ func ask_rules(_c: Car, id: String) -> Dictionary:
 
 func hint() -> void:
 	var n := Guide.visit(self)
+	main.hud_call("hush", [])
 	if Guide.simple() and n.do == "check" and nearest() == car:
-		begin_step(n.say)
-		await check(car, n.check)
+		if main.tutorial and main.tutorial.on:
+			begin_step(n.say)
+			await check(car, n.check)
+		elif await look_on(car, func() -> Dictionary: return Guide.visit(self)) and main.stack.top() == null:
+			main.hud_call("hush", [])
+			clipboard(car) # all of it on one page, and what it comes to
 		return
-	show_hint(n, who.global_position + Vector3.UP * 1.9 if n.do == "talk" else car.at_spot({"hood": "engine", "wheels": "wheel_fl", "under": "under", "cabin": "cabin"}.get(n.get("check", ""), "body")))
+	if Guide.simple() and n.do == "talk" and main.player.global_position.distance_to(who.global_position) < NEAR and not (main.tutorial and main.tutorial.on):
+		begin_step()
+		_talk()
+		return
+	show_hint(n, who.global_position + Vector3.UP * 1.9 if n.do == "talk" else _ride() if n.do == "leave" else car.at_spot({"hood": "engine", "wheels": "wheel_fl", "under": "under", "cabin": "cabin"}.get(n.get("check", ""), "body")))
+
+func _ride() -> Vector3:
+	for r: Node in get_children():
+		if r is Ride:
+			return (r as Node3D).global_position + Vector3.UP * 0.9
+	return Vector3.INF
+
+func agreed() -> bool:
+	return not _agreed.is_empty()
 
 func may_test_drive(_c: Car) -> bool:
 	return main.has_town()
 
 func clipboard_options(_c: Car) -> Dictionary:
-	return {"listing": l, "can_talk": true}
+	return {"listing": l, "can_talk": true, "leave": Guide.simple() and Guide.visit(self).do == "leave"}
 
 func take_magnet() -> void:
 	var r: Dictionary = Game.unhurried(l, func() -> Dictionary: return SimPlay.magnet_out(Game.g, l))
@@ -123,6 +142,8 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 			main.stack.close_top()
 			if id == "talk":
 				_talk()
+			elif id == "leave":
+				main._leave()
 			else:
 				main.hands(true)
 		_:

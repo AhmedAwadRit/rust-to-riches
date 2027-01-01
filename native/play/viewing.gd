@@ -159,6 +159,26 @@ func check(car: Car, id: String) -> void:
 	busy = false
 	main.hands(true)
 
+## One press of the hint key: every look that is still to come, one after the other. A click hurries one along, Escape ends it. `next`: what the guide says now.
+## True when nothing is left to look at.
+func look_on(car: Car, next: Callable) -> bool:
+	var n: Dictionary = next.call()
+	var of: int = maxi(1, Guide.LOOKS.filter(func(id: String) -> bool: return not car.car.known.checks.has(id)).size())
+	var i := 0
+	eyes.enough = false
+	begin_step()
+	while n.get("do", "") in ["check", "try"] and not SimFaults.CHECKS[n.check].get("drive", false) and not n.check in Meters.KINDS:
+		i += 1
+		main.hud_call("objective", [{"title": "Looking it over", "step": i, "of": maxi(of, i), "text": Guide.CHECK_SAY[n.check] % Facts.short_name(car.car), "part": (i - 1.0) / maxi(of, i)}])
+		await check(car, n.check)
+		if not is_instance_valid(car) or not is_inside_tree():
+			return false
+		if eyes.enough or not car.car.known.checks.has(n.check): # enough for now, or it cannot be done and has been said so
+			break
+		n = next.call()
+	main.hud_call("objective", [{}])
+	return not n.get("do", "") in ["check", "try"]
+
 ## Before the hands take something else: whatever they hold is put away.
 func _free_the_hands() -> void:
 	pass
@@ -189,7 +209,7 @@ func sit(car: Car) -> void:
 	main.hands(false)
 	Controls.mouse = Input.MOUSE_MODE_CAPTURED
 	await main.fade(true, 0.16)
-	car.set_open("door_l", false)
+	car.shut_all(true) # nobody drives with the hood up
 	main.player.visible = false
 	main.player.process_mode = Node.PROCESS_MODE_DISABLED
 	driver.may_drive = may_test_drive(car)
@@ -235,6 +255,26 @@ func sit(car: Car) -> void:
 func _after_drive(_car: Car) -> void:
 	pass
 
+var _drove_from := Vector3.ZERO
+var _driving := false ## the box at the top left says what to do on the road
+
+## What to do next on the road, in the same place as the next step of a repair.
+func _guide_drive() -> void:
+	var on: bool = driver.active and driver.may_drive and _leads() and not (main.tutorial and main.tutorial.on)
+	if not on:
+		if _driving:
+			_driving = false
+			main.hud_call("objective", [{}])
+		return
+	if not _driving:
+		_drove_from = driver.car.global_position
+	var n := Guide.drive(driver, driver.car.global_position.distance_to(_drove_from) < 9.0)
+	if n:
+		_driving = true
+		var list := _drive_list(driver.car)
+		var done: int = list.filter(func(x: Dictionary) -> bool: return x.done).size()
+		main.hud_call("objective", [{"title": "Test drive", "step": mini(done + 1, list.size()), "of": list.size(), "text": n.say, "how": Guide.words(n.how), "part": clampf((done + n.get("part", 0.0)) / maxf(list.size(), 1.0), 0.0, 1.0)}])
+
 func _drive_list(car: Car) -> Array:
 	var out: Array = []
 	for id: String in SimFaults.CHECKS:
@@ -262,7 +302,11 @@ func _driven(id: String) -> void:
 
 ## What to try out on the road. In your first flip there is one thing to do, and it is not this.
 func _drive_note(car: Car) -> void:
-	main.hud_call("checklist", [_drive_list(car), "Test drive"] if driver.may_drive and not (main.tutorial and main.tutorial.on) else [[], ""])
+	main.hud_call("checklist", [_drive_list(car), "Test drive"] if driver.may_drive and not _leads() and not (main.tutorial and main.tutorial.on) else [[], ""])
+
+## One thing after the other on the road, instead of a list of five.
+func _leads() -> bool:
+	return Guide.simple() and Settings.get_value("gameplay", "hints", true)
 
 ## The engine has been running long enough to hear it, and you are looking out of the back window.
 func _process(_dt: float) -> void:
@@ -271,6 +315,7 @@ func _process(_dt: float) -> void:
 		_look_again = 0.2
 		if main.stack.top() == null:
 			main.hud_call("keys", [Legend.now(self)])
+		_guide_drive()
 	var h: MyHands = main.player.hands
 	if h.tool != in_hand():
 		h.hold(in_hand())
@@ -371,7 +416,9 @@ func clipboard(car: Car) -> void:
 	focus = car
 	var o := clipboard_options(car)
 	o.may_drive = may_test_drive(car)
-	_show("clipboard", Facts.clipboard(car.car, o))
+	var d := Facts.clipboard(car.car, o)
+	d.sell_next = d.mine and Guide.after(car).get("do", "") == "sell" # the button that is lit says the same as the hint
+	_show("clipboard", d)
 
 func _show(screen: String, data: Dictionary) -> void:
 	main.hands(false)

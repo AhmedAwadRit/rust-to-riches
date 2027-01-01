@@ -12,6 +12,9 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
    2026-12-31, midday). Repaired in 0.2.2, and `tests/play/fix.gd` plays whole repairs with real keys.
    Version 0.2.2 was not handed out either: on the four cars with a V8 the gearbox (41 kg) could not be taken out, and with it no clutch, no synchromesh and no
    rear main seal. Repaired in 0.2.3: on stands, the floor jack lets it down.
+   **In 0.3.0, the published version, a sale can get stuck.** When a buyer names a fault they found, your answer changes nothing on the screen: the two answers stay, there is no price and
+   no way to walk away, and only closing the game helps. Found on 2027-01-01 in the source that 0.3.0 was built from, not tried in the published .exe. Repaired in 0.3.1 (`play/facts.gd`,
+   `talk`), which is not published.
 2. **With Vulkan this PC's graphics driver resets. The game now uses Direct3D 12.** Windows counted 36 resets between 2026-12-30 10:44 and 2026-12-31 05:23,
    and three in the whole year before. Each one belongs to a run of this game, and the game is then gone at once. What was found on 2026-12-31:
    - One view of the street, 1920 x 1080, a few people walking, nothing else drawing: **lost in 8 of 8 runs with Vulkan**, after 25 to 113 seconds.

@@ -126,7 +126,23 @@ static func _mended(g: Dictionary, car: Dictionary, but: String) -> Dictionary:
 	c.body.metrics.merge({"dirt": 0.0, "rust": 0.0, "bare": 0.0, "primer": 0.0}, true)
 	return c
 
-## What it should fetch if you tell people all you know.
+## What it should fetch as it stands, if you tell people all you know. The card and the sign in the window both say this.
+static func fetch(g: Dictionary, car: Dictionary) -> float:
+	return _fetch(g, car)
+
+## A sign nobody can explain costs you more than most causes do. What you would get more, at the least, if you knew which of `causes` it is.
+static func known_gain(g: Dictionary, car: Dictionary, causes: Array) -> float:
+	var now := _fetch(g, car)
+	var least := INF
+	for f: String in causes:
+		if car.known.cleared.has(f):
+			continue
+		var c := _copy(car) # as if it were this one. Whether it is stays a secret of the car
+		c.signs[f] = SimFaults.FAULTS[f].signs.keys()
+		c.known.proven.append(f)
+		least = minf(least, _fetch(g, c) - now)
+	return least if least < INF else 0.0
+
 static func _fetch(g: Dictionary, car: Dictionary) -> float:
 	return SimGame.asking(g, car, SimGame.admissible(car).map(func(a: Dictionary) -> String: return a.id))
 

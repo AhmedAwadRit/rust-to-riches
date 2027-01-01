@@ -40,7 +40,7 @@ const STEPS: Array = [
 	["sand", 9, "Sand the filler flat with the sanding block.", "On rough filler paint looks like the moon."],
 	["prime", 9, "Spray primer on the bare metal.", "Without it the rust is back in a few days."],
 	["spray", 9, "Now paint over the primer. The gun has the color of the car in it.", "Keep it moving."],
-	["sign", 10, "Good enough to sell. Look at the side of the car, press {key:interact} and choose Sell.", ""],
+	["sign", 10, "Good enough to sell. Look at the side of the car and press {key:interact}.", "Then choose \"Put it up for sale\"."],
 	["list", 10, "Choose what you tell buyers, set a price and put the car on the row.", "Say what you know: the tires are bald. It costs a little now. If you keep quiet, somebody comes back angry."],
 	["night", 10, "Buyers come in the morning. Close up for the night at the side door.", ""],
 	["meet", 10, "{buyer} is here about your car. Go and talk to them.", ""],

@@ -247,3 +247,15 @@ func test_measuring_and_hand_jobs_take_a_click_a_step() -> void:
 		await m.done(player.cam)
 		m.free()
 		await _end()
+
+## You take a lid off to look, and there is the fault. The new part comes before the lid goes back on, not after it.
+func test_what_you_find_under_a_lid_is_mended_while_it_is_open() -> void:
+	for f: String in ["airFilter", "heatShield"]:
+		await _begin("pico", [f])
+		car.car.known.proven = []
+		car.car.known.seen = SimFaults.FAULTS[f].signs.keys()
+		T.check(not SimCar.suspicions(car.car).is_empty(), "%s: a sign and no cause" % f)
+		var n := await _clicks("pico, looking for the %s" % f)
+		T.check(SimFaults.FAULTS[f].benign or not SimCar.has_fault(car.car, f), "%s: mended in %d clicks" % [f, n])
+		T.check(SimCar.suspicions(car.car).is_empty(), "%s: and nobody wonders any more: %s" % [f, SimCar.suspicions(car.car)]) # a loose heat shield only rattles
+		await _end()

@@ -4,9 +4,11 @@ extends Screen
 ##   notes [{name, state (bad, ok, doubt, unknown), how}], notes_title ("Your notes on the Pico")
 ##   proven [{name, off, cost}], suspected [{name, off, causes [{name, out (ruled out), usual}]}], fine [name], looked [name] (looks that turned up nothing), fitted [{name, grade}]
 ##   body [{name, off}], order {name, lines [{name, state (ok, bad, doubt, unknown), why}]}
-##   value, bill {lo, hi}, spent (yours: paid and spent so far), most (not yours: the most it is worth paying)
-##   yours: sell (false: no "Put it up for sale"), why_sell (says why instead), work (false: no "Work on the engine")
-## actions: back, talk (go and talk about the price), sell, parts, work, scrap is on the sell screen
+##   value (yours: what it brings as it stands, if you tell people what you know. Not yours: what it brings once it is right), bill {lo, hi}, spent (yours: paid and spent so far),
+##   most (not yours: the most it is worth paying)
+##   yours: sell (false: no "Put it up for sale"), why_sell (says why instead), work (false: no "Work on the engine"), sell_next (true: nothing is left to do that pays)
+##   leave (not yours: true when it is not worth haggling over)
+## actions: back, talk (go and talk about the price), leave (go home without it), sell, parts, work, scrap is on the sell screen
 
 const STATE := {"bad": "proven", "ok": "fine", "doubt": "suspected", "unknown": "unknown"}
 
@@ -28,14 +30,16 @@ func build() -> void:
 		# What to do next comes first: open it up while something is wrong or nobody has looked, sell it when it is right.
 		var why: String = data.get("why_sell", "") if data.get("why_sell") else ""
 		var list: Array = [["sell", "Put it up for sale"]] if data.get("sell", true) and why == "" else []
-		var broken: bool = data.get("proven", []).size() + data.get("suspected", []).size() > 0 or not data.has("value")
+		var broken: bool = not data.get("sell_next", false) and (data.get("proven", []).size() + data.get("suspected", []).size() > 0 or not data.has("value"))
 		if data.get("work", true):
 			list.insert(0 if broken else list.size(), ["work", "Work on the engine"])
 		list.append(["parts", "Buy parts"])
 		for i in list.size():
 			b.add_child(Kit.button(list[i][1], do.bind(list[i][0], {}), "PaperGo" if i == 0 else "PaperPlain", "", list[i][0]))
 	elif data.has("minutes") or data.get("can_talk", false):
-		b.add_child(Kit.button("Talk about the price", do.bind("talk", {}), "PaperGo", "", "talk"))
+		if data.get("leave", false): # nobody comes down that far
+			b.add_child(Kit.button("Leave it and go home", do.bind("leave", {}), "PaperGo", "", "leave"))
+		b.add_child(Kit.button("Talk about the price", do.bind("talk", {}), "PaperPlain" if data.get("leave", false) else "PaperGo", "", "talk"))
 	b.add_child(Kit.button("Put it away", back, "PaperPlain", "", "back"))
 	if mine and data.get("why_sell"):
 		var w := Kit.text(data.why_sell, "Small", Look.INK_SOFT, true)
@@ -117,20 +121,34 @@ func _sums(c: Control, mine: bool) -> void:
 			c.add_child(Kit.state_line(STATE.get(n.state, "unknown"), n.name, n.get("how", "") if n.state == "unknown" else {"bad": "Yes, this one too", "ok": "Fine on this one", "doubt": "Could be this"}[n.state], true))
 
 func _worth(c: Control, mine: bool, b: Dictionary) -> void:
+	# Every column here is a sum somebody can follow with a finger: the last line is what the lines above it come to.
 	_head(c, "What it comes to")
-	c.add_child(Kit.pair("It would sell for, as it is", Look.money(data.get("value", 0)), {"paper": true}))
-	if b:
-		var hi := roundi(b.hi)
-		var lo := roundi(b.lo)
-		c.add_child(Kit.pair("Repairs you know of", "None" if hi == 0 else Look.money(hi) if hi - lo < 10 else "%s to %s" % [Look.money(lo), Look.money(hi)], {"paper": true}))
+	var hi := roundi(b.get("hi", 0.0))
+	var lo := roundi(b.get("lo", 0.0))
+	var mid := roundi((hi + lo) / 2.0)
+	var range_ := "Somewhere between %s and %s: you do not know yet what is behind it." % [Look.money(lo), Look.money(hi)] if hi - lo >= 10 else ""
 	if mine:
+		c.add_child(Kit.pair("It would sell for, as it is", Look.money(data.get("value", 0)), {"paper": true}))
 		c.add_child(Kit.pair("Paid and spent so far", Look.money(data.get("spent", 0)), {"paper": true}))
 		var gain: float = data.get("value", 0) - data.get("spent", 0)
 		c.add_child(Kit.rule(Look.INK_LINE))
 		c.add_child(Kit.pair("Sold today, it makes" if gain >= 0 else "Sold today, it loses", Look.money(absf(gain)), {"paper": true, "strong": true, "color": Look.INK_GREEN if gain >= 0 else Look.INK_RED}))
+		if hi > 0:
+			c.add_child(Kit.gap(Look.S1))
+			c.add_child(Kit.pair("Repairs you know of", ("About %s" if range_ else "%s") % Look.money(mid), {"paper": true}))
+			if range_:
+				c.add_child(Kit.text(range_, "Small", Look.INK_SOFT, true))
 	elif data.has("most"):
-		c.add_child(Kit.rule(Look.INK_LINE))
 		var m: float = data.most
+		var value := roundi(data.get("value", 0))
+		c.add_child(Kit.pair("Put right, it would sell for", Look.money(value), {"paper": true}))
+		if hi > 0:
+			c.add_child(Kit.pair("Repairs you know of" + (", about" if range_ else ""), "-" + Look.money(mid), {"paper": true}))
+			if range_:
+				c.add_child(Kit.text(range_, "Small", Look.INK_SOFT, true))
+		if m > 0 and value - mid - roundi(m) >= 1:
+			c.add_child(Kit.pair("Your work", "-" + Look.money(value - mid - roundi(m)), {"paper": true}))
+		c.add_child(Kit.rule(Look.INK_LINE))
 		c.add_child(Kit.text("Pay at most" if m > 0 else "Leave it here", "Strong", Look.INK))
 		if m > 0:
 			c.add_child(Kit.text(Look.money(m), "FigureHead", Look.INK_ORANGE))

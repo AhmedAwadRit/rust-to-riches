@@ -91,13 +91,29 @@ func of(c: Car) -> Image:
 			break
 	cam.global_transform = Transform3D(Basis.looking_at(at * Vector3(signf((at.affine_inverse() * eye).x) * 0.12, 0.62, -0.25) - eye), eye)
 	cam.rotate_object_local(Vector3.BACK, deg_to_rad(luck.whole(0, 40) * 0.1 - 2.0))
+	# Whoever waits for another car may stand right in front of the lens.
+	var away: Array = get_tree().get_nodes_in_group("interact").filter(func(n: Node) -> bool:
+		return n is Node3D and n.visible and n.get_meta("kind", "") == "person" and _before(eye, at.origin, n.global_position))
+	for n: Node3D in away:
+		n.visible = false
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
+	for n: Variant in away:
+		if is_instance_valid(n):
+			n.visible = true
 	if not is_inside_tree() or not is_instance_valid(vp):
 		return null
 	var im := vp.get_texture().get_image()
 	vp.queue_free()
 	return im if im and not im.is_empty() else null
+
+## Close to the lens, or between it and the car.
+static func _before(eye: Vector3, car: Vector3, p: Vector3) -> bool:
+	var a := Vector2(eye.x, eye.z)
+	var way := Vector2(car.x, car.z) - a
+	var to := Vector2(p.x, p.z) - a
+	var along := to.dot(way.normalized())
+	return to.length() < 1.2 or along > 0.0 and along < way.length() * 0.7 and absf(to.cross(way.normalized())) < 1.3
 
 ## Nothing between the camera and both ends of the car. `end`: 1 the front is nearer, -1 the back.
 func _sees(c: Car, eye: Vector3, end: float) -> bool:
