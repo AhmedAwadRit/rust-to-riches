@@ -181,6 +181,10 @@ func enter(v: AssemblyView, box: MechTools, from: Camera3D = null, part := "") -
 	choose_tool(tool if tools.owns(tool) else "ratchet")
 	_place_camera(0.0)
 
+## You only came to have a look: nothing has to come off.
+func no_goal() -> void:
+	_goal = ""
+
 func leave() -> void:
 	if not active:
 		return

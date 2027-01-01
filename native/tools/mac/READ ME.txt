@@ -6,13 +6,13 @@ START
   Unpack the zip and drag "Rust to Riches" into your Applications folder. Then open it.
   The game is not signed by Apple, so macOS stops it the first time. Close that message, open System Settings, Privacy & Security,
   scroll down to "Rust to Riches was blocked" and choose "Open Anyway". You only do this once.
-  On older versions of macOS it is enough to hold Control, click the game and choose Open.
+  On macOS 12 and older, hold Control, click the game, choose Open, and then Open once more.
   The first start takes several minutes, because the graphics have to be prepared for your Mac. The window may not react meanwhile.
   Nothing is installed, and the game does not need the internet.
 
 YOU NEED
-  A Mac with an Apple chip and 2 GB of free disk space. It may also run on an Intel Mac with a graphics card of its own with 4 GB of
-  video memory, but nobody has been able to try that yet.
+  An Intel Mac with macOS 11 or newer and a graphics card of its own with 4 GB of video memory, such as a 16-inch MacBook Pro of 2019,
+  or a Mac with an Apple chip and macOS 13 or newer. 2 GB of free disk space.
   If it runs slowly: Settings, Graphics, Low.
   A mouse is much better than a trackpad: at work on a car you hold a button and move at the same time.
 

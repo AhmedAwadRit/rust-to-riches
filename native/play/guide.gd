@@ -15,6 +15,9 @@ const LOOKS: Array[String] = ["panels", "hood", "wheels", "cabin", "start", "und
 const BODY_SAY := {"wash": "Wash the %s. Dirt hides rust.", "grind": "Grind the rust off the %s until you see bright metal.", "dent": "Pull the dents out of the %s.",
 	"prime": "Spray primer on the bare metal of the %s, or the rust comes back.", "spray": "Paint the primed spots of the %s."}
 
+## Work with your own hands that no part in a box does for you, by `Repair.BY_HAND`.
+const HAND_SAY := {"panel": "Hang it straight again.", "align": "Set the wheels straight.", "weld": "Weld a plate over it.", "pull": "Pull it straight."}
+
 ## Steps that want your hands on the engine, or a part or a tool for it. Anything else means that you are done there.
 const HANDS: Array[String] = ["fit", "take", "drop", "tighten", "loosen", "pull", "blocked", "reach", "tool", "buy_tool", "buy_part", "again", "fill"]
 
@@ -190,25 +193,33 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 		var dry := _dry(car)
 		if dry:
 			return dry
-	# What you mended you have to see for yourself.
+	# What you mended you have to see for yourself. Once at the end is enough for all of it.
+	var later := {}
 	for f: String in k.fitted:
 		if not k.proven.has(f) and not k.cleared.has(f):
 			var id: Variant = SimNotebook.next_check(Game.g, c, f)
-			if id != null:
-				var drive: bool = SimFaults.CHECKS[id].get("drive", false)
-				return {"do": "try", "check": id, "fault": f, "say": "See if the repair worked. " + (DRIVE if drive else CHECK_SAY[id]) % name_, "how": step_back}
+			if id != null and (later.is_empty() or SimFaults.CHECKS[later.check].get("drive", false)): # on the road last
+				later = {"do": "try", "check": id, "fault": f, "say": "See if the repair worked. " + (DRIVE if SimFaults.CHECKS[id].get("drive", false) else CHECK_SAY[id]) % name_, "how": step_back}
 	for f: String in k.proven:
 		var x: Dictionary = SimFaults.FAULTS[f]
 		if x.benign or not x.fixable or not SimCar.has_fault(c, f):
 			continue
+		var cost := Facts.money(SimCar.part_cost(c, f))
 		var hands: bool = car.asm != null and not car.asm.cure_parts(f).is_empty()
 		var need: Array = Toolkit.needs(car.asm, Repair.toolbox(), f) if hands else []
+		if need and later:
+			return later
 		if need:
 			return {"do": "buy_tool", "buy": need[0], "fault": f, "say": "%s: for this you need %s." % [x.name, Toolkit.priced(need)], "how": "The tool catalog is in the office. You can also sell the car with this fault and say so."}
 		if hands and at_engine:
 			continue # the engine's own part has said what there was to say
-		return {"do": "engine" if hands else "buy_part", "fault": f, "say": "%s. %s" % [x.name, "Open the hood and work on it." if hands else "Order the part and it is fitted right away."],
-			"how": "Look at the engine and press {key:interact}." if hands else "Parts are on the computer in the office."}
+		if hands:
+			return {"do": "engine", "fault": f}.merged(_way_to(car, f, x.name))
+		if Repair.BY_HAND.has(f):
+			return {"do": "buy_part", "fault": f, "say": "%s. %s" % [x.name, HAND_SAY[Repair.BY_HAND[f]]], "how": "Choose it in the parts store on the computer. What you need for it costs %s, and you start right away." % cost}
+		return {"do": "buy_part", "fault": f, "say": "%s. Order the part for %s and it is fitted right away." % [x.name, cost], "how": "Parts are on the computer in the office."}
+	if later:
+		return later
 	for s: Dictionary in SimCar.suspicions(c):
 		for f: String in s.causes:
 			var id: Variant = null if k.cleared.has(f) else SimNotebook.next_check(Game.g, c, f)
@@ -230,6 +241,127 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 			if x.has("tool") and not Game.g.tools.has(x.tool) and SimMath.overlap(x.settles, s.causes):
 				return {"do": "sell", "done": true, "say": "%s: %s would tell you why." % [SimFaults.SYMPTOMS[s.symptom].name, Toolkit.priced([x.tool])], "how": "Or put the car up for sale and say what you know."}
 	return {"do": "sell", "done": true, "say": "Nothing you know of is left to do on the %s. Put it up for sale." % name_, "how": "Look at the body and press {key:interact}, then choose Sell." if not at_engine else step_back}
+
+## Where on the car a repair begins. Not every part is under the hood.
+static func _way_to(car: Car, f: String, name_: String) -> Dictionary:
+	var p: String = car.asm.cure_parts(f)[0]
+	var up: bool = car.asm.state.get("raised", "") != ""
+	match car.asm.parts[p].get("where", "bay"):
+		"wheel", "under":
+			var wheel: bool = car.asm.parts[p].get("where", "") == "wheel"
+			if not up:
+				return {"say": "%s. First the %s has to go up on stands." % [name_, Facts.short_name(car.car)], "how": "Press {key:tool_wheel} and choose the jack and stands.", "zone": "wheel_fl"}
+			return {"say": "%s. %s" % [name_, "Work on it at the wheel." if wheel else "Work on it from below."], "how": "Look at %s and press {key:interact}." % ("a wheel" if wheel else "the underside"), "zone": "wheel_fl" if wheel else "under"}
+		"cabin":
+			return {"say": "%s. That is inside the car." % name_, "how": "Look at the engine and press {key:interact}. There {key:hint} takes you to it."}
+	return {"say": "%s. Open the hood and work on it." % name_, "how": "Look at the engine and press {key:interact}."}
+
+# ---------- the business ----------
+
+## The order you took that this car would do for, or {}.
+static func ordered(c: Dictionary) -> Dictionary:
+	for o: Dictionary in SimOrders.taken(Game.g):
+		if SimOrders.fits(o, c):
+			return o
+	return {}
+
+## The car is ready. Is it for somebody who is waiting for it?
+static func _hand_over(car: Car) -> Dictionary:
+	var c := car.car
+	var o := ordered(c)
+	if o.is_empty():
+		return {}
+	var who := Facts.first(o.name)
+	var rows: Array = SimOrders.needs(o, c).filter(func(n: Dictionary) -> bool: return n.state != "ok")
+	for row: Dictionary in rows:
+		var n := _settle(c, row)
+		if n:
+			n.say = "%s asked for this: %s. You do not know yet. %s" % [who, String(row.name).to_lower(), n.say]
+			return n
+	for row: Dictionary in rows:
+		if row.state == "bad": # they will find it, and you knew
+			var n := _put_right(car, row)
+			if n:
+				n.say = "%s asked for this: %s. %s" % [who, String(row.name).to_lower(), n.say]
+				return n
+			return {"do": "sell", "done": true, "say": "%s would send this one back: %s. Put it up for sale for somebody else." % [who, String(row.why).to_lower()], "how": "Look at the body and press {key:interact}, then choose Sell."}
+	if Game.hours_left() < SimOrders.ORDER_HOURS:
+		return {"do": "night", "done": true, "say": "The %s is for %s. It is too late to hand it over today." % [Facts.short_name(c), who], "how": "Close up for the night at the side door."}
+	var open: Array = rows.map(func(n: Dictionary) -> String: return String(n.name).to_lower())
+	return {"do": "deliver", "order": o.id, "done": true, "say": "%s ordered a car like this one and pays %s. %s" % [who, Facts.money(o.pay), "Everything on the list is right." if open.is_empty() else "You are not sure about this: %s. They may send it back." % Facts.listed(open)], "how": "Pick up the phone in the office to hand it over."}
+
+## What to do about the looks of a car when somebody asked for them, or {} when your hands cannot change it.
+static func _put_right(car: Car, row: Dictionary) -> Dictionary:
+	var name_ := Facts.short_name(car.car)
+	var how := "Press {key:tool_wheel} to take the tool, then hold {key:use} on the car."
+	if row.id == "paint":
+		return {"do": "body", "tool": "grind", "hidden": true, "say": "There is rust under the paint of the %s. Grind where the magnet falls off, until you see bright metal." % name_, "how": how}
+	if row.id != "looks":
+		return {}
+	match SimOrders._low_body(car.car)[0].id:
+		"dents":
+			if Game.g.cash >= Toolkit.item("dent").price:
+				return {"do": "buy_tool", "buy": "dent", "say": "For the dents in the %s you need %s." % [name_, Toolkit.priced(["dent"])], "how": "The tool catalog is in the office."}
+		"mismatch":
+			return {"do": "body", "tool": "spray", "say": "One panel of the %s has another color. Paint it." % name_, "how": how}
+		"patchy":
+			return {"do": "body", "tool": "spray", "all": true, "say": "Old and new paint show side by side on the %s. Paint all of it." % name_, "how": how}
+	return {}
+
+## How to find out about one line on the list of an order, or {} when you know or cannot pay for the tool.
+static func _settle(c: Dictionary, row: Dictionary) -> Dictionary:
+	var name_ := Facts.short_name(c)
+	if row.id == "paint" and row.state == "unknown":
+		return {"do": "magnet", "say": "Go over the paint of the %s with the magnet." % name_, "how": "Press {key:tool_wheel} to take it."}
+	var ids: Array = row.checks.duplicate()
+	if row.state == "doubt":
+		for s: Dictionary in SimCar.suspicions(c):
+			for f: String in s.causes:
+				if SimOrders._of_area(row.id).any(func(x: Dictionary) -> bool: return x.id == f) and not c.known.cleared.has(f):
+					ids.append_array(SimFaults.CHECKS.keys().filter(func(i: String) -> bool: return SimFaults.CHECKS[i].get("settles", []).has(f) and not c.known.checks.has(i)))
+	for id: String in ids:
+		if SimGame.can_check(Game.g, id):
+			return {"do": "check", "check": id, "say": (DRIVE if SimFaults.CHECKS[id].get("drive", false) else CHECK_SAY[id]) % name_, "how": ""}
+	for id: String in ids:
+		var tool: String = SimFaults.CHECKS[id].get("tool", "")
+		if tool != "" and not Game.g.tools.has(tool) and Game.g.cash >= SimFaults.TOOLS[tool].cost:
+			return {"do": "buy_tool", "buy": tool, "say": "To find out you need %s." % Toolkit.priced([tool]), "how": "The tool catalog is in the office. You can also hand the car over as it is, but they may send it back."}
+	return {}
+
+## Nothing is left to do on the cars at home. What is there to do with the rest of the day?
+static func day(shop: Shop) -> Dictionary:
+	var g := Game.g
+	var left: float = Game.hours_left()
+	var room := SimGame.has_room(g)
+	var sale: int = g.cars.size()
+	var begin := "You have no car." if sale == 0 else "Your %s is up for sale, and you have room for another car." % Facts.short_name(g.cars[0]) if sale == 1 else "Your cars are up for sale, and you have room for another one."
+	var heard: Array = Game.extra.get("heard", [])
+	if SimOrders.offers(g).any(func(o: Dictionary) -> bool: return not heard.has(o.id)):
+		return {"do": "order", "say": "Somebody is looking for a certain car. Hear what they pay for it.", "how": "Pick up the phone in the office."}
+	if room and left >= SimGame.VISIT_HOURS:
+		for o: Dictionary in SimOrders.taken(g):
+			for l: Dictionary in g.listings:
+				if SimOrders.fits(o, l.car) and l.ask * 0.8 <= minf(g.cash, o.pay * 0.7) and not l.get("seen", false): # the work on it has to fit in as well
+					return {"do": "ads", "ad": l.id, "say": "%s pays %s for a %s, and there is one in the paper for %s." % [Facts.first(o.name), Facts.money(o.pay), SimModels.MODELS[o.model].name, Facts.money(l.ask)], "how": "Look at the ads on the computer in the office."}
+	if room and g.auction and g.cash >= 1500.0 and (g.auction.entered or left >= SimGame.AUCTION_HOURS) and g.auction.lots.any(func(l: Dictionary) -> bool: return not l.done):
+		return {"do": "auction", "say": begin + " There is a car auction today.", "how": "The computer in the office takes you there. You can look at every car before you bid."}
+	var near: Array = g.listings.filter(func(l: Dictionary) -> bool: return l.ask * 0.8 <= g.cash and not l.get("seen", false))
+	if room and near and left >= SimGame.VISIT_HOURS:
+		return {"do": "ads", "say": begin + " Look at the ads on the computer in the office.", "how": "You have %s, and %s in the paper within your reach." % [Facts.money(g.cash), "one car is" if near.size() == 1 else "%d cars are" % near.size()]}
+	var out := {"do": "night", "how": "Close up for the night at the side door."}
+	if sale:
+		out.say = "Your car is up for sale. Buyers come in the morning." if sale == 1 else "Your cars are up for sale. Buyers come in the morning."
+	elif near.is_empty():
+		out.say = "No car in the paper is within your reach today. New ads come in the morning."
+	else:
+		out.say = "It is too late to go and see a car today."
+	var rent: float = 0.0 if g.ownsLot or Game.free else SimGame.bay_info(g).rent
+	var next: int = int(g.bay) + 1
+	if g.cash < rent and Facts.rent_days(g) <= 2:
+		out.how += " Mind the rent: %s is due %s, and you have %s." % [Facts.money(rent), Facts.in_days(Facts.rent_days(g)), Facts.money(g.cash)]
+	elif not room and next < SimGame.BAYS.size() and g.cash >= SimGame.BAYS[next].price * 1.5:
+		out.how += " You could also rent one more bay for %s and work on more cars at once. That is in the catalog in the office." % Facts.money(SimGame.BAYS[next].price)
+	return out
 
 ## The next job on the paint, by what the body still wants.
 static func body_step(car: Car) -> Dictionary:
@@ -258,25 +390,32 @@ static func home(shop: Shop) -> Dictionary:
 	var g := Game.g
 	if shop.repair.work.active:
 		return engine(shop.repair)
-	if g.visits:
-		return {"do": "meet", "say": "%s is here about a car. Go and talk to them." % g.visits[0].name, "how": "They stand next to it, outside."}
+	if g.visits and Game.hours_left() >= SimGame.BUYER_HOURS:
+		var who: String = g.visits[0].name
+		return {"do": "meet", "say": "%s %s here about a car. Go and talk to them." % [who, "are" if " and " in who else "is"], "how": "They stand next to it, outside."}
+	if g.mail:
+		return {"do": "letter", "say": "%s is not happy with the %s you sold. There is a letter about it." % [Facts.first(g.mail[0].name), g.mail[0].car], "how": "Read your mail on the computer in the office and answer it."}
 	var near := shop.nearest()
 	var here: Array = shop.cars.values().filter(func(c: Car) -> bool: return c.car.get("status", "bay") == "bay")
 	if near and near.car.get("status", "bay") == "bay":
 		here.erase(near)
 		here.push_front(near)
+	var rest := {}
 	for c: Car in here:
-		var n := after(c)
-		if not n.get("done", false) or c == near:
-			n.car = c
+		var n := _for(c, after(c))
+		if n.do != "night" and (not n.get("done", false) or c == near):
 			return n
-	if here:
-		var n := after(here[0])
-		n.car = here[0]
-		return n
-	if g.cars:
-		return {"do": "night", "say": "Your car is up for sale. Buyers come in the morning.", "how": "Close up for the night at the side door."}
-	return {"do": "ads", "say": "You have no car. Look at the ads on the computer in the office.", "how": ""}
+		if rest.is_empty() or rest.do == "night": # a car that waits for the morning. Another one may still need you
+			rest = n
+	return rest if rest else day(shop)
+
+static func _for(c: Car, n: Dictionary) -> Dictionary:
+	if n.get("done", false):
+		var o := _hand_over(c)
+		if o:
+			n = o
+	n.car = c
+	return n
 
 ## At a seller's place.
 static func visit(v: Visit) -> Dictionary:

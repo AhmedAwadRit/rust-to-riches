@@ -324,7 +324,7 @@ static func sell(car: Dictionary) -> Dictionary:
 	return {
 		"title": SimModels.label(car), "paid": car.paid, "spent": car.spent, "lo": maxf(50.0, fair * 0.45), "hi": top * 1.5, "price": car.get("price") if car.get("status") == "sale" and car.get("price") else SimCar.round_money(fair * 1.05),
 		"faults": known.map(func(a: Dictionary) -> Dictionary: return {"id": a.id, "name": a.label, "off": a.drop * 0.78}), "told": told, "scrap": SimGame.scrap_quote(car),
-		"work": work.lines.map(func(l: Dictionary) -> Dictionary: return {"name": l.label, "cost": l.cost, "hours": l.hours, "gain": SimCar.round_money(l.gain)}), "done": SimCar.round_money(work.done), "listed": car.get("status") == "sale",
+		"work": work.lines.map(func(l: Dictionary) -> Dictionary: return {"name": l.label, "cost": l.cost, "hours": l.hours, "gain": SimCar.round_money(maxf(l.gain, SimPlay.worth(g, car, l.id).gain) if SimFaults.FAULTS.has(l.id) else l.gain)}), "done": SimCar.round_money(work.done), "listed": car.get("status") == "sale",
 		"verdict": func(price: float, told_: Array) -> String: return SimPlay.price_word(price, SimGame.asking(g, car, told_)),
 		"visits": g.visits.filter(func(v: Dictionary) -> bool: return v.carId == car.id).map(func(v: Dictionary) -> Dictionary: return {"id": v.id, "name": v.name, "title": SimPeople.BUYERS[v.buyer].title, "note": "Meeting them takes an hour"}),
 	}

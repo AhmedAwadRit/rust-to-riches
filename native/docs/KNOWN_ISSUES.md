@@ -36,8 +36,9 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
    at 46 seconds of processor time, the new one reaches the title. With Direct3D 12, which demo 0.2.7 uses, the shaders come finished with the game, so there it is unlikely, but
    nobody has tried it on such a PC. Repaired in 0.3.0 (`main/main.gd`, `_load_world`), not in the published Windows version.
 5. **In Windows demo 0.2.7, paint, clothes and beards fail with OpenGL**, which the engine falls back to on a PC without Direct3D 12 and Vulkan. Repaired in 0.3.0.
-6. **The Mac version has only been tried on a virtual Mac with an Apple chip.** Intel Macs are open: the virtual one at GitHub has no real graphics card, and even an empty game
-   crashes there.
+6. **No real Mac has run the Mac version yet.** On GitHub's virtual Mac both programs in it pass their check with the right pictures: the one for Apple chips (Metal) and the one for
+   Intel (Vulkan through MoltenVK). Intel needs macOS 11 or newer, Apple chips need macOS 13 or newer: that is how the engine is built. Intel's own graphics chips may draw badly;
+   the way out is OpenGL, started from the Terminal: `open -a "Rust to Riches" --args --rendering-method gl_compatibility`.
 
 7. **Until 0.2.7, washing, grinding and painting your own car never changed its price.** The surface measured itself, but nobody wrote the result down.
    Repaired in 0.3.0 (`play/car.gd`); careers from before are measured again when they load. `tests/play/test_body_counts.gd`.

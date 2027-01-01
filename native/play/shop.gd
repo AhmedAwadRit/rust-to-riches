@@ -326,6 +326,8 @@ func _car_prompt(car: Car, zone: String) -> Dictionary:
 		return {"verb": "Change the sign on", "name": "the %s" % Facts.short_name(car.car), "detail": "Up for %s. %s" % [Facts.money(car.car.price), "Somebody is here about it" if n else "Buyers come overnight"]}
 	if zone == "engine" and car.car.known.checks.has("hood"):
 		return {"verb": "Work on", "name": "the engine"}
+	if _works_at(car, zone):
+		return {"verb": "Work on", "name": "this wheel" if zone.begins_with("wheel_") else "the underside"}
 	var p: Dictionary = super(car, zone)
 	if zone == "cabin" and main.has_town() and p.get("detail", "") and grounded_by(car):
 		p.detail = "It stays here. %s." % grounded_by(car)
@@ -339,8 +341,42 @@ func _car_use(car: Car, zone: String) -> void:
 		_show("sell", Facts.sell(car.car))
 	elif zone == "engine" and car.car.known.checks.has("hood"):
 		work_on(car)
+	elif _works_at(car, zone):
+		var p := _part_at(car, zone)
+		work_on(car, p)
+		if not _bad_parts(car).has(p):
+			repair.work.no_goal()
 	else:
 		await super(car, zone)
+
+## On stands, a wheel and the underside are places to begin as well, once you have had a look at them.
+func _works_at(car: Car, zone: String) -> bool:
+	if car.asm == null or car.asm.state.get("raised", "") == "" or car.asm.state.get("engine_out", false):
+		return false
+	return car.car.known.checks.has("wheels") and zone.begins_with("wheel_") or car.car.known.checks.has("under") and zone == "under"
+
+## What has to come off for the faults you know of.
+func _bad_parts(car: Car) -> Array:
+	var bad := []
+	for f: String in car.car.known.proven:
+		if SimCar.has_fault(car.car, f):
+			bad.append_array(car.asm.cure_parts(f))
+	return bad
+
+## The part to begin with there: the one you know to be bad, or else whatever is nearest.
+func _part_at(car: Car, zone: String) -> String:
+	var bad := _bad_parts(car)
+	var at := car.at_spot(zone)
+	var best := ""
+	var least := INF
+	for p: String in car.asm.part_ids:
+		if car.asm.parts[p].get("where", "bay") != ("wheel" if zone.begins_with("wheel_") else "under"):
+			continue
+		var d: float = car.engine.part_center(p).distance_to(at) - (1000.0 if bad.has(p) else 0.0)
+		if d < least:
+			least = d
+			best = p
+	return best
 
 ## What to do next on the car under your hands. The first flip stays with one fault.
 func next_step() -> Dictionary:
@@ -379,7 +415,8 @@ func hint() -> void:
 ## Where in the garage a step of the guide happens.
 func _place_of(n: Dictionary) -> Vector3:
 	match n.do:
-		"ads", "buy_part": return thing("computer")
+		"ads", "buy_part", "letter", "auction": return thing("computer")
+		"order", "deliver": return thing("phone")
 		"buy_tool": return thing("catalog")
 		"night": return thing("personnel_door")
 		"meet":
@@ -388,6 +425,8 @@ func _place_of(n: Dictionary) -> Vector3:
 	var c: Car = n.get("car")
 	if c == null:
 		return Vector3.INF
+	if n.has("zone"):
+		return c.at_spot(n.zone)
 	return c.at_spot({"hood": "engine", "wheels": "wheel_fl", "under": "under", "cabin": "cabin", "start": "cabin"}.get(n.get("check", ""), "engine" if n.do in ["engine", "again"] else "body"))
 
 ## The middle of the thing of this kind in the garage.
@@ -698,6 +737,11 @@ func _kid() -> void:
 
 # ---------- things in the garage ----------
 
+## The orders, and from now on you know who is asking: the hint key does not send you to the phone for them again.
+func _heard() -> Dictionary:
+	Game.extra.heard = SimOrders.offers(Game.g).map(func(o: Dictionary) -> String: return o.id)
+	return Facts.orders()
+
 func _computer(tab := "ads") -> void:
 	var d := Facts.computer(tab)
 	d.photos = photos
@@ -718,7 +762,7 @@ func _used(n: Node, _player: Node) -> void:
 		"phone":
 			phone.pick_up()
 			if Game.g.orders:
-				_show("orders", Facts.orders())
+				_show("orders", _heard())
 			else:
 				Game.tell("Nobody has called. People who want a certain car leave a message here.", "info")
 		"notebook", "key_board":
@@ -858,7 +902,7 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 				_computer("mail" if g.mail else "ads")
 		["computer", "orders"]:
 			phone.hush()
-			main.stack.show_screen("orders", Facts.orders())
+			main.stack.show_screen("orders", _heard())
 		["computer", "parts"]:
 			focus = nearest() if nearest() else cars.values()[0] if cars else null
 			if focus:
@@ -1027,7 +1071,7 @@ func _said(r: Dictionary, text: String, sound := "", kind := "good") -> void:
 func _orders() -> void:
 	if main.stack.find_screen("orders"):
 		if Game.g.orders:
-			main.stack.refresh("orders", Facts.orders())
+			main.stack.refresh("orders", _heard())
 		else:
 			main.stack.close_top()
 			back_to_hands()

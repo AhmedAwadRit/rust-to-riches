@@ -176,6 +176,9 @@ func _cure(model: String, f: String) -> void:
 	if need.any(func(p: String) -> bool: return asm.path_to(p).any(func(q: String) -> bool: return asm.parts[q].get("where", "bay") in ["under", "wheel"])):
 		if not await _raise(car):
 			return
+		var where: String = asm.parts[need[0]].get("where", "bay")
+		if where in ["under", "wheel"]:
+			await _begin_there(car, "under" if where == "under" else "wheel_fl")
 	var pan := f == "thermostat" # one of them as it should be done, the others over the floor
 	if pan:
 		ok(await take("pan:in") and asm.state.pan, "the drain pan goes under it")
@@ -246,6 +249,26 @@ func _raise(car: Car) -> bool:
 	await follow(l, l.next, func() -> bool: return l.doing == Lifting.Doing.NOTHING, 150)
 	await until(free_hands, "hands free after the jack", 15)
 	return car.asm.state.get("raised", "") != ""
+
+## On stands you begin where you look: at a wheel, or from below. You see the place, and the hint key names a step there.
+func _begin_there(car: Car, zone: String) -> void:
+	var at: Vector3 = car.spots[zone]
+	var side := signf(at.x) if at.x else -1.0
+	if zone == "under":
+		await press(JOY_BUTTON_B) # crouch
+	if not await go_car(car, zone, Vector3(side * (car.size.x * 0.5 + 0.7), 0, at.z), at):
+		return
+	if not await until(func() -> bool: return w.active, "working there", 10):
+		return
+	await sec(1.3)
+	var eye_ := w.camera.global_position.distance_to(car.at_spot(zone))
+	ok(eye_ < (2.2 if zone != "under" else car.size.z * 0.5 + 1.0), "begun at the %s, with your eyes %.1f m away" % [zone, eye_])
+	var n := Guide.engine(main.shop.repair)
+	ok(n.get("do", "") in Guide.HANDS and n.say != "", "and the hint key knows the place: %s %s" % [n.say, n.get("how", "")])
+	await shot("begin_%s_%s" % [car.car.model, zone])
+	await _out()
+	if zone == "under":
+		await press(JOY_BUTTON_B)
 
 func _from_the_shelf(car: Car, p: String) -> bool:
 	if not await go_use("shelf"):

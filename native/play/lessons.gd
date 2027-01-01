@@ -19,7 +19,7 @@ const PAGES := {
 	"multimeter": ["Multimeter", "multimeter", ["Tells the battery from the alternator, the starter and the wiring.", "Use it when a car starts slowly or the battery light stays on. Stand next to the car and take it from the tools.", "Hold the two probes where the card shows, and read the number before you decide."], [WHEEL, USE, ["cancel", "Put it away"]]],
 	"stethoscope": ["Mechanic's stethoscope", "stethoscope", ["You hear which part makes the noise.", "Use it for knocks, ticks and squeals, with the engine running. Put the tip on one part after another.", "The loudest place is the right one. Belts and fans turn: keep to the housings."], [WHEEL, USE, ["cancel", "Put it away"]]],
 	"compression": ["Compression tester", "compression_tester", ["Measures how well every cylinder holds pressure.", "Use it for smoke and for an engine that runs rough. All four numbers alike is good. One low number is a valve, two next to each other the head gasket.", "Do every cylinder before you believe one number."], [WHEEL, USE, ["cancel", "Put it away"]]],
-	"ramps": ["Ramps, jack and stands", "jack", ["The car goes up, so that you can take off wheels and work from below.", "Stand next to a car in its bay and choose Jack and stands. The bolts under the car are free then.", "Let it down before you try to drive or sell it."], [WHEEL]],
+	"ramps": ["Ramps, jack and stands", "jack", ["The car goes up, so that you can take off wheels and work from below.", "Stand next to a car in its bay and choose Jack and stands. Then look at a wheel, or at the underside, and press {key:interact} to work there.", "Let it down before you try to drive or sell it."], [WHEEL]],
 	"scanner": ["Engine analyser", "diagnostic_scanner", ["Finds faults in fuel, spark and temperature, and reads the true mileage.", "Use it when an engine smokes black, idles badly or runs hot.", "It names a system. Look at the part itself before you pay for a new one."], [WHEEL, USE, ["cancel", "Put it away"]]],
 	"airTools": ["Air tools", "impact_wrench", ["Runs bolts out in one go.", "Hold it on the bolt until it is out. It fits every bolt your sockets fit.", "It does not know when to stop. Do bolts up with the ratchet."], [WHEEL, USE]],
 	"sander": ["Belt sander", "grinder", ["Your grinder and your sanding block take off twice as much with every stroke.", "There is nothing to pick up: it works whenever you grind or sand.", "Go lighter near edges. Paint is gone twice as fast too."], [WHEEL]],
@@ -69,7 +69,7 @@ static func book(current := "") -> Dictionary:
 	var list: Array = []
 	for id: String in owned():
 		var p: Array = PAGES[id]
-		list.append({"id": id, "name": p[0], "icon": p[1], "done": had.get(id, 0) == 2, "lines": p[2], "keys": p[3], "again": not id in ["wrench", "sander", "booth", "engine_stand", "sockets_full", "bits"]})
+		list.append({"id": id, "name": p[0], "icon": p[1], "done": had.get(id, 0) == 2, "lines": p[2].map(Guide.words), "keys": p[3], "again": not id in ["wrench", "sander", "booth", "engine_stand", "sockets_full", "bits"]})
 	return {"lessons": list, "current": current if current else list[0].id if list else ""}
 
 ## The first go with a new tool: what to do now, or {} when there is nothing here to try it on.

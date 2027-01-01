@@ -105,6 +105,27 @@ static func work_left(g: Dictionary, car: Dictionary) -> Dictionary:
 		put.call("respray", "Spray all of it one color", 100.0 * t.paint.cost * parts, 100.0 * spray, func(c: Dictionary) -> void: c.body.metrics.merge({"patchy": 0.0, "fresh": 1.0}, true))
 	return {"now": now, "done": _fetch(g, all), "lines": SimMath.sorted_by(lines, func(l: Dictionary) -> float: return l.gain - l.cost, true)}
 
+## What mending this fault brings once everything else is in order, and what the part costs. While a car has other faults, one repair alone may seem to
+## bring nothing; at the end is where it counts.
+static func worth(g: Dictionary, car: Dictionary, f: String) -> Dictionary:
+	var whole := _mended(g, car, "")
+	var without := _mended(g, car, f)
+	return {"gain": _fetch(g, whole) - _fetch(g, without), "cost": SimCar.part_cost(car, f)}
+
+## The car with everything put right that you know of, except for one fault.
+static func _mended(g: Dictionary, car: Dictionary, but: String) -> Dictionary:
+	var c := _copy(car)
+	for f: String in car.known.proven:
+		var x: Dictionary = SimFaults.FAULTS[f]
+		if f != but and x.fixable and not x.benign and SimCar.has_fault(car, f):
+			c.signs.erase(f)
+			SimGame._look_again(c, f)
+			c.known.fitted[f] = {"source": "new", "day": g.day}
+			c.receipts.append({"id": f, "part": x.part, "source": "new", "bonus": SimGame.receipt_for(c, f, "new", SimCar.part_cost(car, f))})
+	c.body.dents = []
+	c.body.metrics.merge({"dirt": 0.0, "rust": 0.0, "bare": 0.0, "primer": 0.0}, true)
+	return c
+
 ## What it should fetch if you tell people all you know.
 static func _fetch(g: Dictionary, car: Dictionary) -> float:
 	return SimGame.asking(g, car, SimGame.admissible(car).map(func(a: Dictionary) -> String: return a.id))

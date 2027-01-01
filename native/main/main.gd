@@ -17,6 +17,7 @@ var stack: ScreenStack
 var hud: Node
 var shop: Shop
 var trip: Viewing              ## a seller's place or the auction, while you are there
+var _going := false ## on the way home from there
 var town: Node3D
 var life: StreetLife            ## people passing by outside
 var tutorial: Tutorial          ## your first flip, while somebody takes you through it
@@ -562,6 +563,9 @@ func _leave() -> void:
 		hands(true)
 
 func _home(bought: bool) -> void:
+	if _going:
+		return
+	_going = true
 	var l: Dictionary = trip.l if bought and trip is Visit else {}
 	hands(false)
 	await fade(true)
@@ -569,6 +573,7 @@ func _home(bought: bool) -> void:
 	await shop.album.found(trip.call("all_cars")) # the ones you have just bought, where you found them
 	trip.call("close")
 	trip = null
+	_going = false
 	shop.rico.show_all_but("")
 	shop.process_mode = Node.PROCESS_MODE_PAUSABLE
 	shop.busy = false

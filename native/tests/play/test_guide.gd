@@ -141,3 +141,128 @@ func test_after_the_cure_you_try_it() -> void:
 	var n := Guide.after(car)
 	T.check(n.do == "try", "see if the repair worked: [%s] %s" % [n.do, n.say])
 	await _end()
+
+## Where a repair begins: not every part is under the hood.
+func test_it_sends_you_to_the_right_place() -> void:
+	await _begin("pico", {"tires": []})
+	car.car.known.proven = ["tires"]
+	car.asm.set_faults(["tires"])
+	game.g.tools = ["ramps"]
+	var n := Guide.after(car)
+	T.check(n.do == "engine" and "stands" in n.say and not "hood" in n.say, "bald tires: up on stands. %s %s" % [n.say, n.how])
+	car.asm.state.raised = "stands"
+	n = Guide.after(car)
+	T.check("wheel" in n.say and n.zone == "wheel_fl", "then to the wheel. %s %s" % [n.say, n.how])
+	car.asm.state.raised = ""
+	_end()
+
+## A car with many faults is worth next to nothing, and one repair alone does not change that. The list for the seller still has to say what it brings in the end.
+func test_every_repair_pays() -> void:
+	await _begin("pico", {"frameRot": []})
+	car.car.known.proven = ["frameRot"]
+	T.check(not "fitted right away" in Guide.after(car).say and "$" in Guide.after(car).how, "a rail is welded, not ordered: %s" % Guide.after(car).say)
+	for f: String in ["frameRot", "headGasket", "rings", "bentFrame", "waterPump"]:
+		car.car.signs[f] = []
+		if f != "frameRot":
+			car.car.known.proven.append(f)
+	for l: Dictionary in Facts.sell(car.car).work:
+		T.check(l.gain > l.cost, "%s: %d for %d" % [l.name, l.gain, l.cost])
+	_end()
+
+## Two repairs, one drive at the end.
+func test_one_drive_for_all_of_it() -> void:
+	await _begin("pico", {"battery": []})
+	var k: Dictionary = car.car.known
+	k.checks = Guide.LOOKS.duplicate()
+	k.fitted = {"alignment": {}}
+	k.proven = ["battery"]
+	var n := Guide.after(car)
+	T.check(n.do == "engine" and n.fault == "battery", "first the other repair: %s" % n.say)
+	car.car.signs = {}
+	k.proven = []
+	n = Guide.after(car)
+	T.check(n.do == "try", "then see if it worked: %s" % n.say)
+	_end()
+
+## The finished car goes to whoever ordered it.
+func test_the_car_somebody_ordered() -> void:
+	await _begin()
+	var o := {"id": "o1", "client": "nurse", "name": "Danielle Ruiz", "model": "pico", "miles": null, "needs": ["looks"], "pay": 3000, "deposit": 300, "until": 9, "days": 9, "due": 12, "taken": true, "asked": false, "tries": 0}
+	game.g.orders = [o]
+	car.car.body.mismatch = null
+	var n := Guide._for(car, Guide.after(car))
+	T.check(n.do == "deliver" and n.order == "o1" and "Danielle" in n.say, "hand it over: %s %s" % [n.say, n.how])
+	o.needs = ["brakes", "paint"]
+	n = Guide._for(car, Guide.after(car))
+	T.check(n.do in ["check", "buy_tool"] and "brakes" in n.say, "first find out about the brakes: %s %s" % [n.say, n.how])
+	car.car.known.checks = SimFaults.CHECKS.keys()
+	n = Guide._for(car, Guide.after(car))
+	T.check(n.do == "magnet", "then the paint: %s %s" % [n.say, n.how])
+	car.car.known.magnet = true
+	n = Guide._for(car, Guide.after(car))
+	T.check(n.do == "deliver" and "right" in n.say, "and off it goes: %s" % n.say)
+	game.g.used = 10.0
+	n = Guide._for(car, Guide.after(car))
+	T.check(n.do == "night" and "Danielle" in n.say, "not in the evening: %s" % n.say)
+	game.g.used = 0.0
+	car.car.body.metrics.hidden = 0.1
+	n = Guide._for(car, Guide.after(car))
+	T.check(n.do == "body" and n.tool == "grind" and "under the paint" in n.say, "rust under the paint comes out first: %s" % n.say)
+	car.car.body.metrics.hidden = 0.0
+	o.needs = ["looks"]
+	car.car.body.dents = [{"out": 0, "size": 1.0}, {"out": 0, "size": 1.0}]
+	n = Guide._for(car, Guide.after(car))
+	T.check(n.do == "buy_tool" and n.buy == "dent", "a tool for the dents: %s" % n.say)
+	game.g.cash = 10.0
+	n = Guide._for(car, Guide.after(car))
+	T.check(n.do == "sell" and "send this one back" in n.say, "never off to be sent back: %s %s" % [n.say, n.how])
+	game.g.cash = 5000.0
+	car.car.body.dents = []
+	o.model = "brute"
+	n = Guide._for(car, Guide.after(car))
+	T.check(n.do == "sell", "another car is for sale: %s" % n.say)
+	_end()
+
+## The rest of the day, when nothing is left to do on a car.
+func test_the_rest_of_the_day() -> void:
+	await _begin()
+	var g: Dictionary = game.g
+	var shop: Shop = null
+	g.cars = []
+	g.visits = []
+	g.mail = []
+	g.orders = []
+	g.auction = null
+	g.used = 0.0
+	g.cash = 1500.0
+	var n := Guide.day(shop)
+	T.check(n.do == "ads" and "$1,500" in n.how, "no car: %s %s" % [n.say, n.how])
+	g.used = 9.5
+	n = Guide.day(shop)
+	T.check(n.do == "night" and "late" in n.say, "too late: %s" % n.say)
+	g.used = 0.0
+	g.cash = 90.0
+	g.day = 7
+	n = Guide.day(shop)
+	T.check(n.do == "night" and "reach" in n.say and "rent" in n.how, "no money: %s %s" % [n.say, n.how])
+	g.cash = 9000.0
+	g.cars = [car.car]
+	car.car.status = "sale"
+	n = Guide.day(shop)
+	T.check(n.do == "night" and "bay" in n.how, "one bay and money for two: %s %s" % [n.say, n.how])
+	g.bay = 1
+	n = Guide.day(shop)
+	T.check(n.do == "ads" and "room" in n.say, "time and room for another: %s" % n.say)
+	g.orders = [{"id": "o7", "client": "nurse", "name": "Danielle Ruiz", "model": g.listings[0].car.model, "miles": null, "needs": ["looks"], "pay": 3000, "deposit": 300, "until": 29, "days": 9, "due": 19, "taken": false, "asked": false, "tries": 0}]
+	T.check(Guide.day(shop).do == "order", "somebody calls: %s" % Guide.day(shop).say)
+	game.extra.heard = ["o7"]
+	T.check(Guide.day(shop).do == "ads", "once you know, it does not ask again")
+	g.orders[0].taken = true
+	for l: Dictionary in g.listings:
+		if l.car.model == g.orders[0].model:
+			l.ask = 5000
+	T.check(Guide.day(shop).get("ad", "") == "", "not when it costs more than they pay")
+	g.listings[0].ask = 900
+	n = Guide.day(shop)
+	T.check(n.get("ad", "") == g.listings[0].id and "Danielle" in n.say, "the car they want is in the paper: %s" % n.say)
+	_end()

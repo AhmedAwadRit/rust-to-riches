@@ -300,6 +300,10 @@ func hand_over(o: Dictionary, car: Dictionary) -> void:
 		var s := Facts.sold(car, o.name, o.pay, r, client.thanks, before)
 		sold.emit(shop.album.sold(car, s))
 		return
+	# They tell you what they found, so from now on you know it.
+	SimGame.found(g, car, r.refused.map(func(x: Dictionary) -> String: return x.fault), [])
+	if r.refused.any(func(x: Dictionary) -> bool: return x.fault == "hidden"):
+		SimPlay.magnet_done(car)
 	who.call("mood", "angry")
 	who.call("pose", "crossed")
 	who.call("say", 2.0, "I told you what I need. %s?" % r.refused[0].label)

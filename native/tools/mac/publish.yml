@@ -24,6 +24,10 @@ jobs:
           bash app.sh ~/new.pck ~/out > ~/result/build.txt 2>&1 || { tail -40 ~/result/build.txt; exit 1; }
           bash package.sh ~/out/"Rust to Riches.app" . ~/"$ZIP" 2>&1 | tee ~/result/package.txt; rm -rf ~/out; mkdir ~/player; ditto -x -k ~/"$ZIP" ~/player
       - run: bash check.sh ~/player/"Rust to Riches for Mac/Rust to Riches.app" ~/result/check arm64 3600
+      # The program for Intel. Without this setting the virtual graphics card tears every shape. AMD cards do without the heaps anyway.
+      - run: |
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
+          MVK_CONFIG_USE_MTLHEAP=0 bash check.sh ~/player/"Rust to Riches for Mac/Rust to Riches.app" ~/result/check_intel x86_64 2400
       - run: |
           set -e; cd ~; shasum -a 256 "$ZIP" | tee SHA256-mac.txt ~/result/sha.txt
           gh release upload "$VERSION" "$ZIP" SHA256-mac.txt --clobber --repo "$GITHUB_REPOSITORY"

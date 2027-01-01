@@ -64,6 +64,9 @@ a piece. The last push adds the job that joins them, checks the SHA-256 and make
 The app is not signed by Apple (that takes a paid account), so macOS stops it once: System Settings, Privacy & Security, Open Anyway. GitHub's Intel Mac is of no use: its
 graphics card is a stand-in on which even an empty game crashes.
 
+The program for Intel is checked on the Mac with the Apple chip (`arch -x86_64`), always with `MVK_CONFIG_USE_MTLHEAP=0`. Without it even a plain box comes out torn on the virtual
+graphics card there. On AMD cards MoltenVK does without these heaps by itself. **Look at the pictures, too:** the check only notices black ones and said "all good" to torn ones.
+
 ## The page
 
 `public/windows/` on branch `main` (`git worktree add <folder> main`), online under `https://ahmedawadrit.github.io/rust-to-riches/windows/`. `npm run deploy` there builds the

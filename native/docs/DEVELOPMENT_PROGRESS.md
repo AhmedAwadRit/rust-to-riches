@@ -22,6 +22,20 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-01, after 0.3.0: the hint key knows the business**
+- Found with a new robot, `tests/play/told.gd`: a beginner who only ever does what the hint key says, for 25 days. It prints every hint and fails when one leads round in circles.
+- New in `play/guide.gd`: cars that somebody ordered, letters, the auction, room for another car, the rent, one more bay. Before a car goes to whoever ordered it, every line of their
+  list is looked at, and what they would send it back for is put right first. Two repairs get one test drive, at the end.
+- A hint for a wheel or for something under the car no longer says to open the hood. On stands, a wheel and the underside are places to begin (`Shop._works_at`).
+- `SimPlay.worth` says what a repair brings once the rest is done as well. The sale screen uses it: on a wreck the plain difference was next to nothing and told people not to bother.
+- When a customer sends a car back you now know of what they found.
+- Not published yet.
+
+**2027-01-01, macOS 12.7.6 on an Intel Mac**
+- Wanted for a 16-inch MacBook Pro of 2019 (Intel, Radeon Pro 5500M). The published 0.3.0 fits: its program for Intel asks for macOS 11, only the one for Apple chips for macOS 13.
+- Its Intel program passed the check on GitHub's virtual Mac at about 60 pictures a second (Low, 1024 x 768), and the pictures are right. With OpenGL it passes as well.
+  It has not been started on the real MacBook yet.
+
 **2027-01-01, version 0.3.0: knowing what to do**
 - Asked for after the owner had played 0.2.7 and did not find out how to play it.
 - Published for Windows and Mac on 2027-01-01: https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.3.0 . On GitHub's virtual Mac it passed its own check at about 60 pictures
