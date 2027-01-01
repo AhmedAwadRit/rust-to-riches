@@ -23,7 +23,9 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 ## Log
 
 **2027-01-01, version 0.3.0: knowing what to do**
-- Asked for after the owner had played 0.2.7 and did not find out how to play it. Not published.
+- Asked for after the owner had played 0.2.7 and did not find out how to play it.
+- Published for Windows and Mac on 2027-01-01: https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.3.0 . On GitHub's virtual Mac it passed its own check at about 60 pictures
+  a second (Low, 1024 x 768); the title took three minutes there.
 - New parts: `play/tutorial.gd` (Your first flip, 13 stages), `play/guide.gd` (the one place that knows the next step, for the hint key, the lesson and the marks),
   `play/lessons.gd` and `play/toolkit.gd` (which tools are owned, and how a new one is taught), `play/legend.gd` (keys at the bottom right), `ui/hud_marks.gd`,
   `play/chatter.gd`, `play/punch.gd`, `people/tumble.gd`.

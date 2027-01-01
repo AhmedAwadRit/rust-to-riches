@@ -56,7 +56,10 @@ A Mac is needed to put the app together and to check it. There is none here, so 
 3. A temporary branch `mac-publish` holds the files of `tools/mac`, `licenses/`, `notes.md` and `change.bin`, with `publish.yml` (set its version) in `.github/workflows/`. Pushing it
    starts the job: `app.sh` takes the engine's official Mac program and puts the data in, `package.sh` packs it, `check.sh` unpacks it like a player and lets the game check itself.
    Only after "all good" the zip goes to the release. The Mac's answers come back on the branch `mac-result-publish`. Afterwards delete both branches.
-   (For 0.2.7 the whole data went up on a branch of its own. Taking them from the release has not been tried yet.)
+   For 0.3.0 that took nine minutes, and `change.bin` was 230 KB.
+
+The Windows zip goes up the same way: no GitHub program is installed here, so a temporary branch `demo-upload` gets the zip in pieces of 90 MB, one commit and push each, about 1.5 minutes
+a piece. The last push adds the job that joins them, checks the SHA-256 and makes the release. Delete the branch afterwards. Switch the page only when the file is really there.
 
 The app is not signed by Apple (that takes a paid account), so macOS stops it once: System Settings, Privacy & Security, Open Anyway. GitHub's Intel Mac is of no use: its
 graphics card is a stand-in on which even an empty game crashes.
@@ -95,6 +98,8 @@ The two pictures you rub are `tests/play/page.gd`, the others come from `tests/p
 
 - What moves all the time in the garage must not throw a shadow, or every lamp there draws all of its shadows again in every picture. The layer masks do not help.
   `tests/play/test_running_car.gd` checks the cars.
+- A lamp that is added after loading needs `shadow_caster_mask = 1`, like the ones `main.gd` sets, or it draws every small part of the car again: 730 draw calls for one lamp
+  (`world/garage/yard.gd`, `_far`).
 - `*_far.glb` is out of sight up close but still in the light: `Car._shade_of_far` switches its shadow.
 - `tests/play/frame_rates.gd` measures all presets, `tests/play/gpu_cost.gd` the parts of the picture. Alone on the card (`GD_ALONE=1`), or the numbers mean nothing.
 
