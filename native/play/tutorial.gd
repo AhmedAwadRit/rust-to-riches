@@ -26,7 +26,7 @@ const STEPS: Array = [
 	["talk", 5, "Talk to {who}.", "{who} asks {ask}. You have {cash}, and you need some of it for parts and paint."],
 	["argue", 5, "Say what you found: choose \"{card}\".", "It is true, so they have to come down."],
 	["offer", 5, "Now make an offer below what they want.", "Move the price and press the button. A very low one makes them angry."],
-	["deal", 5, "Go on until you agree. Come up a little, or say nothing and wait.", "The bar shows their patience. When it is empty they leave, but not today."],
+	["deal", 5, "Go on until you agree. Come up a little, or say nothing and wait.", "The dots are their patience. With none left they leave, but not today."],
 	["pay", 6, "Read the sum before you pay. Then pay.", "Talk to {who} again if you closed it."],
 	["home", 6, "You are taking it home.", ""],
 	["work", 7, "Your car leaks oil at the top of the engine. Look at the engine and press {key:interact} to mend it.", "It needs a new gasket: a thin seal that keeps the oil in."],
