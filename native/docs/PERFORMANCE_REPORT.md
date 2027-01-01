@@ -206,21 +206,22 @@ See [GRAPHICS_PIPELINE.md](GRAPHICS_PIPELINE.md): a stroke costs 0.2 to 0.3 ms o
 
 ## 0.3.0 against 0.2.7
 
-2027-01-01, both finished games in turn, twice each, at 1600 x 900, other programs 10 to 14 % busy. **The PC ran on battery**, which slows it down and makes the numbers jump, so only
-compare the two with each other. Pictures a second, first and second run:
+2027-01-01, three finished games in turn, three times each, on mains power, 3072 x 1920, quality High, nothing else busy. Pictures a second, the middle one of three:
 
-| Place | 0.2.7 | 0.3.0 |
-|---|---|---|
-| Title | 30, 45 | 24, 42 |
-| Garage | 30, 46 | 32, 49 |
-| One car | 30, 41 | 35, 41 |
-| At work on the engine | 44, 43 | 40, 29 |
-| Driver's seat | 44, 42 | 39, 46 |
+| Place | 0.2.7 | 0.3.0, first build | 0.3.0 now |
+|---|---|---|---|
+| Title | 48 | 49 | 49 |
+| Garage | 48 | 55 | 52 |
+| One car | 45 | 50 | 49 |
+| At work on the engine | 48 | 50 | **54** |
+| Driver's seat | 51 | 52 | 51 |
 
-Nothing got clearly slower. The engine looked worse, so every script was timed there without drawing: of 7 ms a picture, 6.4 were `WorkMode`, and most of that was finding the bolt
-under the mouse. For each of the 254 bolts it asked whether it can be turned right now before it looked whether it is near the mouse at all. 0.2.7 did the same. Now it asks only for the
-few that are near: 1.9 ms instead of 4.9, and 6.9 ms from picture to picture instead of 10.6, without drawing. The old and the new way gave the same answer at 2,482 places. How many
-pictures a second that makes has not been measured yet.
+Single runs differ by 5 and more, so only the engine and "0.3.0 is not slower" count as a result. **Do not measure on battery:** the same games gave 24 to 49 there, and 0.3.0
+looked slower at the engine than 0.2.7, which was not true.
+
+Every script was timed at the engine without drawing: of 7 ms a picture, 6.4 were `WorkMode`, and most of that was finding the bolt under the mouse. For each of the 254 bolts it asked
+whether it can be turned right now before it looked whether it is near the mouse at all. 0.2.7 did the same. Now it asks only for the few that are near: 1.9 ms instead of 4.9 for all
+of the work, and 6.9 ms from picture to picture instead of 10.6, without drawing. The old and the new way gave the same answer at 2,482 places.
 
 ## Still to do
 
