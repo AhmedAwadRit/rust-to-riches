@@ -18,6 +18,7 @@ var _unwritten := 0.0           ## seconds since the work on the cars was last s
 var bodywork := Bodywork.new()
 var lifting := Lifting.new()
 var photos := Photos.new()
+var album := Album.new()
 var rico := RicoLot.new()
 var people := Customers.new()
 var phone := OfficePhone.new()
@@ -39,6 +40,9 @@ func open() -> void:
 	add_child(rico)
 	photos.main = main
 	add_child(photos)
+	album.main = main
+	album.photos = photos
+	add_child(album)
 	photos.taken.connect(func(id: String) -> void:
 		var s: Node = main.stack.find_screen("computer")
 		if s:
@@ -72,6 +76,7 @@ func open() -> void:
 	people.sold.connect(func(s: Dictionary) -> void:
 		main.hands(false)
 		main.stack.show_screen("sale_summary", s))
+	album.open()
 	place_cars()
 	_light()
 	_guide()
@@ -225,6 +230,7 @@ func place_cars() -> void:
 	hood_lamp.check()
 	people.arrive()
 	rico.refresh()
+	album.found(cars.values()) # most have their picture from where you found them
 
 func _bring(c: Dictionary) -> Car:
 	var n := Car.make(c, Game.extra_of(c))
@@ -556,6 +562,8 @@ func _used(n: Node, _player: Node) -> void:
 			_show("parts_shelf", _shelf())
 		"catalog", "tool_catalog", "filing_cabinet":
 			_show("upgrades", Facts.upgrades())
+		"notice_board":
+			_show("album", {"pages": album.pages()})
 		"ledger", "safe", "desk":
 			_show("finances", Facts.finances())
 		"personnel_door", "bed", "sofa":

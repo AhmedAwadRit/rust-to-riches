@@ -42,6 +42,9 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
 7. **Until 0.2.7, washing, grinding and painting your own car never changed its price.** The surface measured itself, but nobody wrote the result down.
    Repaired in 0.3.0 (`play/car.gd`); careers from before are measured again when they load. `tests/play/test_body_counts.gd`.
 
+8. **Until 0.2.7, a car of yours had more rust every time you loaded your career** (3 percent of its body more on a neglected Pico), and was worth less for it.
+   Repaired in 0.3.0 (`shaders/body_surface.gd`). Rust that an older version has already added stays: nobody can tell it from the real one. `tests/play/test_paint_kept.gd`.
+
 ## Missing
 
 - The list of keys has no button of its own on a controller: there the button for hints does it when it is held.

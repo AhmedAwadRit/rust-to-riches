@@ -259,6 +259,19 @@ static func state_line(state: String, title: String, detail := "", paper := fals
 		r.add_child(right)
 	return r
 
+static func photos(before: Texture2D, after: Texture2D, tall: float, words: Array = ["As you found it", "As it left"]) -> HBoxContainer:
+	var r := row([], Look.S2)
+	for x: Array in [[before, words[0]], [after, words[1]]]:
+		if x[0] == null:
+			continue
+		var t := TextureRect.new()
+		t.texture = x[0]
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		t.custom_minimum_size = Vector2(tall * 1.2, tall)
+		r.add_child(wide(col([wide(t), text(x[1], "Small", Look.INK_SOFT, true)], 4)))
+	return r
+
 static func scroll(kid: Control) -> ScrollContainer:
 	var s := ScrollContainer.new()
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

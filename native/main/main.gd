@@ -566,6 +566,7 @@ func _home(bought: bool) -> void:
 	hands(false)
 	await fade(true)
 	stack.close_all()
+	await shop.album.found(trip.call("all_cars")) # the ones you have just bought, where you found them
 	trip.call("close")
 	trip = null
 	shop.rico.show_all_but("")

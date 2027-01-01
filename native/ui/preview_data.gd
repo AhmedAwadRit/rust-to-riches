@@ -12,6 +12,7 @@ const STATES := {
 	"auction": ["look", "bid", "twice", "mine", "lost", "won"],
 	"orders": ["both", "offer", "none"],
 	"notebook": ["pages", "known", "empty"],
+	"album": ["pages", "no_pictures", "empty"],
 	"upgrades": ["tools", "garage", "expand"],
 	"finances": ["books", "first", "short"],
 	"computer": ["ads", "auction", "too_late", "mail", "orders", "parts", "upgrades", "empty"],
@@ -31,6 +32,16 @@ const STATES := {
 	"confirm": ["delete", "keep", "message"],
 	"hud": ["look", "blocked", "bolt", "over", "seized", "business", "workshop", "first_day", "talk", "tags", "part", "wrong_tool", "lesson", "wrong", "done", "table", "keys", "spot", "screen", "marks"],
 }
+
+## Something of the size of a photo.
+static func _shade(a: Color, b: Color) -> Texture2D:
+	var t := GradientTexture2D.new()
+	t.gradient = Gradient.new()
+	t.gradient.colors = PackedColorArray([a, b])
+	t.width = 516
+	t.height = 344
+	t.fill_to = Vector2(1, 1)
+	return t
 
 static func of(screen: String, state: String) -> Dictionary:
 	match screen:
@@ -117,6 +128,15 @@ static func of(screen: String, state: String) -> Dictionary:
 			var b := {"id": "o2", "name": "Desmond Achterberg", "title": "Driving school", "model": "Fazzari Pico", "says": "My students are hard on a clutch, and I like to have brakes.", "minds": "Dents are part of the job. They will add more.", "pay": 2050, "deposit": 205, "due": 4, "tries": 1,
 				"lines": [{"name": "Clutch and gears", "state": "bad", "why": "Stretched clutch cable"}, {"name": "Brakes", "state": "unknown", "why": ""}], "cars": [{"id": "c3", "title": "1987 Pico"}]}
 			return {"offers": [], "taken": []} if state == "none" else {"offers": [a], "taken": [b] if state == "both" else []}
+		"album":
+			if state == "empty":
+				return {"pages": []}
+			var sold: Array = [["1987 Pico", 812.0, 2100.0, 3, "Dana Okafor"], ["1991 240 Wagon", -140.0, 3300.0, 0, "Oleander Featherstonehaugh"], ["1979 Hauler", 2310.0, 9400.0, 12, "Ray Voss"]]
+			return {"pages": sold.map(func(x: Array) -> Dictionary:
+				var p := {"n": 9 - sold.find(x), "name": x[0], "day": 14 - sold.find(x) * 4, "had": x[3], "buyer": x[4], "price": x[2], "spent": x[2] - x[1], "profit": x[1]}
+				if state == "pages":
+					p.merge({"before": _shade(Color("5c5347"), Color("8a7c68")), "after": _shade(Color("2f6a8f"), Color("b9d3e0"))})
+				return p)}
 		"notebook":
 			if state == "empty":
 				return {"pages": []}
@@ -179,6 +199,8 @@ static func of(screen: String, state: String) -> Dictionary:
 			if state == "loss":
 				return {"car": "1984 Hauler", "buyer": "Walt Bergen", "revenue": 2100, "lines": [["Bought for", -1900], ["Bringing it home, fees", 0], ["Parts", -340]], "profit": -140, "secrets": 0, "name_word": "Decent"}
 			var d := {"car": "1987 Pico", "buyer": "Priya Lindholm", "revenue": 2300, "lines": [["Bought for", -900], ["Bringing it home, fees", 0], ["Parts", -186], ["Paint and material", -62], ["Help from the kid", -20]], "profit": 1132, "secrets": 0, "name_word": "Trusted", "thanks": "It is so small. I love it.", "best": true, "rank": "Driveway dealer"}
+			if state == "honest":
+				d.merge({"before": _shade(Color("5c5347"), Color("8a7c68")), "after": _shade(Color("2f6a8f"), Color("b9d3e0"))})
 			if state == "quiet":
 				d.merge({"secrets": 2, "best": false, "rank": "", "left": {"gain": 920, "cost": 174.0}}, true)
 			return d

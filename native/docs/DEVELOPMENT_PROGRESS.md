@@ -40,6 +40,11 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 - Whoever is knocked over in the rain loses the umbrella. It sails off, lies on its rim, and is folded up and opened again (`Umbrellas.Loose`, `test_umbrella`,
   `weather.gd "meet:name|rain|15|2.5|over"`).
 - Working on an engine costs the processor 1.9 ms instead of 4.9 ms a picture, see [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+- Every car you flip is photographed where you found it and when it leaves (`play/album.gd`, `play/photos.gd`). Both pictures are on the page of the sale, all of them in the
+  album, and the last eight hang on the board in the office. The pictures lie next to the save, in `<career>_photos`. The camera looks for a place from which nothing is in the way.
+- **Every start of the game made your cars rustier**, found with `career.gd`, which now compares a whole career before and after loading. A car of yours carries the word "native" in
+  `body.map`, and the paint took that for a car from the browser game: it made the car anew from its numbers and put your saved work on top of it. A save says now what the car
+  was made from (`found` in `BodySurface.save`), and for older ones the better of both ways is taken. `tests/play/test_paint_kept.gd`.
 
 **2027-01-01, the Mac version**
 - Demo 0.2.7 for Windows was published on 2026-12-31: https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.2.7

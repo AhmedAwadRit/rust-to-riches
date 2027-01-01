@@ -53,6 +53,16 @@ func _take(l: Dictionary) -> Texture2D:
 	c.collision_mask = 0
 	main.add_child(c)
 	c.global_transform = at
+	for i in 3: # the paint is worked out on the graphics card first
+		await get_tree().process_frame
+	var im := await of(c)
+	if is_instance_valid(c):
+		c.queue_free()
+	return ImageTexture.create_from_image(im) if im else null
+
+## One picture of a car, where it stands now. Always the same side and distance for the same car. Null when there is none.
+func of(c: Car) -> Image:
+	var at := c.global_transform
 	var vp := SubViewport.new()
 	vp.size = SIZE
 	vp.world_3d = main.get_world_3d()
@@ -68,23 +78,34 @@ func _take(l: Dictionary) -> Texture2D:
 	cam.attributes = light
 	vp.add_child(cam)
 	# Nobody holds a camera level, and everybody stands on the side with the sun.
-	var luck := SimRng.make(int(l.car.get("seed", 1)) + 7)
+	var luck := SimRng.make(int(c.car.get("seed", 1)) + 7)
 	var side := 1.0 if luck.whole(0, 1) else -1.0
 	var where := Vector3(side * (2.3 + luck.whole(0, 9) * 0.09), 1.3 + luck.whole(0, 9) * 0.045, -(c.size.z * 0.5 + 2.0 + luck.whole(0, 9) * 0.1))
-	var eye := at * where
-	eye.y = maxf(eye.y, Where.grounded(main.get_world_3d(), Transform3D(Basis.IDENTITY, eye)).origin.y + 1.1)
-	cam.global_transform = Transform3D(Basis.looking_at(at * Vector3(side * 0.12, 0.62, -0.25) - eye), eye)
+	var eye := Vector3.ZERO
+	# The usual place first. Is there a wall or another car in between, then the other side, closer up, and at last from behind.
+	for way: Vector3 in [Vector3(1, 1, 1), Vector3(-1, 1, 1), Vector3(1, 1, 0.78), Vector3(-1, 1, 0.78), Vector3(1, 1, -1), Vector3(-1, 1, -1), Vector3(1, 1, -0.78), Vector3(-1, 1, -0.78), Vector3(1, 1, 1)]:
+		eye = at * (where * way)
+		eye.y = maxf(eye.y, Where.grounded(main.get_world_3d(), Transform3D(Basis.IDENTITY, eye), 1.5).origin.y + 1.1)
+		if _sees(c, eye, signf(way.z)):
+			cam.fov = 40.0 / lerpf(1.0, absf(way.z), 0.8)
+			break
+	cam.global_transform = Transform3D(Basis.looking_at(at * Vector3(signf((at.affine_inverse() * eye).x) * 0.12, 0.62, -0.25) - eye), eye)
 	cam.rotate_object_local(Vector3.BACK, deg_to_rad(luck.whole(0, 40) * 0.1 - 2.0))
-	for i in 3: # the paint is worked out on the graphics card first
-		await get_tree().process_frame
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	var t: Texture2D
-	if is_inside_tree() and is_instance_valid(vp):
-		var im := vp.get_texture().get_image()
-		if im and not im.is_empty():
-			t = ImageTexture.create_from_image(im)
-		vp.queue_free()
-	if is_instance_valid(c):
-		c.queue_free()
-	return t
+	if not is_inside_tree() or not is_instance_valid(vp):
+		return null
+	var im := vp.get_texture().get_image()
+	vp.queue_free()
+	return im if im and not im.is_empty() else null
+
+## Nothing between the camera and both ends of the car. `end`: 1 the front is nearer, -1 the back.
+func _sees(c: Car, eye: Vector3, end: float) -> bool:
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	for p: Vector3 in [Vector3(0, 1.0, -end * c.size.z * 0.5), Vector3(0, 1.2, 0), Vector3(c.size.x * 0.5, 0.7, -end * c.size.z * 0.45), Vector3(-c.size.x * 0.5, 0.7, -end * c.size.z * 0.45)]:
+		var q := PhysicsRayQueryParameters3D.create(eye, c.global_transform * p, 1 | 1 << 4)
+		q.hit_from_inside = true
+		q.exclude = [c.get_rid()]
+		if space.intersect_ray(q):
+			return false
+	return true

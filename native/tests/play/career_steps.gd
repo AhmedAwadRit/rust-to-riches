@@ -78,7 +78,7 @@ func _go() -> void:
 			out = x
 			DirAccess.make_dir_recursive_absolute(out)
 	Engine.time_scale = 3.0
-	get_node("/root/Saves").set("folder", "user://test_saves")
+	get_node("/root/Saves").set("folder", "user://test_saves_career_%d" % OS.get_process_id())
 	main = (load(MAIN) as PackedScene).instantiate()
 	get_tree().root.add_child(main)
 	get_tree().current_scene = main
@@ -154,7 +154,10 @@ func _first_flip() -> void:
 	await sec(0.4)
 	await shot("deal")
 	await act("negotiation", "done")
-	await until(func() -> bool: return main.trip == null and free_hands(), "driving home", 40)
+	await until(func() -> bool:
+		if asked(): # the sum before you pay, and the receipt at home
+			asked().do("yes")
+		return main.trip == null and free_hands() and asked() == null, "driving home", 40)
 	ok(g.cars.size() == 1 and main.shop.cars.size() == 1, "the car stands in the garage")
 	await shot("home")
 	var car: Dictionary = g.cars[0]
@@ -378,6 +381,24 @@ func _nights() -> void:
 	Facts.notebook()
 	Facts.orders()
 
+## Where two careers first differ, or "". The last of 17 digits of a sum does not count: writing it down as text may change it.
+func _differs(a: Variant, b: Variant, at := "") -> String:
+	if a is float and b is float:
+		return "" if absf(a - b) <= 1e-9 * maxf(1.0, absf(a)) else "%s was %s and is %s" % [at, a, b]
+	if a is Dictionary and b is Dictionary:
+		for k: String in a.merged(b):
+			var d := _differs(a.get(k), b.get(k), at + "/" + k)
+			if d:
+				return d
+		return ""
+	if a is Array and b is Array and a.size() == b.size():
+		for i: int in a.size():
+			var d := _differs(a[i], b[i], "%s/%d" % [at, i])
+			if d:
+				return d
+		return ""
+	return "" if a == b else "%s was %s and is %s" % [at, str(a).left(80), str(b).left(80)]
+
 func _saves() -> void:
 	print("- saving and loading")
 	var g: Dictionary = game.g
@@ -391,11 +412,39 @@ func _saves() -> void:
 	await act("title", "continue")
 	await until(func() -> bool: return main.mode == 2 and (free_hands() or has("game_over")), "the career again", 40)
 	var after := SimSave.to_text(game.g)
-	var same: bool = JSON.parse_string(after) == JSON.parse_string(before)
-	ok(game.id == id and same, "exactly as it was")
-	for i in mini(after.length(), before.length()):
-		if not same and after[i] != before[i]:
-			print("    was  ", before.substr(maxi(0, i - 80), 160).replace("\n", " "), "\n    is   ", after.substr(maxi(0, i - 80), 160).replace("\n", " "))
-			break
+	var was: Dictionary = JSON.parse_string(before)
+	var is_: Dictionary = JSON.parse_string(after)
+	is_.tips = was.tips # coming home you may get another one
+	var other := _differs(was, is_)
+	ok(game.id == id and other == "", "exactly as it was" + (", but " + other if other else ""))
 	await shot("again")
+	await photos()
 	get_node("/root/Saves").remove(id)
+
+## Every car you sold has two pictures. They hang in the office, and looking at them opens the album.
+func photos() -> void:
+	var album: Album = main.shop.album
+	var book: Dictionary = game.extra.get("album", {"sold": []})
+	ok(book.sold.size() == game.g.stats.sold, "%d cars sold, %d in the album" % [game.g.stats.sold, book.sold.size()])
+	if out:
+		for f in DirAccess.get_files_at(album._folder()):
+			DirAccess.copy_absolute(album._folder() + "/" + f, out.path_join("photo_" + f))
+		ok(album.pages().all(func(p: Dictionary) -> bool: return p.before != null and p.after != null), "each with both pictures")
+		ok(album._prints.size() == mini(book.sold.size(), Album.HANG), "%d hang on the board" % album._prints.size())
+	var board := album._board()
+	if out and book.sold: # a full board says more: what you sold hangs there again and again
+		for i in Album.HANG - book.sold.size():
+			book.sold.append(book.sold[0].duplicate())
+			book.sold[-1].profit *= 1.0 - i * 0.35
+		album.hang()
+	main.player.place(Transform3D(Basis.IDENTITY, board.to_global(Vector3(0.0, -1.78, -0.95))))
+	main.player.face(board.global_position)
+	await sec(0.6)
+	ok(main.player.looking_at == board or has("game_over"), "the hands find the board: %s" % main.player.looking_at)
+	await shot("board")
+	game.used(board, main.player)
+	await sec(0.6)
+	ok(has("album"), "the board opens the album")
+	await shot("album")
+	await act("album", "back")
+	ok(not has("album"), "and it closes again")

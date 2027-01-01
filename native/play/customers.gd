@@ -223,7 +223,7 @@ func _talked(deal: bool, h: Dictionary) -> void:
 		var r: Dictionary = SimPlay.settle_sell(g, c, h)
 		Game.save()
 		await _drive_off(_car, talk.who)
-		sold.emit(Facts.sold(c, h.who, h.price, r, "", before))
+		sold.emit(shop.album.sold(c, Facts.sold(c, h.who, h.price, r, "", before)))
 	else:
 		main.player.cam.make_current()
 		main.hands(true)
@@ -252,6 +252,7 @@ func _drive_off(c: Car, who: Node3D) -> void:
 	c.start_engine()
 	await get_tree().create_timer(1.0).timeout
 	await main.fade(true, 0.5)
+	await shop.album.leaves(c)
 	shop.place_cars()
 	await main.fade(false, 0.4)
 
@@ -296,7 +297,7 @@ func hand_over(o: Dictionary, car: Dictionary) -> void:
 		await _drive_off(_car, who)
 		shop.busy = false
 		var s := Facts.sold(car, o.name, o.pay, r, client.thanks, before)
-		sold.emit(s)
+		sold.emit(shop.album.sold(car, s))
 		return
 	who.call("mood", "angry")
 	who.call("pose", "crossed")

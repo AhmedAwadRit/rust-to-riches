@@ -73,3 +73,6 @@ func remove(id: String) -> void:
 	for p: String in [_path(id), _path(id) + ".bak", _path(id) + ".tmp"]:
 		if FileAccess.file_exists(p):
 			OS.move_to_trash(ProjectSettings.globalize_path(p))
+	var photos := "%s/%s_photos" % [folder, id.validate_filename()] # of the cars you sold, see album.gd
+	if DirAccess.dir_exists_absolute(photos):
+		OS.move_to_trash(ProjectSettings.globalize_path(photos))

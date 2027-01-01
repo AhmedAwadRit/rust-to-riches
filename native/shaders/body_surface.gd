@@ -76,7 +76,8 @@ func _set_up(car_root: Node3D, car_: Dictionary, o: Dictionary) -> void:
 		maps = BodyCpu.new(layout, o.get("cpu_size", 64))        # enough for the numbers; there is nothing to look at
 	look = look_of(car, layout, info)
 	var old: Variant = car.body.get("map")
-	if not (old is Dictionary and restore(old)):
+	var saved: Variant = o.get("saved", old)
+	if not (saved is Dictionary and restore(saved)):
 		if old is String and old != "":
 			from_browser(old)
 		else:
@@ -483,12 +484,44 @@ func save() -> Dictionary:
 	var raw: PackedByteArray = maps.pack(look)
 	var used := raw.count(0) < raw.size()
 	return {"v": 1, "gen": VERSION, "size": maps.size, "raw": raw.size() if used else 0, "paint0": (look.paint as Color).to_html(false), "odd": _odd_area,
+		"found": {"rust": look.rust, "cover": look.cover, "dirt": look.dirt, "age": look.age, "share": look.share.duplicate(), "odd_part": look.odd_part},
 		"data": Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_ZSTD)) if used else ""}
 
 ## Puts a saved state back. False if it cannot be read; the car then looks as it was found.
 func restore(d: Dictionary) -> bool:
 	if int(d.get("v", 0)) != 1:
 		return false
+	if d.get("found") is Dictionary:
+		look.merge(d.found, true)
+		look.odd_part = int(look.odd_part)
+		return _lay(d)
+	# Up to 0.2.7 nobody wrote down what the car was made from, and one of yours was made anew from its numbers at every start: with rust added
+	# each time. So try it both ways and keep what is nearer to those numbers.
+	var m: Variant = car.body.get("metrics")
+	var map: Variant = car.body.get("map")
+	if not _lay(d):
+		return false
+	if map is String and map != "" and m is Dictionary:
+		var plain := look.duplicate(true)
+		var off := INF if map == SimSave.FROM_BROWSER else _far_from(m)
+		if off > 0.01:
+			from_browser(map)
+			_lay(d)
+			if _far_from(m) >= off:
+				look = plain
+				_lay(d)
+	return true
+
+## How far the maps are from the numbers in a save.
+func _far_from(m: Dictionary) -> float:
+	var t: PackedFloat32Array = maps.measure(look.odd_part)
+	var far := 0.0
+	for k: Array in [["rust", 1], ["hidden", 2], ["bare", 3], ["primer", 4], ["fresh", 5], ["dirt", 8]]:
+		far += absf(t[k[1]] / maxf(t[0], 1e-6) - float(m.get(k[0], 0.0)))
+	return far
+
+## The car as it was found, and your work on top.
+func _lay(d: Dictionary) -> bool:
 	generate()
 	if int(d.raw) == 0:
 		return true
