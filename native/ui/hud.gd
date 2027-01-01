@@ -306,6 +306,16 @@ func _drop_toast(id: String) -> void:
 			_toasts.remove_child(k)
 			k.queue_free()
 
+## Another career: what was said and paid in the last one does not belong here.
+func fresh() -> void:
+	for k in _toasts.get_children():
+		_toasts.remove_child(k)
+		k.queue_free()
+	for l: Dictionary in _lines:
+		l.node.queue_free()
+	_lines.clear()
+	say("")
+
 ## {size ("13 mm"), turn (0 out, 1 all the way in), tight (1 is right, above is too much), torque (Nm now), target (Nm), state, loosen, stop (0..1, how far this round goes), at (Vector2 on screen or Vector3 in the world)}. {} takes it away.
 ## Takes what WorkMode.turning sends as it is; size, target and place then come from the last work_hover. Goes away by itself when nothing turns.
 func fastener(d := {}) -> void:

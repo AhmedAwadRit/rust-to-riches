@@ -282,6 +282,7 @@ func _say_it_broke_off() -> void:
 
 ## The career that was open leaves the stage.
 func _clear() -> void:
+	hud_call("fresh", [])
 	if tutorial:
 		tutorial.queue_free()
 		tutorial = null

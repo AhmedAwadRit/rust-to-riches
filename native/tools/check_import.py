@@ -12,7 +12,7 @@ def pictures(path):
 
 root = sys.argv[1]; bad = []; n = 0
 for d, ds, fs in os.walk(root):
-    ds[:] = [x for x in ds if x not in ('.godot', 'art', 'docs', 'node_modules', 'build', 'town_plan') and not os.path.exists(os.path.join(d, x, '.gdignore'))]
+    ds[:] = [x for x in ds if x not in ('.godot', 'art', 'docs', 'node_modules', 'build', 'town_plan') and not any(os.path.exists(os.path.join(d, x, y)) for y in ('.gdignore', 'project.godot'))] # a project inside the project is not ours
     for f in fs:
         p = os.path.join(d, f)
         if f.endswith('.glb'):

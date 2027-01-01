@@ -13,7 +13,7 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 | 6 | Everything the browser game could do | closed but for the list in [FEATURE_PARITY.md](FEATURE_PARITY.md) section 1 |
 | 7 | All cars, engines | closed. 13 cars with a body and a cabin of their own, four engines |
 | 8 | The town | in play. A lap of 1.2 km with every kind of car |
-| 9 | Sellers, buyers, Rico, auction, people in the street | in play. People murmur, nobody speaks words |
+| 9 | Sellers, buyers, Rico, auction, people in the street | in play. People murmur and say things as text, nobody speaks words |
 | 10 | Materials, light, weather | day, night, overcast and rain, with a wet windshield and wipers |
 | 11 | Sound, moving things | in play. No person has listened to it yet |
 | 12 | Speed, graphics settings | closed. Four presets, measured alone on the quiet PC ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). Direct3D 12 instead of Vulkan, which was not stable here ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)) |
@@ -30,6 +30,9 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 - Working on your own cars costs no business hours (`Game.untimed`). The practice garage is a career of its own that is never saved over yours (`Game.practice`).
 - Tests: `test_guide`, `test_money`, `test_body_counts`, `test_hud_always`, `test_hud_loading`, `test_doors`, `test_chatter`, `test_punch`, and `tests/play/first_flip.gd`, which plays
   the first flip with real keys. Tests and tools keep their careers and settings in files of their own now.
+- The whole first flip was played from the first step to free play with real keys, and the painting half of it once more in a window, with real paint.
+  That found a bolt that snapped on a beginner without an extractor (`Assembly.make_easy`), a marker that pointed at metal nobody can reach (`body_surface.nearest_left`),
+  and E putting you back into the seat you had just left.
 
 **2027-01-01, the Mac version**
 - Demo 0.2.7 for Windows was published on 2026-12-31: https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.2.7

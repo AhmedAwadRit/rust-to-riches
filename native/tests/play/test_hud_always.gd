@@ -23,6 +23,16 @@ func _press(action: String) -> void:
 		Input.flush_buffered_events()
 		await tree().process_frame
 
+func test_a_new_career_starts_with_a_clean_screen() -> void:
+	var h := _hud()
+	h.toast("Nothing wrong there.", "good")
+	h.paid({"n": 1, "amount": -85.0, "why": "Dent puller", "car": ""})
+	eq(h._toasts.get_child_count() + h._lines.size(), 2, "one message and one payment")
+	h.fresh()
+	await _frames()
+	eq(h._toasts.get_child_count() + h._lines.size() + h._feed.get_child_count(), 0, "all of it is gone")
+	h.queue_free()
+
 func test_money_stays_with_a_screen_open() -> void:
 	var h := _hud()
 	var stack := ScreenStack.new()

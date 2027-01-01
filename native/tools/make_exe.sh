@@ -3,7 +3,7 @@
 #   bash tools/make_exe.sh <mirror folder> <output folder>
 # Leaves RustToRiches.exe, RustToRiches.pck and check/ (check.txt and pictures) in the output folder. Exit code 0 means the self-check found nothing wrong.
 here="$(cd "$(dirname "$0")/.." && pwd)"; m="$1"; out="$2"; godot="${GODOT:-$HOME/Tools/Godot-4.8/Godot_v4.8-stable_win64_console.exe}"
-mkdir -p "$out" # the logs go next to it, from the first step on
+mkdir -p "$out" && out="$(cd "$out" && pwd)" || exit 1 # the logs go next to it, from the first step on. The engine works in another folder, so the whole path
 # Twice: importing a model writes its pictures out as files, and those are only imported the next time.
 GD_TIMEOUT="${GD_TIMEOUT:-2400}" bash "$here/tools/gd_copy.sh" "$m" --import
 GD_TIMEOUT="${GD_TIMEOUT:-2400}" bash "$here/tools/gd_copy.sh" "$m" --import --headless -s res://tests/play/compile.gd > "$out/../compile.log" 2>&1
