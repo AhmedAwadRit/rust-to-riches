@@ -80,7 +80,8 @@ func sold(car: Dictionary, s: Dictionary) -> Dictionary:
 		return s
 	var n := int(b.open[car.id])
 	b.open.erase(car.id)
-	b.sold.append({"n": n, "name": s.car, "day": Game.g.day, "had": maxi(0, int(Game.g.day) - int(car.get("boughtDay", Game.g.day))), "buyer": s.buyer, "price": s.price, "spent": s.price - s.profit, "profit": s.profit})
+	b.sold.append({"n": n, "name": s.car, "day": Game.g.day, "had": maxi(0, int(Game.g.day) - int(car.get("boughtDay", Game.g.day))), "buyer": s.buyer, "price": s.price, "spent": s.price - s.profit, "profit": s.profit,
+		"short": Facts.short_name(car), "back": _coming_back(s.buyer, SimModels.label(car))})
 	while b.sold.size() > MOST:
 		b.sold.pop_front()
 	s.before = picture(n, "a")
@@ -97,7 +98,84 @@ func pages() -> Array:
 	for p: Dictionary in out:
 		p.before = picture(p.n, "a")
 		p.after = picture(p.n, "b")
+		p.went = went(p)
 	return out
+
+# ---------- how it went on ----------
+
+## The complaint this sale has led to, or "". It comes in some days, and you do not know of it yet.
+func _coming_back(buyer: String, label: String) -> String:
+	var all: Array = Game.g.comebacks.filter(func(c: Dictionary) -> bool: return c.name == buyer and c.car == label and not _book().sold.any(func(s: Dictionary) -> bool: return s.get("back", "") == c.id))
+	return all[-1].id if all else ""
+
+## "good", "trouble" (they have found something), "waiting" (they have written to you), "paid", "refused", "court" or "early" (you rang them first).
+func state(s: Dictionary) -> String:
+	if s.get("end", ""):
+		return s.end
+	var id: String = s.get("back", "")
+	return "good" if id == "" else "waiting" if SimMath.by_id(Game.g.mail, id) else "trouble" if SimMath.by_id(Game.g.comebacks, id) else "good"
+
+## The same for the album: {state, text, cost (to put it right now)}. Trouble you have not heard of is not in there.
+func went(s: Dictionary) -> Dictionary:
+	var who := Facts.first(s.buyer)
+	var how := state(s)
+	var c: Variant = SimMath.by_id(Game.g.comebacks + Game.g.mail, s.get("back", ""))
+	match how:
+		"trouble" when s.get("heard", false):
+			return {"state": how, "cost": SimGame.early_price(c), "who": who, "text": "People say %s is not happy with it. Ring now and it costs you %s. If you wait, %s will come and ask for more." % [who, Facts.money(SimGame.early_price(c)), who]}
+		"waiting":
+			return {"state": how, "text": "%s wants money back: %s. The letter is in your messages." % [who, String(c.label).to_lower()]}
+		"paid", "refused", "court", "early":
+			return {"state": how, "text": {"paid": "%s came back about this: %s. You paid %s back.", "refused": "%s came back about this: %s. You said it was sold as seen.", "court": "%s came back about this: %s. The court made you pay %s.",
+				"early": "%s had found this: %s. You rang first and paid %s, and that was that."}[how] % ([who, String(s.why).to_lower()] + ([] if how == "refused" else [Facts.money(s.back_paid)]))}
+	return {"state": "good", "text": "No complaints so far."}
+
+## What somebody in the street could say about a car you sold: {word, buyer, sold, n}, or nothing. Trouble you do not know of comes first.
+func talk() -> Dictionary:
+	var day := int(Game.g.day)
+	var list: Array = _book().sold.slice(-12).filter(func(s: Dictionary) -> bool:
+		return s.buyer != SimRival.RIVAL and day > int(s.day) and day - int(s.get("ended", s.day)) < 25 and state(s) != "waiting")
+	var news := list.filter(func(s: Dictionary) -> bool: return state(s) == "trouble" and not s.get("heard", false))
+	if list.is_empty():
+		return {}
+	var s: Dictionary = (news if news else list).pick_random()
+	return {"word": state(s), "buyer": Facts.first(s.buyer), "sold": s.get("short", s.name), "n": s.n}
+
+## Somebody has told you. From now on the album says so, and a note hangs on the picture.
+func heard(n: int) -> void:
+	var s: Variant = _entry(n)
+	if s == null or s.get("heard", false) or state(s) != "trouble":
+		return
+	s.heard = true
+	hang()
+	Game.soon()
+	Game.tell("%s is not happy with the %s. You can ring from the photo board and put it right before it comes to a quarrel." % [Facts.first(s.buyer), s.get("short", s.name)], "warn")
+
+func _entry(n: int) -> Variant:
+	for s: Dictionary in _book().sold:
+		if int(s.n) == n:
+			return s
+	return null
+
+## The matter is settled. `how` as in state(), `sum` what it cost you.
+func settled(id: String, how: String, why: String, sum := 0.0) -> void:
+	for s: Dictionary in _book().sold:
+		if s.get("back", "") == id:
+			s.merge({"end": how, "ended": Game.g.day, "why": why, "back_paid": sum, "profit": s.profit - sum}, true)
+			hang()
+			return
+
+## You pick up the phone first. The question is asked and answered by now.
+func ring(n: int) -> bool:
+	var s: Variant = _entry(n)
+	var c: Variant = SimMath.by_id(Game.g.comebacks, s.get("back", "")) if s else null
+	if c == null:
+		return false
+	var r := SimGame.make_it_right(Game.g, c.id)
+	if r.has("cost"):
+		settled(c.id, "early", c.label, r.cost)
+		Game.save()
+	return r.has("cost")
 
 ## Throws away pictures of cars that are neither here nor in the album: scrapped ones, and those of a career that had the same number.
 func tidy() -> void:
@@ -194,6 +272,21 @@ func _print(t: Texture2D, s: Dictionary) -> Node3D:
 	pin.material_override = red
 	pin.position = Vector3(0, PRINT.y * 0.5 - 0.006, 0.003)
 	root.add_child(pin)
+	if s.get("heard", false) and state(s) == "trouble":
+		var note := _sheet(Vector2(0.082, 0.05), null, Vector3(wide * 0.5 - 0.03, 0.012, 0.0012))
+		(note.material_override as StandardMaterial3D).albedo_color = Color("e8c84f")
+		note.rotation.z = -0.09
+		var w := Label3D.new()
+		w.text = "Ring %s" % Facts.first(s.buyer)
+		w.font = l.font
+		w.font_size = 26
+		w.pixel_size = minf(0.0006, 0.074 / l.font.get_string_size(w.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x)
+		w.outline_size = 0
+		w.modulate = Color("2b2722")
+		w.shaded = true
+		w.position.z = 0.0006
+		note.add_child(w)
+		root.add_child(note)
 	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.layers = 2

@@ -12,7 +12,7 @@ const STATES := {
 	"auction": ["look", "bid", "twice", "mine", "lost", "won"],
 	"orders": ["both", "offer", "none"],
 	"notebook": ["pages", "known", "empty"],
-	"album": ["pages", "no_pictures", "empty"],
+	"album": ["pages", "trouble", "settled", "no_pictures", "empty"],
 	"upgrades": ["tools", "garage", "expand"],
 	"finances": ["books", "first", "short"],
 	"computer": ["ads", "auction", "too_late", "mail", "orders", "parts", "upgrades", "empty"],
@@ -134,7 +134,12 @@ static func of(screen: String, state: String) -> Dictionary:
 			var sold: Array = [["1987 Pico", 812.0, 2100.0, 3, "Dana Okafor"], ["1991 240 Wagon", -140.0, 3300.0, 0, "Oleander Featherstonehaugh"], ["1979 Hauler", 2310.0, 9400.0, 12, "Ray Voss"]]
 			return {"pages": sold.map(func(x: Array) -> Dictionary:
 				var p := {"n": 9 - sold.find(x), "name": x[0], "day": 14 - sold.find(x) * 4, "had": x[3], "buyer": x[4], "price": x[2], "spent": x[2] - x[1], "profit": x[1]}
-				if state == "pages":
+				p.went = {"state": "good", "text": "No complaints so far."}
+				if state == "trouble":
+					p.went = {"state": "trouble", "cost": 96, "who": "Dana", "text": "People say Dana is not happy with it. Ring now and it costs you $96. If you wait, Dana will come and ask for more."}
+				elif state == "settled":
+					p.merge({"back_paid": 96.0, "profit": x[1] - 96.0, "went": {"state": "early", "text": "Dana had found this: worn clutch. You rang first and paid $96, and that was that."}}, true)
+				if state != "no_pictures":
 					p.merge({"before": _shade(Color("5c5347"), Color("8a7c68")), "after": _shade(Color("2f6a8f"), Color("b9d3e0"))})
 				return p)}
 		"notebook":

@@ -1,9 +1,9 @@
 extends Screen
 ## The cars you have sold, with a picture of how each one came and how it went.
-## data: pages [{n, name, day, had (days it was yours), buyer, price, spent, profit, before, after}] the newest first
-## actions: back
+## data: pages [{n, name, day, had (days it was yours), buyer, price, spent, profit, before, after, back_paid, went {state, text, cost, who}}] the newest first
+## actions: back, ring {n}
 
-var _at := 0
+var _at := -1
 
 func build() -> void:
 	var c := paper(1240, room(860))
@@ -11,6 +11,8 @@ func build() -> void:
 	if pages.is_empty():
 		Kit.add(c, [Kit.text("Cars you have sold", "Head", Look.INK), Look.S2, Kit.empty("Nothing on the board yet", "Sell a car and its picture hangs here: how you found it, and how it left.", true), Kit.grow(), Kit.row([Kit.button("Close", back, "PaperPlain", "", "back")])])
 		return
+	if _at < 0: # where there is something to do comes first
+		_at = maxi(0, pages.find_custom(func(p: Dictionary) -> bool: return p.get("went", {}).has("cost")))
 	_at = clampi(_at, 0, pages.size() - 1)
 	var index := Kit.col([], 2)
 	var all := 0.0
@@ -41,12 +43,20 @@ func _turn(i: int) -> void:
 func _page(p: Dictionary) -> Control:
 	var c := Kit.col([Kit.text(p.name, "Head", Look.INK, true)], Look.S1)
 	var had: int = p.get("had", 0)
-	c.add_child(Kit.text("Sold to %s on day %d, %s." % [p.buyer, p.day, "the day you bought it" if had == 0 else "after %s with you" % Look.count(had, "day")], "Body", Look.INK_SOFT, true))
+	var went: Dictionary = p.get("went", {"state": "good", "text": ""})
+	c.add_child(Kit.text(("Sold to %s on day %d, %s. %s" % [p.buyer, p.day, "the day you bought it" if had == 0 else "after %s with you" % Look.count(had, "day"), went.text if went.state == "good" else ""]).strip_edges(), "Body", Look.INK_SOFT, true))
+	if went.state != "good":
+		c.add_child(Kit.text(went.text, "Body", Look.INK_RED if went.state in ["trouble", "waiting"] else Look.INK, true))
+	if went.has("cost"):
+		c.add_child(Kit.row([Kit.button("Ring %s" % went.who, do.bind("ring", {"n": p.n}), "PaperGo", "", "ring"), Kit.grow()]))
 	c.add_child(Kit.gap(Look.S1))
 	if p.get("before") or p.get("after"):
 		c.add_child(Kit.photos(p.get("before"), p.get("after"), 170.0 if tight() else 238.0))
 		c.add_child(Kit.gap(Look.S1))
-	Kit.add(c, [Kit.pair("The buyer paid", Look.money(p.price), {"paper": true}), Kit.pair("All you spent on it", Look.money(-p.spent), {"paper": true}), Kit.rule(Look.INK_LINE),
+	Kit.add(c, [Kit.pair("The buyer paid", Look.money(p.price), {"paper": true}), Kit.pair("All you spent on it", Look.money(-p.spent), {"paper": true})])
+	if p.get("back_paid", 0.0) > 0.0:
+		c.add_child(Kit.pair("Paid back afterwards", Look.money(-p.back_paid), {"paper": true}))
+	Kit.add(c, [Kit.rule(Look.INK_LINE),
 		Kit.pair("You earned" if p.profit >= 0 else "You lost", Look.money(absf(p.profit)), {"paper": true, "strong": true, "color": Look.INK_GREEN if p.profit >= 0 else Look.INK_RED})])
 	return c
 

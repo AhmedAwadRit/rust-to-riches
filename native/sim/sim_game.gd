@@ -794,6 +794,24 @@ static func _orders_overnight(g: Dictionary, r: SimRng) -> Dictionary:
 
 # ---------- people who come back ----------
 
+## What it costs to put a car right before they come to you. They ask for less as long as they are not yet angry.
+static func early_price(c: Dictionary) -> int:
+	return SimCar.round_money(c.refund * 0.7)
+
+## You ring somebody who is about to come back, and pay. {cost}, or {short: what it costs} when you do not have it.
+static func make_it_right(g: Dictionary, id: String) -> Dictionary:
+	var c: Variant = SimMath.by_id(g.comebacks, id)
+	if c == null:
+		return {}
+	var cost := early_price(c)
+	if g.cash < cost:
+		return {"short": cost}
+	g.comebacks = SimMath.without(g.comebacks, c)
+	spend(g, cost, "Put right for " + c.name)
+	g.stats.profit -= cost
+	_rep(g, 1.0 if c.knew else 3.0)
+	return {"cost": cost}
+
 ## Somebody in g.mail wants their money. Pay the refund, or say it was sold as seen. {court: award} when they sued and won.
 static func answer_comeback(g: Dictionary, id: String, pay: bool) -> Dictionary:
 	var c: Variant = SimMath.by_id(g.mail, id)

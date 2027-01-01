@@ -1,7 +1,8 @@
 class_name ChatterLines
 extends RefCounted
 ## What people in the street say, and when. One line each, dry, about cars more often than not. {car} is the model next to you, {color} its color,
-## {rank} what they call you. Nobody knows more than what can be seen from the sidewalk.
+## {rank} what they call you. Nobody knows more than what can be seen from the sidewalk. {sold} is a car you sold and {buyer} who has it now: what they say about
+## those is true (`Album.talk`), and whoever listens hears of trouble before it is at the door.
 
 const LINES := {
 	"cars": [
@@ -48,6 +49,20 @@ const LINES := {
 		"What do you want for the {car}? No reason. I'm just nosy.", "So the {car} is yours? I won't say anything.", "You're selling the {car}? I'd buy it, but I've met cars.", "Put a bow on that {car}. People stop looking underneath."],
 	"theirs": [
 		"Thinking about that {car}? Look under it. Then look at the seller.", "They want how much for the {car}? With the car or without?", "Kick a tire on that {car}. It tells you nothing, but you look the part.", "I heard that {car} start this morning. It took most of the morning."],
+	"word_good": [
+		"I saw that {sold} you sold {buyer}. It went past without a sound. I nearly missed it.", "{buyer} gave me a lift in that {sold}. Everything worked. I had nothing to say.", "Somebody asked me where {buyer} got that {sold}. I pointed at you.",
+		"{buyer} still has that {sold} of yours. And still smiles. I checked twice.", "That {sold} you sold {buyer} starts on the first try. It wakes nobody. It's eerie.", "{buyer} washed that {sold} on Sunday. You don't wash what you regret."],
+	"word_trouble": [
+		"I saw {buyer} under the hood of that {sold} you sold. There was pointing.", "That {sold} you sold {buyer} has a new noise. So has {buyer}.", "I walked past {buyer} and that {sold}. One of them was steaming.",
+		"{buyer} asked me where you live. It was about the {sold}. I said \"who?\"", "{buyer} looked at that {sold} for an hour last night. Not the good kind of looking.", "I'd put some money aside. {buyer} has been saying \"{sold}\" through the teeth."],
+	"word_paid": [
+		"{buyer} says you gave money back for that {sold}. A car dealer! I had to sit down.", "You paid {buyer} back. That gets around. In the good way.", "So you made it right about the {sold}. My father would have sold you his car."],
+	"word_early": [
+		"{buyer} says you rang first about the {sold}. Who does that? Keep doing that.", "You rang {buyer} before {buyer} rang you. People talk about it at the bakery.", "I heard about you and that {sold}. Paid before anybody shouted. Strange town."],
+	"word_refused": [
+		"{buyer} told the whole bakery about that {sold}. There was a line.", "I wouldn't ask {buyer} for kind words. Or about the {sold}.", "\"Sold as seen\", you told {buyer}. People here see very well."],
+	"word_court": [
+		"You and {buyer} in court over a {sold}. I'd have paid to watch.", "The judge drives a {sold} too. Did nobody tell you?", "I read about you and {buyer}. Page four, under the tides."],
 	"liked": [
 		"People say you're honest. In your trade! They sounded worried.", "My sister bought from you and still talks to me. Well done.", "You're the dealer who tells people what's wrong. Bold.", "I've heard good things about you. Two. But good ones."],
 	"disliked": [
@@ -72,9 +87,11 @@ const LINES := {
 }
 ## How often each kind comes up when it fits. What belongs to the moment comes up more often than what always fits.
 const OFTEN := {"cars": 7.0, "odd": 4.0, "garage": 2.0, "rico": 2.5, "rain": 5.0, "sun": 1.2, "morning": 2.0, "evening": 2.5, "rust": 4.0, "dirt": 4.0, "clean": 3.0, "color": 1.5, "car": 3.0, "yours": 2.5, "theirs": 4.0, "liked": 2.5, "disliked": 3.0, "rank": 0.8, "poor": 2.5,
-	"rich": 2.5, "sore": 40.0}
+	"rich": 2.5, "sore": 40.0,
+	"word_good": 4.0, "word_trouble": 9.0, "word_paid": 4.0, "word_early": 4.0, "word_refused": 5.0, "word_court": 5.0}
 const REMEMBER := 25
 
+var kind := ""               ## of the last line
 var _decks := {}             ## kind: what has not been said yet, shuffled
 var _last: Array[String] = []
 var _r := RandomNumberGenerator.new()
@@ -94,7 +111,7 @@ func pick(kinds: Array, c := {}) -> String:
 	for k: String in kinds:
 		all += OFTEN.get(k, 1.0)
 	var x := _r.randf() * all
-	var kind: String = kinds[0]
+	kind = kinds[0]
 	for k: String in kinds:
 		kind = k
 		x -= OFTEN.get(k, 1.0)
@@ -137,13 +154,15 @@ static func fill(line: String, c: Dictionary) -> String:
 		line = line.replace("A " + x, "An " + x).replace(" a " + x, " an " + x)
 	return line.left(1).to_upper() + line.substr(1)
 
-## What fits: `c` is {car, color, rust, dirt, yours, rico, rain, hour, rep, cash, rank, sore}, whatever of it is known.
+## What fits: `c` is {car, color, rust, dirt, yours, rico, rain, hour, rep, cash, rank, sore, word, buyer, sold}, whatever of it is known.
 static func fitting(c: Dictionary) -> Array:
 	var out := ["cars", "odd", "garage"]
 	if c.get("sore", false):
 		out.append("sore")
 	if c.get("rico", false):
 		out.append("rico")
+	if c.get("word", ""):
+		out.append("word_" + c.word)
 	if c.get("rain", 0.0) > 0.12:
 		out.append("rain")
 	elif c.get("sunny", false):

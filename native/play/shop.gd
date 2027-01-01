@@ -781,6 +781,8 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 			if r.ok:
 				main.stack.close_all()
 				main.stack.show_screen("game_over", Facts.over("yours"))
+		["album", "ring"]:
+			await _ring(d.n)
 		["letter", _]:
 			_letter(id, d)
 		["sale_summary", _], ["receipt", _], ["repair_result", _]:
@@ -970,6 +972,7 @@ func _move_cars(text: String) -> void:
 func _answer(id: String, pay: bool) -> void:
 	var c: Dictionary = SimMath.by_id(Game.g.mail, id)
 	var r: Dictionary = SimGame.answer_comeback(Game.g, id, pay)
+	album.settled(id, "court" if r.has("court") else "paid" if pay else "refused", c.label, r.get("court", float(c.refund) if pay else 0.0))
 	if r.has("court"):
 		main.stack.show_screen("letter", Facts.court(c.name, r.court))
 		Sfx.play("stamp")
@@ -977,6 +980,20 @@ func _answer(id: String, pay: bool) -> void:
 		Game.tell("%s has the money back." % Facts.first(c.name), "good")
 	else:
 		Game.tell("Sold as seen. %s will tell people." % Facts.first(c.name), "warn")
+
+## Before they come to you. You only know of it because somebody in the street said so.
+func _ring(n: int) -> void:
+	var p: Dictionary = album.pages().filter(func(x: Dictionary) -> bool: return int(x.n) == n)[0]
+	if not p.went.has("cost"):
+		return
+	var left: float = Game.g.cash - p.went.cost
+	if left < 0.0:
+		Game.tell("It costs %s. You have %s." % [Facts.money(p.went.cost), Facts.money(Game.g.cash)], "warn")
+		return
+	if await main.stack.ask({"title": "Ring %s and put it right?" % p.went.who, "text": "You pay %s for the %s. That leaves you %s. It is less than %s would ask for later, and people will hear of it." % [Facts.money(p.went.cost), p.short, Facts.money(left), p.went.who], "yes": "Ring and pay", "no": "Not now"}):
+		Sfx.play("phone_pickup")
+		album.ring(n) # the page says how it went
+		main.stack.refresh("album", {"pages": album.pages()})
 
 func _letter(id: String, d: Dictionary) -> void:
 	main.stack.close_top()

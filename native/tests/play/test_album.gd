@@ -19,14 +19,14 @@ func _car(seed_: int) -> Dictionary:
 	return c
 
 ## As at a real sale, without anybody walking about.
-func _flip(a: Album, c: Dictionary, price: float) -> Dictionary:
+func _flip(a: Album, c: Dictionary, price: float, who := "Dana") -> Dictionary:
 	var b := a._book()
 	b.n = int(b.n) + 1
 	b.open[c.id] = b.n
 	a.keep(b.n, "a", _im(Color.DARK_RED))
 	a.keep(b.n, "b", _im(Color.SKY_BLUE))
 	Game.g.cars.erase(c)
-	return a.sold(c, {"car": "1987 Pico", "buyer": "Dana", "price": price, "profit": price - 300.0})
+	return a.sold(c, {"car": "1987 Pico", "buyer": who, "price": price, "profit": price - 300.0})
 
 ## Not into the bin of whoever runs this.
 func _clean() -> void:
@@ -121,4 +121,49 @@ func test_the_board() -> void:
 	_flip(a, _car(90), 900.0)
 	T.check(a._prints.size() == 1 and a._face.get_child_count() == 1, "and its own hang there")
 	main.free()
+	_clean()
+
+## Sold with a fault you kept quiet about. What the town says about it is true, and who listens can ring first.
+func test_what_people_say_about_cars_you_sold() -> void:
+	var a := _career()
+	var g := Game.g
+	_flip(a, _car(11), 900.0)
+	T.check(a.talk() == {}, "on the same day nobody has anything to say")
+	g.day += 2
+	T.check(a.talk().word == "good", "two days later all is well")
+	T.check(a.pages()[0].went.text == "No complaints so far.", "says the album")
+	var c := _car(12)
+	g.comebacks.append({"id": "k77", "day": int(g.day) + 5, "name": "Milo Petrescu", "car": SimModels.label(c), "fault": "clutch", "label": "Worn clutch", "knew": true, "refund": 200})
+	_flip(a, c, 700.0, "Milo Petrescu")
+	g.day += 1
+	for i in 5:
+		T.check(a.talk() == {"word": "trouble", "buyer": "Milo", "sold": "Pico", "n": 2}, "news goes first")
+	T.check(not a.pages()[0].went.has("cost"), "the album does not know what you have not heard")
+	a.heard(2)
+	var w: Dictionary = a.pages()[0].went
+	T.check([w.state, w.cost, w.who] == ["trouble", SimCar.round_money(140.0), "Milo"], "now it does, and you can ring")
+	g.cash = 50.0
+	T.check(not a.ring(2) and g.comebacks.size() == 1, "not without money")
+	g.cash = 1000.0
+	var rep: float = g.rep
+	var made: float = a.pages()[0].profit
+	T.check(a.ring(2) and g.comebacks.is_empty() and is_equal_approx(g.cash, 1000.0 - w.cost) and g.rep > rep, "paid, nobody comes, and your name is the better for it")
+	var p: Dictionary = a.pages()[0]
+	T.check(p.went.state == "early" and "worn clutch" in p.went.text and is_equal_approx(p.profit, made - w.cost), "the album counts it: %s" % p.went.text)
+	T.check(not a.ring(2), "once is enough")
+	# the other way: you wait for the letter
+	c = _car(13)
+	g.comebacks.append({"id": "k78", "day": int(g.day) + 1, "name": "Ruth Adeyemi", "car": SimModels.label(c), "fault": "clutch", "label": "Worn clutch", "knew": false, "refund": 200})
+	_flip(a, c, 700.0, "Ruth Adeyemi")
+	SimGame.end_day(g)
+	T.check(a.state(a._entry(3)) == "waiting", "the letter is there")
+	T.check(a.talk().word != "trouble", "nobody gossips about what you know")
+	a.settled("k78", "refused", "Worn clutch")
+	T.check("sold as seen" in a.pages()[0].went.text, a.pages()[0].went.text)
+	for how: String in ["good", "trouble", "paid", "early", "refused", "court"]:
+		var l := ChatterLines.new(3)
+		for i in 12:
+			var line := l.pick(["word_" + how], {"buyer": "Milo", "sold": "Pico"})
+			T.check(not "{" in line and ("Milo" in line or "Pico" in line), "%s: %s" % [how, line])
+	a.free()
 	_clean()

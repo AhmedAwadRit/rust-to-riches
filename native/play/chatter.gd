@@ -98,6 +98,8 @@ func talk(w: Crowd.Walker) -> void:
 	var c := around(w)
 	var mood: String = "annoyed" if w.hits > 0 else ["happy", "neutral", "happy", "thinking"].pick_random()
 	speak(w.body, lines.pick(ChatterLines.fitting(c), c), mood)
+	if lines.kind == "word_trouble":
+		(life.main.get("shop") as Shop).album.heard(c.n)
 	_again = 0.9
 	_left = _show + 0.5
 
@@ -192,7 +194,10 @@ func around(w: Crowd.Walker) -> Dictionary:
 	out.merge({"rep": float(g.rep), "rank": SimGame.rank_of(g), "rico": SimRival.arrived(g)})
 	if not Game.free:
 		out.cash = float(g.cash)
-	var place: Viewing = main.trip if main.get("trip") else main.get("shop")
+	var shop := main.get("shop") as Shop
+	if shop:
+		out.merge(shop.album.talk())
+	var place: Viewing = main.trip if main.get("trip") else shop
 	var best: Car
 	var near := 7.0
 	for c: Car in place.all_cars() if place else []:
