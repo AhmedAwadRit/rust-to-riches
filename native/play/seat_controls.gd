@@ -90,6 +90,25 @@ func _ready() -> void:
 		_todo.append(_make_pane.bind(g))
 	set_process_unhandled_input(driver != null)
 
+## How far each window of a car is down, {"l": 0.6}. Nobody has touched one that is not in there.
+static func down(c: Car) -> Dictionary:
+	var s := c.get_node_or_null("SeatControls") as SeatControls
+	var out := {}
+	for g in s.glasses if s else []:
+		if g.at > 0.0:
+			out[g.id] = g.at
+	return out
+
+## The windows as they were left, after loading.
+static func put(c: Car, was: Dictionary) -> void:
+	if was.is_empty():
+		return
+	var s := on(c)
+	s.make_all()
+	for g in s.glasses:
+		g.at = clampf(float(was.get(g.id, 0.0)), 0.0, 1.0)
+	s.place_window()
+
 func enter(d: Driver) -> void:
 	driver = d
 	set_process_unhandled_input(true)

@@ -101,6 +101,10 @@ func may_pause() -> bool:
 func remember() -> void:
 	for c: Car in cars.values():
 		c.remember()
+		_note_open(c)
+
+func _note_open(c: Car) -> void:
+	c.extra.open = {"lids": c.hinges.keys().filter(c.is_open), "windows": SeatControls.down(c)}
 
 ## What the hands do is written down every two minutes: bolts, parts, paint. Deals, repairs and nights are saved at once anyway.
 func _process(dt: float) -> void:
@@ -121,6 +125,7 @@ func write_down() -> void:
 	_unwritten = 0.0
 	for c: Car in cars.values():
 		c.remember(true)
+		_note_open(c)
 	Game.save()
 
 func _light() -> void:
@@ -197,6 +202,7 @@ func grounded_by(c: Car) -> String:
 
 func place_cars() -> void:
 	var g := Game.g
+	_clear_bays()
 	var have := {}
 	for c: Dictionary in g.cars:
 		have[c.id] = true
@@ -232,6 +238,14 @@ func place_cars() -> void:
 	rico.refresh()
 	album.found(cars.values()) # most have their picture from where you found them
 
+## The last tenant's boat things stand where you have no bay yet. Up to 0.2.7 they stayed there, with your car in the middle of them.
+func _clear_bays() -> void:
+	var room := main.garage as Garage
+	if room and room.junk_bay_2 != (Game.g.bay < 1):
+		room.junk_bay_2 = Game.g.bay < 1
+	if room and room.junk_bay_3 != (Game.g.bay < 2):
+		room.junk_bay_3 = Game.g.bay < 2
+
 func _bring(c: Dictionary) -> Car:
 	var n := Car.make(c, Game.extra_of(c))
 	n.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -241,6 +255,11 @@ func _bring(c: Dictionary) -> Car:
 	n.ask = _car_prompt
 	n.act = _car_use
 	n.lid_moved.connect(func(id: String, open: bool) -> void: hood_lamp.follow(n, id, open))
+	if n.extra.has("open"): # whoever stops with the hood up finds it up
+		for id: String in n.extra.open.lids:
+			n.set_open(id, true, true)
+		SeatControls.put(n, n.extra.open.windows)
+		n.extra.erase("open") # it may come back another day by another way
 	if c.body.get("map") == null:
 		c.body.metrics = n.surface.measure()
 		c.body.map = "native"
@@ -773,7 +792,8 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 				await _lesson(d.id)
 		["upgrades", "bay"]:
 			var r: Dictionary = SimGame.upgrade_bay(g)
-			_said(r, "%s. More room for more trouble." % SimGame.bay_info(g).name, "cash")
+			_clear_bays()
+			_said(r, "%s. %sMore room for more trouble." % [SimGame.bay_info(g).name, "The old boat things are gone. " if g.bay < 3 else ""], "cash")
 			main.stack.refresh("upgrades", Facts.upgrades("garage"))
 		["upgrades", "buy_lot"]:
 			var r: Dictionary = SimGame.buy_lot(g)

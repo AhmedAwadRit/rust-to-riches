@@ -44,6 +44,8 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
   album, and the last eight hang on the board in the office. The pictures lie next to the save, in `<career>_photos`. The camera looks for a place from which nothing is in the way.
 - People in the street mention cars you sold, and it is true (`Album.talk`, `ChatterLines` kinds `word_*`). Somebody who was sold a fault has been seen under the hood days before the
   complaint is at the door. Whoever hears of it can ring from the photo board and put it right for 70 percent of the sum and a better name (`SimGame.make_it_right`). The album says how each sale went on.
+- A half-finished job is as you left it after loading, on all 13 cars: up to 166 parts off, bolts half out, on stands. New is that hoods, doors and windows stay open as well.
+  `tests/play/keep.gd` takes the cars apart, loads twice and compares; its pictures showed that **a bay you had bought was still full of the last tenant's boats**, with your car in them.
 - **Every start of the game made your cars rustier**, found with `career.gd`, which now compares a whole career before and after loading. A car of yours carries the word "native" in
   `body.map`, and the paint took that for a car from the browser game: it made the car anew from its numbers and put your saved work on top of it. A save says now what the car
   was made from (`found` in `BodySurface.save`), and for older ones the better of both ways is taken. `tests/play/test_paint_kept.gd`.

@@ -45,11 +45,14 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
 8. **Until 0.2.7, a car of yours had more rust every time you loaded your career** (3 percent of its body more on a neglected Pico), and was worth less for it.
    Repaired in 0.3.0 (`shaders/body_surface.gd`). Rust that an older version has already added stays: nobody can tell it from the real one. `tests/play/test_paint_kept.gd`.
 
+9. **Until 0.2.7, the last tenant's boat things stayed in bays 2 and 3 after you had paid for them,** and your car stood in the middle of them. The garage had a switch for it that
+   nobody used. Repaired in 0.3.0 (`play/shop.gd`, `_clear_bays`). `tests/play/keep.gd` looks whether every car has its bay to itself.
+
 ## Missing
 
 - The list of keys has no button of its own on a controller: there the button for hints does it when it is held.
 
-- The rear windows stay shut: nobody can reach their winders from the driver's seat. Both front windows, the wipers and the turn signals work (`play/seat_controls.gd`). The windows are up again after loading.
+- The rear windows stay shut: nobody can reach their winders from the driver's seat. Both front windows, the wipers and the turn signals work (`play/seat_controls.gd`).
 - Closed shutters, car doors and hoods muffle ([AUDIO.md](AUDIO.md)). Not covered: the office wall, houses in the town, and other cars' closed doors.
 
 ## Small things
