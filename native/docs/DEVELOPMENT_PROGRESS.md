@@ -47,6 +47,9 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 - **A car in pieces no longer starts, drives or sells.** Without a battery the key only clicks, without a spark plug it turns over and does not catch, and the game says which part it is.
   Oil and coolant are work now: the drain pan goes under the car from the tool wheel, what it catches goes back in for free, what it does not catch is a puddle until the morning and a
   new fill for $22 or $14. The guide asks for it, and a tip comes with the first bolt of a part that is full. Found by listing every function in the game that nobody calls.
+- **The last garage is real.** For $26,000 you got a spot on the bare side path, no roof, and no trace of the "showroom window". Now a roof stands on the left wall with two lamps, and bulbs hang over the
+  cars for sale and light up at dusk (`world/garage/yard.gd`, models from `art/garage/build_yard.py`). The lit row brings usually one more buyer a car (`SimGame.end_day(g, rust, more)`; the rules' own numbers and names
+  stay as the golden tests have them). `tests/play/test_yard.gd`: dry under the roof, room to drive in and out.
 - **Careless work follows the car.** Bolts you left loose used to be forgotten with the sale. Now the game names them and asks before the car goes out, and if you sell it anyway the new
   owner comes back about "a dying starter motor, from your own repair" (`Shop.will_come_undone`, `SimGame.sell`, `h.loose`).
 - A half-finished job is as you left it after loading, on all 13 cars: up to 166 parts off, bolts half out, on stands. New is that hoods, doors and windows stay open as well.

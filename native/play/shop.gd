@@ -275,6 +275,8 @@ func _clear_bays() -> void:
 		room.junk_bay_2 = Game.g.bay < 1
 	if room and room.junk_bay_3 != (Game.g.bay < 2):
 		room.junk_bay_3 = Game.g.bay < 2
+	if room and room.yard_built != (Game.g.bay >= 3):
+		room.yard_built = Game.g.bay >= 3
 
 func _bring(c: Dictionary) -> Car:
 	var n := Car.make(c, Game.extra_of(c))
@@ -943,7 +945,7 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 		["upgrades", "bay"]:
 			var r: Dictionary = SimGame.upgrade_bay(g)
 			_clear_bays()
-			_said(r, "%s. %sMore room for more trouble." % [SimGame.bay_info(g).name, "The old boat things are gone. " if g.bay < 3 else ""], "cash")
+			_said(r, "%s. %s More room for more trouble." % [Facts.bay_name(g.bay), "The old boat things are gone." if g.bay < 3 else "The side roof is up, and there are lights over the cars for sale."], "cash")
 			main.stack.refresh("upgrades", Facts.upgrades("garage"))
 		["upgrades", "buy_lot"]:
 			var r: Dictionary = SimGame.buy_lot(g)
@@ -1213,12 +1215,13 @@ func end_day() -> void:
 				undone.append(c)
 				n.set_condition(n.signs(), int(c.get("seed", 1)))
 				n.remember(true)
-	var report: Dictionary = SimGame.end_day(g, func(car: Dictionary, chance: Variant) -> Variant:
+	var rust := func(car: Dictionary, chance: Variant) -> Variant:
 		var n: Car = cars.get(car.id)
 		if n == null:
 			return null
 		n.surface.night(g.day, chance)
-		return n.surface.measure())
+		return n.surface.measure()
+	var report: Dictionary = SimGame.end_day(g, rust, 1 if g.bay >= 3 else 0)
 	Game.changed.emit()
 	main.stack.show_screen("loading", {"title": "Day %d" % g.day, "text": g.news.text})
 	await main.fade(false, 0.3)

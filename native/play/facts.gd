@@ -291,7 +291,7 @@ static func upgrades(tab := "tools") -> Dictionary:
 	var bays: Array = []
 	for i in SimGame.BAYS.size():
 		var b: Dictionary = SimGame.BAYS[i]
-		bays.append({"name": b.name, "bays": b.bays, "rent": b.rent, "price": b.get("price", 0), "now": i == g.bay, "owned": i < g.bay, "next": i == g.bay + 1})
+		bays.append({"name": bay_name(i), "about": "A roof on the side wall for the fourth car. Lights over the cars for sale, and usually one more buyer for each of them." if b.bays > 3 else "", "bays": b.bays, "rent": b.rent, "price": b.get("price", 0), "now": i == g.bay, "owned": i < g.bay, "next": i == g.bay + 1})
 	return {"tab": tab, "cash": g.cash, "tools": tools, "bays": bays, "lot_price": SimGame.LOT_PRICE, "owns": g.ownsLot}
 
 static func letter(g: Dictionary) -> Dictionary:
@@ -309,6 +309,10 @@ static func over(kind: String) -> Dictionary:
 	return {"kind": kind, "name": Game.title, "day": g.day, "profit": g.stats.profit, "sold": g.stats.sold, "best": g.stats.best if g.stats.best else {}, "secrets": g.stats.lies, "rank": SimGame.rank_of(g)}
 
 # ---------- selling ----------
+
+## The rules call the last one a showroom window. What gets built is a roof and lights.
+static func bay_name(i: int) -> String:
+	return "Four bays and a lit sales row" if i == 3 else SimGame.BAYS[i].name
 
 static func sell(car: Dictionary) -> Dictionary:
 	var g := Game.g

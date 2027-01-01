@@ -51,6 +51,8 @@ var lid := Vector2.ZERO: set = set_lid
 ## The last tenant's boat things, bay by bay.
 @export var junk_bay_2 := true: set = set_junk_2
 @export var junk_bay_3 := true: set = set_junk_3
+## The roof on the side wall and the lights over the cars for sale, see yard.gd.
+@export var yard_built := false: set = set_yard
 ## One tube that does not want to start. Path under lights/.
 @export var failing_tube := "tube_4"
 
@@ -88,7 +90,7 @@ func _ready() -> void:
 	_sign()
 	var ears := get_node_or_null("/root/Sfx")
 	if ears: ears.call("building", self, AABB(Vector3(-9.0, -1.0, -12.0), Vector3(18.0, 8.0, 12.0))) # the shutters muffle the street
-	set_outside(show_outside); set_junk_2(junk_bay_2); set_junk_3(junk_bay_3)
+	set_outside(show_outside); set_junk_2(junk_bay_2); set_junk_3(junk_bay_3); set_yard(yard_built)
 	set_shutters(shutters); set_own_sky(own_sky); set_time(time_of_day); set_lights(light_state)
 	_sounds = preload("res://audio/garage_sounds.gd").new(); add_child(_sounds)
 
@@ -333,6 +335,16 @@ func set_outside(v: bool) -> void: show_outside = v; _show("outside/ground", v);
 func set_junk_2(v: bool) -> void: junk_bay_2 = v; _show("junk_bay_2", v)
 func set_junk_3(v: bool) -> void: junk_bay_3 = v; _show("junk_bay_3", v)
 
+var _yard: Yard
+func set_yard(v: bool) -> void:
+	yard_built = v
+	if not is_inside_tree() or v == (_yard != null): return
+	if v: _yard = Yard.new(); add_child(_yard); _light_yard()
+	else: _yard.queue_free(); _yard = null
+
+func _light_yard() -> void:
+	if _yard: _yard.light(1.0 if light_state == 1 else 0.0, _day < 0.5)
+
 ## Small things do not throw sun shadows of their own; nobody sees them and each costs a draw.
 const FINE := ["workshop/bench_clutter", "workshop/pegboard", "workshop/shelf_load_1", "workshop/shelf_load_2", "workshop/notebook", "workshop/inspection_lamp", "workshop/wall_calendar", "workshop/clock", "building/services",
 	"office_things/desk_clutter", "office_things/phone", "office_things/ledger", "office_things/key_board", "office_things/notice_board", "office_things/binder_shelf", "office_things/coffee_corner"]
@@ -423,7 +435,7 @@ func _apply_time() -> void:
 	for l: Node in get_tree().get_nodes_in_group("garage_outdoor"):
 		if is_ancestor_of(l): (l as Light3D).visible = _day < 0.3
 	for l: Node in find_children("light_wall_bulb*", "MeshInstance3D", true, false): (l as MeshInstance3D).set_instance_shader_parameter("on", 1.0 if _day < 0.3 else 0.0)
-	set_clock(time_of_day); _refresh_probes(); _fill()
+	set_clock(time_of_day); _refresh_probes(); _fill(); _light_yard()
 
 func _fill() -> void:
 	var l := get_node_or_null("lights/night_fill") as Light3D
@@ -440,7 +452,7 @@ func _lamp(n: String, k: float) -> void:
 		for t: Node in fix.find_children("light_tube_*", "MeshInstance3D", true, false): (t as MeshInstance3D).set_instance_shader_parameter("on", k if l == null or l.get_meta("full") > 0.0 else 0.0)
 
 func _apply_lights() -> void:
-	_fill()
+	_fill(); _light_yard()
 	for l: Node in get_tree().get_nodes_in_group("garage_tubes"):
 		if is_ancestor_of(l): _lamp(l.name, 1.0 if light_state == 1 else 0.0)
 	_verb("light_switch", "Switch off" if light_state == 1 else "Switch on")

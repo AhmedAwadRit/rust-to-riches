@@ -81,3 +81,18 @@ func test_a_fault_matters_on_dear_cars_too() -> void:
 		least = minf(least, share)
 		T.check(share > 0.045 and share < 0.16, "%s: an average fault takes %.1f percent off" % [m.id, share * 100.0])
 	print("  an average fault takes at least %.1f percent off" % (least * 100.0))
+
+## The lit sales row of the last garage: one more buyer for each car, and never more than the three who have room next to it.
+func test_a_lit_row_brings_buyers() -> void:
+	var came := [0, 0]
+	for s in 60:
+		for more in 2:
+			var g := SimGame.new_game(500 + s)
+			var car: Dictionary = g.listings[0].car
+			car.status = "sale"
+			car.price = maxi(50, SimGame.asking(g, car, []) / 2)
+			g.cars = [car]
+			SimGame.end_day(g, Callable(), more)
+			came[more] += g.visits.size()
+			T.check(g.visits.size() <= 3, "three people at most")
+	T.check(came[1] > came[0] * 1.3, "more people with the lights on: %d instead of %d" % [came[1], came[0]])

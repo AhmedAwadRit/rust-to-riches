@@ -590,7 +590,7 @@ static func _buyer_view(g: Dictionary, r: SimRng, car: Dictionary, p: Dictionary
 	return {"max": maxf(SimCar.scrap_value(car) * 0.9, most), "findings": SimMath.sorted_by(findings, func(x: Dictionary) -> float: return x.drop, true).slice(0, 3)}
 
 ## Who turns up in the morning for each car on the lot.
-static func _roll_visits(g: Dictionary, r: SimRng) -> void:
+static func _roll_visits(g: Dictionary, r: SimRng, more := 0) -> void:
 	g.visits = []
 	for car: Dictionary in g.cars:
 		if car.get("status") != "sale":
@@ -599,7 +599,7 @@ static func _roll_visits(g: Dictionary, r: SimRng) -> void:
 		var tries: int = r.weighted([0, 1, 2, 3], func(n: int) -> float: return crowd[n])
 		var tags: Array = SimModels.MODELS[car.model].tags
 		var floor_price: float = car.price * 0.8
-		for i in tries:
+		for i in mini(3, tries + more):
 			var p: Dictionary = r.weighted(SimPeople.BUYERS.values(), func(b: Dictionary) -> float:
 				return 0.0 if b.cap < floor_price else b.odds * (2.6 if SimMath.overlap(b.likes, tags) else 1.0 if b.id == "flipper" else 0.6))
 			# One of the flippers who turns up is Rico, unless Rico has stopped speaking to you.
@@ -843,7 +843,8 @@ static func answer_comeback(g: Dictionary, id: String, pay: bool) -> Dictionary:
 ## Close up for the night. `bubble`, if given, is func(car, r) -> metrics or null: the surface of the car pushes hidden rust back
 ## through the paint and measures itself again. Without it the rules do the sum on the numbers alone.
 ## Returns the morning report: {day, rent, bubbled: [car id], seized: name|null, over, rival: SimRival.night(), orders: {missed, fresh, soon}}.
-static func end_day(g: Dictionary, bubble := Callable()) -> Dictionary:
+## more: how many people come by for each car on top of the usual, when the sales row is lit.
+static func end_day(g: Dictionary, bubble := Callable(), more := 0) -> Dictionary:
 	var report := {"day": g.day, "rent": 0, "bubbled": [], "seized": null, "over": false, "rival": null, "orders": null}
 	g.day += 1
 	g.used = clampf(g.used - DAY_HOURS, 0.0, DAY_HOURS * 2.0) # overtime on a big job carries over
@@ -882,7 +883,7 @@ static func end_day(g: Dictionary, bubble := Callable()) -> Dictionary:
 			_bubble_numbers(g, car)
 		if car.body.metrics.rust - before > 0.004:
 			report.bubbled.append(car.id)
-	_roll_visits(g, r)
+	_roll_visits(g, r, more)
 	r.keep(g)
 	g.mail.append_array(g.comebacks.filter(func(x: Dictionary) -> bool: return x.day <= g.day))
 	g.comebacks = g.comebacks.filter(func(x: Dictionary) -> bool: return x.day > g.day)
