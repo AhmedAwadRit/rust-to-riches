@@ -20,6 +20,8 @@ const STATES := {
 	"repair_result": ["good", "bad"],
 	"receipt": ["parts", "tool"],
 	"sale_summary": ["honest", "quiet", "loss"],
+	"slip": ["buy", "tight", "paid"],
+	"handbook": ["lessons", "empty"],
 	"game_over": ["broke", "yours"],
 	"letter": ["customer", "court", "landlord", "thanks"],
 	"toolbox": ["tools", "sockets", "many", "shop", "pages"],
@@ -27,7 +29,7 @@ const STATES := {
 	"settings": ["display", "graphics", "sound", "controls", "gameplay", "listening", "conflict", "keep"],
 	"pause": ["career", "busy", "free"],
 	"confirm": ["delete", "keep", "message"],
-	"hud": ["look", "blocked", "bolt", "over", "seized", "business", "workshop", "first_day", "talk", "tags", "part", "wrong_tool"],
+	"hud": ["look", "blocked", "bolt", "over", "seized", "business", "workshop", "first_day", "talk", "tags", "part", "wrong_tool", "lesson", "wrong", "done", "table", "keys", "spot", "screen", "marks"],
 }
 
 static func of(screen: String, state: String) -> Dictionary:
@@ -61,7 +63,7 @@ static func of(screen: String, state: String) -> Dictionary:
 				t += [["impact_wrench", "Impact wrench", "Air, noise, and no idea when to stop."], ["filter_wrench", "Oil filter wrench", ""], ["extractor_set", "Extractor and thread set", ""], ["multimeter", "Multimeter", ""], ["stethoscope", "Mechanic's stethoscope", ""], ["compression_tester", "Compression tester", ""]]
 			if state in ["shop", "pages"]:
 				t = [["hand", "Bare hands", "Free, and always where you left them."], ["magnet", "Fridge magnet", "Sticks to steel. Does not stick to filler."], ["multimeter", "Multimeter", ""], ["stethoscope", "Mechanic's stethoscope", ""], ["compression_tester", "Compression tester", ""], ["ramps", "Portable ramps", ""], ["diagnostic_scanner", "Engine analyser", ""],
-					["pressure_washer", "Pressure washer", "Dirt hides rust. Start here."], ["grinder", "Grinder", "Takes rust and paint down to clean metal."], ["sanding_block", "Sanding block", ""], ["filler", "Filler", "Fills what the grinder left. A magnet will know."], ["primer", "Primer", ""], ["spray_gun", "Spray gun", ""], ["polish", "Polish", ""], ["dent_puller", "Dent puller", ""], ["person", "Pay the kid to finish", "$35 and 2 hours for the rest of it."]]
+					["pressure_washer", "Pressure washer", "Dirt hides rust. Start here."], ["grinder", "Grinder", "Takes rust and paint down to clean metal."], ["sanding_block", "Sanding block", ""], ["filler", "Filler", "Fills what the grinder left. A magnet will know."], ["primer", "Primer", ""], ["spray_gun", "Spray gun", ""], ["polish", "Polish", ""], ["dent_puller", "Dent puller", ""], ["person", "Pay the kid to finish", "$35 for the rest of it."]]
 				var paints := {"The color it has": "", "Signal red": "#b3322a", "Harbor blue": "#2f6f9f", "Cream": "#e8e2d2", "Bottle green": "#2f5a43", "Mustard": "#d9a531", "Graphite": "#2b3036", "Silver": "#a9aeb2", "White": "#edece8"}
 				var shop: Array = t.map(func(x: Array) -> Dictionary: return {"id": x[0], "name": x[1], "about": x[2]})
 				shop[12].merge({"sizes": paints.keys(), "swatches": paints.values(), "size": "Mustard"})
@@ -74,9 +76,12 @@ static func of(screen: String, state: String) -> Dictionary:
 			for i in [1, 2, 3]:
 				l[i].sizes = ["10 mm", "13 mm", "17 mm", "19 mm", "21 mm"]
 				l[i].size = "13 mm"
-			return {"title": "Toolbox", "tools": l, "current": "ratchet" if state != "tools" else "hand"}
+			if state == "many":
+				l[3].merge({"mark": true, "why": "The head bolts need 45 Nm"})
+				l.append({"id": "lift", "name": "Two-post lift", "about": "", "locked": true})
+			return {"title": "Toolbox", "tools": l, "current": "ratchet" if state != "tools" else "hand", "more": {"text": "More tools in the shop catalog", "action": "catalog"} if state != "sockets" else {}}
 		"pause":
-			var d := {"name": "Kowalski's Garage", "day": 12, "cash": 4310, "hours_left": 6.5, "saved_ago": 250}
+			var d := {"name": "Kowalski's Garage", "day": 12, "cash": 4310, "hours_left": 6.5, "saved_ago": 250, "tutorial": "Play the tutorial again" if state == "career" else ""}
 			if state == "busy":
 				d.merge({"can_save": false, "why_not": "Finish with the seller first."})
 			d.free = state == "free"
@@ -129,7 +134,7 @@ static func of(screen: String, state: String) -> Dictionary:
 				{"id": "floor_jack", "name": "Floor jack", "about": "Lifts a corner. Does not promise to hold it.", "price": 130},
 				{"id": "engine_stand", "name": "Engine stand", "about": "Holds the engine at the height of your eyes instead of your ankles.", "price": 110, "needs": "Needs an engine hoist first"},
 				{"id": "analyser", "name": "Engine analyser", "about": "Fuel, spark and temperature faults, plus the true mileage.", "price": 380},
-				{"id": "impact_wrench", "name": "Air tools", "about": "Every repair takes a third less time.", "price": 850},
+				{"id": "impact_wrench", "name": "Air tools", "about": "The impact wrench spins a bolt out in a second and gets rusty ones moving. It does not know how tight is right, so finish with the torque wrench or you will snap one.", "price": 850},
 				{"id": "booth", "name": "Spray booth", "about": "Paint and primer in half the time, and a finish worth more.", "price": 2400}],
 				"bays": [{"name": "One bay", "bays": 1, "rent": 260, "owned": true}, {"name": "Two bays", "bays": 2, "rent": 420, "price": 2800, "now": true}, {"name": "Three bays", "bays": 3, "rent": 650, "price": 9000, "next": true}, {"name": "Four bays and a showroom window", "bays": 4, "rent": 1100, "price": 26000}]}
 		"finances":
@@ -137,7 +142,7 @@ static func of(screen: String, state: String) -> Dictionary:
 				return {"cash": 1500, "rent": 260, "rent_days": 6, "rank": "Tire kicker", "next_rank": {"name": "Driveway dealer", "profit": 2500}, "name_word": "Nobody knows you", "ledger": []}
 			var d := {"cash": 4310 if state == "books" else 120, "rent": 420, "rent_days": 2 if state == "books" else 1, "rank": "Driveway dealer", "next_rank": {"name": "Known at the auction", "profit": 9000}, "name_word": "Decent", "profit": 5230, "sold": 6, "best": {"name": "1991 Wagon", "profit": 2310}, "secrets": 3,
 				"cars": [{"title": "1987 Pico", "paid": 900, "spent": 268, "value": 2380}, {"title": "1985 Loaf", "paid": 1450, "spent": 0, "value": 1210}],
-				"ledger": [{"day": 12, "why": "Sold 1991 Vollmer 240 Wagon", "amount": 4650}, {"day": 12, "why": "Clutch cable for the Pico", "amount": -28}, {"day": 11, "why": "Bought 1985 Kasai Loaf", "amount": -1450}, {"day": 9, "why": "Bolts and seals", "amount": -14}, {"day": 9, "why": "Torque wrench", "amount": -85}, {"day": 8, "why": "Rent", "amount": -420}, {"day": 8, "why": "Refunded Priya Lindholm", "amount": -310}, {"day": 6, "why": "Sold 1983 Fazzari Pico", "amount": 1780}, {"day": 5, "why": "Primer and paint", "amount": -96}, {"day": 3, "why": "Bought 1983 Fazzari Pico", "amount": -540}]}
+				"ledger": [{"day": 12, "clock": "2:30 pm", "why": "Sold 1991 Vollmer 240 Wagon", "car": "", "amount": 4650, "balance": 4310}, {"day": 12, "clock": "10:05 am", "why": "Clutch cable", "car": "1987 Pico", "amount": -28, "balance": -340}, {"day": 11, "clock": "4:15 pm", "why": "Bought 1985 Kasai Loaf", "car": "", "amount": -1450, "balance": -312}, {"day": 9, "why": "Bolts and seals", "amount": -14}, {"day": 9, "why": "Torque wrench", "amount": -85}, {"day": 8, "why": "Rent", "amount": -420}, {"day": 8, "why": "Refunded Priya Lindholm", "amount": -310}, {"day": 6, "why": "Sold 1983 Fazzari Pico", "amount": 1780}, {"day": 5, "why": "Primer and paint", "amount": -96}, {"day": 3, "why": "Bought 1983 Fazzari Pico", "amount": -540}]}
 			return d
 		"computer":
 			var d := {"tab": state, "day": 12, "clock": "9:30 am", "news": "Salt trucks out early. Everybody checking their wheel arches.", "hours_left": 8, "orders": 1, "cash": 4310, "ads": [
@@ -172,11 +177,25 @@ static func of(screen: String, state: String) -> Dictionary:
 			return {"shop": "Careen Auto Parts", "address": "9 Dock Road, 555-0117", "day": 12, "lines": [["Valve cover gasket, factory", 36], ["Clutch cable", 28], ["Bolts, M6, bag of ten", 4]], "total": 68, "cash": 4242, "note": "Keep this. Buyers like paper."}
 		"sale_summary":
 			if state == "loss":
-				return {"car": "1984 Hauler", "buyer": "Walt Bergen", "price": 2100, "paid": 1900, "parts": 340, "hours": 9, "profit": -140, "secrets": 0, "name_word": "Decent"}
-			var d := {"car": "1987 Pico", "buyer": "Priya Lindholm", "price": 2300, "paid": 900, "parts": 268, "hours": 6.5, "profit": 1132, "secrets": 0, "name_word": "Trusted", "thanks": "It is so small. I love it.", "best": true, "rank": "Driveway dealer"}
+				return {"car": "1984 Hauler", "buyer": "Walt Bergen", "revenue": 2100, "lines": [["Bought for", -1900], ["Bringing it home, fees", 0], ["Parts", -340]], "profit": -140, "secrets": 0, "name_word": "Decent"}
+			var d := {"car": "1987 Pico", "buyer": "Priya Lindholm", "revenue": 2300, "lines": [["Bought for", -900], ["Bringing it home, fees", 0], ["Parts", -186], ["Paint and material", -62], ["Help from the kid", -20]], "profit": 1132, "secrets": 0, "name_word": "Trusted", "thanks": "It is so small. I love it.", "best": true, "rank": "Driveway dealer"}
 			if state == "quiet":
 				d.merge({"secrets": 2, "best": false, "rank": "", "left": {"gain": 920, "cost": 174.0}}, true)
 			return d
+		"slip":
+			if state == "paid":
+				return {"title": "The Pico is yours", "about": "1987 Fazzari Pico, from Dana Okafor", "rows": [["The car", 650]], "before": 1500, "total": 650, "after": 850, "receipt": true, "next": "The Pico stands in your first bay. Go home and open the hood with {key:interact}."}
+			if state == "tight":
+				return {"title": "Buy the compression tester?", "rows": [["Compression tester", 140], ["Regular customer", -10]], "before": 190, "yes": "Pay $130", "no": "Not yet"}
+			return {"title": "Buy the Pico?", "about": "1987 Fazzari Pico, from Dana Okafor", "rows": [["The car", 650], ["Towing it home", 45]], "before": 1500, "total": 695, "after": 805, "yes": "Pay $695", "no": "Not yet"}
+		"handbook":
+			if state == "empty":
+				return {"lessons": []}
+			return {"current": "bolts", "lessons": [
+				{"id": "tools", "name": "The toolbox", "icon": "toolbox", "done": true, "lines": ["Press {key:tool_wheel} and point at a tool."]},
+				{"id": "bolts", "name": "Bolts and sockets", "icon": "ratchet", "done": true, "again": true, "lines": ["The size of a bolt is the size of its head in millimeters. A 13 mm bolt needs a 13 mm socket.", "Take the ratchet out of the toolbox with {key:tool_wheel}, then change the socket with {key:size_up} and {key:size_down}.", "Hold {key:use} on the bolt and turn. Counterclockwise is out."], "keys": [["use", "Hold it and turn the bolt"], ["size_up", "Bigger socket"], ["size_down", "Smaller socket"], ["rotate_part", "Undo, or do up"]]},
+				{"id": "torque", "name": "How tight is right", "icon": "torque_wrench", "lines": ["Too loose and it leaks. Too tight and the thread is gone."]},
+				{"id": "price", "name": "Talking about the price", "icon": "handshake", "lines": ["Everything you find is a reason to pay less."]}]}
 		"game_over":
 			var d := {"kind": state, "name": "Kowalski's Garage", "day": 23 if state == "broke" else 142, "profit": 1180 if state == "broke" else 153400, "sold": 4 if state == "broke" else 71, "best": {"name": "1987 Pico" if state == "broke" else "1969 Cuneo", "profit": 940 if state == "broke" else 38200}, "secrets": 5, "rank": "Tire kicker" if state == "broke" else "Rust baron"}
 			return d
@@ -268,7 +287,7 @@ static func after(n: Node, screen: String, state: String) -> void:
 
 static func hud(h: Node, state: String) -> void:
 	h.money(4310)
-	h.day({"day": 12, "hours_left": 6.5})
+	h.day({"day": 12, "clock": "11:30 am", "hours_left": 6.5})
 	match state:
 		"look":
 			h.prompt({"action": "interact", "verb": "Open", "name": "the hood", "detail": "Oil cap, coolant, leaks"})
@@ -294,7 +313,6 @@ static func hud(h: Node, state: String) -> void:
 			h.progress("Waiting for the paint to dry", 0.42)
 		"workshop":
 			h.day({"day": 1, "hours_left": 99, "free": true})
-			h.status(true)
 		"first_day":
 			h.day({"day": 1, "hours_left": 8.0})
 			h.checklist([{"text": "Go and see a car", "done": true}, {"text": "Buy it for less than they ask", "now": true, "how": "Look it over first. Everything you find is a reason to pay less."}, {"text": "Fix it, or hide it"}, {"text": "Put it up for sale"}, {"text": "Agree on a price with a buyer"}], "Your first flip")
@@ -309,3 +327,52 @@ static func hud(h: Node, state: String) -> void:
 		"wrong_tool":
 			h.tool({"id": "ratchet", "name": "Socket ratchet", "kind": "driver", "socket": 10.0, "loosen": true, "left": -1})
 			h.work_hover({"kind": "part", "name": "valve cover", "size": "2.4 kg", "can": false, "why": "The air box is in the way.", "verb": "Take off", "at": Vector2(1000, 600)})
+		"lesson":
+			h.objective({"title": "Your first flip", "step": 3, "of": 13, "text": "Press {key:tool_wheel} and pick the socket ratchet.", "how": "The bolts on this cover are 13 mm. You can keep walking while the toolbox is open.", "part": 0.5})
+			h.toast("Day 12. Nice weather for rust.", "note")
+			h.keys(WALK)
+			h.tool({"id": "ratchet", "name": "Socket ratchet", "size": "13 mm"})
+			h.paid({"n": 1, "amount": -25, "why": "Battery", "car": "Pico"})
+			h.paid({"n": 2, "amount": -0.2, "why": "Primer", "car": "Pico"})
+			h.paid({"n": 3, "amount": 650, "why": "Sold the Pico to Priya Lindholm"})
+			h.checklist([{"text": "Drive once round the block", "now": true}], "Your first flip")
+		"wrong":
+			h.objective({"title": "Your first flip", "step": 6, "of": 13, "text": "Undo the four bolts of the valve cover with {key:use}.", "part": 0.25, "wrong": "That is a 10 mm socket. These bolts are 13 mm: press {key:size_up}."})
+			h.work_hover({"kind": "part", "name": "valve cover", "can": false, "why": "Four bolts still hold it.", "verb": "Take off", "at": Vector2(420, 260), "lines": [["Condition", "Leaking", "warn"], ["Fasteners left", "4", ""]]})
+		"done":
+			h.objective({"title": "Your first flip", "step": 6, "of": 13, "text": "The valve cover is off.", "done": true})
+			h.spotlight("day", "The day ends at six. Rent is due every seventh day.")
+		"table":
+			h.keys(WORK, 0.0, true)
+			h.tool({"id": "screwdriver_slotted", "name": "Slotted screwdriver"})
+			h.work_hover({"kind": "fastener", "name": "valve cover bolt", "at": Vector2(980, 560), "can": true, "tool_ok": false, "tool_why": "A screwdriver does not hold a hex head.", "lines": [["Condition", "Damaged", "bad"], ["Fasteners left", "2", ""], ["Needs", "13 mm socket on the ratchet", ""], ["In your hand", "Slotted screwdriver", "bad"], ["Torque", "10 Nm", "good"]], "next": [["tool_wheel", "Pick the right tool"], ["next_job", "Show the next step"]]})
+		"keys":
+			h.keys(WALK)
+			h.say("Dana Okafor", "Sorry about the boxes. Take a look, but I have a truck coming at four and somebody has to be here to let them in.", 0)
+		"marks":
+			var cam := Camera3D.new()
+			h.root.add_child(cam)
+			cam.make_current()
+			h.keys(WALK)
+			h.pointer({"world": Vector3(0, 0, -3), "text": "Open the hood", "color": "blue"})
+			var more := [{"world": Vector3(-2, 0, -4), "text": "Ready", "color": "green"}, {"world": Vector3(2, 0.4, -4), "text": "The air box first", "color": "amber"}, {"world": Vector3(2, -0.8, -3), "text": "Snapped", "color": "red"},
+				{"world": Vector3(-1.6, -1, -3), "text": "Look here", "color": "white"}, {"world": Vector3(9, 0, 4), "text": "Your computer", "color": "blue"}, {"world": Vector3(-14, 3, -6), "text": "Ready", "color": "green"}]
+			for m: Dictionary in more:
+				var p := Hud.Marks.Pointer.new()
+				p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				p.info = m
+				h.root.add_child(p)
+		"spot":
+			h.spotlight("money", "This is your money. Everything you buy comes off it.")
+		"toolbox":
+			h.objective({"title": "Your first flip", "step": 3, "of": 13, "text": "Press {key:tool_wheel} and pick the socket ratchet."})
+			h.keys(WALK)
+			h.tool({"id": "hand", "name": "Bare hands"})
+		"screen":
+			h.covered(true)
+			h.objective({"title": "Your first flip", "step": 2, "of": 13, "text": "Choose the Pico and go to see it.", "how": "It is the cheapest car in the paper."})
+			h.paid({"n": 1, "amount": -25, "why": "Battery", "car": "Pico"})
+			h.toast("Saved.", "good")
+
+const WALK := [["move_forward+move_left+move_back+move_right", "Walk"], ["interact", "Use what you look at"], ["tool_wheel", "Toolbox"], ["next_job", "Hint"], ["notebook", "Notebook"], ["legend", "Hide this list"]]
+const WORK := [["use", "Hold it and turn the bolt"], ["alt", "Hold it and look round"], ["next_job", "Hint"], ["tool_wheel", "Toolbox"], ["size_up", "Bigger socket"], ["size_down", "Smaller socket"], ["rotate_part", "Undo, or do up"], ["interact", "Put it down"], ["inspect", "Look closely"], ["cancel", "Done here"]]

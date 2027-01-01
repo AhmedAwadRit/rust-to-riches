@@ -35,6 +35,8 @@ const INNER := [
 ## How far a door swings, in degrees. Paths as in INNER, plus lids and doors of furniture.
 const SWING := {"building/office/hinge_door_office": 98.0, "building/door_personnel/hinge_door_personnel": -100.0, "office_things/fridge/hinge_fridge_door": 105.0, "workshop/tool_chest/hinge_chest_lid": -72.0}
 
+const DOORS := {"door": ["building/office/hinge_door_office", "office_door"], "fridge": ["office_things/fridge/hinge_fridge_door", "fridge"]} ## kind: what swings, what the ears call it
+
 @export_range(0.0, 24.0, 0.05) var time_of_day := 10.5: set = set_time
 ## Clouds: x how much of the sky is shut, y how dark they are. Zero is the clear day of the table. Comes from world/weather/weather.gd.
 var lid := Vector2.ZERO: set = set_lid
@@ -70,7 +72,9 @@ func _ready() -> void:
 		if n: n.add_to_group("interact"); n.set_meta("kind", m[1]); n.set_meta("label", m[2]); n.set_meta("verb", m[3])
 	for f: String in SWING:
 		var h := _n(f) as Node3D
-		if h: h.set_meta("closed", h.rotation)
+		if h: h.set_meta("closed", h.rotation); h.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF # drawn where it is: a hand is on it
+	var home := _n("building/door_personnel/hinge_door_personnel")
+	if home: home.set_meta("handle", Vector3(-0.775, 1.02, 0.085))
 	for f: String in FINE:
 		var n := get_node_or_null(f)
 		if n: for m: Node in n.find_children("*", "VisualInstance3D", true, false): (m as VisualInstance3D).layers = 2
@@ -135,6 +139,7 @@ func _n(path: String) -> Node:
 	return n
 
 func _process(dt: float) -> void:
+	if not _busy.is_empty(): _move_doors(dt)
 	if light_state != 1: return
 	_flick_t -= dt
 	if _flick_t > 0.0: return
@@ -155,16 +160,19 @@ func use(node: Node) -> bool:
 			for s: Node in find_children("hinge_switch", "MeshInstance3D", true, false): (s as Node3D).rotation.x = deg_to_rad(6.0 if light_state == 1 else -6.0)
 			thing_used.emit("light_switch", light_state == 1)
 		"shutter":
-			var i := node.get_meta("index", 0) as int; var to := 0.0 if _shutter_to(i) > 0.5 else 1.0
+			var i := node.get_meta("index", 0) as int
+			var r := _roll.get(i) as Tween
+			if r and r.is_valid() and r.is_running(): return true # it is on its way
+			var to := 0.0 if _shutter_to(i) > 0.5 else 1.0
 			_goal[i] = to
-			if _roll.has(i) and (_roll[i] as Tween).is_valid(): (_roll[i] as Tween).kill()
+			if r and r.is_valid(): r.kill() # it waits for somebody under it: back up
 			var t := create_tween(); _roll[i] = t; t.tween_method(func(v: float) -> void: set_shutter(i, v), shutters[i], to, maxf(0.05, absf(to - shutters[i]) * 7.0))
+			_busy["shutter_%d" % i] = {"shutter": i}
 			_said(node, "shutter", to > 0.5, "Close", "Open")
 		"radio": _on[kind] = not _on.get(kind, false); _said(node, kind, _on[kind], "Switch off", "Switch on")
 		"compressor": _on[kind] = not _on.get(kind, false); _said(node, kind, _on[kind], "Switch off", "Switch on")
 		"sink": _on[kind] = not _on.get(kind, false); _said(node, kind, _on[kind], "Turn off", "Wash hands")
-		"fridge": _swing(node, "office_things/fridge/hinge_fridge_door", "fridge")
-		"door": _swing(node, "building/office/hinge_door_office", "office_door")
+		"fridge", "door": _swing(node, DOORS[kind][0], DOORS[kind][1])
 		_: return false
 	return true
 
@@ -195,10 +203,82 @@ func _verb(kind: String, verb: String) -> void:
 func _said(node: Node, what: String, on: bool, verb_on: String, verb_off: String) -> void:
 	node.set_meta("verb", verb_on if on else verb_off); thing_used.emit(what, on)
 
+# ---- doors that swing: while one moves it cannot be used, and it does not go through you
+
+var _busy := {} ## what moves now: path -> {node, what, at, wait}, or shutter_1 -> {shutter}
+var _state := {} ## path -> Hinge.State
+var _box := {} ## path -> what it takes up, in its own space
+
+func door_state(path: String) -> int: return _state.get(path, Hinge.State.OPEN if _on.get(_what(path), false) else Hinge.State.CLOSED)
+
+func _what(path: String) -> String:
+	for k: String in DOORS: if DOORS[k][0] == path: return DOORS[k][1]
+	return ""
+
 func _swing(node: Node, path: String, what: String) -> void:
-	_on[what] = not _on.get(what, false); var to := 1.0 if _on[what] else 0.0
-	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT); t.tween_method(func(v: float) -> void: set_door(path, v), 1.0 - to, to, 0.7)
-	_said(node, what, _on[what], "Close", "Open")
+	var h := _n(path) as Node3D
+	if h == null or door_state(path) in [Hinge.State.OPENING, Hinge.State.CLOSING]: return
+	var from: float = _busy[path].at if _busy.has(path) else 1.0 if _on.get(what, false) else 0.0
+	var opens: bool = not _on.get(what, false); _on[what] = opens
+	_state[path] = Hinge.State.OPENING if opens else Hinge.State.CLOSING
+	var d := {"node": node, "what": what, "at": from, "wait": 0.0}
+	_busy[path] = d
+	node.set_meta("verb", "Close" if opens else "Open")
+	var p := get_tree().get_first_node_in_group("player") as Player
+	if p and p.enabled and p.looking_at == node:
+		var lever := Vector3.INF
+		if path == DOORS.door[0]: lever = Vector3(-0.71, 1.03, 0.055 if h.to_local(p.cam.global_position).z > 0.0 else -0.093) # one on each side
+		var how := Hinge.hold_of(h, _box_of(path, h), Vector3.UP, deg_to_rad(SWING[path]) * (1.0 if opens else -1.0), false, p.cam.global_transform, lever)
+		d.wait = p.hands.work(h, how, func() -> float: return (d.at if opens else 1.0 - d.at) if _busy.get(path) == d and _state[path] != Hinge.State.BLOCKED else 1.0)
+	if d.wait <= 0.0: thing_used.emit(what, opens)
+
+func _box_of(path: String, h: Node3D) -> AABB:
+	if not _box.has(path):
+		var b := AABB()
+		for m in Hinge.meshes_of(h): var k := Hinge._seen_from(m, h) * m.get_aabb(); b = b.merge(k) if b.has_volume() else k
+		if path == DOORS.door[0]: b.position.z = -0.04; b.size.z = 0.04
+		_box[path] = b
+	return _box[path]
+
+func _move_doors(dt: float) -> void:
+	for path: String in _busy.keys():
+		var d: Dictionary = _busy[path]
+		if d.has("shutter"): _watch_shutter(path, d.shutter); continue
+		if d.wait > 0.0:
+			d.wait -= dt
+			if d.wait > 0.0: continue
+			thing_used.emit(d.what, _on[d.what])
+		var h := _n(path) as Node3D; var to := 1.0 if _on[d.what] else 0.0; var next := move_toward(d.at, to, dt / 0.7)
+		var pose := Transform3D(Basis.from_euler(_turned(h, path, _soft(next))), h.position)
+		if not Hinge.make_way(h, _box_of(path, h), pose, get_tree().get_first_node_in_group("player") as CharacterBody3D, dt, Transform3D(Basis.from_euler(_turned(h, path, to)), h.position)):
+			d.stuck = d.get("stuck", 0.0) + dt
+			if d.stuck > 0.15: _state[path] = Hinge.State.BLOCKED
+			continue
+		d.stuck = 0.0
+		_state[path] = Hinge.State.OPENING if to > 0.5 else Hinge.State.CLOSING
+		d.at = next; h.rotation = _turned(h, path, _soft(next))
+		if next == to: _busy.erase(path); _state[path] = Hinge.State.OPEN if to > 0.5 else Hinge.State.CLOSED
+
+static func _soft(x: float) -> float: return 0.5 - 0.5 * cos(PI * x)
+
+func _turned(h: Node3D, path: String, open: float) -> Vector3:
+	return (h.get_meta("closed", Vector3.ZERO) as Vector3) + Vector3(0.0, deg_to_rad(SWING.get(path, 90.0) as float) * open, 0.0) if not path.ends_with("lid") else Vector3(deg_to_rad(SWING[path] as float) * open, 0.0, 0.0)
+
+## A shutter that comes down waits while somebody or a car is under it.
+func _watch_shutter(key: String, i: int) -> void:
+	var t := _roll.get(i) as Tween
+	if t == null or not t.is_valid() or not t.is_running() and not _busy[key].get("held", false): _busy.erase(key); return
+	if _goal.get(i, 1.0) > 0.5: return
+	var bar := _bars.get(i) as StaticBody3D
+	if bar == null: return
+	var shape := BoxShape3D.new(); shape.size = Vector3(3.2, 0.22, 0.3)
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = shape; q.collision_mask = 0b1010100 # you, cars, people
+	q.transform = (bar.get_parent() as Node3D).global_transform * Transform3D(Basis.IDENTITY, Vector3(bar.position.x, bar.position.y - (SHUTTER_TOP - shutters[i] * (SHUTTER_TOP - 0.10)) * 0.5 - 0.1, bar.position.z))
+	var under := not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	if under == _busy[key].get("held", false): return
+	_busy[key].held = under
+	if under: t.pause()
+	else: t.play()
 
 func set_time(v: float) -> void:
 	time_of_day = fposmod(v, 24.0)
@@ -223,9 +303,16 @@ func set_shutter(i: int, open: float) -> void:
 	shutters[i] = clampf(open, 0.0, 1.0); _pose_shutter(i); _pick_gi(); shutter_moved.emit(i, shutters[i])
 
 ## open: 0 closed, 1 fully open. path: a key of SWING.
+## Whatever moves it at that moment has lost it.
 func set_door(path: String, open: float) -> void:
 	var h := _n(path) as Node3D
-	if h: h.rotation = (h.get_meta("closed", Vector3.ZERO) as Vector3) + Vector3(0.0, deg_to_rad(SWING.get(path, 90.0) as float) * open, 0.0) if not path.ends_with("lid") else Vector3(deg_to_rad(SWING[path] as float) * open, 0.0, 0.0)
+	if h == null: return
+	h.rotation = _turned(h, path, open)
+	var what := _what(path)
+	if what == "": return
+	_busy.erase(path); _on[what] = open > 0.5; _state[path] = Hinge.State.OPEN if open > 0.5 else Hinge.State.CLOSED
+	for n: Node in get_tree().get_nodes_in_group("interact"):
+		if is_ancestor_of(n) and DOORS.has(n.get_meta("kind", "")) and DOORS[n.get_meta("kind")][1] == what: n.set_meta("verb", "Close" if open > 0.5 else "Open")
 
 ## Turns the hands of the wall clock.
 func set_clock(hour: float) -> void:

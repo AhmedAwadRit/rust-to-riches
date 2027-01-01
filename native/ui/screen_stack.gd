@@ -5,7 +5,7 @@ class_name ScreenStack extends CanvasLayer
 
 signal action(screen: String, id: String, data: Dictionary)
 signal emptied
-signal covered(on: bool)     ## a screen is open, or none is any more
+signal covered(on: bool)     ## a screen lies over the game, or none does any more. One you can walk behind (the toolbox) does not count
 
 const PATH := "res://ui/screens/%s.tscn"
 
@@ -27,8 +27,11 @@ func show_screen(id: String, data := {}, replace := false) -> Screen:
 	add_child(s)
 	s.action.connect(func(a: String, d: Dictionary) -> void: action.emit(id, a, d))
 	s.open(data)
-	covered.emit(true)
+	_tell()
 	return s
+
+func _tell(asking := false) -> void:
+	covered.emit(asking or top() != null and not top().see_through)
 
 func top() -> Screen:
 	return _open[-1] if _open else null
@@ -53,6 +56,7 @@ func close_top() -> void:
 		s.visible = true
 		s.modulate.a = 1.0
 		s._first.call_deferred(s.get_meta("lit", ""))
+		_tell()
 	else:
 		covered.emit(false)
 		emptied.emit()
@@ -65,12 +69,18 @@ func close_all() -> void:
 
 ## Asks something over whatever is open: var yes: bool = await stack.ask({title, text, yes, no, danger})
 func ask(data: Dictionary) -> bool:
+	return await ask_with("confirm", data)
+
+## The same with another sheet that answers "yes" or "no": await stack.ask_with("slip", {title, rows, before, total, after})
+func ask_with(id: String, data: Dictionary) -> bool:
 	var f := get_viewport().gui_get_focus_owner()
-	var s: Screen = (load(PATH % "confirm") as PackedScene).instantiate()
+	var s: Screen = (load(PATH % id) as PackedScene).instantiate()
 	add_child(s)
 	s.open(data)
+	_tell(true)
 	var got: Array = await s.action
 	s.close()
+	_tell()
 	if is_instance_valid(f) and f.is_inside_tree():
 		f.grab_focus()
 	return got[0] == "yes"

@@ -520,6 +520,7 @@ func _menus() -> void:
 	await sec(0.5)
 	await press(JOY_BUTTON_B)
 	await sec(0.8)
+	get_node("/root/Settings").set_value("gameplay", "taught", true) # the first flip has its own run, first_flip.gd
 	await choose("new_career")
 	await until(func() -> bool: return has("new_career"), "the new career", 5)
 	await all_in_reach()

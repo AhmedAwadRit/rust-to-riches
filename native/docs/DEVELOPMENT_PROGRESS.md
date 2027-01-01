@@ -22,6 +22,15 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-01, version 0.3.0: knowing what to do**
+- Asked for after the owner had played 0.2.7 and did not find out how to play it. Not published.
+- New parts: `play/tutorial.gd` (Your first flip, 13 stages), `play/guide.gd` (the one place that knows the next step, for the hint key, the lesson and the marks),
+  `play/lessons.gd` and `play/toolkit.gd` (which tools are owned, and how a new one is taught), `play/legend.gd` (keys at the bottom right), `ui/hud_marks.gd`,
+  `play/chatter.gd`, `play/punch.gd`, `people/tumble.gd`.
+- Working on your own cars costs no business hours (`Game.untimed`). The practice garage is a career of its own that is never saved over yours (`Game.practice`).
+- Tests: `test_guide`, `test_money`, `test_body_counts`, `test_hud_always`, `test_hud_loading`, `test_doors`, `test_chatter`, `test_punch`, and `tests/play/first_flip.gd`, which plays
+  the first flip with real keys. Tests and tools keep their careers and settings in files of their own now.
+
 **2027-01-01, the Mac version**
 - Demo 0.2.7 for Windows was published on 2026-12-31: https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.2.7
 - The game runs on a Mac with an Apple chip, on Metal. On a virtual Mac with three cores it passed its own check at about 60 pictures a second with full graphics (Low, 1024 x 768).

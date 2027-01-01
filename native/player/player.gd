@@ -27,6 +27,11 @@ const CARRY_MAX := 32.0 # kg, more needs a hoist
 @onready var torch: SpotLight3D = $Head/Camera/Torch
 
 var enabled := true: set = set_enabled ## false while a screen, the work camera or a car has control
+var menu_open := false: ## the toolbox is open: you walk, but you do not look round, use or pick up anything
+	set(v):
+		menu_open = v
+		if v:
+			_say({})
 var crouching := false
 var _run := false ## pressed once. Until you stop
 var running := false
@@ -81,6 +86,8 @@ func place(at: Transform3D) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not enabled:
 		return
+	if menu_open and not (e.is_action("crouch") or e.is_action("sprint")):
+		return
 	if e is InputEventMouseMotion and Controls.mouse == Input.MOUSE_MODE_CAPTURED:
 		if held and Input.is_action_pressed("rotate_part"):
 			_turn_held(e.relative * 0.008)
@@ -106,7 +113,7 @@ func _turn_held(by: Vector2) -> void:
 	_held_basis = Basis(Vector3.UP, by.x) * Basis(Vector3.RIGHT, by.y) * _held_basis
 
 func _process(dt: float) -> void:
-	if enabled:
+	if enabled and not menu_open:
 		var p := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		if p.length() > 0.01:
 			var s: float = 2.7 * dt * Settings.get_value("controls", "pad_sensitivity", 1.0)
@@ -210,7 +217,7 @@ func _feet(moved: float) -> void:
 # ---------- hands ----------
 
 func _reach() -> void:
-	if not enabled:
+	if not enabled or menu_open:
 		return
 	ray.force_raycast_update()
 	var hit := ray.get_collider() as Node

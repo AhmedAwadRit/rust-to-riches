@@ -8,6 +8,9 @@ class_name Screen extends Control
 signal action(id: String, data: Dictionary)
 signal closed
 
+const HEAD := 68.0      ## this much at the top stays free: there the HUD shows your money and what to do next, over every screen
+
+var see_through := false ## the game goes on behind it, and the HUD stays as it is
 var data := {}
 var closing := false
 var _rebuild := false
@@ -50,7 +53,7 @@ func close() -> void:
 	var lit := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if lit and is_ancestor_of(lit): # while it fades, Tab would still go from button to button here instead of opening the toolbox
 		lit.release_focus()
-	if not Look.still() and is_inside_tree():
+	if not see_through and not Look.still() and is_inside_tree():
 		var t := create_tween()
 		t.tween_property(self, "modulate:a", 0.0, Look.FAST)
 		await t.finished
@@ -165,7 +168,7 @@ func page(share := 0.62, right := false, color := Look.CARBON) -> VBoxContainer:
 	c.size_flags_vertical = SIZE_EXPAND_FILL
 	var t := tight()
 	var edge := Look.S6 if t else Look.S7
-	p.add_child(Kit.pad(c, edge if not right else Look.S6 - (16 if t else 0), Look.S5 if t else Look.S6, edge if right else Look.S6 - (16 if t else 0), Look.S3 if t else Look.S4))
+	p.add_child(Kit.pad(c, edge if not right else Look.S6 - (16 if t else 0), int(HEAD) + (4 if t else 12), edge if right else Look.S6 - (16 if t else 0), Look.S3 if t else Look.S4))
 	return c
 
 ## Title, one line under it, and room for something at the right end.
@@ -197,6 +200,7 @@ func paper(w: float, h := 0.0, at := Vector2(0.5, 0.5)) -> VBoxContainer:
 	p.grow_vertical = GROW_DIRECTION_BOTH if at.y == 0.5 else (GROW_DIRECTION_BEGIN if at.y > 0.5 else GROW_DIRECTION_END)
 	p.set_meta("from", Vector2(0, 28))
 	add_child(p)
+	_lower(p)
 	var c := Kit.col([], Look.S2)
 	c.size_flags_vertical = SIZE_EXPAND_FILL
 	p.add_child(Kit.pad(c, Look.S5, Look.S4 + 8, Look.S5, Look.S4))
@@ -226,6 +230,19 @@ func band() -> VBoxContainer:
 	p.add_child(Kit.pad(c, edge, Look.S3, edge, Look.S3 if tight() else Look.S4))
 	return c
 
-## The height a sheet or window can have here.
+## The height a sheet or window can have here, below the strip at the top.
 func room(most: float) -> float:
-	return minf(most, (size.y if size.y > 0 else 1080.0) - 48)
+	return minf(most, (size.y if size.y > 0 else 1080.0) - HEAD - 24.0)
+
+## Something of any length: as tall as it is, and it scrolls when the screen has less room. `rest` is what the page needs besides.
+func fitted(kid: Control, rest: float) -> ScrollContainer:
+	var s := Kit.scroll(kid)
+	var fit := func() -> void: s.custom_minimum_size.y = minf(kid.get_combined_minimum_size().y, room(4000.0) - rest)
+	kid.minimum_size_changed.connect(fit)
+	fit.call()
+	return s
+
+## In the middle of what is left under the strip at the top.
+func _lower(p: Control) -> void:
+	p.offset_top += (HEAD - 24.0) * 0.5
+	p.offset_bottom += (HEAD - 24.0) * 0.5

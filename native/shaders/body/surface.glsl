@@ -297,7 +297,7 @@ void main() {
 		vec3 q = rest_at(at) - push.a.xyz, ab = push.b.xyz - push.a.xyz;
 		q -= ab * clamp(dot(q, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
 		dist = dot(q, q);
-		skip = dist > r2 || dot(n.xyz * 2.0 - 1.0, push.normal.xyz) < 0.1;
+		skip = dist > r2 || dot(n.xyz * 2.0 - 1.0, push.normal.xyz) < -0.35; // a disc or a jet also takes what lies just round an edge, but not the back of the panel
 	}
 	if (!skip) {
 		State s = load_state(t), was = s;

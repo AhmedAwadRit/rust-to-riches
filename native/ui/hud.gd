@@ -1,33 +1,45 @@
 class_name Hud extends CanvasLayer
-## What you see while you play: almost nothing, and what there is stands next to the thing it is about.
+## What you see while you play: your money, what to do next, which keys work here, and a word beside the thing it is about.
 ## Every part takes a dictionary or a few words. An empty one takes it away again. Details in docs/UI_DESIGN_SYSTEM.md.
 
+const Marks := preload("res://ui/hud_marks.gd")
 const EDGE := 48.0
-const STAY := 3.6
+const FEED := 6.0             ## seconds a line about money stays
+const BESIDE := "beside_hud"  ## group of a screen that leaves you walking, such as the toolbox: the HUD stays, but not what is about aiming
 
-var root := Control.new()
-var over := Control.new()     ## stays when a screen covers the rest
+var root := Control.new()     ## hidden while a screen is open
+var top := CanvasLayer.new()  ## above every screen: money, the objective and the news
+var over := Control.new()     ## all of that is in here
+var _near := Control.new()    ## what is about the thing you look at
 var _quiet := false
 var _covered := false
+var _beside := false
 var _aim := Aim.new()
 var _prompt := PanelContainer.new()
 var _prompt_key: KeyGlyph
 var _prompt_now := {}
 var _gauge := Gauge.new()
 var _tool := PanelContainer.new()
-var _tool_t := 0.0
 var _keys := PanelContainer.new()
 var _keys_left := false
-var _keys_t := 0.0
+var _keys_now: Array = []
 var _status := VBoxContainer.new()
-var _status_t := 0.0
-var _status_held := false
+var _purse := PanelContainer.new()
 var _money: Label
-var _delta: Label
+var _when: Label
 var _day: DayScale
+var _free := false
 var _cash := NAN
 var _cash_shown := 0.0
+var _count: Tween
+var _feed := VBoxContainer.new()
+var _lines: Array[Dictionary] = []  ## of the feed, oldest first: {n, t, node}
 var _toasts := VBoxContainer.new()
+var _goal := PanelContainer.new()
+var _goal_now := {}
+var _goal_bar: Steps
+var _pointer: Marks.Pointer
+var _spot: Marks.Spot
 var _sub := PanelContainer.new()
 var _sub_t := 0.0
 var _list := VBoxContainer.new()
@@ -43,37 +55,50 @@ var _gauge_t := 0.0
 
 func _init() -> void:
 	layer = 5
+	top.layer = 12 # the screens are on 10
 
 func _ready() -> void:
 	root.theme = Look.theme()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
 	over.theme = root.theme
-	over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(over)
+	add_child(root)
+	add_child(top)
+	top.add_child(over)
+	for c: Control in [root, over]:
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.resized.connect(_resized)
-	for c: Control in [_tag_layer, _aim, _gauge]:
+	_pointer = Marks.Pointer.new()
+	_spot = Marks.Spot.new()
+	_pointer.hud = self
+	_spot.hud = self
+	_gauge.hud = self
+	_tag_layer.hud = self
+	for c: Control in [_tag_layer, _pointer, _near]:
 		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(c)
-	_tag_layer.hud = self
-	_plate(_prompt, 0.88, 7.0, 16.0, 10.0)
-	_plate(_part, 0.9, 7.0, 16.0, 10.0)
+	for c: Control in [_aim, _gauge]:
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_near.add_child(c)
+	_plate(_prompt, 0.88, 7.0, 16.0, 10.0, _near)
+	_plate(_part, 0.92, 7.0, 16.0, 10.0, _near)
 	_plate(_tool, 0.88, 7.0, 18.0, 12.0)
 	_tool.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(EDGE))
 	_tool.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_tool.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_plate(_keys, 0.84, 7.0, 20.0, 14.0)
+	_plate(_keys, 0.72, 7.0, 16.0, 10.0)
 	_keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(EDGE))
 	_keys.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_build_status()
+	_plate(_goal, 0.92, 7.0, 16.0, 12.0, over)
 	_toasts.add_theme_constant_override("separation", 8)
-	_toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, int(EDGE))
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.add_child(_toasts)
+	_spot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.add_child(_spot)
 	_plate(_sub, 0.84, 0.0, 24.0, 14.0)
 	_sub.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -93,13 +118,39 @@ func _ready() -> void:
 	_prog_text = Kit.text("", "Body")
 	_prog_bar = Bar.new()
 	_prog.add_child(Kit.col([_prog_text, _prog_bar], 10))
-	for p: Control in [_prompt, _tool, _keys, _sub, _prog, _part]:
+	for p: Control in [_prompt, _tool, _keys, _sub, _prog, _part, _goal]:
 		p.visible = false
+	visibility_changed.connect(func() -> void:
+		if not visible:
+			_forget()
+		_show())
+	var set_ := Look.settings()
+	if set_:
+		set_.changed.connect(func(section: String, _k: String) -> void:
+			if section == "gameplay":
+				_show_keys()
+			elif section == "controls":
+				_build_goal())
+		set_.device_changed.connect(func(_p: bool) -> void: _build_goal())
+	_show()
 
-func _plate(p: PanelContainer, a: float, cut: float, h: float, v: float) -> void:
+## Another career starts with an empty screen.
+func _forget() -> void:
+	keys([])
+	objective({})
+	pointer({})
+	spotlight("")
+	tool({})
+	work_hover({})
+	for l in _lines:
+		l.node.queue_free()
+	_lines.clear()
+	_cash = NAN
+
+func _plate(p: PanelContainer, a: float, cut: float, h: float, v: float, to: Control = root) -> void:
 	p.add_theme_stylebox_override("panel", Look.cut(Color(Look.CARBON, a), h, v, cut))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(p)
+	to.add_child(p)
 
 # ---------- aiming ----------
 
@@ -152,11 +203,12 @@ func hold(k: float) -> void:
 
 # ---------- the tool ----------
 
-## {id, name, size ("13 mm") or socket (13.0), loosen (true: undoing), left (uses left in a can), note}. {} puts it away.
+## {id, name, size ("13 mm") or socket (13.0), loosen (true: undoing), left (uses left in a can), note}. It stays while the tool is in your hand. {} puts it away.
 ## Takes what WorkMode.tool_changed sends as it is.
 func tool(d := {}) -> void:
 	if d.is_empty():
 		_tool.visible = false
+		_over_tool()
 		return
 	for k in _tool.get_children():
 		_tool.remove_child(k)
@@ -179,8 +231,6 @@ func tool(d := {}) -> void:
 	_tool.add_child(Kit.row([Kit.icon(d.get("id", "hand"), 40), c], 16))
 	_tool.reset_size()
 	_tool.visible = true
-	_tool.modulate.a = 1.0
-	_tool_t = STAY
 	_over_tool()
 
 ## The list of keys stands on top of the tool in your hand, not in front of it.
@@ -194,25 +244,67 @@ func _over_tool() -> void:
 	_keys.offset_top = -up
 	_keys.reset_size()
 
-## What the keys do here, for a while: [["horn", "Horn"], ...]. [] takes it away. `left`: at a car the part in your hand is on the right, and it would lie under this.
-func keys(list := [], seconds := 10.0, left := false) -> void:
+## What the keys do here: [["horn", "Horn"], ...]. It stays until another list comes; [] takes it away. `left`: at a car the part in your hand is on the right.
+## The same list again changes nothing. The seconds are no longer used.
+func keys(list := [], _seconds := 0.0, left := false) -> void:
+	if list == _keys_now and left == _keys_left:
+		return
+	var fresh := _keys_now.is_empty()
+	_keys_now = list.duplicate(true)
 	_keys_left = left
-	_keys.visible = not list.is_empty()
-	_keys_t = seconds
 	for k in _keys.get_children():
 		_keys.remove_child(k)
 		k.queue_free()
 	if list.is_empty():
+		_keys.visible = false
 		return
-	_keys.add_child(Kit.col(list.map(func(h: Array) -> Control: return Kit.hints([h])), 6))
-	_over_tool()
-	_keys.modulate.a = 1.0
-	Kit.enter(_keys, Vector2(-16 if left else 16, 0), 0.4)
+	var half := list.size() if list.size() <= 8 else ceili(list.size() / 2.0)
+	var cols := Kit.row([], Look.S4)
+	for part: Array in [list.slice(0, half), list.slice(half)]:
+		if part:
+			cols.add_child(Kit.col(part.map(_key_line), 3))
+	_keys.add_child(cols)
+	_show_keys()
+	if fresh and _keys.visible:
+		Kit.enter(_keys, Vector2.ZERO)
 
-## The same list with other words, if it is still there: the engine that F started is now one that F stops.
+func _key_line(h: Array) -> Control:
+	var l := Kit.text(h[1], "Small")
+	if Look.font("text").get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL).x > 330.0:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 330
+	return Kit.row([KeyGlyph.make(h[0], 26), l], 10)
+
+## The same place with other words: the engine that F started is now one that F stops.
 func keys_again(list: Array) -> void:
-	if _keys.visible and _keys_t > 0.0:
-		keys(list, _keys_t, _keys_left)
+	if _keys_now:
+		keys(list, 0.0, _keys_left)
+
+func _show_keys() -> void:
+	_keys.visible = not _keys_now.is_empty() and not _beside and bool(Look.setting("gameplay", "legend", true))
+	_over_tool()
+
+## F1 puts the list of keys away, and brings it back. The game remembers it.
+func _input(e: InputEvent) -> void:
+	if not visible or not InputMap.has_action("legend") or not e.is_action_pressed("legend"):
+		return
+	get_viewport().set_input_as_handled()
+	var set_ := Look.settings()
+	if set_ == null:
+		return
+	var on := not bool(set_.get_value("gameplay", "legend", true))
+	set_.set_value("gameplay", "legend", on)
+	set_.save()
+	_drop_toast("legend")
+	if not on:
+		toast("%s brings the keys back" % Controls.words("legend", false), "", 3.5)
+		_toasts.get_child(-1).set_meta("id", "legend")
+
+func _drop_toast(id: String) -> void:
+	for k in _toasts.get_children():
+		if k.get_meta("id", "") == id:
+			_toasts.remove_child(k)
+			k.queue_free()
 
 ## {size ("13 mm"), turn (0 out, 1 all the way in), tight (1 is right, above is too much), torque (Nm now), target (Nm), state, loosen, stop (0..1, how far this round goes), at (Vector2 on screen or Vector3 in the world)}. {} takes it away.
 ## Takes what WorkMode.turning sends as it is; size, target and place then come from the last work_hover. Goes away by itself when nothing turns.
@@ -226,7 +318,6 @@ func fastener(d := {}) -> void:
 			d.target = _part_now.torque
 		if d.get("goal", {}):
 			d.stop = d.goal.get("stop", 1.0)
-		_tool_t = maxf(_tool_t, 1.0)
 		_gauge_t = 1.4 if d.has("id") else INF
 		_gauge.modulate.a = 1.0
 	_part.visible = false if d else _part_now.size() > 0
@@ -234,48 +325,81 @@ func fastener(d := {}) -> void:
 	_gauge.queue_redraw()
 
 ## What the hand is over while you work: takes WorkMode.hover_changed as it is.
-## {kind (part, fastener), name, size, torque, verb, can, why, tool_ok, tool_why, trouble, about, at}. {} takes it away.
+## {kind (part, fastener), name, size, torque, verb, can, why, tool_ok, tool_why, trouble, about, at,
+##  lines [[label, value, state ("", good, warn, bad)]] (then size, torque and order are not said again), next [[action, words]]}. {} takes it away.
 func work_hover(d := {}) -> void:
 	if d.get("kind", "") == "":
 		_part_now = {}
 		_part.visible = false
 		_gauge_t = minf(_gauge_t, 0.6)
 		return
+	var a := d.duplicate()
+	var b := _part_now.duplicate()
+	a.erase("at")
+	b.erase("at")
 	_part_now = d.duplicate()
+	if a == b: # only the place moved
+		_part.visible = _gauge.info.is_empty()
+		_place_part()
+		return
 	for k in _part.get_children():
 		_part.remove_child(k)
 		k.queue_free()
 	var bolt: bool = d.kind == "fastener"
 	var name_: String = d.get("name", "")
-	var c := Kit.col([Kit.text(name_.left(1).to_upper() + name_.substr(1), "Strong")], 2)
-	var facts := Kit.row([], 14)
-	if d.get("size", ""):
-		facts.add_child(Kit.text(d.size, "FigureSmall", Look.IVORY))
-	if bolt and d.get("torque", 0.0):
-		facts.add_child(Kit.text("%d Nm" % roundi(d.torque), "FigureSmall"))
-	if bolt and int(d.get("order", 0)) > 0:
-		facts.add_child(Kit.text("Number %d in the order" % int(d.order), "Small"))
-	if facts.get_child_count():
-		c.add_child(facts)
+	var c := Kit.col([Kit.text(name_.left(1).to_upper() + name_.substr(1), "Strong")], 3)
+	if d.get("lines", []):
+		c.add_child(_table(d.lines))
+	else:
+		var facts := Kit.row([], 14)
+		if d.get("size", ""):
+			facts.add_child(Kit.text(d.size, "FigureSmall", Look.IVORY))
+		if bolt and d.get("torque", 0.0):
+			facts.add_child(Kit.text("%d Nm" % roundi(d.torque), "FigureSmall"))
+		if bolt and int(d.get("order", 0)) > 0:
+			facts.add_child(Kit.text("Number %d in the order" % int(d.order), "Small"))
+		if facts.get_child_count():
+			c.add_child(facts)
 	var stop: String = d.get("why", "") if not d.get("can", true) else "" if d.get("tool_ok", true) else d.get("tool_why", "")
 	var warn: String = d.get("trouble", "") if d.get("trouble", "") else d.get("tool_why", "") if d.get("tool_ok", true) else ""
+	var next: Array = d.get("next", [])
 	if stop:
 		c.add_child(Kit.row([Kit.icon("lock", 20, Look.RED_TEXT), _wrapped(stop, Look.RED_TEXT)], 8))
 	else:
 		if warn:
-			c.add_child(Kit.row([Kit.icon("warning", 20, Look.SILVER), _wrapped(warn, Look.IVORY)], 8))
-		if d.get("verb", ""):
-			c.add_child(Kit.row([KeyGlyph.make("use", 28), Kit.text(d.verb, "Small", Look.IVORY)], 8))
+			c.add_child(Kit.row([Kit.icon("warning", 20, Look.AMBER), _wrapped(warn, Look.IVORY)], 8))
+		if d.get("verb", "") and not next.any(func(n: Array) -> bool: return n[0] == "use"):
+			next = [["use", d.verb]] + next
+	if next:
+		c.add_child(Kit.gap(2))
+		for n: Array in next:
+			c.add_child(Kit.row([KeyGlyph.make(n[0], 26), Kit.text(n[1], "Small", Look.IVORY)], 9))
 	_part.add_child(c)
 	_part.reset_size()
 	_part.visible = _gauge.info.is_empty()
 	_place_part()
 
-func _wrapped(s: String, color: Color) -> Label:
+## Name left, value right, with an icon and a color where the value is good or bad.
+func _table(lines: Array) -> Control:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 18)
+	g.add_theme_constant_override("v_separation", 1)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for l: Array in lines:
+		var state: String = l[2] if l.size() > 2 else ""
+		var name_ := Kit.text(l[0], "Small")
+		name_.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var value := _wrapped(str(l[1]), Look.tone(state) if state else Look.IVORY, 280.0)
+		g.add_child(name_)
+		g.add_child(Kit.row([Kit.icon(Look.state_icon(state), 18, Look.tone(state)), value], 7) if state else value)
+	return g
+
+func _wrapped(s: String, color: Color, most := 340.0) -> Label:
 	var l := Kit.text(s, "Small", color)
-	if Look.font("text").get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL).x > 340:
+	if Look.font("text").get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL).x > most:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 340
+		l.custom_minimum_size.x = most
 	return l
 
 func on_screen(at: Variant) -> Vector2:
@@ -284,14 +408,19 @@ func on_screen(at: Variant) -> Vector2:
 	var cam := root.get_viewport().get_camera_3d()
 	return cam.unproject_position(at) if at is Vector3 and cam and not cam.is_position_behind(at) else root.size * 0.5
 
-## To the upper right of the thing, and never on it.
+## To the upper right of the thing, and never on it, nor on the plates in the corners.
 func _place_part() -> void:
 	var at := on_screen(_part_now.get("at"))
 	var z := _part.size
 	var p := at + Vector2(84, -52 - z.y * 0.5)
 	if p.x + z.x > root.size.x - EDGE:
 		p.x = at.x - 84 - z.x
-	_part.position = p.clamp(Vector2(EDGE, EDGE), root.size - z - Vector2(EDGE, EDGE))
+	p = p.clamp(Vector2(EDGE, EDGE), (root.size - z - Vector2(EDGE, EDGE)).max(Vector2(EDGE, EDGE)))
+	for c: Control in [_status, _goal, _keys, _tool]:
+		var r := Rect2(c.get_global_rect())
+		if c.is_visible_in_tree() and r.grow(8.0).intersects(Rect2(p, z)):
+			p.y = r.end.y + 12.0 if r.get_center().y < root.size.y * 0.5 else r.position.y - z.y - 12.0
+	_part.position = p
 	_aim.tie = [at, Vector2(_part.position.x if p.x > at.x else _part.position.x + z.x, _part.position.y + 26)] if _part.visible else []
 	_aim.queue_redraw()
 
@@ -300,40 +429,48 @@ func _place_part() -> void:
 func _build_status() -> void:
 	_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_status.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_status.offset_right = -EDGE
-	_status.offset_left = -EDGE
-	_status.offset_top = EDGE - 8
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status.add_theme_constant_override("separation", 0)
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Look.cut(Color(Look.CARBON, 0.88), 20, 12, 7))
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status.add_theme_constant_override("separation", 6)
+	_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_purse.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_money = Kit.text("$0", "FigureLead")
-	_delta = Kit.text("", "Figure")
+	_when = Kit.text("", "SmallStrong")
+	_when.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_day = DayScale.new()
-	var top := Kit.row([Kit.grow(), _delta, _money], 16)
-	p.add_child(Kit.col([top, _day], 6))
-	_status.add_child(p)
-	_status.visible = false
-	root.add_child(_status)
+	_purse.add_child(Kit.col([Kit.row([Kit.grow(), _when, _money], 18), _day], 6))
+	_status.add_child(_purse)
+	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_feed.add_theme_constant_override("separation", 4)
+	_status.add_child(_feed)
+	over.add_child(_status)
+	_put_status()
 
-## Shows your money when it changes, and by how much.
+## Over the game a plate with the day on it. Over a screen one line at the very top, where every screen leaves room (Screen.HEAD).
+func _put_status() -> void:
+	_purse.add_theme_stylebox_override("panel", Look.cut(Color(Look.CARBON, 0.94), 16, 3, 7) if _covered else Look.cut(Color(Look.CARBON, 0.88), 20, 12, 7))
+	_day.visible = not _covered and not _free
+	_when.visible = _covered and not _free and _day.day >= 0
+	_status.offset_right = -24.0 if _covered else -EDGE
+	_status.offset_left = _status.offset_right
+	_status.offset_top = 10.0 if _covered else EDGE - 8.0
+	_status.reset_size()
+
+## Your money. It is always in the picture, and counts up or down to the new sum.
 func money(n: float) -> void:
 	var was := _cash
 	_cash = n
 	if is_nan(was):
-		_cash_shown = n
-		_money.text = Look.money(n)
+		_set_cash(n)
 		return
 	if is_equal_approx(was, n):
 		return
-	_delta.text = Look.money(n - was, true) if absf(n - was) >= 0.5 else "" # a stroke of primer costs cents
-	_delta.add_theme_color_override("font_color", Look.GREEN if n > was else Look.RED_TEXT)
-	_show_status()
+	if _count:
+		_count.kill()
 	if Look.still():
 		_set_cash(n)
 	else:
-		create_tween().tween_method(_set_cash, _cash_shown, n, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_count = create_tween()
+		_count.tween_method(_set_cash, _cash_shown, n, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 func _set_cash(v: float) -> void:
 	_cash_shown = v
@@ -342,31 +479,177 @@ func _set_cash(v: float) -> void:
 
 ## {day, clock ("2:30 pm"), hours_left, day_hours (10), free (a workshop without days: nothing about time is shown)}
 func day(d := {}) -> void:
-	var changed: bool = d.get("day") != _day.day or absf(float(d.get("hours_left", 0)) - _day.left) >= 0.25
-	var first := _day.day < 0
+	_free = d.get("free", false)
 	_day.day = d.get("day", 1)
 	_day.clock = d.get("clock", "")
-	_day.visible = not d.get("free", false)
-	changed = changed and _day.visible
 	_day.left = d.get("hours_left", 0.0)
 	_day.hours = d.get("day_hours", 10.0)
 	_day.queue_redraw()
-	if changed and not first:
-		_show_status()
+	_when.text = "Day %d, %s" % [_day.day, _day.clock if _day.clock else Look.hours(_day.left) + " left"]
+	_put_status()
 
-## Keeps money and time on screen for as long as `on` is true. Bind it to a held key.
-func status(on: bool) -> void:
-	_status_held = on
-	if on:
-		_delta.text = ""
-		_show_status()
+## Money and time are always there now. Kept for whoever still asks for them.
+func status(_on: bool) -> void:
+	pass
 
-func _show_status() -> void:
-	_status_t = STAY
-	if not _status.visible:
-		_status.visible = true
-		_status.modulate.a = 1.0
-		Kit.enter(_status, Vector2.ZERO, 0.0, Look.NORMAL)
+## One line under your money for everything paid or earned: {n, amount, why, car}. The same `n` again: that line grew.
+func paid(entry: Dictionary) -> void:
+	var amount := float(entry.get("amount", 0.0))
+	var line: Dictionary = {}
+	for l in _lines:
+		if l.n == entry.get("n"):
+			line = l
+	if line.is_empty():
+		if absf(amount) < 0.5: # a stroke of primer costs cents: they wait until they are a dollar
+			return
+		line = {"n": entry.get("n"), "sum": Kit.text("", "Figure"), "why": Kit.text("", "Small", Look.IVORY)}
+		var p := Kit.plate(Kit.row([line.sum, line.why], 14), Color(Look.CARBON, 0.88), 6, 14, 5)
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.size_flags_horizontal = Control.SIZE_SHRINK_END
+		line.node = p
+		_feed.add_child(p)
+		_lines.append(line)
+		while _lines.size() > 3:
+			_lines.pop_front().node.free()
+		Kit.enter(p, Vector2.ZERO)
+	line.t = FEED
+	line.sum.text = Look.money(amount, true)
+	line.sum.add_theme_color_override("font_color", Look.GREEN if amount > 0 else Look.RED_TEXT)
+	var car: String = str(entry.get("car", ""))
+	var why: String = str(entry.get("why", ""))
+	var words := why + (" for the %s" % car if car and not car in why else "")
+	line.why.text = words
+	if Look.font("text").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_SMALL).x > 330.0:
+		line.why.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		line.why.custom_minimum_size.x = 330
+
+func _feed_goes(dt: float) -> void:
+	for l: Dictionary in _lines.duplicate():
+		l.t -= dt
+		if l.t < 0.0:
+			_lines.erase(l)
+			if Look.still():
+				l.node.queue_free()
+			else:
+				var t: Tween = l.node.create_tween()
+				t.tween_property(l.node, "modulate:a", 0.0, Look.SLOW)
+				t.tween_callback(l.node.queue_free)
+
+# ---------- what to do next ----------
+
+## The step you are on: {title, step, of, text (may hold {key:tool_wheel}), how (a second line), part (0..1 of this step), wrong (what went wrong, in red), done (a tick)}.
+## {} takes it away. The same dictionary again changes nothing.
+func objective(d := {}) -> void:
+	if d == _goal_now:
+		return
+	var was := _goal_now
+	_goal_now = d.duplicate(true)
+	if d.is_empty():
+		_goal.visible = false
+		return
+	var a := d.duplicate()
+	var b := was.duplicate()
+	for x: Dictionary in [a, b]:
+		x.erase("part")
+	if a == b and was.has("part") == d.has("part") and _goal_bar:
+		_goal_bar.part = d.get("part", 0.0)
+		_goal_bar.queue_redraw()
+		return
+	_build_goal()
+	if d.get("done", false):
+		_spot.flash = 0.0 if Look.still() else 1.0
+		if not was.get("done", false):
+			Look.sound("ui_confirm")
+	elif d.get("text", "") != was.get("text", ""):
+		Kit.enter(_goal, Vector2.ZERO, 0.0, Look.SLOW)
+	elif d.get("wrong", "") and d.get("wrong", "") != was.get("wrong", ""):
+		Look.sound("ui_refuse")
+
+func _build_goal() -> void:
+	for k in _goal.get_children():
+		_goal.remove_child(k)
+		k.queue_free()
+	_goal_bar = null
+	var d := _goal_now
+	if d.is_empty():
+		return
+	var done: bool = d.get("done", false)
+	var wrong: String = d.get("wrong", "")
+	var color := Look.GREEN if done else Look.BLUE
+	var bar := Kit.rule(color)
+	bar.custom_minimum_size = Vector2(5, 0)
+	bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var count := Kit.text("Step %d of %d" % [int(d.step), int(d.of)] if d.has("step") and d.has("of") else "", "Small")
+	var body: Control
+	if _covered: # one line, two at most, in the strip that every screen leaves free
+		var room := over.size.x - 48.0 - _purse.get_combined_minimum_size().x - 24.0 - 110.0 - count.get_combined_minimum_size().x
+		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var text: String = wrong if wrong else d.get("text", "")
+		var c := Look.RED_TEXT if wrong else Look.IVORY
+		var w := Kit.words(text, room, "strong", Look.T_BODY, c)
+		if w.get_child_count() > 1:
+			w.free()
+			w = Kit.words(text, room, "strong", Look.T_SMALL, c)
+		w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var r := Kit.row([count, w], 16)
+		if wrong or done:
+			r.add_child(Kit.icon("proven" if wrong else "fine", 24, c if wrong else Look.GREEN))
+			r.move_child(r.get_child(-1), 1)
+		if d.get("how", "") and not wrong and w.get_child_count() == 1:
+			var left := room - w.get_combined_minimum_size().x - 24.0
+			var h := Kit.words(d.how, left, "text", Look.T_SMALL, Look.SILVER)
+			if h.get_child_count() == 1 and left > 100.0:
+				h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				r.add_child(h)
+			else:
+				h.free()
+		body = r
+	else:
+		var wide := 470.0
+		var c := Kit.col([Kit.row([Kit.text(d.get("title", ""), "SmallStrong", color), Kit.grow(), count], 12)], 6)
+		_goal_bar = Steps.new()
+		_goal_bar.step = int(d.get("step", 1))
+		_goal_bar.of = int(d.get("of", 1))
+		_goal_bar.part = d.get("part", 0.0)
+		_goal_bar.done = done
+		_goal_bar.custom_minimum_size = Vector2(wide, 6)
+		c.add_child(_goal_bar)
+		var line := Kit.words(d.get("text", ""), wide - (42.0 if done else 0.0), "strong", 24)
+		if done:
+			var tick := Kit.icon("fine", 30, Look.GREEN)
+			tick.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			c.add_child(Kit.row([tick, line], 12))
+		else:
+			c.add_child(line)
+		if d.get("how", "") and not done:
+			c.add_child(Kit.words(d.how, wide, "text", Look.T_SMALL, Look.SILVER))
+		if wrong:
+			var sign_ := Kit.icon("proven", 24, Look.RED_TEXT)
+			sign_.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			c.add_child(Kit.row([sign_, Kit.words(wrong, wide - 34.0, "strong", Look.T_SMALL, Look.RED_TEXT)], 10))
+		body = c
+	_goal.add_theme_stylebox_override("panel", Look.cut(Color(Look.CARBON, 0.94), 14, 6 if _covered else 13, 7))
+	_goal.add_child(Kit.row([bar, body], 14))
+	_goal.position = Vector2(24, 10) if _covered else Vector2(EDGE, EDGE - 8)
+	_goal.reset_size()
+	_goal.visible = true
+
+## A mark at a place in the world: {world: Vector3, text, color (blue: the goal, green: ready, amber: something else first, red: broken or blocked, white: worth a look), far (always say how far)}.
+## Out of sight it becomes an arrow at the edge of the screen. {} takes it away.
+func pointer(d := {}) -> void:
+	_pointer.info = d.duplicate()
+	_pointer.queue_redraw()
+
+## A calm frame around a part of the screen, with a line beside it. id: money, day, keys, tool, objective, crosshair, prompt, or "" for none
+func spotlight(id := "", text := "") -> void:
+	if id != _spot.id or text != _spot._said:
+		_spot.at(id, text)
+
+func rect_of(id: String) -> Rect2:
+	if id == "crosshair":
+		return Rect2(root.size * 0.5 - Vector2(30, 30), Vector2(60, 60)) if root.visible else Rect2()
+	var c: Control = {"money": _purse, "day": _when if _covered else _day, "keys": _keys, "tool": _tool, "objective": _goal, "prompt": _prompt}.get(id)
+	return c.get_global_rect() if c and c.is_visible_in_tree() else Rect2()
 
 # ---------- words ----------
 
@@ -382,7 +665,7 @@ func toast(text: String, kind := "", seconds := 4.5) -> void:
 	p.add_theme_stylebox_override("panel", Look.cut(Color(Look.CARBON, 0.9), 18, 12, 7))
 	p.set_meta("text", text)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.size_flags_horizontal = Control.SIZE_SHRINK_END if _covered else Control.SIZE_SHRINK_BEGIN
 	var l := Kit.text(text, "Body")
 	var max_w := minf(620, root.size.x * 0.36)
 	if Look.font("text").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_BODY).x > max_w:
@@ -409,7 +692,8 @@ func say(who: String, text := "", seconds := -1.0) -> void:
 		k.queue_free()
 	var l := Kit.text(text, "Lead")
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var w := minf(940, root.size.x - 160)
+	var side := _keys.get_combined_minimum_size().x + EDGE + 24.0 if _keys.visible else 80.0 # the list of keys stands in the corner
+	var w := clampf(root.size.x - side * 2.0 - 48.0, 420.0, 940.0)
 	if Look.font("text").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.T_LEAD).x > w:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = w
@@ -456,7 +740,7 @@ func checklist(items: Array, title := "") -> void:
 ## The keys come up in the same corner. While they are there, the list stands on top of them.
 func _list_height() -> float:
 	if not _list_low:
-		return EDGE + 112
+		return _status.position.y + _status.size.y + 14.0
 	return minf(-EDGE - 60, -EDGE - _keys.size.y - 14 if _keys.visible and not _keys_left else 0.0)
 
 func _put_list(y: float) -> void:
@@ -476,24 +760,47 @@ func tags(list: Array) -> void:
 	_tags = list
 	_tag_layer.queue_redraw()
 
-## Hides everything, for photos and for conversations.
+## Hides everything, for photos and for the title.
 func quiet(on: bool) -> void:
 	_quiet = on
 	_show()
 
-## A screen lies over the game. It says itself what it needs of money and time, so only the news stays.
+## A screen lies over the game. Money, the objective and the news stay, in one line at the top.
 func covered(on: bool) -> void:
-	_covered = on
+	if on != _covered:
+		_covered = on
+		_put_status()
+		_build_goal()
+		for k: Control in _toasts.get_children():
+			k.size_flags_horizontal = Control.SIZE_SHRINK_END if on else Control.SIZE_SHRINK_BEGIN
 	_show()
 
 func _show() -> void:
 	root.visible = not _quiet and not _covered
-	over.visible = not _quiet
+	top.visible = visible and not _quiet # a layer does not hide the layers in it
 
 func _resized() -> void:
 	_prompt.position = root.size * 0.5 + Vector2(52, 30)
+	_build_goal()
+
+## The plates at the top have no fixed height, so what hangs below them follows.
+func _arrange() -> void:
+	var y := _status.position.y + _status.size.y + 10.0
+	if not _covered:
+		y = _goal.position.y + _goal.size.y + 12.0 if _goal.visible else EDGE
+	_toasts.reset_size()
+	_toasts.position = Vector2(over.size.x - 24.0 - _toasts.size.x if _covered else EDGE, y)
+	if not _list_low and _list.offset_top != _list_height():
+		_put_list(_list_height())
 
 func _process(dt: float) -> void:
+	var beside := get_tree().get_node_count_in_group(BESIDE) > 0
+	if beside != _beside:
+		_beside = beside
+		_near.visible = not beside
+		_show_keys()
+	_feed_goes(dt)
+	_arrange()
 	if _part_now or _aim.tie:
 		_place_part()
 	if _gauge.info:
@@ -505,27 +812,9 @@ func _process(dt: float) -> void:
 				_part.visible = _part_now.size() > 0
 		elif _gauge.info.get("at") is Vector3:
 			_gauge.queue_redraw()
-	if _tool.visible:
-		_tool_t -= dt
-		if _tool_t < 0.0:
-			_tool.modulate.a = move_toward(_tool.modulate.a, 0.0, dt / Look.NORMAL)
-			if _tool.modulate.a <= 0.0:
-				_tool.visible = false
-	if _keys.visible:
-		_keys_t -= dt
-		if _keys_t < 0.0:
-			_keys.modulate.a = move_toward(_keys.modulate.a, 0.0, dt / Look.NORMAL)
-			_keys.visible = _keys.modulate.a > 0.0
 	if _list_low and _list.offset_top != _list_height():
 		var y := _list_height()
 		_put_list(y if y < _list.offset_top else move_toward(_list.offset_top, y, dt * 900.0)) # makes room at once, comes down slowly
-	if _status.visible and not _status_held:
-		_status_t -= dt
-		if _status_t < 0.0:
-			_status.modulate.a = move_toward(_status.modulate.a, 0.0, dt / Look.NORMAL)
-			if _status.modulate.a <= 0.0:
-				_status.visible = false
-				_delta.text = ""
 	if _sub.visible:
 		_sub_t -= dt
 		if _sub_t < 0.0:
@@ -567,12 +856,13 @@ class Gauge extends Control:
 	const TOP := 1.4
 	const WORDS := {"seized": "Seized", "rounded": "Rounded off", "snapped": "Snapped", "stripped": "Thread is gone", "over": "Too tight", "tight": "Tight", "loose": "Loose", "out": "Out", "done": "Done", "missing": "Missing"}
 	var info := {}
+	var hud: Hud
 	func _arc(c: Vector2, a: float, b: float, r: float, w: float, col: Color) -> void:
 		draw_arc(c, r, FROM + SPAN * clampf(a / TOP, 0, 1), FROM + SPAN * clampf(b / TOP, 0, 1), 48, col, w, true)
 	func _draw() -> void:
 		if info.is_empty():
 			return
-		var at: Vector2 = get_parent().get_parent().on_screen(info.get("at", size * 0.5))
+		var at: Vector2 = hud.on_screen(info.get("at", size * 0.5))
 		var stop: float = info.get("stop", 1.0)
 		var c := at + Vector2(-150, -76)
 		c = c.clamp(Vector2(110, 110), size - Vector2(110, 140))
@@ -649,6 +939,21 @@ class DayScale extends Control:
 			var k := clampf(left - i, 0, 1)
 			draw_rect(Rect2(i * (w + 4), 32, w, 6), Look.STEEL)
 			draw_rect(Rect2(i * (w + 4), 32, w * k, 6), Look.IVORY)
+
+## The steps of a tutorial: one piece for each, the one you are on fills up.
+class Steps extends Control:
+	var step := 1
+	var of := 1
+	var part := 0.0
+	var done := false
+	func _draw() -> void:
+		var n := maxi(1, of)
+		var w := (size.x - (n - 1) * 4.0) / n
+		for i in n:
+			var k := 1.0 if i < step - 1 or i == step - 1 and done else clampf(part, 0.0, 1.0) if i == step - 1 else 0.0
+			var r := Rect2(i * (w + 4.0), 0, w, size.y)
+			draw_rect(r, Color(Look.BLUE, 0.35) if i == step - 1 else Look.STEEL)
+			draw_rect(Rect2(r.position, Vector2(w * k, size.y)), Look.GREEN if i < step - 1 or done else Look.BLUE)
 
 class Bar extends Control:
 	var k := 0.0

@@ -21,6 +21,16 @@ const SKINS := [
 	["dcb39c", "e3b7a2", "d0806c", "e6bcab"], ["cc9e82", "dba88f", "c67564", "e0b09e"], ["b98a6a", "d19e82", "aa614c", "dba891"], ["a17556", "c4947a", "8c5440", "cc9b82"],
 	["7a523b", "b28268", "613629", "ba8773"], ["543526", "9e705c", "3d211a", "9e7363"], ["38251c", "8c614f", "261712", "855e52"]]
 
+## Poses that need no thing to close around, and the movements made of them. Seen from the eyes: wrist, fingers, back of the hand, elbow, grip.
+const MORE := {
+	"palm": [Vector3(0.15, -0.2, -0.42), Vector3(-0.15, 0.95, -0.25), Vector3(0, 0.25, 1), Vector3(0.75, -0.85, 0.25), "flat"],
+	"reach": [Vector3(0.14, -0.2, -0.42), Vector3(-0.1, 0.8, -0.6), Vector3(0, 0.6, 0.8), Vector3(0.5, -1.0, 0.3), "reach"],
+	"pull": [Vector3(0.14, -0.2, -0.42), Vector3(-0.1, 0.8, -0.6), Vector3(0, 0.6, 0.8), Vector3(0.5, -1.0, 0.3), "hook"],
+	"guard": [Vector3(0.2, -0.24, -0.28), Vector3(-0.35, 0.35, -0.85), Vector3(0.35, 0.8, 0.2), Vector3(0.7, -0.9, 0.3), "punch"],
+	"back": [Vector3(0.24, -0.27, -0.16), Vector3(-0.2, 0.25, -0.95), Vector3(0.75, 0.6, 0.0), Vector3(0.6, -0.8, 0.6), "punch"],
+	"out": [Vector3(0.035, -0.125, -0.6), Vector3(-0.08, 0.03, -1.0), Vector3(0.1, 1.0, 0.03), Vector3(0.8, -0.7, 0.2), "punch"]}
+const PUNCH := [[0, "back", "guard"], [0.07, "back", "guard"], [0.15, "out", "guard"], [0.2, "out", "guard"], [0.42, "guard", "guard"]] ## seconds, the hand that hits, the other one
+
 var data := {}
 var now := "idle"          ## the pose or movement that is running
 var sway := 1.0            ## how much the hands lag behind quick turns of the head, 0 turns it off
@@ -42,6 +52,7 @@ var _held: Node3D
 var _life := 0.0
 var _last_basis := Basis.IDENTITY
 var _lag := Vector2.ZERO
+var _slope := 0.75         # how steep the lower edge of the picture is
 var _skin: ShaderMaterial
 var _sleeve: ShaderMaterial
 var _glove: ShaderMaterial
@@ -67,6 +78,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	_more()
 	_model = (load(MODEL) as PackedScene).instantiate()
 	add_child(_model)
 	_sk = _model.find_children("*", "Skeleton3D", true, false)[0]
@@ -90,6 +102,29 @@ func _ready() -> void:
 		_from[s] = _state[s].copy()
 	_last_basis = global_basis
 	_apply()
+
+## Every pose of MORE with the right and with the left hand: palm_r, palm_l. In a punch the other hand stays up.
+func _more() -> void:
+	var fist: Dictionary = data.grips.fist.duplicate(true) # that one has its thumb up
+	for j: String in ["thumb_1", "thumb_2", "thumb_3"]:
+		fist.fingers[j] = data.grips.press.fingers[j]
+	data.grips.punch = fist
+	var made := {}
+	for n: String in MORE:
+		var m: Array = MORE[n]
+		var y: Vector3 = (m[1] as Vector3).normalized()
+		var z: Vector3 = (m[2] as Vector3).slide(y).normalized()
+		var q := Basis(y.cross(z), y, z).get_rotation_quaternion()
+		made[n] = {"p": [m[0].x, m[0].y, m[0].z], "q": [q.x, q.y, q.z, q.w], "f": m[4], "e": [m[3].x, m[3].y, m[3].z]}
+		data.poses[n + "_r"] = {"r": made[n], "l": data.poses.idle.l}
+		data.poses[n + "_l"] = {"r": data.poses.idle.r, "l": made[n]}
+	for s: String in ["r", "l"]:
+		var keys: Array = []
+		for k: Array in PUNCH:
+			var id := "%s_%s_%s" % [k[1], k[2], s]
+			data.poses[id] = {s: made[k[1]], "l" if s == "r" else "r": made[k[2]]}
+			keys.append([k[0], id])
+		data.clips["punch_" + s] = {"keys": keys}
 
 # ---------- what others call ----------
 
@@ -149,9 +184,34 @@ func grip(node: Node3D, side := "r") -> Node3D:
 
 ## The hand leaves the camera and holds on to something in the world: `node`'s origin, or `at` in its space. Fingers keep their pose.
 ## X of that place runs along the handle away from its working end, Y is its upper side, as in the tools.
-## A round handle can be taken from any side: with `free` the hand rolls around it, and turns end for end, to where the wrist is at ease.
-func hold_at(side: String, node: Node3D, at := Transform3D.IDENTITY, free := true) -> void:
-	_world[side] = {"node": node, "at": at, "k": _world[side].k if _world.has(side) else 0.0, "on": true, "free": free}
+## `time`: seconds until it is there. A round handle can be taken from any side: with `free` the hand rolls around it, and turns end for end, to where the wrist is at ease.
+func hold_at(side: String, node: Node3D, at := Transform3D.IDENTITY, free := true, time := 0.22) -> void:
+	_world[side] = {"node": node, "at": at, "k": _world[side].k if _world.has(side) else 0.0, "on": true, "free": free, "time": time}
+
+## A place for `hold_at` where the hand lies with the palm (pose "palm") or the bent fingers (pose "pull") on `p`, the back of the hand looking to `back` and
+## the fingers along `along`, all in the world. Without `along` they point where the wrist is most at ease.
+func lay(side: String, pose_name: String, p: Vector3, back: Vector3, along := Vector3.ZERO) -> Transform3D:
+	var h := _read(pose_name + "_r", "r")
+	var m := Vector3(-1 if side == "l" else 1, 1, 1)
+	var inv := global_basis.orthonormalized().inverse()
+	var z := (inv * back).normalized() * m
+	var at := (global_transform.affine_inverse() * p) * m
+	var y := (inv * along) * m
+	if along == Vector3.ZERO:
+		var best := INF
+		var first := z.cross(Vector3.RIGHT if absf(z.x) < 0.8 else Vector3.UP).normalized()
+		for i in 24:
+			var f := first.rotated(z, TAU * i / 24.0)
+			var b := Basis(f.cross(z), f, z)
+			var c := _strain(Transform3D(b, at - b * h.grip.origin), h.e)
+			if c < best:
+				best = c
+				y = f
+	y = y.slide(z).normalized()
+	var g := Basis(y.cross(z), y, z) * h.grip.basis
+	if side == "l": # as _arm reads it: a mirror, with the third axis turned round
+		g = Basis(g.x * m, g.y * m, -g.z * m)
+	return global_transform.orthonormalized() * Transform3D(g, at * m)
 
 func let_go(side := "") -> void:
 	for s: String in _world:
@@ -252,13 +312,16 @@ func _process(dt: float) -> void:
 	var b := global_basis.orthonormalized()
 	var d := (_last_basis.inverse() * b).get_euler()
 	_last_basis = b
+	var eyes := get_viewport().get_camera_3d()
+	if eyes and not _world.is_empty():
+		_slope = tan(deg_to_rad(eyes.fov) * 0.5)
 	var quiet: bool = get_node_or_null("/root/Settings") != null and get_node("/root/Settings").call("get_value", "gameplay", "reduced_motion", false)
 	_lag = (_lag + Vector2(d.y, d.x) * 0.35).limit_length(0.09) * exp(-9.0 * dt)
 	if quiet or sway <= 0.0:
 		_lag = Vector2.ZERO
 	for s: String in _world.keys():
 		var w: Dictionary = _world[s]
-		w.k = move_toward(w.k, 1.0 if w.on and is_instance_valid(w.node) else 0.0, dt / 0.22)
+		w.k = move_toward(w.k, 1.0 if w.on and is_instance_valid(w.node) else 0.0, dt / (float(w.get("time", 0.22)) if w.on else 0.22))
 		if w.k <= 0.0 and not w.on:
 			_world.erase(s)
 	_apply()
@@ -298,15 +361,21 @@ func _arm(s: String, h: Hand) -> void:
 	var shoulder := Vector3(data.shoulder[0], data.shoulder[1], data.shoulder[2])
 	var pole := h.e
 	var d := wrist - shoulder
+	var reach := _len
 	var far := (_len.x + _len.y) * 0.97
 	if d.length() > far:
-		shoulder += d.normalized() * (d.length() - far)
+		var long := minf(d.length(), far * 1.5) # the sleeve gives a little
+		reach *= long / far
+		for i in 9: # you lean forward: the arm comes up from below, and where it ends stays out of the picture
+			shoulder = wrist + (-d.normalized()).slerp(Vector3(0.12, -0.76, 0.64).normalized(), i / 8.0) * long
+			if shoulder.z > -0.05 or shoulder.y < shoulder.z * _slope - 0.2:
+				break
 		d = wrist - shoulder
 	var l := maxf(d.length(), 0.08)
 	d = d.normalized()
-	var c := clampf((_len.x * _len.x + l * l - _len.y * _len.y) / (2.0 * _len.x * l), -1.0, 1.0)
+	var c := clampf((reach.x * reach.x + l * l - reach.y * reach.y) / (2.0 * reach.x * l), -1.0, 1.0)
 	var out := (pole - d * pole.dot(d)).normalized()
-	var elbow := shoulder + d * _len.x * c + out * _len.x * sqrt(1.0 - c * c)
+	var elbow := shoulder + d * reach.x * c + out * reach.x * sqrt(1.0 - c * c)
 	var hinge := (elbow - shoulder).cross(wrist - elbow).normalized()
 	var upper := Transform3D(_along(elbow - shoulder, hinge), shoulder)
 	var lower := Transform3D(_along(wrist - elbow, hinge), elbow)

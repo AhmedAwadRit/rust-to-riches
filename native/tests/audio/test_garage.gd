@@ -77,6 +77,7 @@ func test_every_kind_makes_a_sound() -> void:
 		await _wait(0.1)
 		_near(n.global_position, first[kind])
 		if kind != "light_switch":
+			await _until(func() -> bool: return g._busy.is_empty(), 9.0) # while it moves a press does nothing
 			_mark()
 			g.use(n)
 			await _wait(0.9)
@@ -116,10 +117,13 @@ func test_the_shutter_is_heard_while_it_moves() -> void:
 	_mark()
 	var where: float = g.shutters[0]
 	T.check(where > 0.1 and where < 0.95, "half way: %.2f" % where)
-	g.use(n) # turned round
+	g.use(n)
 	await _wait(0.15)
-	T.check(_heard().has("shutter_halt") and _heard().has("shutter_start"), "turned round: it halts and starts again: %s" % [_heard().keys()])
-	T.check(await _until(func() -> bool: return g.shutters[0] >= 1.0, 6.0), "it is up")
+	T.check(_heard().is_empty() and g.shutters[0] < where, "a press while it moves does nothing: %s" % [_heard().keys()])
+	T.check(await _until(func() -> bool: return g.shutters[0] <= 0.0, 7.0), "it is down")
+	await _wait(0.15)
+	g.use(n)
+	T.check(await _until(func() -> bool: return g.shutters[0] >= 1.0, 8.0), "it is up")
 	await _wait(0.15)
 	T.check(_heard().has("shutter_top") and _loop("shutter_loop").is_empty(), "it stops at the top: %s" % [_heard().keys()])
 	_mark()

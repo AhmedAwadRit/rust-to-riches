@@ -34,12 +34,18 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
 4. **Windows demo 0.2.7 can stand still while it loads on a PC with few processor cores, for good.** Every file loads on a thread of its own and then waits for its
    shaders, which need a free thread too. With all of them loading, none is left. Proven here with three threads, Vulkan and an empty shader cache: the old version stood still
    at 46 seconds of processor time, the new one reaches the title. With Direct3D 12, which demo 0.2.7 uses, the shaders come finished with the game, so there it is unlikely, but
-   nobody has tried it on such a PC. Repaired in the source (`main/main.gd`, `_load_world`), not in the published Windows version.
-5. **In Windows demo 0.2.7, paint, clothes and beards fail with OpenGL**, which the engine falls back to on a PC without Direct3D 12 and Vulkan. Repaired in the source.
+   nobody has tried it on such a PC. Repaired in 0.3.0 (`main/main.gd`, `_load_world`), not in the published Windows version.
+5. **In Windows demo 0.2.7, paint, clothes and beards fail with OpenGL**, which the engine falls back to on a PC without Direct3D 12 and Vulkan. Repaired in 0.3.0.
 6. **The Mac version has only been tried on a virtual Mac with an Apple chip.** Intel Macs are open: the virtual one at GitHub has no real graphics card, and even an empty game
    crashes there.
 
+7. **Until 0.2.7, washing, grinding and painting your own car never changed its price.** The surface measured itself, but nobody wrote the result down.
+   Repaired in 0.3.0 (`play/car.gd`); careers from before are measured again when they load. `tests/play/test_body_counts.gd`.
+
 ## Missing
+
+- F1 (the list of keys) has no button on a controller; there it is in the settings.
+- Somebody who falls down in the rain keeps the umbrella upright.
 
 - The passenger windows stay shut. The driver's own window, the wipers and the turn signals work (`play/seat_controls.gd`). The window is up again after loading.
 - Closed shutters, car doors and hoods muffle ([AUDIO.md](AUDIO.md)). Not covered: the office wall, houses in the town, and other cars' closed doors.

@@ -15,6 +15,7 @@ var magnet := Magnet.new()
 var meters := Meters.new()     ## measuring by hand: multimeter, compression, stethoscope, scanner, ramps
 var busy := false
 var focus: Car                 ## the car a screen or a tool is about
+var _look_again := 0.0
 
 func _ready() -> void:
 	add_child(eyes)
@@ -252,6 +253,11 @@ func _driven(id: String) -> void:
 
 ## The engine has been running long enough to hear it, and you are looking out of the back window.
 func _process(_dt: float) -> void:
+	_look_again -= _dt
+	if _look_again <= 0.0:
+		_look_again = 0.2
+		if not busy and main.stack.top() == null:
+			main.hud_call("keys", [Legend.now(self)])
 	var h: MyHands = main.player.hands
 	if h.tool != in_hand():
 		h.hold(in_hand())
@@ -286,9 +292,17 @@ func tools() -> Array:
 			out.append({"id": "check:" + id, "name": SimFaults.TOOLS[c.tool].name, "icon": DIAGNOSE.get(id, id), "about": c.hint})
 	return out
 
+## Your feet stay free while you choose.
 func open_tools() -> void:
-	main.hands(false)
-	main.stack.show_screen("toolbox", {"title": "Toolbox", "tools": tools(), "current": "magnet" if magnet.on else "hand"})
+	show_tools({"title": "Toolbox", "tools": tools(), "current": "magnet" if magnet.on else "hand"})
+
+func show_tools(d: Dictionary) -> void:
+	if main.refused("tools"):
+		return
+	if main.tutorial:
+		d = main.tutorial.pick_tools(d)
+	main.hands(true, true)
+	main.stack.show_screen("toolbox", d)
 
 func pick(id: String) -> void:
 	magnet.on = false
@@ -358,12 +372,39 @@ func back_to_hands() -> void:
 	if main.stack.top() == null and not busy:
 		main.hands(true)
 
+## The hint key while you walk: what comes next, and where.
+func hint() -> void:
+	pass
+
+## Says a step of the guide and points at the place for a few seconds.
+func show_hint(n: Dictionary, at := Vector3.INF) -> void:
+	if n.is_empty():
+		return
+	var how: String = n.get("how", "")
+	main.hud_call("toast", [Guide.words(n.say + (" " + how if how else "")), "note", 9.0])
+	_sound("ui_move")
+	if at.is_finite():
+		main.hud_call("pointer", [{"world": at, "text": n.get("spot", "Here"), "color": "green", "far": true}])
+		_pointing = Time.get_ticks_msec()
+		var mine := _pointing
+		await get_tree().create_timer(7.0).timeout
+		if _pointing == mine and not (main.tutorial and main.tutorial.on):
+			main.hud_call("pointer", [{}])
+
+var _pointing := 0
+
 func _unhandled_input(e: InputEvent) -> void:
 	if busy or not main.player or not main.player.enabled or main.stack.top():
 		return
 	if e.is_action_pressed("tool_wheel"):
 		get_viewport().set_input_as_handled()
 		open_tools()
+	elif e.is_action_pressed("next_job"):
+		get_viewport().set_input_as_handled()
+		if main.tutorial and main.tutorial.on:
+			main.tutorial.again()
+		else:
+			hint()
 	elif e.is_action_pressed("notebook"):
 		get_viewport().set_input_as_handled()
 		var c := nearest()

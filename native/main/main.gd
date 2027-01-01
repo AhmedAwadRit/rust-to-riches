@@ -19,6 +19,7 @@ var shop: Shop
 var trip: Viewing              ## a seller's place or the auction, while you are there
 var town: Node3D
 var life: StreetLife            ## people passing by outside
+var tutorial: Tutorial          ## your first flip, while somebody takes you through it
 var weather: Weather
 var _outdoors := -1.0          ## 0 inside the garage, 1 out in town
 var _air_hour := -1.0
@@ -53,6 +54,7 @@ func _ready() -> void:
 		hud.set("visible", false)
 	Game.told.connect(func(t: String, k: String) -> void: hud_call("toast", [t, k]))
 	Game.changed.connect(_on_changed)
+	Game.paid.connect(func(e: Dictionary) -> void: hud_call("paid", [e]))
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 1 and args[0] == "--check":
 		var c: Node = (load("res://main/self_check.gd") as GDScript).new()
@@ -280,6 +282,9 @@ func _say_it_broke_off() -> void:
 
 ## The career that was open leaves the stage.
 func _clear() -> void:
+	if tutorial:
+		tutorial.queue_free()
+		tutorial = null
 	if trip:
 		trip.call("close")
 		trip = null
@@ -387,9 +392,12 @@ func _title_action(id: String, d: Dictionary) -> void:
 		"continue":
 			await _start(func() -> bool: return Game.load_career(Saves.newest()))
 		"new_career":
-			stack.show_screen("new_career", {"options": [
+			var options: Array = [
 				{"id": "wrench", "name": "Wrenches", "about": "Turn every bolt yourself, or hold the button and let your hands do it. You can change this later.", "values": [["By hand", "manual"], ["With help", "assisted"]], "value": Settings.get_value("gameplay", "wrench", "manual")},
-				{"id": "hints", "name": "First week", "about": "Short tips while you learn the trade.", "values": [["With tips", true], ["Without", false]], "value": Settings.get_value("gameplay", "hints", true)}]})
+				{"id": "hints", "name": "First week", "about": "Short tips while you learn the trade.", "values": [["With tips", true], ["Without", false]], "value": Settings.get_value("gameplay", "hints", true)}]
+			if Settings.get_value("gameplay", "taught", false): # the first time there is no choice: without it nobody knows what to do here
+				options.push_front({"id": "tutorial", "name": "Your first flip", "about": "Somebody takes you through a whole deal, step by step. You have done it before, so you may skip it.", "values": [["Show me again", true], ["Skip it", false]], "value": false})
+			stack.show_screen("new_career", {"options": options})
 		"workshop":
 			await _start(func() -> bool:
 				Game.new_career("Free workshop", {"free": true})
@@ -431,12 +439,19 @@ func _start(make: Callable) -> void:
 	player.place(spot("spawn_player", Transform3D(Basis(), Vector3(3.0, 0.05, -2.0))))
 	player.cam.make_current()
 	player.prompt_changed.connect(func(i: Dictionary) -> void: hud_call("prompt", [i]))
+	player.add_child(Punch.of(self)) # goes when the player goes
 	shop = Shop.new()
 	shop.main = self
 	shop.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(shop)
 	shop.go.connect(_go)
+	if Game.extra.get("tutorial", {}).get("on", false):
+		tutorial = Tutorial.new()
+		tutorial.main = self
+		add_child(tutorial)
 	shop.open()
+	if tutorial:
+		tutorial.begin()
 	if hud:
 		hud.set("visible", true)
 	hud_call("quiet", [false])
@@ -447,6 +462,32 @@ func _start(make: Callable) -> void:
 	Game.save()
 	_on_changed()
 	await fade(false, 0.8)
+	if tutorial == null:
+		_offer_tutorial()
+
+## Somebody who has a garage already, but was never shown how any of this works. Once.
+func _offer_tutorial() -> void:
+	if Game.free or Game.practice or Settings.get_value("gameplay", "taught", false) or Settings.get_value("gameplay", "offered", false):
+		return
+	Settings.set_value("gameplay", "offered", true)
+	Settings.save()
+	hands(false)
+	if await stack.ask({"title": "New: your first flip, step by step", "text": "Buy, repair and sell one car with somebody at your side. It happens in a practice garage. Your own garage, your money and your cars stay as they are, and you come back to them afterwards. You also find it in the pause menu.", "yes": "Show me", "no": "Not now"}):
+		await practice()
+	else:
+		hands(true)
+
+## The first flip in a garage of its own that is never saved. Your own garage waits.
+func practice() -> void:
+	var own := Game.id
+	await _start(func() -> bool:
+		Game.new_career("Practice garage", {"tutorial": true, "practice": own})
+		return true)
+
+## Back from practice.
+func end_practice() -> void:
+	var own: String = Game.practice
+	await _start(func() -> bool: return Game.load_career(own))
 
 # ---------- going somewhere ----------
 
@@ -507,7 +548,7 @@ func _go(where: String, d: Dictionary) -> void:
 		trip.yard()
 
 func _leave() -> void:
-	if trip == null or trip.busy:
+	if trip == null or trip.busy or refused("leave"):
 		return
 	hands(false)
 	var text := "The ad stays in the paper. Coming back costs another %s." % Facts.hours(SimGame.VISIT_HOURS) if trip is Visit else "The auction goes on without you."
@@ -519,7 +560,8 @@ func _leave() -> void:
 	else:
 		hands(true)
 
-func _home(_bought: bool) -> void:
+func _home(bought: bool) -> void:
+	var l: Dictionary = trip.l if bought and trip is Visit else {}
 	hands(false)
 	await fade(true)
 	stack.close_all()
@@ -538,15 +580,32 @@ func _home(_bought: bool) -> void:
 	Game.save()
 	_on_changed()
 	await fade(false)
+	if l:
+		await _receipt(l.car)
 	hands(true)
+
+## What the car cost, where it stands now and what to do with it.
+func _receipt(c: Dictionary) -> void:
+	var car: Car = shop.cars.get(c.id)
+	if car == null:
+		return
+	var paid: float = c.get("paid", 0.0)
+	var where := "It is in bay %d of the garage. " % (int(c.get("slot", 0)) + 1) if c.get("status", "bay") == "bay" else "It is parked outside. "
+	await stack.ask_with("slip", {"receipt": true, "title": "The %s is yours" % Facts.short_name(c), "rows": [["Paid for the car", paid], ["Getting it home", 0]],
+		"before": Game.g.cash + paid, "total": paid, "after": Game.g.cash, "yes": "Get to work", "next": where + (Guide.words(Guide.after(car).say) if not (tutorial and tutorial.on) else "Follow the blue mark.")})
 
 # ---------- play ----------
 
-## true: the player walks. false: a screen or a camera has the mouse.
-func hands(on: bool) -> void:
+## true: the player walks. false: a screen or a camera has the mouse. `menu`: the player walks and the mouse is free, for the toolbox.
+func hands(on: bool, menu := false) -> void:
 	if player:
+		player.menu_open = on and menu
 		player.enabled = on
-	Controls.mouse = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+	Controls.mouse = Input.MOUSE_MODE_CAPTURED if on and not menu else Input.MOUSE_MODE_VISIBLE
+
+## The first flip keeps you from what would only get in the way now, and says why.
+func refused(what: String, d := {}) -> bool:
+	return tutorial != null and tutorial.on and tutorial.refuses(what, d)
 
 func _on_changed() -> void:
 	if mode == Mode.PLAY and Game.active():
@@ -571,7 +630,8 @@ func pause() -> void:
 	get_tree().paused = true
 	Controls.mouse = Input.MOUSE_MODE_VISIBLE
 	stack.show_screen("pause", {"name": Game.title, "day": Game.g.day, "cash": Game.g.cash, "hours_left": Game.hours_left(), "day_hours": SimGame.DAY_HOURS, "saved_ago": Game.saved_ago(), "free": Game.free,
-		"can_save": trip == null, "why_not": "" if trip == null else "You can save when you are back at the garage"})
+		"can_save": trip == null and Game.practice == "", "why_not": "Nothing is saved in the practice garage" if Game.practice else "" if trip == null else "You can save when you are back at the garage",
+		"tutorial": "Back to my own garage" if Game.practice else "" if Game.free or tutorial and tutorial.on else "Play the first flip again" if Settings.get_value("gameplay", "taught", false) else "Show me a first flip"})
 
 func _on_emptied() -> void:
 	if mode == Mode.PLAY and get_tree().paused:
@@ -585,7 +645,10 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 		"new_career":
 			if id == "start":
 				for k: String in d.get("options", {}):
-					Settings.set_value("gameplay", k, d.options[k])
+					if k == "tutorial": # for this garage, not a setting
+						d.tutorial = d.options[k]
+					else:
+						Settings.set_value("gameplay", k, d.options[k])
 				await _start(func() -> bool:
 					Game.new_career(d.get("name", ""), d)
 					return true)
@@ -620,6 +683,13 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 		"settings", "credits":
 			if id == "back":
 				stack.close_top()
+		"handbook" when id == "again":
+			stack.close_all()
+			hands(true)
+			if trip:
+				Game.tell("Try it at home, in the garage.", "info")
+			elif shop:
+				shop.try_tool(d.id)
 		"pause":
 			match id:
 				"resume", "back":
@@ -632,6 +702,15 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 					stack.show_screen("finances", Facts.finances())
 				"load_career":
 					stack.show_screen("load_career", {"saves": Saves.list()})
+				"handbook":
+					stack.show_screen("handbook", Lessons.book())
+				"tutorial":
+					var back := Game.practice != ""
+					if await stack.ask({"title": "Back to your own garage?" if back else "Play your first flip?", "text": "The practice garage is gone after that." if back else "It happens in a practice garage. Yours is saved now and stays as it is." if trip == null else "You are out looking at a car. That visit ends, and your garage is as it was when you left.", "yes": "Go back" if back else "Show me", "no": "Stay here"}):
+						if back:
+							await end_practice()
+						else:
+							await practice()
 				"save":
 					shop.remember()
 					Game.tell("Saved." if Game.save() else "The game could not be saved. Is the disk full?", "good")

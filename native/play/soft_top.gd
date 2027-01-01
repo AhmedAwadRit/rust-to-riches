@@ -55,6 +55,23 @@ static func _box(n: Node3D) -> AABB:
 func prompt(_player: Node) -> Dictionary:
 	return {"verb": "Put up" if open else "Fold down", "blocked": blocked.call() if blocked.is_valid() else ""}
 
+func _curve(x: float, _opens: bool) -> float:
+	return x
+
+func _pose(_x: float) -> Transform3D:
+	return node.transform
+
+## Nobody is in its way: it folds over the seats.
+func box() -> AABB:
+	return AABB()
+
+## A palm on the cloth, on your side of the car, for as long as it is the same cloth.
+func grip(eyes: Node3D, opens: bool) -> Dictionary:
+	var n: Node3D = _up[0] if opens else _down[0]
+	var b := _box(n)
+	var p := (n.global_transform.affine_inverse() * eyes.global_position).clamp(b.position + b.size * Vector3(0.12, 0.7, 0.15), b.end - b.size * Vector3(0.12, 0.0, 0.3))
+	return {"way": "push", "on": n, "at": _skin(n, n.global_transform * p, Vector3.UP), "back": Vector3.UP, "along": Vector3.ZERO, "flap": null, "until": 0.22}
+
 func _place() -> void:
 	var folded := at >= 0.5
 	for i in 2:

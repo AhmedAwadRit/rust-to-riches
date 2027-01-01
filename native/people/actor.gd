@@ -35,6 +35,7 @@ class Foot:
 	var dur := 0.4
 	var rest := 0.0             ## seconds since it came down
 
+var id := ""                    ## whose body it is: the voice belongs to it too
 var pose_now := ""
 var mood_now := "neutral"
 var size := 1.0                 ## 1 for a person of 1.75 m
@@ -98,9 +99,10 @@ var _ball := Vector3.ZERO       ## ball of the foot seen from the ankle, and the
 var _heel := Vector3.ZERO
 var _eye := Vector3.ZERO
 
-func bring(id: String) -> bool:
-	if not build(id):
+func bring(id_: String) -> bool:
+	if not build(id_):
 		return false
+	id = id_
 	_rng.seed = hash(id)
 	_clock = _rng.randf() * 10.0
 	_poses = data.get_meta("poses", {})
@@ -238,7 +240,7 @@ func say(sec: float) -> void:
 func talking() -> bool:
 	return _talk > 0.0
 
-## One small movement on top of the pose: nod, shake, shrug, pump, knock. Can be awaited.
+## One small movement on top of the pose: nod, shake, shrug, pump, knock, duck, wag. Can be awaited.
 func act(name_: String, sec := 1.1, wait := 0.0) -> void:
 	_act = name_
 	_act_len = sec
@@ -250,6 +252,10 @@ func face_point() -> Vector3:
 	if skeleton == null or not is_inside_tree():
 		return position + Vector3(0, 1.62, 0)
 	return get_global_transform_interpolated() * (skeleton.get_bone_global_pose(bone.head) * (rest[bone.head].affine_inverse() * (_eye + Vector3(0, -0.02, -0.07))))
+
+## Where a voice comes from.
+func head_point() -> Vector3:
+	return face_point()
 
 ## The same before they have moved, seen from their feet.
 func face_rest() -> Vector3:
@@ -435,6 +441,10 @@ func _stand(dt: float, at: Transform3D) -> void:
 	hip.x += _shift * 0.016 * size * still - 0.017 * size * cos(TAU * (_phase - 0.2)) * walk
 	hip.y += (-0.014 + 0.013 * cos(2.0 * TAU * (_phase - 0.2))) * size * walk
 	hip.z += (sin(_clock * 0.61) * 0.004 * still - 0.02 * walk) * size
+	var duck := 0.0
+	if _act == "duck" and _act_t > 0.0:
+		duck = smoothstep(0.0, 0.16, _act_t / _act_len) * (1.0 - smoothstep(0.62, 1.0, _act_t / _act_len))
+		hip += Vector3(0.0, -0.27, 0.13) * size * duck
 	var stood := (_turned(at * _feet[0].home, _feet[0].at) + _turned(at * _feet[1].home, _feet[1].at)) * 0.5
 	var hq := Quaternion(Y, deg_to_rad(clampf(-stood * 0.55, -30.0, 30.0) * still + 5.0 * step * walk)) * Quaternion(Z, deg_to_rad(_shift * 1.3 * still - 2.4 * cos(TAU * (_phase - 0.2)) * walk)) * _q[bone.pelvis]
 	# ---- feet, and how low the hips have to come so both can reach
@@ -483,6 +493,7 @@ func _stand(dt: float, at: Transform3D) -> void:
 	var shrug := 0.0
 	var pump := 0.0
 	var knock := 0.0
+	var wag := 0.0
 	if _act != "" and _act_t > 0.0:
 		var k := _act_t / _act_len
 		var env := sin(PI * k)
@@ -497,10 +508,13 @@ func _stand(dt: float, at: Transform3D) -> void:
 				pump = sin(k * TAU * 3.0) * env
 			"knock":
 				knock = pow(maxf(0.0, sin(k * TAU * 3.0)), 2.0)
+			"wag":
+				wag = smoothstep(0.0, 0.2, k) * (1.0 - smoothstep(0.8, 1.0, k))
+				no = 8.0 * sin(k * TAU * 3.0) * wag
 	if _talk > 0.0:
 		nod += sin(_clock * 3.1) * 1.4 + sin(_clock * 5.3 + 1.0) * 1.0 - _beat.x * 2.5
 		no += sin(_clock * 1.7) * 2.2
-	var c1 := Quaternion(Y, deg_to_rad(-3.0 * step * walk)) * Quaternion(Z, deg_to_rad(-_shift * 0.8 * still)) * Quaternion(X, deg_to_rad(-1.2 * walk))
+	var c1 := Quaternion(Y, deg_to_rad(-3.0 * step * walk)) * Quaternion(Z, deg_to_rad(-_shift * 0.8 * still)) * Quaternion(X, deg_to_rad(-1.2 * walk - 13.0 * duck))
 	var back := hq
 	for i in 3:
 		var q := _q[bone[SPINE[i]]] * c1
@@ -560,6 +574,11 @@ func _stand(dt: float, at: Transform3D) -> void:
 		if i == 0:
 			fwd += pump * 4.0 + knock * 3.0
 			bend += pump * 7.0 - knock * 16.0
+			fwd += wag * 38.0
+			bend += wag * 72.0
+			out += wag * 14.0 * sin(_clock * 15.0)
+		fwd += duck * 52.0
+		bend += duck * 88.0
 		var up := cl.inverse() * Quaternion(Z, deg_to_rad(out)) * Quaternion(X, deg_to_rad(fwd)) * cl * _q[bone["upperarm_" + s]]
 		_put("upperarm_" + s, up)
 		_put("lowerarm_" + s, _q[bone["lowerarm_" + s]] * Quaternion(X, deg_to_rad(bend)))

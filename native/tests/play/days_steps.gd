@@ -8,6 +8,7 @@ func todo() -> Array:
 func _menus() -> void:
 	await press(JOY_BUTTON_A if main.stack.top().data.get("intro", false) else JOY_BUTTON_DPAD_DOWN)
 	await sec(0.8)
+	get_node("/root/Settings").set_value("gameplay", "taught", true) # the first flip has its own run, first_flip.gd
 	await choose("new_career")
 	await until(func() -> bool: return has("new_career"), "the new career", 5)
 	await sec(0.5)

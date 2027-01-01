@@ -99,6 +99,7 @@ var _roll := false ## turning the engine on its stand
 var _fetched := ""
 var _passed: Array[String] = [] ## laid down again after `fetch`: the next one comes first
 var waiting := Callable() ## () -> the parts for this car that lie on the shelf
+var advisor := Callable() ## () -> what comes next as somebody sees it who also knows the car's faults, the shelf and the shop: {part, say, ...}
 var _goal := "" ## the part you came for, until it is off
 var _feel_in := 0.0
 var _loose := "" ## all its bolts are out and it is still in its place
@@ -189,6 +190,7 @@ func leave() -> void:
 	if view.held != "":
 		view.put_down()
 	active = false
+	view.mark({})
 	view.light({})
 	view.show_ghost("")
 	view.feel_out(camera, false)
@@ -205,6 +207,22 @@ func leave() -> void:
 
 func manual() -> bool:
 	return _setting("gameplay", "wrench", "manual") != "assisted"
+
+## The part all this is about, until it is off: what is in its way stays off till then.
+func make_for(part: String) -> void:
+	if active and asm.parts.has(part) and asm.is_on(part):
+		_goal = part
+
+## Hands off while a menu lies over the work, and back.
+func hold_on(on: bool) -> void:
+	if not active:
+		return
+	if on:
+		release()
+	set_process(not on)
+	set_process_unhandled_input(not on)
+	if DisplayServer.get_name() != "headless":
+		Controls.mouse = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CONFINED
 
 func _setting(section: String, key: String, fallback: Variant) -> Variant:
 	var s := get_node_or_null("/root/Settings")
@@ -1263,6 +1281,48 @@ func new_part(part: String, grade: String) -> Dictionary:
 
 ## What comes next, from what is in your hand, what is loose, what is off and what waits on the shelf: {part, say}. Empty when there is nothing left to do.
 func what_next() -> Dictionary:
+	return _in_detail(_what_next())
+
+## The hands' side of it: {do, bolts, bolt, tool, socket, tool_why, have} on top of `part` and `say`.
+## do: fit (it is in your hand), take (it lies on the bench and goes on), tighten, loosen, pull, blocked (something is in the way), reach (the car stands wrong for it)
+func _in_detail(n: Dictionary) -> Dictionary:
+	if n.is_empty():
+		return n
+	var p: String = n.part
+	n.merge({"do": "take", "bolts": [], "bolt": "", "tool": "", "socket": 0.0, "tool_why": "", "have": true})
+	if view.held == p:
+		n.do = "fit"
+	elif asm.is_on(p):
+		var c := asm.can_remove(p)
+		var up := asm.next_to_tighten(p) if asm.ps(p).get("job", "") == "up" else {}
+		if up:
+			n.do = "tighten"
+			n.bolt = up.id
+			n.bolts = asm.ps(p).fasteners.keys().filter(func(f: String) -> bool: return not asm.fs(f).state in ["snapped", "missing"] and Assembly.total(asm.fs(f)) < Assembly.SNUG)
+			if n.bolts.is_empty():
+				n.bolts = [up.id]
+		elif c.ok:
+			n.do = "pull"
+		elif c.blockers:
+			n.do = "blocked"
+		elif c.bolts:
+			n.do = "loosen"
+			n.bolts = c.bolts
+			n.bolt = c.bolts[0]
+		else:
+			n.do = "reach"
+	if n.bolt != "":
+		var was := loosen
+		loosen = n.do == "loosen"
+		var b := best_tool(n.bolt)
+		n.tool = b.tool
+		n.socket = b.socket
+		n.tool_why = b.why
+		n.have = b.tool != "" and tool == b.tool and (b.socket <= 0.0 or MechTools.tool_data(b.tool).get("group", "") != "socket" or absf(b.socket - socket) < 0.3)
+		loosen = was
+	return n
+
+func _what_next() -> Dictionary:
 	if view.held != "":
 		var c := asm.can_fit(view.held)
 		return {"part": view.held, "say": asm.about(view.held, "The {name} go{es} in here.") if c.ok or c.soft else c.why}
@@ -1299,12 +1359,13 @@ func what_next() -> Dictionary:
 func look_on() -> void:
 	if doing != Doing.NOTHING or inspect_open or _look:
 		return
-	var n := what_next()
+	var n: Dictionary = advisor.call() if advisor.is_valid() else what_next()
 	if n.is_empty():
-		_say("Nothing is left to do here.", "good")
+		_say("Nothing is loose and nothing is off here. Point at a part to see what it needs, or step back from the car.", "info")
 		return
-	turning_to.emit(n.part)
-	focus_part(n.part)
+	if n.get("part", "") != "":
+		turning_to.emit(n.part)
+		focus_part(n.part)
 	_say(n.say)
 	_sound("ui_move")
 

@@ -1,6 +1,8 @@
 extends SceneTree
 ## Opens any screen with believable data and takes its picture.
 ##   bash native/tools/gd.sh -s res://ui/preview.gd -- <screen> <state> <out.png> [WxH] [scale=1.4] [bg=picture] [focus=key] [pad]
+##   waiting <percent> <out.png> wait=<frames>      the loading screen
+##   add "hud" to see it with the HUD over it, as in a career
 ##   ... -- list                       every screen and state
 ##   ... -- all <folder> [WxH] [scale=1] [bg=picture]      every screen in every state
 ##   ... -- batch <file> [bg=picture]  one line per picture: screen state out.png WxH scale=1 focus=key pad
@@ -53,7 +55,7 @@ func _go() -> void:
 	quit(_bad)
 
 func _options(a: PackedStringArray) -> Dictionary:
-	var o := {"size": Vector2i(1920, 1080), "scale": 1.0, "focus": "", "pad": false, "wait": 26}
+	var o := {"size": Vector2i(1920, 1080), "scale": 1.0, "focus": "", "pad": false, "hud": false, "wait": 26}
 	for s in a:
 		if s.begins_with("scale="):
 			o.scale = float(s.substr(6))
@@ -61,8 +63,8 @@ func _options(a: PackedStringArray) -> Dictionary:
 			o.focus = s.substr(6)
 		elif s.begins_with("wait="):
 			o.wait = int(s.substr(5))
-		elif s == "pad":
-			o.pad = true
+		elif s in ["pad", "hud"]:
+			o[s] = true
 		elif s.contains("x") and s.get_slice("x", 0).is_valid_int():
 			o.size = Vector2i(int(s.get_slice("x", 0)), int(s.get_slice("x", 1)))
 	return o
@@ -76,7 +78,15 @@ func _shot(Data: GDScript, screen: String, state: String, out: String, o: Dictio
 		set.pad = o.pad
 		set.device_changed.emit(o.pad)
 	var n: Node
-	if screen == "hud":
+	if screen == "waiting": # the instruments while the game loads
+		n = ColorRect.new()
+		n.color = Look.CARBON
+		n.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		root.add_child(n)
+		var w := LoadingBolt.new()
+		n.add_child(w)
+		w.step("Opening the garage", float(state) / 100.0)
+	elif screen == "hud":
 		n = (load("res://ui/hud.tscn") as PackedScene).instantiate()
 		root.add_child(n)
 		Data.hud(n, state)
@@ -85,6 +95,11 @@ func _shot(Data: GDScript, screen: String, state: String, out: String, o: Dictio
 		root.add_child(n)
 		n.open(Data.of(screen, state))
 		Data.after(n, screen, state)
+	var h: Hud = null
+	if o.hud:
+		h = (load("res://ui/hud.tscn") as PackedScene).instantiate()
+		root.add_child(h)
+		Data.hud(h, "toolbox" if screen == "toolbox" else "screen")
 	for i in int(o.wait):
 		root.size = o.size
 		await process_frame
@@ -99,6 +114,8 @@ func _shot(Data: GDScript, screen: String, state: String, out: String, o: Dictio
 	_check(n, screen + " " + state)
 	print("saved ", out)
 	n.queue_free()
+	if h:
+		h.queue_free()
 	await process_frame
 
 ## Things a picture can hide: words that do not fit, and controls off the edge.

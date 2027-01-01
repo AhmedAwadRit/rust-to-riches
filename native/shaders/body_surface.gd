@@ -220,6 +220,8 @@ func stroke(tool: String, h: Dictionary, dt: float, o := {}) -> void:
 	maps.brush({"tool": k, "from": from, "to": h.rest, "normal": h.rest_normal, "radius": r, "power": power, "color": color, "gloss": o.get("gloss", look.gloss), "parts": _reachable(h.part), "dried": dried})
 	if _tool != tool:
 		_report()
+		if tool != "wash":
+			cleared.clear() # grinding makes bare metal, primer wants paint: ask again
 	_tool = tool
 	_last = h
 	_open = true
@@ -327,9 +329,11 @@ func _metrics(t: PackedFloat32Array) -> Dictionary:
 	m["patchy"] = minf(m.fresh, m.old) if b.get("paint") and b.paint != car.color else 0.0
 	return m
 
-## The same without waiting: `done` gets the percent a few frames from now.
+## The same without waiting: `done` gets the percent a few frames from now, and `measured` tells the rest.
 func left_later(tool: String, done: Callable, everything := false) -> void:
-	maps.measure_later(look.odd_part, func(t: PackedFloat32Array) -> void: done.call(_left_of(t, tool, everything)))
+	maps.measure_later(look.odd_part, func(t: PackedFloat32Array) -> void:
+		measured.emit(_metrics(t))
+		done.call(_left_of(t, tool, everything)))
 
 ## What is left to do with a tool, in percent of the body. Waits for the graphics card.
 func left(tool: String, everything := false) -> float:
@@ -338,6 +342,110 @@ func left(tool: String, everything := false) -> float:
 func _left_of(t: PackedFloat32Array, tool: String, everything: bool) -> float:
 	var i: int = {"wash": 8, "grind": 10, "prime": 11, "spray": 13 if everything else 12}.get(ALIAS.get(tool, tool), 0)
 	return t[i] / maxf(t[0], 1e-6) * 100.0 if i else 0.0
+
+## Where `tool` still has something to do, as near as possible to `from` (in the world): `done` gets {at, out} a few frames from now, or {}.
+## Only metal that is seen from outside and that you can get at.
+var given_up := {}  ## tool -> places that were worked on and would not change
+var cleared := {}   ## tool -> true: nothing left that a hand can get at, whatever the measuring says about folds and lips
+
+func nearest_left(tool: String, from: Vector3, done: Callable) -> void:
+	tool = ALIAS.get(tool, tool)
+	maps.read_later(func(m: Array) -> void: done.call(_nearest_in(m, tool, from)))
+
+func _nearest_in(m: Array, tool: String, from: Vector3) -> Dictionary:
+	var a: PackedByteArray = m[0]
+	var b: PackedByteArray = m[1]
+	var across: int = maps.size
+	var heaps := {} # places close together count as one: a single grain at a seam is nothing to send anybody to
+	for s: Array in _places():
+		var uv: Vector2 = s[3]
+		var x := clampi(int(uv.x * across), 0, across - 1)
+		var y := clampi(int(uv.y * across), 0, across - 1)
+		if not Geometry2D.point_is_inside_triangle(Vector2(x + 0.5, y + 0.5) / across, s[5], s[6], s[7]):
+			continue # at the rim of a patch the map holds what is next to it there, and that can be the other side of the car
+		var i := (y * across + x) * 4
+		var painted := a[i + 3] > 127 or b[i] > 127
+		var rusty := a[i] > int(BodyCpu.SHOW * 255.0) and not painted and a[i + 1] <= 127
+		var due := false
+		match tool:
+			"wash": due = b[i + 2] > 38
+			"grind": due = rusty
+			"prime": due = not painted and not rusty and a[i + 2] <= 127
+			"spray": due = not painted and a[i + 2] > 127
+		if not due:
+			continue
+		var k := Vector3i(((s[4] as Vector3) / 0.16).floor())
+		if not heaps.has(k):
+			heaps[k] = [0, s]
+		heaps[k][0] += 1
+	var all := []
+	for h: Array in heaps.values():
+		var s: Array = h[1]
+		var n := nodes[s[0]]
+		var out: Vector3 = (n.global_basis * (s[2] as Vector3)).normalized()
+		if out.y < -0.5:
+			continue
+		var at: Vector3 = n.global_transform * (s[1] as Vector3)
+		var far := from.distance_to(at) + (0.7 if out.dot(from - at) < 0.0 else 0.0) + (0.5 if out.y < -0.2 else 0.0) + 1.2 * (1.0 - minf(1.0, h[0] / 8.0)) # rather a whole patch than a thin line under an edge
+		all.append([far, at, out])
+	all.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var floor_: float = root.global_position.y
+	for c: Array in all: # behind a lip or in a fold no tool gets at it, and nobody can point at it
+		var at: Vector3 = c[1]
+		var local := root.to_local(at)
+		if given_up.get(tool, []).any(func(p: Vector3) -> bool: return p.distance_to(local) < 0.05):
+			continue
+		var h := hit(at + c[2] * 0.25, -c[2], 0.4)
+		if h.is_empty() or h.position.distance_to(at) > 0.02 or h.normal.dot(c[2]) < 0.5:
+			continue
+		var away := Vector3(c[2].x, 0, c[2].z)
+		if away.length() < 0.3:
+			away = Vector3(at.x - root.global_position.x, 0, at.z - root.global_position.z)
+		for step: float in [0.7, 1.1]: # standing up: what can only be seen from the floor is done in passing
+			var eye := at + away.normalized() * step
+			eye.y = maxf(floor_ + 1.65, at.y - 0.4)
+			var seen := hit(eye, (at - eye).normalized(), 2.5)
+			if seen.is_empty() or seen.position.distance_to(at) > 0.03 or seen.normal.dot(c[2]) < 0.2: # not the other side of the same door
+				continue
+			var side := (at - eye).cross(Vector3.UP).normalized() * 0.05
+			var up := side.cross((at - eye).normalized())
+			var wide := 0 # a lip as thin as a finger is nothing to aim at either
+			for o: Vector3 in [side, -side, up, -up]:
+				var h2 := hit(eye, (at + o - eye).normalized(), 2.5)
+				wide += int(not h2.is_empty() and h2.position.distance_to(at) < 0.12)
+			if wide >= 3:
+				cleared.erase(tool)
+				return {"at": at, "out": c[2]}
+	cleared[tool] = true
+	return {}
+
+## Points spread over the outside of the body, one for every few square centimeters: [piece, place, outward, uv2, place on the car, and the three corners in uv2].
+func _places() -> Array:
+	if layout.has_meta(&"places"):
+		return layout.get_meta(&"places")
+	var out := []
+	var each := 0.0025
+	var over := 0.0
+	var k := 0
+	for i in layout.pieces.size():
+		var p: Dictionary = layout.pieces[i]
+		var P: PackedVector3Array = p.at
+		var N: PackedVector3Array = p.normal
+		var U: PackedVector2Array = p.uv2
+		for t in range(0, P.size(), 3):
+			if p.open[t] < 0.5:
+				continue
+			over += (P[t + 1] - P[t]).cross(P[t + 2] - P[t]).length() * 0.5
+			while over > each:
+				over -= each
+				k += 1
+				var x := sqrt(fposmod(k * 0.618034, 1.0))
+				var y := fposmod(k * 0.754878, 1.0)
+				var w := Vector3(1.0 - x, x * (1.0 - y), x * y)
+				var at := P[t] * w.x + P[t + 1] * w.y + P[t + 2] * w.z
+				out.append([i, at, (N[t] + N[t + 1] + N[t + 2]).normalized(), U[t] * w.x + U[t + 1] * w.y + U[t + 2] * w.z, (p.rest as Transform3D) * at, U[t], U[t + 1], U[t + 2]])
+	layout.set_meta(&"places", out)
+	return out
 
 ## Things only the workshop cares about: {gloss: average shine of the paint, runs: share sprayed too thick, filler: share with filler in it}
 func finish_quality() -> Dictionary:

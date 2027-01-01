@@ -11,7 +11,9 @@ signal events(list: Array) ## see assembly.gd
 signal part_moved(part: String, where: String) ## where: engine, hand, bench, crate
 
 const LAYER := 1 << 5 ## "parts"
-const COLORS := {"ready": Color("e87832"), "info": Color("a2abb5"), "stop": Color("d35f5f"), "good": Color("73ae89")}
+## One language everywhere: info (white) can be looked at, ready (green) can be done now, wait (amber) wants something else first,
+## stop (red) is broken or blocked, goal (blue) is what the guide wants you to do. The words beside it say the same.
+const COLORS := {"ready": Color("58c47c"), "info": Color("e6e9ec"), "wait": Color("eab03a"), "stop": Color("e0574f"), "good": Color("73ae89"), "goal": Color("4fa3f2")}
 const VISIBLE_TURNS := 9.0 ## a bolt never shows more turns than this on its way out, or it only flickers
 
 var asm: Assembly
@@ -758,6 +760,22 @@ func _overlay(kind: String) -> ShaderMaterial:
 		_overlays[kind] = m
 	return _overlays[kind]
 
+var _pointed := {}
+var _marked := {}
+
+## What stays lit without being pointed at: the next step of the guide. Same keys and kinds as `light`.
+func mark(what: Dictionary) -> void:
+	if what != _marked:
+		_marked = what.duplicate()
+		_shine()
+
+func _shine() -> void:
+	var all := _marked.duplicate()
+	for key: String in _pointed: # the hand on it does not turn the blue one into just any green one
+		if all.get(key, "") != "goal" or _pointed[key] != "ready":
+			all[key] = _pointed[key]
+	light(all)
+
 ## Lights up parts and fasteners: {id or "bolt:"+fastener: "ready"|"info"|"stop"|"good"}. Anything else goes dark.
 func light(what: Dictionary) -> void:
 	if what == _lit:
@@ -1148,17 +1166,20 @@ func hover(kind: String, id: String, extra := {}) -> Dictionary:
 	i.merge(extra, true)
 	var lit := {}
 	if kind == "fastener":
-		lit["bolt:" + id] = "ready" if i.can and not i.state in ["seized", "rounded", "stripped"] else "stop"
+		lit["bolt:" + id] = "stop" if not i.can else "wait" if i.state in ["seized", "rounded", "stripped"] or not i.get("tool_ok", true) or i.get("tool_why", "") != "" else "ready"
 	elif kind == "part":
-		lit[id] = "ready" if i.can else "info"
+		lit[id] = "ready" if i.can else "wait" if i.get("bolts", []) else "stop"
+		if i.get("broken", false):
+			lit[id] = "stop"
 		for b: String in i.get("blockers", []):
-			lit[b] = "stop"
+			lit[b] = "wait"
 		if i.get("blockers", []).is_empty():
 			for b: String in i.get("bolts", []):
 				lit["bolt:" + b] = "ready"
 	if i.get("plain", false): # you want to see the metal, not a color on it
 		lit = {}
-	light(lit)
+	_pointed = lit
+	_shine()
 	if i.hash() != hovered.hash():
 		hovered = i
 		hover_changed.emit(i)

@@ -30,7 +30,7 @@
     { "id": "extractor_set", "name": "Extractor and thread set", "about": "Gets out rounded heads and snapped studs, and cuts a new thread where one was.", "price": 48, "kind": "driver", "group": "rescue",
       "heads": [], "rounded": 6.0, "stub": true, "thread": true, "min": 0, "max": 340, "speed": 1.2, "stroke": 70, "ratchet": true, "grip": "swing", "length": 0.24,
       "sounds": { "turn": "ratchet_fwd", "back": "ratchet_back", "spin": "bolt_spin", "stub": "tool_impact" } },
-    { "id": "penetrating_oil", "name": "Penetrating oil", "about": "Give it ten minutes. It works while you do something else.", "price": 6, "uses": 40, "kind": "treat", "group": "rescue", "treats": "oil",
+    { "id": "penetrating_oil", "name": "Penetrating oil", "about": "Give it a moment to creep in, then try again.", "price": 6, "uses": 40, "kind": "treat", "group": "rescue", "treats": "oil",
       "grip": "spray", "length": 0.18, "sounds": { "turn": "spray_start" } },
     { "id": "torch", "name": "Propane torch", "about": "Hot metal lets go. So does anything rubber nearby.", "price": 38, "kind": "treat", "group": "rescue", "treats": "heat",
       "grip": "spray", "length": 0.26, "sounds": { "turn": "weld_start" } },

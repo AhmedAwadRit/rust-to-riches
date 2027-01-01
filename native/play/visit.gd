@@ -64,9 +64,6 @@ func greet() -> void:
 		line = "Remember this one? Look what a bit of paint does." if l.car.get("paid", 0) > 0 else "You again. It looks better now, no?"
 	who.call("say", minf(2.6, line.length() * 0.05), line)
 	main.hud_call("say", [l.sellerName, line])
-	if l.minutes == l.left:
-		main.hud_call("checklist", [Facts.first_day(Game.g), "Your first flip"])
-
 	tip("view", "Look at the engine, the wheels, the cabin or the body and press %s. Every look costs %s patience, and everything you find is a reason to pay less." % [key("interact"), Facts.first(l.sellerName)])
 
 static func _minutes(n: float) -> String:
@@ -79,6 +76,10 @@ func all_cars() -> Array:
 
 func ask_rules(_c: Car, id: String) -> Dictionary:
 	return SimGame.check_listing(Game.g, l, id)
+
+func hint() -> void:
+	var n := Guide.visit(self)
+	show_hint(n, who.global_position + Vector3.UP * 1.9 if n.do == "talk" else car.at_spot({"hood": "engine", "wheels": "wheel_fl", "under": "under", "cabin": "cabin"}.get(n.get("check", ""), "body")))
 
 func cost(_c: Car, id: String) -> String:
 	return "Takes %s. %s has %s for you." % [_minutes(SimNotebook.minutes(Game.g, l.car, id)), Facts.first(l.sellerName), _minutes(l.left)]
@@ -112,13 +113,17 @@ func _talk() -> void:
 	focus = car
 	magnet.on = false
 	main.hud_call("tool", [{}])
+	if not _agreed.is_empty():
+		_talked(true, _agreed)
+		return
 	tip("talk", "Silence is free. Say what you found, wait, and let them name the next number.")
 	talk.open(SimPlay.open_buy(Game.g, l), car, who)
 
 func on_screen(screen: String, id: String, d: Dictionary) -> void:
 	match screen:
 		"negotiation":
-			await talk.act(id, d)
+			if id != "walk" or not main.refused("walk"):
+				await talk.act(id, d)
 		"clipboard":
 			main.stack.close_top()
 			if id == "talk":
@@ -128,9 +133,36 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 		_:
 			await super(screen, id, d)
 
+var _agreed := {}              ## you shook hands and have not paid yet
+
+## Everything it will cost, before a dollar moves.
+func _pay(h: Dictionary) -> bool:
+	var g := Game.g
+	var known: Array = l.car.known.proven.filter(func(f: String) -> bool: return not SimFaults.FAULTS[f].benign)
+	var need: Array[String] = []
+	for f: String in known:
+		for id in Toolkit.needs(car.asm, Repair.toolbox(), f):
+			if not need.has(id):
+				need.append(id)
+	var about := "Proven faults: %s." % Facts.listed(known.map(Facts.low)) if known else "No proven faults. What you did not look at, you do not know."
+	if need:
+		about += " To mend them yourself you would also need %s." % Toolkit.priced(need)
+	elif known:
+		about += " You have the tools for them."
+	main.hands(false)
+	return await main.stack.ask_with("slip", {"title": "Buy the %s?" % Facts.short_name(l.car), "about": about, "rows": [["Price you agreed on", h.price], ["Getting it home: you drive it", 0]],
+		"before": g.cash, "total": h.price, "after": g.cash - h.price, "yes": "Pay %s" % Facts.money(h.price), "no": "Not yet"})
+
 func _talked(deal: bool, h: Dictionary) -> void:
 	busy = true
 	var g := Game.g
+	if deal and not await _pay(h):
+		_agreed = h
+		busy = false
+		main.player.cam.make_current()
+		main.hands(true)
+		Game.tell("You have not paid yet. %s keeps the car for you at %s while you are here." % [Facts.first(l.sellerName), Facts.money(h.price)], "info")
+		return
 	var r := SimPlay.settle_buy(g, l, h)
 	if deal and r.ok:
 		var off: float = l.ask - h.price

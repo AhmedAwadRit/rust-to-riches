@@ -1,0 +1,99 @@
+extends RefCounted
+## Every dollar has a line, every tool has a reason to be bought, and work on your own cars takes nothing of the day.
+
+const T := preload("res://tests/t.gd")
+
+func _career(options := {}) -> Node:
+	var game: Node = (Engine.get_main_loop() as SceneTree).root.get_node("Game")
+	game.new_career("Test", {"seed": 7, "tutorial": false}.merged(options, true))
+	return game
+
+func _sum(game: Node) -> float:
+	return game.extra.book.rows.reduce(func(a: float, r: Dictionary) -> float: return a + float(r.amount), 0.0)
+
+func test_the_book_adds_up() -> void:
+	var game := _career()
+	game.keep_book()
+	var start: float = game.g.cash
+	var heard: Array = []
+	var listen := func(e: Dictionary) -> void: heard.append(e.duplicate())
+	game.paid.connect(listen)
+	SimGame.spend(game.g, 22, "Valve cover gasket for the Pico")
+	game.keep_book()
+	SimGame.earn(game.g, 900, "Sold the Pico")
+	game.keep_book()
+	game.material("Primer for the Pico", "c1")
+	for i in 5:
+		game.g.cash -= 0.4
+		game.keep_book()
+	game.keep_book()
+	game.paid.disconnect(listen)
+	var rows: Array = game.extra.book.rows
+	T.check(rows.size() == 3, "three lines, and the paint is one of them however many strokes it took: %d" % rows.size())
+	T.near(_sum(game), game.g.cash - start, "the lines add up to what is gone", 0.01)
+	T.near(rows[-1].balance, game.g.cash, "the last line says what is left", 0.01)
+	T.check(rows[-1].why == "Primer for the Pico" and rows[-1].car == "c1", "and what it was for: %s" % rows[-1])
+	T.check(heard.size() == 7 and heard[0].amount == -22.0 and heard[1].why == "Sold the Pico", "the screen hears of each: %d" % heard.size())
+	T.check(rows.all(func(r: Dictionary) -> bool: return r.why != "" and r.day == 1), "no line without a reason or a day")
+	game.close()
+
+func test_the_reckoning_adds_up() -> void:
+	var game := _career()
+	var car := SimCar.create(SimRng.make(3), "pico", "x1", 0.5)
+	car.merge({"paid": 800, "spent": 61.0}, true)
+	game.charge(car, "parts", 15.0)
+	game.charge(car, "material", 32.5)
+	var lines := Facts.reckoning(car, 1200.0, 339.0)
+	var sum: float = lines.reduce(func(a: float, l: Array) -> float: return a + float(l[1]), 1200.0)
+	T.near(sum, 339.0, "what they paid less every line is the profit", 1.0)
+	T.check(lines.any(func(l: Array) -> bool: return l[0] == "Other work on it" and l[1] < 0.0), "what nobody wrote down is not hidden: %s" % [lines])
+	game.close()
+
+func test_work_takes_no_time_and_is_never_too_late() -> void:
+	var game := _career()
+	game.g.used = 9.9
+	var seen: float = game.untimed(func() -> float:
+		var h: float = game.hours_left()
+		game.g.used += 3.0
+		return h)
+	T.check(seen > 5.0, "a repair late in the evening still finds hours: %.1f" % seen)
+	T.near(game.g.used, 9.9, "and the clock is where it was")
+	game.close()
+
+func test_tools_are_bought_one_by_one() -> void:
+	var game := _career({"tutorial": true})
+	T.check(Toolkit.has("wash") and not Toolkit.has("grind") and not Toolkit.has("dent"), "a new garage has a hose and a sanding block: %s" % [Toolkit.body()])
+	Toolkit.give(Toolkit.KIT)
+	T.check(Toolkit.has("spray") and not Toolkit.has("polish"), "the box in the trunk brings the rest of the first car")
+	game.g.cash = 50.0
+	T.check(not Toolkit.buy("dent").ok, "nothing on credit")
+	game.g.cash = 100.0
+	T.check(Toolkit.buy("dent").ok and Toolkit.has("dent") and game.g.cash == 15.0, "paid and owned")
+	T.check(not Toolkit.buy("dent").ok, "nobody buys two")
+	game.extra.erase("body_tools") # a garage from before there was anything to buy
+	T.check(Toolkit.has("dent") and Toolkit.has("polish") and Toolkit.has("spray"), "an old garage keeps what it always had")
+	for t: Dictionary in Facts.upgrades().tools:
+		T.check(String(t.about).length() > 20, "%s says what it is good for" % t.name)
+		var id: String = String(t.id).get_slice(":", 1) if ":" in t.id else t.id
+		T.check(Lessons.PAGES.has(id), "%s has a page in the handbook" % id)
+		T.check(Toolkit.UNLOCKS.has(id), "%s says what it opens up" % id)
+	game.close()
+
+func test_the_handbook_knows_real_keys() -> void:
+	for id: String in Lessons.PAGES:
+		var p: Array = Lessons.PAGES[id]
+		T.check(p[2].size() == 3, "%s: what it does, where, and the usual mistake" % id)
+		T.check(ResourceLoader.exists("res://ui/icons/%s.svg" % p[1]) or Look.icon(p[1]) != null, "%s: a picture %s" % [id, p[1]])
+		for k: Array in p[3]:
+			T.check(InputMap.has_action(k[0]), "%s: the key %s exists" % [id, k[0]])
+
+## The first car can be bought and repaired with what a new garage has.
+func test_the_first_car_is_within_reach() -> void:
+	for seed_: int in [1, 2, 3, 4, 5]:
+		var game := _career({"seed": seed_})
+		var l: Dictionary = game.g.listings.filter(func(x: Dictionary) -> bool: return x.get("starter", false))[0]
+		T.check(l.ask + 150 < game.g.cash, "the asking price leaves money for the work: %s of %s" % [l.ask, game.g.cash])
+		var asm := Assembly.create(Car.engine_data("pico"))
+		T.check(not asm.cure_parts(Tutorial.FAULT).is_empty(), "there is a gasket to change")
+		T.check(Toolkit.needs(asm, Repair.toolbox(), Tutorial.FAULT).is_empty(), "and it needs no tool you do not have: %s" % [Toolkit.needs(asm, Repair.toolbox(), Tutorial.FAULT)])
+		game.close()

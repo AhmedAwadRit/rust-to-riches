@@ -14,6 +14,8 @@ const ORANGE_LIT := Color("f59353")
 const GREEN := Color("73ae89")
 const RED := Color("d35f5f")
 const RED_TEXT := Color("e68484")   ## the same red, light enough to read as text on graphite and gunmetal
+const BLUE := Color("6db3e8")       ## what the tutorial wants next
+const AMBER := Color("e3b341")      ## something else first
 # On paper the same meanings need darker inks.
 const PAPER := Color("eae6dc")
 const PAPER_SHADE := Color("d9d4c7")
@@ -146,6 +148,8 @@ static func tone(state: String, paper := false) -> Color:
 			return INK_GREEN if paper else GREEN
 		"now", "go":
 			return INK_ORANGE if paper else ORANGE
+		"warn":
+			return INK_ORANGE if paper else AMBER
 		"off", "dim", "unknown":
 			return INK_SOFT if paper else SILVER
 	return INK if paper else IVORY
@@ -158,6 +162,8 @@ static func state_icon(state: String) -> String:
 			return "fine"
 		"suspected", "doubt":
 			return "suspected"
+		"warn":
+			return "warning"
 		"unknown", "off":
 			return "minus"
 		"new":

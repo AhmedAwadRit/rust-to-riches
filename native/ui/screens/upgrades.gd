@@ -16,7 +16,7 @@ func build() -> void:
 	tabs.picked.connect(func(id: String) -> void:
 		tab = id
 		rebuild())
-	Kit.add(c, [heading("Better equipment", "", Kit.text(Look.money(cash), "FigureLead")), tabs])
+	Kit.add(c, [heading("Better equipment"), tabs])
 	var l := Kit.col([], 4)
 	if tab == "tools":
 		for t: Dictionary in data.get("tools", []):

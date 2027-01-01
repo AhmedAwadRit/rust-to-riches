@@ -257,17 +257,26 @@ static func finances() -> Dictionary:
 		"cars": g.cars.map(func(c: Dictionary) -> Dictionary: return {"title": SimModels.label(c), "paid": c.get("paid", 0), "spent": c.get("spent", 0), "value": SimGame.asking(g, c, [])})}
 	if g.stats.best:
 		d.best = g.stats.best
-	var led: Array = g.ledger.slice(-40).map(func(x: Dictionary) -> Dictionary: return {"day": x.day, "why": x.get("why", x.get("text", "")), "amount": x.get("amount", 0)})
+	Game.keep_book()
+	var rows: Array = Game.extra.book.rows
+	# A career from before the cash book has only what the rules wrote down: no time, no balance.
+	var older: Array = g.ledger.slice(0, maxi(0, g.ledger.size() - rows.filter(func(x: Dictionary) -> bool: return x.car == "").size())) if rows.size() < 60 else []
+	var led: Array = older.slice(-60).map(func(x: Dictionary) -> Dictionary: return {"day": x.day, "why": x.get("why", x.get("text", "")), "amount": x.get("amount", 0)})
+	led.append_array(rows.map(func(x: Dictionary) -> Dictionary: return {"day": x.day, "clock": x.clock, "why": x.why, "amount": x.amount, "balance": x.balance, "car": _car_name(x.car)}))
 	led.reverse()
 	d.ledger = led
 	return d
+
+static func _car_name(id: String) -> String:
+	var c: Variant = SimMath.by_id(Game.g.cars, id) if id else null
+	return SimModels.label(c) if c else ""
 
 static func upgrades(tab := "tools") -> Dictionary:
 	var g := Game.g
 	var tools: Array = []
 	for t: Dictionary in SimFaults.TOOLS.values():
 		if t.cost:
-			tools.append({"id": t.id, "name": "Ramps, jack and stands" if t.id == "ramps" else t.name, "about": t.note, "price": t.cost, "owned": g.tools.has(t.id), "icon": {"compression": "compression_tester", "airTools": "impact_wrench", "booth": "spray_gun", "scanner": "diagnostic_scanner"}.get(t.id, t.id)})
+			tools.append({"id": t.id, "name": "Ramps, jack and stands" if t.id == "ramps" else t.name, "about": "%s %s" % [t.note, Toolkit.UNLOCKS.get(t.id, "")] if not t.id in ["airTools", "sander", "booth"] else Toolkit.UNLOCKS[t.id], "price": t.cost, "owned": g.tools.has(t.id), "icon": {"compression": "compression_tester", "airTools": "impact_wrench", "booth": "spray_gun", "scanner": "diagnostic_scanner"}.get(t.id, t.id)})
 	# Hand tools the rules of trade know nothing about. The two-post lift waits until somebody builds one.
 	var box := Repair.toolbox()
 	for id: String in MechTools.set_ids() + MechTools.ids():
@@ -275,7 +284,10 @@ static func upgrades(tab := "tools") -> Dictionary:
 		if int(t.get("price", 0)) <= 0 or t.has("sim") or id in ["floor_jack", "lift"]:
 			continue
 		var q := box.quote(id)
-		tools.append({"id": "hand:" + id, "name": t.name, "about": t.about, "price": t.price, "owned": box.owns(id) and not t.has("uses"), "needs": "" if q.ok or box.owns(id) else q.why, "icon": "ratchet" if t.has("sizes") or t.has("heads") else id})
+		tools.append({"id": "hand:" + id, "name": t.name, "about": "%s %s" % [t.about, Toolkit.UNLOCKS.get(id, "")], "price": t.price, "owned": box.owns(id) and not t.has("uses"), "needs": "" if q.ok or box.owns(id) else q.why, "icon": "ratchet" if t.has("sizes") or t.has("heads") else id})
+	for id: String in Toolkit.BUY:
+		var t: Dictionary = Toolkit.BUY[id]
+		tools.append({"id": "body:" + id, "name": t.name, "about": "%s %s" % [t.about, Toolkit.UNLOCKS[id]], "price": t.price, "owned": Toolkit.has(id), "icon": t.icon})
 	var bays: Array = []
 	for i in SimGame.BAYS.size():
 		var b: Dictionary = SimGame.BAYS[i]
@@ -319,6 +331,8 @@ static func sold(car: Dictionary, who: String, price: float, r: Dictionary, than
 	var s: Variant = car.get("disclosed")
 	var d := {"car": SimModels.label(car), "buyer": who, "price": price, "paid": car.paid, "parts": car.spent, "hours": car.hours, "profit": r.profit, "secrets": r.secrets, "told": s.size() if s else 0,
 		"best": g.stats.best != null and g.stats.sold > 1 and SimMath.js_round(r.profit) == g.stats.best.profit, "rank": rank if rank != rank_before else "", "name_word": SimPlay.rep_word(g), "thanks": thanks}
+	d.revenue = price
+	d.lines = reckoning(car, price, r.profit)
 	if thanks == "": # an order pays what was agreed, whatever else you do to the car
 		var gain := 0.0
 		var cost := 0.0
@@ -329,6 +343,23 @@ static func sold(car: Dictionary, who: String, price: float, r: Dictionary, than
 		if gain - cost > maxf(100.0, price * 0.1):
 			d.left = {"gain": SimCar.round_money(gain), "cost": cost}
 	return d
+
+## Where the money of a car went, line by line. The lines add up to the profit, whatever was not written down.
+static func reckoning(car: Dictionary, price: float, profit: float) -> Array:
+	var costs: Dictionary = Game.extra_of(car).get("costs", {})
+	var out: Array = [["You bought it for", -float(car.paid)], ["Bringing it home, fees", 0.0]]
+	var rest: float = car.spent
+	for k: Array in [["parts", "Parts, bolts and seals"], ["material", "Filler, primer and paint"], ["help", "The kid's wages and material"]]:
+		var v := float(costs.get(k[0], 0.0))
+		if v >= 0.5:
+			out.append([k[1], -v])
+			rest -= v
+	if absf(rest) >= 1.0:
+		out.append(["Other work on it", -rest])
+	var odd: float = profit - (price - float(car.paid) - float(car.spent))
+	if absf(odd) >= 1.0:
+		out.append(["Deposit you had before" if odd > 0.0 else "Taken off", odd])
+	return out
 
 # ---------- talking money ----------
 
@@ -461,7 +492,7 @@ static func first_day(g: Dictionary) -> Array:
 	var text := ["Go and see a car", "Buy it for less than they ask", "Fix it, or hide it", "Put it up for sale", "Agree on a price with a buyer"]
 	var how := ["The ads are on the computer in the office." if g.listings.any(func(l: Dictionary) -> bool: return l.get("starter", false)) else "The ads are on the computer. Pick one you can afford.",
 		"Look it over first. Everything you find is a reason to pay less.", _first_job(g), "Look at the car, open the clipboard and choose a price.",
-		"Somebody is here about it. Talk to them." if g.visits else "Go home for the night. Buyers come in the morning."]
+		"Somebody is here about it. Talk to them." if g.visits else "Close up for the night at the side door. Buyers come in the morning."]
 	var out: Array = []
 	for i in text.size():
 		out.append({"text": text[i], "done": bool(f.done[i]), "now": i == f.now, "how": how[i] if i == f.now else ""})

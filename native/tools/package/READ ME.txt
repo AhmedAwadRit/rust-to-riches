@@ -18,11 +18,13 @@ ON FOOT
   Ctrl or C     crouch               Tab           open the toolbox
   F             look closely         L             flashlight
   R             turn a part          N             notebook
-  Esc           back, or pause
+  H             what to do next      F1            show or hide the keys on the screen
+  G             throw a punch        Esc           back, or pause
 
 AT WORK ON A CAR
   Left mouse    turn a bolt, pull a part out, put it back
-  Q             show what comes next, whenever you are lost
+  H (or Q)      show what comes next, whenever you are lost
+  N             call the parts store
   R             loosen or tighten
   E             take up the next part from the blanket, or lay it down
   Right mouse   hold it to turn the view, with the wheel to move closer
@@ -50,7 +52,10 @@ WITH A CONTROLLER
   You can change every key and button in the settings.
 
 GOOD TO KNOW
-  - The first paper has one car marked as a good first buy, and a short list takes you through the first sale.
+  - A new career begins with "Your first flip": somebody takes you through buying, repairing and selling one car, step by step.
+    You can play it again from the pause menu, in a practice garage. Your own garage is not touched by it.
+  - You can walk on while the toolbox is open. Every tool you buy has a page in the handbook (pause menu).
+  - Work on your own cars takes nothing from the day. Only driving out, meeting people and auctions do.
   - The game saves by itself. Your saves are in %APPDATA%\Rust to Riches.
   - A career from the browser game can be brought along: "Load career", then "Bring a garage from the browser game". The paint of its cars stays behind.
   - The game is still being worked on. A later version may not be able to read your saves.

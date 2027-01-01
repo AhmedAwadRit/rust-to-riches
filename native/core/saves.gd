@@ -4,7 +4,7 @@ extends Node
 const DIR := "user://saves"
 const VERSION := 1
 
-var folder := DIR: ## tests keep their careers somewhere else
+var folder := "user://test_saves" if DisplayServer.get_name() == "headless" or OS.has_environment("RTR_DEV") else DIR: ## a test never comes near the careers of the player
 	set(v):
 		folder = v
 		DirAccess.make_dir_recursive_absolute(v)

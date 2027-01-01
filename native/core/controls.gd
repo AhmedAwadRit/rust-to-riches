@@ -33,7 +33,8 @@ const ACTIONS := {
 	"alt": ["Other hand", "Hands", [[M, MOUSE_BUTTON_RIGHT], [A, JOY_AXIS_TRIGGER_LEFT, 1.0]]],
 	"inspect": ["Look closely", "Hands", [[K, KEY_F], [B, JOY_BUTTON_Y]]],
 	"rotate_part": ["Turn what you hold", "Hands", [[K, KEY_R], [B, JOY_BUTTON_X]]],
-	"next_job": ["Look at what comes next", "Hands", [[K, KEY_Q], [B, JOY_BUTTON_RIGHT_STICK]]],
+	"next_job": ["Hint: what to do next", "Hands", [[K, KEY_H], [K, KEY_Q], [B, JOY_BUTTON_RIGHT_STICK]]],
+	"punch": ["Throw a punch", "Hands", [[K, KEY_G], [B, JOY_BUTTON_BACK]]],
 	"tool_next": ["Next tool", "Hands", [[M, MOUSE_BUTTON_WHEEL_UP], [B, JOY_BUTTON_RIGHT_SHOULDER]]],
 	"tool_prev": ["Previous tool", "Hands", [[M, MOUSE_BUTTON_WHEEL_DOWN], [B, JOY_BUTTON_LEFT_SHOULDER]]],
 	"size_up": ["Bigger socket", "Hands", [[K, KEY_X], [B, JOY_BUTTON_DPAD_RIGHT]]],
@@ -41,6 +42,7 @@ const ACTIONS := {
 	"tool_wheel": ["Open the toolbox", "Hands", [[K, KEY_TAB], [B, JOY_BUTTON_DPAD_UP]]],
 	"notebook": ["Notebook", "Screens", [[K, KEY_N], [B, JOY_BUTTON_DPAD_LEFT]]],
 	"flashlight": ["Flashlight", "Hands", [[K, KEY_L], [B, JOY_BUTTON_DPAD_DOWN]]],
+	"legend": ["Show or hide the list of keys", "Screens", [[K, KEY_F1]]],
 	"gas": ["Accelerator", "Driving", [[K, KEY_W], [A, JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
 	"brake": ["Brake, and reverse", "Driving", [[K, KEY_S], [A, JOY_AXIS_TRIGGER_LEFT, 1.0]]],
 	"steer_left": ["Steer left", "Driving", [[K, KEY_A], [A, JOY_AXIS_LEFT_X, -1.0]]],
@@ -120,6 +122,6 @@ static func words(action: String, pad: bool) -> String:
 	return ""
 
 const PAD_NAMES := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
-	JOY_BUTTON_START: "Menu", JOY_BUTTON_LEFT_STICK: "Left stick", JOY_BUTTON_RIGHT_STICK: "Right stick", JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right"}
+	JOY_BUTTON_START: "Menu", JOY_BUTTON_BACK: "View", JOY_BUTTON_LEFT_STICK: "Left stick", JOY_BUTTON_RIGHT_STICK: "Right stick", JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right"}
 const AXIS_NAMES := {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT", JOY_AXIS_LEFT_X: "Left stick", JOY_AXIS_LEFT_Y: "Left stick", JOY_AXIS_RIGHT_X: "Right stick", JOY_AXIS_RIGHT_Y: "Right stick"}
 const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse", MOUSE_BUTTON_MIDDLE: "Middle mouse", MOUSE_BUTTON_WHEEL_UP: "Wheel up", MOUSE_BUTTON_WHEEL_DOWN: "Wheel down"}

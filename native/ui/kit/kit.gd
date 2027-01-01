@@ -13,6 +13,62 @@ static func text(s: Variant, style := "Body", color: Variant = null, wrap := fal
 		l.custom_minimum_size.x = 120
 	return l
 
+## Words with keys in them: "Press {key:tool_wheel} and pick the ratchet". The lines are broken here, at `width`, so the height is known at once.
+static func words(s: String, width: float, font_id := "text", px := Look.T_BODY, color := Look.IVORY, paper := false) -> VBoxContainer:
+	var out := col([], 3)
+	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var f := Look.font(font_id)
+	var wide := func(t: String) -> float: return f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var space: float = wide.call(" ")
+	for para in s.split("\n"):
+		var lines: Array = [[]]
+		var used := 0.0
+		for w in para.split(" ", false):
+			var bits: Array = [] # a word may have a key in it, as in "{key:use}."
+			var long := 0.0
+			for b in w.replace("{key:", "\u0001{").replace("}", "\u0001").split("\u0001", false):
+				if b.begins_with("{"):
+					var g := KeyGlyph.make(b.substr(1), px * 1.3, paper)
+					g.update()
+					bits.append(g)
+					long += g.custom_minimum_size.x
+				else:
+					bits.append(b)
+					long += wide.call(b)
+			if used > 0.0 and used + space + long > width:
+				lines.append([])
+				used = 0.0
+			lines[-1].append(bits)
+			used += long + (space if used > 0.0 else 0.0)
+		for l: Array in lines:
+			var r := row([], 0)
+			var run := ""
+			for i in l.size():
+				for b: Variant in l[i]:
+					if b is String:
+						run += b
+						continue
+					if run:
+						_run(r, run, font_id, px, color, space)
+						run = ""
+					r.add_child(b)
+				run += " "
+			_run(r, run.trim_suffix(" "), font_id, px, color, space)
+			out.add_child(r)
+	return out
+
+static func _run(to: Control, s: String, font_id: String, px: int, color: Color, space: float) -> void:
+	var t := s.strip_edges()
+	if s.begins_with(" ") and to.get_child_count():
+		to.add_child(gap(space))
+	if t:
+		var l := text(t, "Strong" if font_id == "strong" else "Body", color)
+		l.add_theme_font_size_override("font_size", px)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		to.add_child(l)
+		if s.ends_with(" "):
+			to.add_child(gap(space))
+
 static func icon(id: String, px := 28, color := Look.IVORY) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = Look.icon(id)

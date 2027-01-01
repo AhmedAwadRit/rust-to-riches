@@ -35,6 +35,7 @@ func build() -> void:
 	case.grow_horizontal = GROW_DIRECTION_BOTH
 	case.grow_vertical = GROW_DIRECTION_BOTH
 	add_child(case)
+	_lower(case)
 	var c := Kit.col([], 0)
 	c.size_flags_vertical = SIZE_EXPAND_FILL
 	case.add_child(c)

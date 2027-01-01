@@ -230,6 +230,34 @@ func test_the_worst_ones_want_heat_too() -> void:
 	eq(a.predict("exhaust_nut_3", "ratchet").end, "snaps", "until it cools")
 	ok(not a.treat("air_box_nut", "torch").ok, "not next to fuel")
 
+## "Your first flip": whoever learns on this car has a ratchet, two screwdrivers and two hands, and turns too far.
+func test_a_lesson_cannot_be_broken() -> void:
+	for seed_ in range(1, 30):
+		var a := _new({"seed": seed_, "rust": 1.0})
+		for id: String in ["valve_cover_1", "valve_cover_2"]: # somebody had begun, and it went wrong
+			a.fs(id).state = "snapped" if seed_ % 2 else "stripped"
+		a.make_easy()
+		for p: String in a.path_to("valve_cover"):
+			for f: String in a.bolts_in(p):
+				for t: String in ["ratchet", "hand", "screwdriver_slotted"]:
+					if a.turn(f, t, -30000.0, {"socket": float(a.fasteners[f].get("size", 0)) + 1.0}).ok and a.fs(f).turn == 0.0:
+						break
+			ok(a.remove(p).ok, "car %d: %s comes off" % [seed_, p])
+		var back: Array = a.path_to("valve_cover")
+		back.reverse()
+		for p: String in a.part_ids.filter(func(x: String) -> bool: return not a.is_on(x)):
+			a.ps(p)["face"] = 0.0
+		for i in 12:
+			var next := a.next_on()
+			if next == "":
+				break
+			ok(a.fit(next, true).ok, "car %d: %s goes on" % [seed_, next])
+			for f: String in a.ps(next).fasteners:
+				for t: String in ["ratchet", "hand", "screwdriver_slotted"]:
+					if a.turn(f, t, 90000.0).ok:
+						break
+				ok(a.fs(f).state == "ok" and Assembly.total(a.fs(f)) > 0.9, "car %d: %s is tight and whole: %s" % [seed_, f, a.fs(f)])
+
 func test_big_bolts_need_a_longer_bar() -> void:
 	var a := _new()
 	_off(a, "valve_cover")

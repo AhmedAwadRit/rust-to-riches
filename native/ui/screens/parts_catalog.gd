@@ -1,6 +1,6 @@
 extends Screen
 ## The parts counter: pick what it needs, then how good it has to be.
-## data: car, cash, systems [[id, name]], system (open at this one), parts [{id, name, system, state (proven, suspected, ""), note, fitted (one is waiting on the shelf), grades [{id (scrap, new, oem), name, price, hours, risk, receipt (what a buyer pays back for it), note}]}], part (open at this one)
+## data: car, cash, systems [[id, name]], system (open at this one), parts [{id, name, system, state (proven, suspected, ""), note, fitted (one is waiting on the shelf), grades [{id (scrap, new, oem), name, price, risk, receipt (what a buyer pays back for it), note}]}], part (open at this one)
 ## actions: buy {part, grade}, back
 
 var _system := ""
@@ -24,7 +24,10 @@ func build() -> void:
 			if p.get("state", "") == "proven":
 				_system = p.system
 				break
-	Kit.add(c, [heading("Parts for the %s" % data.get("car", "car"), "", Kit.text(Look.money(data.get("cash", 0)), "FigureLead"))])
+		for p: Dictionary in data.get("parts", []): # somebody came for this one, from the engine
+			if p.id == _part:
+				_system = p.system
+	Kit.add(c, [heading("Parts for the %s" % data.get("car", "car"))])
 	if systems.size() > 1:
 		var tabs := Tabs.make(systems, _system)
 		tabs.picked.connect(func(id: String) -> void:
@@ -79,7 +82,7 @@ func _fill() -> void:
 		var facts := Kit.col([Kit.text(g.name, "Strong", Look.SILVER if short > 0 else null, true), Kit.text(g.get("note", ""), "Small", null, true)], 2)
 		if g.get("receipt", 0) >= 5:
 			facts.add_child(Kit.text("Its receipt adds about %s when you sell." % Look.money(g.receipt), "Small", Look.GREEN, true))
-		var nums := Kit.col([Kit.text(Look.money(g.price), "FigureLead", Look.SILVER if short > 0 else Look.IVORY), Kit.text("%s short" % Look.money(short) if short > 0 else Look.hours(g.hours), "Small")], 0)
+		var nums := Kit.col([Kit.text(Look.money(g.price), "FigureLead", Look.SILVER if short > 0 else Look.IVORY), Kit.text("%s short" % Look.money(short) if short > 0 else "", "Small")], 0)
 		nums.size_flags_horizontal = SIZE_SHRINK_END
 		for l: Label in nums.get_children():
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

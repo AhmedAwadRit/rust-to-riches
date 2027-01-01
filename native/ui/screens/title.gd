@@ -17,8 +17,10 @@ class Logo extends Control:
 	var _r: Texture2D = load(ART + "logo_r.svg")
 	var _w: Texture2D = load(ART + "logo_words.svg")
 	func _init(h: float) -> void:
-		custom_minimum_size = Vector2(h * _r.get_width() / _r.get_height(), h)
+		custom_minimum_size = Vector2(h * ratio(), h)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func ratio() -> float:
+		return float(_r.get_width()) / _r.get_height()
 	func _draw() -> void:
 		var h := custom_minimum_size.y
 		var s := custom_minimum_size
@@ -97,10 +99,12 @@ func _opening() -> void:
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	bg.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bg)
-	var h := 340.0 if not tight() else 250.0
-	_logo = Logo.new(h)
+	# The loading screen has just brought the logo to this place, so it is simply there.
+	_logo = Logo.new(100.0)
+	var place := LoadingBolt.home(get_viewport_rect().size, _logo.ratio())
+	_logo.custom_minimum_size = place.size
+	_logo.position = place.position
 	add_child(_logo)
-	_logo.position = (get_viewport_rect().size - _logo.custom_minimum_size) * 0.5 - Vector2(0, 40)
 	var t := Kit.text("Press any key", "Sub", Look.SILVER)
 	t.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
 	t.grow_horizontal = GROW_DIRECTION_BOTH
@@ -110,17 +114,8 @@ func _opening() -> void:
 	add_child(t)
 	if Look.still() or data.get("settled", false):
 		return
-	# The bolt is run down and tightened, and the name comes out from behind the letter.
-	_logo.turn = -300.0
-	_logo.shown = 0.0
-	_logo.letter = 0.0
 	t.modulate.a = 0.0
-	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float) -> void: _logo.letter = v; _logo.queue_redraw(), 0.0, 1.0, 0.35).set_delay(0.3)
-	tw.tween_method(func(v: float) -> void: _logo.turn = v; _logo.queue_redraw(), -300.0, -52.0, 0.55).set_trans(Tween.TRANS_LINEAR)
-	tw.tween_method(func(v: float) -> void: _logo.turn = v; _logo.queue_redraw(), -52.0, 0.0, 0.4)
-	tw.parallel().tween_method(func(v: float) -> void: _logo.shown = v; _logo.queue_redraw(), 0.0, 1.0, 0.5)
-	tw.tween_property(t, "modulate:a", 1.0, 0.3).set_delay(0.25)
+	create_tween().tween_property(t, "modulate:a", 1.0, 0.35)
 
 func _input(e: InputEvent) -> void:
 	if not _waiting or not is_visible_in_tree():

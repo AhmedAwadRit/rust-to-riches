@@ -189,7 +189,18 @@ func _sound() -> void:
 
 # ---------- gameplay ----------
 
+const HELP := {
+	"guided": "Guided: step by step. Shows the tool, the bolt and the order.",
+	"standard": "Standard: says which tool a thing needs, and gives hints when you ask.",
+	"expert": "Expert: only what your eyes tell you, and hints when you ask.",
+}
+
 func _gameplay() -> void:
+	_pick("gameplay", "assist", "Help while you work", [["Guided", "guided"], ["Standard", "standard"], ["Expert", "expert"]], HELP.get(_val("gameplay", "assist"), ""), func(v: String) -> void:
+		_s.set_value("gameplay", "assist", v)
+		_rows.get_child(0).about = HELP[v]
+		_about.text = HELP[v])
+	_onoff("gameplay", "legend", "Show the keys", "A small list in the corner says what the keys do where you are. %s shows or hides it at any time." % Controls.words("legend", false))
 	_pick("gameplay", "wrench", "Working a bolt", [["Turn it yourself", "manual"], ["Hold to turn", "assisted"]], "Turn it yourself: move the mouse or stick the way your hand would go. Hold to turn: keep the button down and it runs out by itself.")
 	_onoff("gameplay", "auto_socket", "Pick the right socket", "Puts the right size on for you, if you own it.")
 	_onoff("gameplay", "hints", "First week hints", "Explains things the first time you meet them.")

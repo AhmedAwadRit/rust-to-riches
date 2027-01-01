@@ -181,6 +181,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if absf(car.speed) > 1.0:
 			why = "Stop first"
 		if why == "":
+			get_viewport().set_input_as_handled() # or you stand at the door, hear the same key and sit down again
 			leave()
 		else:
 			_sound("ui_refuse")

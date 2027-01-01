@@ -114,6 +114,8 @@ func _build() -> void:
 	if extra.get("small_maps", false):
 		o.size = 512
 	surface = BodySurface.dress(model, car, o)
+	if surface: # what you wash, grind and paint is what a buyer pays for
+		surface.measured.connect(func(m: Dictionary) -> void: car.body.metrics = m)
 	if extra.get("paint") is Dictionary:
 		surface.restore(extra.paint)
 	_light_body(id)

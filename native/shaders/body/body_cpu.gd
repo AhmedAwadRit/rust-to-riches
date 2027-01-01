@@ -213,7 +213,7 @@ func brush(b: Dictionary) -> void:
 		var q := at[i] - from
 		q -= line * clampf(q.dot(line) / maxf(line.length_squared(), 1e-9), 0.0, 1.0)
 		var dist := q.length_squared()
-		if dist > r2 or normal[i].dot(out) < 0.1 or (parts[mini(part[i] >> 5, 2)] & (1 << (part[i] & 31))) == 0:
+		if dist > r2 or normal[i].dot(out) < -0.35 or (parts[mini(part[i] >> 5, 2)] & (1 << (part[i] & 31))) == 0:
 			continue
 		var fall := 1.0 - dist / r2
 		var grit := hash3(cell[i] % size, cell[i] / size, 0, 77 + strokes)
@@ -405,6 +405,9 @@ func read() -> Array[PackedByteArray]:
 				b[cell[i] * 4 + c] = int(ch[m * 4 + c][i] * 255.0 + 0.5)
 		out.append(b)
 	return out
+
+func read_later(done: Callable) -> void:
+	done.call_deferred(read())
 
 func pack(c: Dictionary) -> PackedByteArray:
 	var found := BodyCpu.new(layout, size)

@@ -20,7 +20,7 @@ const GRIP := {"hex": 4.0, "torx": 3.4, "allen": 3.0, "phillips": 1.9, "slotted"
 const LOOSE_SOCKET := 0.8 ## a socket one size up holds this many times the torque
 const STRAIN := 0.08 ## winding up against a stuck bolt: share of its torque per degree
 const WARN := 0.78 ## share of the breaking point where it starts to creak
-const SOAK_MIN := 10.0 ## minutes for penetrating oil to creep in
+const SOAK_MIN := 3.5 ## minutes for penetrating oil to creep in: as many seconds in your hands, because nobody likes to stand and wait
 const COOL_MIN := 12.0
 const HAND_LIFT := 40.0 ## kg
 const PLACE_RUST := {"engine": 0.42, "ignition": 0.4, "fuel": 0.42, "electric": 0.5, "cooling": 0.75, "exhaust": 1.35, "brakes": 1.2, "chassis": 1.2,
@@ -455,6 +455,27 @@ func fill(fluid: String) -> void:
 	state.fluids[fluid] = 1.0
 	state.minutes += 3.0
 
+## The car somebody learns on: no bolt of it breaks, rounds off or strips, and what was broken already is good again.
+func make_easy(on := true) -> void:
+	if not on:
+		state.erase("easy")
+		return
+	if state.get("easy", false):
+		return
+	state["easy"] = true
+	for id in part_ids:
+		for s: Dictionary in state.parts[id].fasteners.values():
+			if s.state == "missing" and is_on(id):
+				s.turn = 1.0
+				s.tight = 1.0
+			elif s.state in ["snapped", "stripped"]:
+				s.turn = 0.0
+				s.tight = 0.0
+			s.state = "ok"
+			s.rust = minf(float(s.rust), 0.35)
+			s.erase("dmg")
+			s.erase("over")
+
 ## Time passes: oil creeps in, hot metal cools.
 func advance(minutes: float) -> void:
 	for id in part_ids:
@@ -483,6 +504,8 @@ func _strength(f: Dictionary, s: Dictionary, hammer: bool, grip: float) -> Dicti
 	var lock := 0.0
 	if not s.get("broke", false):
 		lock = LOCK * pow(rust, 1.5) * (1.0 - 0.55 * float(s.get("soak", 0.0))) * (1.0 - 0.6 * float(s.get("heat", 0.0))) * (0.65 if hammer else 1.0)
+	if state.get("easy", false):
+		return {"need": spec * minf(PRELOAD * total(s) + lock, 1.3), "snap": spec * 99.0, "round": spec * 99.0, "lock": minf(lock, spec)}
 	return {"need": spec * (PRELOAD * total(s) + lock), "snap": spec * SNAP * (1.0 - SNAP_RUST * rust), "round": spec * grip * (1.0 - 0.5 * float(s.get("dmg", 0.0))) * (1.0 - 0.25 * rust), "lock": lock}
 
 func _grip(f: Dictionary, s: Dictionary, t: Dictionary, socket: float) -> float:
@@ -646,7 +669,9 @@ func _do_up(fid: String, t: Dictionary, deg: float, socket: float, opts: Diction
 		cap = minf(cap, 1.0)
 	if opts.has("stop"):
 		cap = minf(cap, float(opts.stop))
-	var grip := _grip(f, s, t, socket) * (1.0 - 0.5 * float(s.get("dmg", 0.0)))
+	if state.get("easy", false):
+		cap = minf(cap, 1.1) # tight, and no further
+	var grip := 99.0 if state.get("easy", false) else _grip(f, s, t, socket) * (1.0 - 0.5 * float(s.get("dmg", 0.0)))
 	var breaks := STRIP if f.type != "filter" else 4.0
 	var now := maxf(was, minf(goal, minf(cap, minf(grip, breaks))))
 	s.tight = minf(now, 1.0)
@@ -675,6 +700,9 @@ func _do_up(fid: String, t: Dictionary, deg: float, socket: float, opts: Diction
 	elif goal > now and now >= float(t.max) / spec - 0.001:
 		r.marks.append("stuck")
 		r.why = "That is all the %s has. It wants %d N·m." % [MechTools.lower(t.name), int(spec)]
+	elif state.get("easy", false) and now >= cap - 0.001 and goal > now:
+		r.marks.append("stuck")
+		r.why = "That is tight. More would only hurt the thread."
 
 func _snap(fid: String, r: Dictionary) -> void:
 	var s := fs(fid)

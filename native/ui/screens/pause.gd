@@ -1,7 +1,8 @@
 extends Screen
 ## The game stands still.
 ## data: name, day, cash, hours_left, day_hours (10), can_save (false while you are at a seller's or in an auction), why_not, saved_ago (seconds since the last save, below zero when unknown), free (free workshop: no career)
-## actions: resume, save, load_career, settings, notebook, finances, title, exit
+##   tutorial (words for "Play the tutorial again"; "" leaves it out)
+## actions: resume, save, load_career, settings, notebook, finances, handbook, tutorial, title, exit
 
 func build() -> void:
 	var strip := PanelContainer.new()
@@ -12,25 +13,29 @@ func build() -> void:
 	add_child(strip)
 	var free: bool = data.get("free", false)
 	var edge := Look.S7 if not tight() else Look.S6
-	var k := clampf((size.y - 330) / 750.0, 0.7, 1.0)
+	var k := clampf((size.y - 330) / 900.0, 0.62, 1.0)
 	var top := Kit.col([Kit.text("Paused" if free else data.get("name", ""), "Title", null, true)], 0)
 	if free:
 		top.add_child(Kit.text("Free workshop. Nothing here is saved.", "Body", Look.SILVER, true))
 	else:
 		top.add_child(Kit.text("Day %d, %s left" % [data.get("day", 1), Look.hours(data.get("hours_left", 0))], "Body", Look.SILVER, true))
-		top.add_child(Kit.text(Look.money(data.get("cash", 0)), "FigureLead"))
 	var no: bool = not data.get("can_save", true)
 	var items := [{"id": "resume", "text": "Continue"}]
 	if not free:
-		items += [{"id": "notebook", "text": "Notebook"}, {"id": "finances", "text": "Money"},
+		items += [{"id": "notebook", "text": "Notebook"}, {"id": "finances", "text": "Money"}, {"id": "handbook", "text": "Mechanic's handbook"},
 			{"id": "save", "text": "Save", "note": data.get("why_not", "You cannot save here.") if no else _ago(), "disabled": no, "gap": true}, {"id": "load_career", "text": "Load career"}]
-	items += [{"id": "settings", "text": "Settings", "gap": free}, {"id": "title", "text": "Main menu" if free else "Save and go to the main menu", "gap": true}, {"id": "exit", "text": "Exit game" if free else "Save and exit"}]
+	else:
+		items.append({"id": "handbook", "text": "Mechanic's handbook"})
+	var again: String = data.get("tutorial", "" if free else "Play the tutorial again")
+	if again:
+		items.append({"id": "tutorial", "text": again})
+	items += [{"id": "settings", "text": "Settings"}, {"id": "title", "text": "Main menu" if free else "Save and go to the main menu", "gap": true}, {"id": "exit", "text": "Exit game" if free else "Save and exit"}]
 	if no and not free:
 		items[-2].text = "Main menu"
 		items[-1].text = "Exit game"
 	var m := GaugeMenu.make(items, "Menu", k * 0.92)
 	m.chosen.connect(func(id: String) -> void: do(id))
-	strip.add_child(Kit.pad(Kit.col([top, Look.S5 * k, m]), edge, int(80 * k), Look.S3, Look.S4))
+	strip.add_child(Kit.pad(Kit.col([top, Look.S4 * k, m]), edge, int(HEAD) + 14, Look.S3, Look.S3))
 
 func _ago() -> String:
 	var s: float = data.get("saved_ago", -1.0)

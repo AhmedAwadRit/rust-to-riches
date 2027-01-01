@@ -2,9 +2,9 @@ extends Screen
 ## Everything you know about one car, and what it comes to.
 ## data: title, miles ("141,200 miles"), mine (it is yours), minutes (the seller's patience left, leave out when it is yours)
 ##   notes [{name, state (bad, ok, doubt, unknown), how}], notes_title ("Your notes on the Pico")
-##   proven [{name, off, cost, hours}], suspected [{name, off, causes [{name, out (ruled out), usual}]}], fine [name], looked [name] (looks that turned up nothing), fitted [{name, grade}]
+##   proven [{name, off, cost}], suspected [{name, off, causes [{name, out (ruled out), usual}]}], fine [name], looked [name] (looks that turned up nothing), fitted [{name, grade}]
 ##   body [{name, off}], order {name, lines [{name, state (ok, bad, doubt, unknown), why}]}
-##   value, bill {lo, hi, hlo, hhi}, spent (yours: paid and spent so far), most (not yours: the most it is worth paying)
+##   value, bill {lo, hi}, spent (yours: paid and spent so far), most (not yours: the most it is worth paying)
 ##   yours: sell (false: no "Put it up for sale"), why_sell (says why instead), work (false: no "Work on the engine")
 ## actions: back, talk (go and talk about the price), sell, parts, work, scrap is on the sell screen
 
@@ -65,7 +65,7 @@ func _found(c: Control) -> void:
 	if proven:
 		_head(c, "Proven")
 		for f: Dictionary in proven:
-			c.add_child(Kit.state_line("proven", f.name, "%s in parts, %s" % [Look.money(f.cost), Look.hours(f.hours)] if f.has("cost") and f.cost else "", true, _off(f.get("off", 0))))
+			c.add_child(Kit.state_line("proven", f.name, "%s in parts" % Look.money(f.cost) if f.has("cost") and f.cost else "", true, _off(f.get("off", 0))))
 	if sus:
 		_head(c, "Suspected")
 		for f: Dictionary in sus:
@@ -125,8 +125,6 @@ func _worth(c: Control, mine: bool, b: Dictionary) -> void:
 		var hi := roundi(b.hi)
 		var lo := roundi(b.lo)
 		c.add_child(Kit.pair("Repairs you know of", "None" if hi == 0 else Look.money(hi) if hi - lo < 10 else "%s to %s" % [Look.money(lo), Look.money(hi)], {"paper": true}))
-		if b.hhi > 0.05:
-			c.add_child(Kit.pair("Your time on them", Look.hours(b.hhi) if b.hhi - b.hlo < 0.3 else "%s to %s" % [str(snappedf(b.hlo, 0.5)).trim_suffix(".0"), Look.hours(snappedf(b.hhi, 0.5))], {"paper": true}))
 	if mine:
 		c.add_child(Kit.pair("Paid and spent so far", Look.money(data.get("spent", 0)), {"paper": true}))
 		var gain: float = data.get("value", 0) - data.get("spent", 0)

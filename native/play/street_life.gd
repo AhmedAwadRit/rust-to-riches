@@ -14,6 +14,7 @@ const LIKED := {"market_street": 3.0, "harbor_road": 1.6, "the_steps": 0.5, "bac
 
 var main: Node
 var crowd := Crowd.new()
+var chatter := Chatter.new()    ## what they say when you talk to them
 var paths: Array = []           ## [PackedVector3Array, liked, length]
 var _spots: Array = []          ## a place every six meters: [where, path, 0 to 1 along it, liked]
 var _r := RandomNumberGenerator.new()
@@ -25,6 +26,11 @@ var _who: Array = []            ## everybody made for the street, in the order t
 func _ready() -> void:
 	name = "street_life"
 	add_child(crowd)
+	chatter.life = self
+	add_child(chatter)
+	crowd.used = chatter.talk
+	crowd.asked = chatter.ask
+	crowd.got_up.connect(chatter.offended)
 	# walks.json has the same lines, led around every pole, bin and tree. Written by tests/play/people.gd -- <folder> bake.
 	if FileAccess.file_exists(WALKS):
 		for w: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(WALKS)):
@@ -122,6 +128,8 @@ func _process(dt: float) -> void:
 	_seen_from = cam.global_position
 	for i in crowd.walkers.size():
 		var w := crowd.walkers[i]
+		if not first and (w.tumble or w.facing): # not now
+			continue
 		if first or w.off or cam.global_position.distance_to(w.body.global_position) > FAR:
 			if i < want:
 				_send(w, cam, first)

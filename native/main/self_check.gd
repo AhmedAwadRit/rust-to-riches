@@ -153,8 +153,11 @@ func _go() -> void:
 	main.shop.driver.leave()
 	await until(free_hands, "out of the car")
 	# A save, written and read back. The free workshop never writes one, so this is a career.
-	await main._on_action("new_career", "start", {"name": "The check", "slot": 0})
+	await main._on_action("new_career", "start", {"name": "The check", "slot": 0, "tutorial": true})
 	await until(free_hands, "a new career", 120.0)
+	await sec(1.5)
+	ok(main.tutorial != null and main.tutorial.on, "the first flip begins")
+	await shot("6_first_flip")
 	Game.save()
 	var text := JSON.stringify(Game.g, "", false, true) # every digit, like the save itself: the short text rounds, and one career in six looked wrong
 	var id := Saves.newest()

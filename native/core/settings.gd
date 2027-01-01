@@ -5,13 +5,15 @@ signal changed(section: String, key: String)
 signal device_changed(pad: bool)
 
 const PATH := "user://settings.cfg"
+const TEST_PATH := "user://settings_test.cfg" ## a test never writes into what the player has chosen
 const DEFAULTS := {
 	"display": {"mode": "borderless", "width": 0, "height": 0, "screen": 0, "vsync": true, "max_fps": 0, "driver": "d3d12", "ui_scale": 1.0, "fov": 60.0},
 	"graphics": {"preset": "high", "render_scale": 1.0, "sharpness": 0.2, "aa": "msaa2", "shadows": 2, "gi": 1, "ssao": 1, "ssil": 0, "ssr": 0, "fog": 1, "glow": true,
 		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0, "keep_pace": true},
 	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.8, "mute_unfocused": true},
 	"controls": {"sensitivity": 1.0, "pad_sensitivity": 1.0, "invert_y": false, "crouch_toggle": true, "sprint_toggle": false, "bindings": {}},
-	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "reduced_motion": false, "skin": 2, "gloves": false},
+	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "reduced_motion": false, "skin": 2, "gloves": false,
+		"assist": "guided", "legend": true, "taught": false, "offered": false} # assist: guided, standard, expert. taught: somebody has been through "Your first flip" here,
 }
 
 ## What each preset sets. Measured on the reference PC, see docs/PERFORMANCE_REPORT.md.
@@ -40,7 +42,7 @@ func _init() -> void:
 	for s: String in DEFAULTS:
 		values[s] = DEFAULTS[s].duplicate(true)
 	var f := ConfigFile.new()
-	if f.load(PATH) == OK:
+	if f.load(_path()) == OK:
 		for s: String in DEFAULTS:
 			for k: String in DEFAULTS[s]:
 				var v: Variant = f.get_value(s, k, DEFAULTS[s][k])
@@ -184,7 +186,10 @@ func save() -> void:
 			f.set_value(s, k, values[s][k])
 	f.set_value("start", "picked", true)
 	f.set_value("start", "format", FORMAT)
-	f.save(PATH)
+	f.save(_path())
+
+static func _path() -> String:
+	return TEST_PATH if DisplayServer.get_name() == "headless" or OS.has_environment("RTR_DEV") else PATH
 
 func reset(section: String) -> void:
 	values[section] = DEFAULTS[section].duplicate(true)

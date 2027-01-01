@@ -1,6 +1,6 @@
 extends Screen
 ## A repair is finished: is it right, what did it cost, what is left.
-## data: part, car, good (it cured it), title (leave out for the usual words), lines [{text, state (good, bad, suspected, "")}], cost, hours, receipt (what a buyer pays for the paper)
+## data: part, car, good (it cured it), title (leave out for the usual words), lines [{text, state (good, bad, suspected, "")}], cost, receipt (what a buyer pays for the paper)
 ##   next [{name, state}] what is still wrong as far as you know
 ## actions: done, test (start it and listen)
 
@@ -13,7 +13,7 @@ func build() -> void:
 	var l := Kit.col([], 10)
 	for x: Dictionary in data.get("lines", []):
 		l.add_child(Kit.state_line(x.get("state", ""), x.text))
-	Kit.add(l, [Look.S1, Kit.rule(), Look.S1, Kit.pair("Parts", Look.money(data.get("cost", 0))), Kit.pair("Your time", Look.hours(data.get("hours", 0)))])
+	Kit.add(l, [Look.S1, Kit.rule(), Look.S1, Kit.pair("Parts", Look.money(data.get("cost", 0)))])
 	if data.get("receipt", 0):
 		l.add_child(Kit.pair("A buyer pays for the receipt", Look.money(data.receipt, true), {"color": Look.GREEN}))
 	var next: Array = data.get("next", [])

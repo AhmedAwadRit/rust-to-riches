@@ -16,8 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          set -e; mkdir -p ~/result ~/work; git clone -q --depth 1 -b mac-data "https://github.com/${GITHUB_REPOSITORY}.git" ~/data; cd ~/data; cat part_* > game.zip; shasum -a 256 -c SHA256.txt; unzip -qo game.zip -d ~/work; cd -; rm -rf ~/data
-          python3 delta.py apply "$(ls ~/work/*.pck)" change.bin ~/new.pck; rm -rf ~/work
+          set -e; mkdir -p ~/result ~/unpacked; git clone -q --depth 1 -b mac-data "https://github.com/${GITHUB_REPOSITORY}.git" ~/got_data; cd ~/got_data; cat part_* > game.zip; shasum -a 256 -c SHA256.txt; unzip -qo game.zip -d ~/unpacked; cd -; rm -rf ~/got_data
+          python3 delta.py apply "$(ls ~/unpacked/*.pck)" change.bin ~/new.pck; rm -rf ~/unpacked
           bash app.sh ~/new.pck ~/out > ~/result/build.txt 2>&1 || { tail -40 ~/result/build.txt; exit 1; }
           bash package.sh ~/out/"Rust to Riches.app" . ~/"$ZIP" 2>&1 | tee ~/result/package.txt; rm -rf ~/out; mkdir ~/player; ditto -x -k ~/"$ZIP" ~/player
       - run: bash check.sh ~/player/"Rust to Riches for Mac/Rust to Riches.app" ~/result/check arm64 3600

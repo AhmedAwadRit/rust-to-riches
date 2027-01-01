@@ -34,7 +34,7 @@ func _look() -> void:
 			r.add_child(Kit.icon("fine" if done == "you" else "close", 26, Look.GREEN if done == "you" else Look.SILVER))
 		l.add_child(Kit.pad(r, 0, 10, 0, 10))
 		l.add_child(Kit.rule())
-	Kit.add(c, [Look.S1, Kit.tall(Kit.scroll(l)), Kit.row([Kit.button("Go home", do.bind("leave", {}), "Plain", "", "leave"), Kit.grow(), Kit.text("You have %s" % Look.money(data.get("cash", 0)), "Figure")])])
+	Kit.add(c, [Look.S1, Kit.tall(Kit.scroll(l)), Kit.row([Kit.button("Go home", do.bind("leave", {}), "Plain", "", "leave")])])
 
 func _bid() -> void:
 	var c := band()
@@ -77,7 +77,7 @@ func _bid() -> void:
 	Kit.off(jump, not can)
 	var pas := Kit.button("Let it go", do.bind("pass", {}), "Plain", "", "pass")
 	var over: bool = data.has("most") and data.get("next", 0) > data.most
-	var hint: String = data.get("why", "") if not can else "That is more than it is worth to you." if over else "Worth it up to %s. You have %s." % [Look.money(data.most), Look.money(data.get("cash", 0))] if data.has("most") else "You have %s." % Look.money(data.get("cash", 0))
+	var hint: String = data.get("why", "") if not can else "That is more than it is worth to you." if over else "Worth it up to %s." % Look.money(data.most) if data.has("most") else ""
 	var h := Kit.text(hint, "Small", Look.RED_TEXT if over and can else Look.SILVER, true)
 	h.size_flags_vertical = SIZE_SHRINK_CENTER
 	c.add_child(Kit.row([bid, jump, pas, h], Look.S2))

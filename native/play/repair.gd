@@ -1,7 +1,7 @@
 class_name Repair
 extends Node
 ## Your hands on one car's engine. WorkMode turns the bolts; this passes what they did on to the rules:
-## seeing a part proves or clears a fault, a new one done up tight cures it, and all of it takes time off the day.
+## seeing a part proves or clears a fault, and a new one done up tight cures it. It takes as long as your hands take, and none of the day.
 
 signal finished
 signal found(result: Dictionary)          ## same shape as a check: {seen, proven, cleared, learned}
@@ -66,7 +66,6 @@ func _process(_dt: float) -> void:
 		if m > 0.0:
 			_minutes += m
 			car.car.hours = float(car.car.get("hours", 0)) + m / 60.0
-			Game.spend_minutes(m)
 
 func _events(list: Array) -> void:
 	var g := Game.g
@@ -89,6 +88,7 @@ func _events(list: Array) -> void:
 				if int(e.price) > 0:
 					SimGame.spend(g, e.price, "Bolts and seals")
 					c.spent += int(e.price)
+					Game.charge(c, "parts", int(e.price))
 			"part_off":
 				if _unpack(car, e.part):
 					Game.tell(car.asm.about(e.part, "Here {is} the new {name}. Put {it} in."), "good")
@@ -111,7 +111,7 @@ func _credit(f: String, e: Dictionary) -> void:
 	var hours := maxf(0.0, SimGame.fit_hours(f, grade, e.care, g) - _minutes / 60.0)
 	_minutes = 0.0
 	var before: bool = c.signs.has(f)
-	var r: Dictionary = SimGame.fit_part(g, c, f, grade, e.care, {"cost": cost, "hours": 0.0 if Game.free else hours})
+	var r: Dictionary = Game.untimed(func() -> Dictionary: return SimGame.fit_part(g, c, f, grade, e.care, {"cost": cost, "hours": 0.0 if Game.free else hours}))
 	if not r.ok:
 		return
 	# A junkyard part can be as bad as the one it replaces. The rules know, you find out.
@@ -128,6 +128,7 @@ func buy(c: Car, part: String, grade: String) -> Dictionary:
 		return {"ok": false, "why": "It costs %s. You have %s." % [SimHaggle.money(price), SimHaggle.money(Game.g.cash)]}
 	SimGame.spend(Game.g, price, "%s for the %s" % [Facts.up(c.asm.name_of(part)), SimModels.MODELS[c.car.model].name])
 	c.car.spent += price
+	Game.charge(c.car, "parts", price)
 	var x := Game.extra_of(c.car)
 	var paid: Dictionary = x.get("paid", {})
 	paid[part] = int(paid.get(part, 0)) + price
@@ -155,8 +156,9 @@ func _unpack(c: Car, part: String) -> bool:
 ## A job that has no parts to touch yet: fitted in one go, with the time and money of the rules.
 func job(c: Car, fault: String, grade: String) -> Dictionary:
 	var g := Game.g
-	var r: Dictionary = SimGame.fit_part(g, c.car, fault, grade, 0.65)
+	var r: Dictionary = Game.untimed(func() -> Dictionary: return SimGame.fit_part(g, c.car, fault, grade, 0.65))
 	if r.ok:
+		Game.charge(c.car, "parts", r.cost)
 		c.set_condition(c.signs(), int(c.car.get("seed", 1)))
 		if c.asm:
 			c.asm.set_faults(c.car.signs.keys())

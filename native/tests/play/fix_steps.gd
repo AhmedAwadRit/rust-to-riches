@@ -16,6 +16,7 @@ func todo() -> Array:
 func _menus() -> void:
 	await press(JOY_BUTTON_A if main.stack.top().data.get("intro", false) else JOY_BUTTON_DPAD_DOWN)
 	await sec(0.8)
+	get_node("/root/Settings").set_value("gameplay", "taught", true) # the first flip has its own run, first_flip.gd
 	await choose("new_career")
 	await until(func() -> bool: return has("new_career"), "the new career", 5)
 	await sec(0.5)
@@ -657,8 +658,10 @@ func _on(q: String) -> bool:
 			ok(false, "a view shows %s on the %s" % [open, asm.name_of(q)])
 			await shot("%s_lost_%s" % [game.g.cars[0].model, q])
 			return false
-		if w.loosen:
-			await press(JOY_BUTTON_X)
+		for i in 3: # a press while the part still slides into place is not heard
+			if w.loosen:
+				await press(JOY_BUTTON_X)
+				await sec(0.25)
 		var b := w.best_tool(fid)
 		if b.tool == "" or not await _want(b.tool, b.socket):
 			ok(false, "something does up %s: %s %s, it is %s %s. %s" % [fid, b.tool, b.socket, w.tool, w.socket, b.why])

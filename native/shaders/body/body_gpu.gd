@@ -418,6 +418,15 @@ func read() -> Array[PackedByteArray]:
 		out.append(rd.texture_get_data(t, 0).slice(0, size * size * 4))
 	return out
 
+## The same a few frames from now.
+func read_later(done: Callable) -> void:
+	var got := {}
+	for i in 3:
+		rd.texture_get_data_async(tex[i], 0, func(b: PackedByteArray) -> void:
+			got[i] = b
+			if got.size() == 3:
+				done.call_deferred([got[0], got[1], got[2]]))
+
 ## Every channel after the other, 0 where the car still is as it was found. BodySurface squeezes and stores it.
 func pack(c: Dictionary) -> PackedByteArray:
 	var found := BodyGpu.new(layout, size)
