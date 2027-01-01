@@ -47,6 +47,8 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 - **A car in pieces no longer starts, drives or sells.** Without a battery the key only clicks, without a spark plug it turns over and does not catch, and the game says which part it is.
   Oil and coolant are work now: the drain pan goes under the car from the tool wheel, what it catches goes back in for free, what it does not catch is a puddle until the morning and a
   new fill for $22 or $14. The guide asks for it, and a tip comes with the first bolt of a part that is full. Found by listing every function in the game that nobody calls.
+- **Careless work follows the car.** Bolts you left loose used to be forgotten with the sale. Now the game names them and asks before the car goes out, and if you sell it anyway the new
+  owner comes back about "a dying starter motor, from your own repair" (`Shop.will_come_undone`, `SimGame.sell`, `h.loose`).
 - A half-finished job is as you left it after loading, on all 13 cars: up to 166 parts off, bolts half out, on stands. New is that hoods, doors and windows stay open as well.
   `tests/play/keep.gd` takes the cars apart, loads twice and compares; its pictures showed that **a bay you had bought was still full of the last tenant's boats**, with your car in them.
 - **Every start of the game made your cars rustier**, found with `career.gd`, which now compares a whole career before and after loading. A car of yours carries the word "native" in

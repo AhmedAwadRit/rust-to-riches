@@ -37,7 +37,7 @@ work.enter(view, toolbox, player_camera, "valve_cover")             # last two o
 - `asm.take_minutes()` returns the game minutes worked since the last call. Do not also charge the hours of the old repair button.
 - A repair goes: `cured` or `renewed` event, `SimGame.fit_part(..., e.care, ...)`, then `asm.set_faults(car.signs.keys())`. The rules decide whether the
   part was a dud. If it was, `set_faults` puts the damage back and you find out by looking.
-- `asm.come_undone(days)` lists faults your own bad work has turned into. **The game has to ask for it**, for example when a buyer has driven the car for some days.
+- `asm.come_undone(days)` lists faults your own bad work will turn into. `Shop.will_come_undone` asks for it when the car is sold, for example when a buyer has driven the car for some days.
 - `asm.risks()` gives the reasons, for a buyer's inspection or a hint. `asm.ready()` says whether the engine can run.
 
 ### Events

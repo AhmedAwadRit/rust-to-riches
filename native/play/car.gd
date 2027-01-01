@@ -755,6 +755,10 @@ func left_open() -> bool:
 	return m.get("engine_out", false) or m.get("raised", "") != "" or m.get("fluids", {}).values().any(func(x: float) -> bool: return x < 0.5) \
 		or m.get("parts", {}).values().any(func(s: Dictionary) -> bool: return not s.get("on", true))
 
+## Have your hands been on it? As cheap to ask as left_open().
+func worked_on() -> bool:
+	return asm != null or extra.get("mech") is Dictionary and extra.mech.get("parts", {}).values().any(func(s: Dictionary) -> bool: return s.get("touched", false))
+
 ## What the key does, see Assembly.key().
 func key() -> Dictionary:
 	if asm == null and left_open():

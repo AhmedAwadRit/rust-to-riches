@@ -220,6 +220,7 @@ func _talked(deal: bool, h: Dictionary) -> void:
 	var c := _car.car
 	var before := SimGame.rank_of(g)
 	if deal:
+		h.loose = shop.will_come_undone(_car)
 		var r: Dictionary = SimPlay.settle_sell(g, c, h)
 		Game.save()
 		await _drive_off(_car, talk.who)
@@ -278,7 +279,7 @@ func hand_over(o: Dictionary, car: Dictionary) -> void:
 	who.global_position = _ground(_car.to_global(Vector3(-1.5, 0, -3.2)))
 	who.call("look_at_point", main.player.cam.global_position)
 	await main.fade(false)
-	var r: Dictionary = SimGame.deliver(g, o, car)
+	var r: Dictionary = SimGame.deliver(g, o, car, shop.will_come_undone(_car))
 	if not r.ok:
 		Game.tell(r.why, "warn")
 		await _home(who)

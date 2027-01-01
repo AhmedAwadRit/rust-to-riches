@@ -211,6 +211,20 @@ func grounded_by(c: Car) -> String:
 		return "It is up on stands"
 	return "It is missing a wheel" if Lifting.missing(c) else String(c.asm.ready().why).trim_suffix(".")
 
+## Asked when it is sold: the faults your own work will turn into in the first days on the road.
+func will_come_undone(c: Car) -> Array[String]:
+	if c.asm == null and c.worked_on():
+		c.add_engine()
+	return c.asm.come_undone(10) if c.asm else ([] as Array[String])
+
+## The worst of what you left half done up, if you sell it like this. False: you would rather do it again.
+func _sell_it_loose(c: Car) -> bool:
+	var worst := {}
+	for r: Dictionary in c.asm.risks() if c.asm else []:
+		if r.fault != "" and r.chance >= 0.25 and r.chance > worst.get("chance", 0.0):
+			worst = r
+	return worst.is_empty() or await main.stack.ask({"title": "Sell it like this?", "text": "%s It holds for now. When it works loose, the new owner comes back and wants money, and they can see that it was you." % worst.why, "yes": "Sell it anyway", "no": "I will do it again", "danger": true})
+
 func place_cars() -> void:
 	var g := Game.g
 	_clear_bays()
@@ -875,6 +889,8 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 			if grounded_by(focus):
 				Game.tell("%s. Nobody buys that." % grounded_by(focus), "warn")
 				return
+			if not await _sell_it_loose(focus):
+				return
 			SimGame.list_for_sale(g, focus.car, d.price, d.told)
 			back_to_hands()
 			await _move_cars("Out on the row for %s. Buyers come in the morning." % Facts.money(d.price))
@@ -1108,6 +1124,8 @@ func _deliver(order: String, car_id: String) -> void:
 			text += "\nThey have sent it back once already. There is no third time."
 		if not await main.stack.ask({"title": "Is it ready for %s?" % Facts.first(o.name), "text": text, "yes": "Hand it over anyway", "no": "Not yet", "danger": not bad.is_empty()}):
 			return
+	if cars.has(car_id) and not await _sell_it_loose(cars[car_id]):
+		return
 	main.stack.close_all()
 	await people.hand_over(o, car)
 

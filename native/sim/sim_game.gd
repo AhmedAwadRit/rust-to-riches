@@ -635,6 +635,7 @@ static func _drop_car(g: Dictionary, car: Dictionary) -> void:
 
 ## Hand it over. `h` is the talk that led here, or {who, lies, discussed, deposit?}. Returns {profit, secrets}.
 ## Anything you kept quiet can come back in 3 to 8 days.
+## h.loose: faults that your own work on it will turn into, see Assembly.come_undone().
 static func sell(g: Dictionary, car: Dictionary, price: int, h := {}) -> Dictionary:
 	earn(g, price - h.get("deposit", 0), "Sold " + SimModels.full_name(car))
 	var profit: float = price - car.paid - car.spent
@@ -669,6 +670,11 @@ static func sell(g: Dictionary, car: Dictionary, price: int, h := {}) -> Diction
 				"day": g.day + r.whole(3, 8), "name": h.get("who", "The buyer"), "car": SimModels.label(car), "fault": f,
 				"label": "Rust bubbling through the paint" if hidden else SimFaults.FAULTS[f].name, "knew": knew, "refund": SimCar.round_money(minf(price * 0.7, drop * 0.9)),
 			})
+	# Your own work that was not done up: it holds on the way home. They were not told, and the marks of your wrench are on it.
+	for f: String in h.get("loose", []):
+		if not car.signs.has(f) and SimFaults.FAULTS.has(f) and not SimFaults.FAULTS[f].benign and r.chance(0.8):
+			angry.append({"day": g.day + r.whole(3, 8), "name": h.get("who", "The buyer"), "car": SimModels.label(car), "fault": f,
+				"label": "%s, from your own repair" % SimFaults.FAULTS[f].name, "knew": true, "refund": SimCar.round_money(minf(price * 0.7, SimCar.fault_drop(car, f) * 0.9))})
 	r.keep(g)
 	# Rico does not ask for refunds. Rico puts it on the lot and thinks about you.
 	if h.get("who") == SimRival.RIVAL:
@@ -750,7 +756,7 @@ static func drop_order(g: Dictionary, id: String) -> void:
 
 ## They go over the car, check what they asked for, and pay what was agreed: {ok, done, profit, secrets}.
 ## Or they do not: {ok, refused: [{id, fault, label}], lied, hinted, over}. `over` means they are gone for good.
-static func deliver(g: Dictionary, o: Dictionary, car: Dictionary) -> Dictionary:
+static func deliver(g: Dictionary, o: Dictionary, car: Dictionary, loose := []) -> Dictionary:
 	if not o.taken or not SimMath.by_id(g.orders, o.id):
 		return _no("That order is closed.")
 	if not SimOrders.fits(o, car):
@@ -776,7 +782,7 @@ static func deliver(g: Dictionary, o: Dictionary, car: Dictionary) -> Dictionary
 	car.disclosed = SimOrders.off_list(o, car)
 	g.stats.orders = g.stats.get("orders", 0) + 1
 	var out := {"ok": true, "done": true}
-	out.merge(sell(g, car, o.pay, {"who": o.name, "deposit": o.deposit, "lies": look.missed.filter(knew).map(func(x: Dictionary) -> String: return x.fault), "discussed": []}))
+	out.merge(sell(g, car, o.pay, {"who": o.name, "deposit": o.deposit, "lies": look.missed.filter(knew).map(func(x: Dictionary) -> String: return x.fault), "discussed": [], "loose": loose}))
 	return out
 
 ## Somebody was counting on that car. If Rico is open for business, they cross the road.

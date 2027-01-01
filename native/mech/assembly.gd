@@ -1247,15 +1247,13 @@ func risks() -> Array[Dictionary]:
 		var s := ps(id)
 		if not s.on or not s.get("touched", false):
 			continue
-		var bad := 0
-		for fid: String in s.fasteners:
-			if fs(fid).state in ["snapped", "missing", "stripped"] or total(fs(fid)) < SNUG:
-				bad += 1
+		var loose: Array = s.fasteners.keys().filter(func(fid: String) -> bool: return fs(fid).state in ["snapped", "missing", "stripped"] or total(fs(fid)) < SNUG)
+		var bad := loose.size()
 		var chance := 0.0
 		var why := ""
 		if bad > 0:
 			chance = 0.25 + 0.75 * float(bad) / s.fasteners.size()
-			why = "%d of %d on the %s %s." % [bad, s.fasteners.size(), name_of(id), "does not hold" if bad == 1 else "do not hold"]
+			why = "%s on the %s %s." % [_cap(count_text(loose)), name_of(id), "does not hold" if bad == 1 else "do not hold"]
 		elif order_quality(id) < 0.75:
 			chance = 0.2 + (0.75 - order_quality(id)) * 1.1
 			why = about(id, "The {name} {was} pulled down unevenly.")

@@ -154,8 +154,36 @@ func _go() -> void:
 	game.g.day += 1
 	shop.place_cars()
 	ok(shop._spills.is_empty(), "the floor is clean in the morning")
+	print("- bolts left loose")
+	for p: String in ["water_pump", "starter", "alternator", "distributor", "carburetor"]:
+		car.asm.ps(p).touched = true
+		for f: String in car.asm.ps(p).fasteners:
+			car.asm.fs(f).tight = 0.1
+	var loose := shop.will_come_undone(car)
+	ok(not loose.is_empty(), "this will come loose: %s" % [loose])
 	shop.focus = car
-	await shop.on_screen("sell", "list", {"price": 900, "told": []})
-	ok(car.car.get("status", "bay") == "sale", "and now it can be sold")
+	shop.on_screen("sell", "list", {"price": 900, "told": []})
+	await until(func() -> bool: return asked() != null, "asked before it goes out", 5)
+	print("      ", asked().data.text)
+	await shot("loose")
+	answer(false)
+	await sec(0.5)
+	ok(car.car.get("status", "bay") != "sale", "no: it stays, you do it again")
+	shop.on_screen("sell", "list", {"price": 900, "told": []})
+	await until(func() -> bool: return asked() != null, "asked again", 5)
+	answer(true)
+	await until(func() -> bool: return car.car.get("status", "bay") == "sale" and not shop.busy, "sold like this", 10)
+	var back := 0
+	for i in 20:
+		var g: Dictionary = game.g.duplicate(true)
+		g.rng = int(g.rng) + i * 7919
+		g.day += i
+		SimGame.sell(g, SimMath.by_id(g.cars, car.car.id), 900, {"who": "A test", "loose": loose, "told": []})
+		if g.comebacks.any(func(x: Dictionary) -> bool: return x.name == "A test" and x.knew and "your own repair" in x.label):
+			back += 1
+			if back == 1:
+				g.mail = g.comebacks
+				print("      ", Facts.mail(g)[0].text)
+	ok(back > 0, "the buyer comes back, %d of 20 times with that as the worst" % back)
 	print("apart: %d good, %d bad" % [good, bad.size()])
 	get_tree().quit(1 if bad else 0)
