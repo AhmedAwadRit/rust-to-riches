@@ -58,6 +58,7 @@ func light(tubes: float, dusk: bool) -> void:
 		l.visible = dusk
 
 func _far(l: Light3D) -> Light3D:
+	l.shadow_caster_mask = 1 # as main.gd does for the lamps that are there from the start: no small parts, no streets
 	l.distance_fade_enabled = true
 	l.distance_fade_shadow = 15.0
 	l.distance_fade_begin = 70.0

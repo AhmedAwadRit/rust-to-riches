@@ -25,6 +25,8 @@ func test_dry_and_roomy() -> void:
 		for step in 9: # straight out, toward the road
 			q.transform = Transform3D(Basis.IDENTITY, home + Vector3(0, BIGGEST.y * 0.5 + 0.1, step))
 			T.check(space.intersect_shape(q).is_empty(), "nothing in the way at %s" % q.transform.origin)
+	# With a shadow of everything in reach, this one lamp drew the car in bay 1 a second time: 730 draws.
+	T.check((yard._spots + yard._warm).all(func(l: Light3D) -> bool: return l.shadow_caster_mask == 1), "no lamp draws small parts or streets into its shadow")
 	yard.light(1.0, true)
 	T.check(yard._warm.all(func(l: Light3D) -> bool: return l.visible) and not yard._bulbs.is_empty(), "the bulbs come on at dusk")
 	yard.light(0.0, false)
