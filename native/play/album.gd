@@ -172,10 +172,10 @@ func _print(t: Texture2D, s: Dictionary) -> Node3D:
 	var tall := wide * Photos.SIZE.y / Photos.SIZE.x
 	root.add_child(_sheet(Vector2(wide, tall), t, Vector3(0, PRINT.y * 0.5 - 0.008 - tall * 0.5, 0.0004)))
 	var l := Label3D.new()
-	l.text = "%s  %s" % [s.name, Look.money(s.profit, true)]
+	l.text = "%s  %s" % [s.name, Look.money(s.profit, true) if s.profit >= 0 else "lost " + Look.money(absf(s.profit))] # a minus is lost from two steps away
 	l.font = Look.font("strong")
-	l.font_size = 48
-	l.pixel_size = minf(0.0003, (wide - 0.006) / l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x) # long names get smaller
+	l.font_size = 26 # about as many dots as it has on the screen: more of them, and thin strokes break up
+	l.pixel_size = minf(0.00056, (wide - 0.006) / l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x) # long names get smaller
 	l.outline_size = 0
 	l.modulate = Color("2b2722") if s.profit >= 0 else Color("9b2f22")
 	l.shaded = true
