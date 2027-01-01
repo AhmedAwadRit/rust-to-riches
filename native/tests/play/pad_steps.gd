@@ -791,7 +791,6 @@ func _drive() -> void:
 	var car := first_car()
 	if not car.car.known.checks.has("cabin"):
 		car.car.known.checks.append("cabin")
-	car.car.erase("wont_start")
 	main.shop.magnet.on = false
 	main.shop.bodywork.tool = ""
 	if not await go_car(car, "cabin", Vector3(-1.45, 0, car.spots.eye.z + 0.25), Vector3(-0.35, 0.6, car.spots.eye.z)):

@@ -389,6 +389,8 @@ func _as_guided() -> void:
 			"pull":
 				if not await _off(n.part):
 					return
+			"fill":
+				ok(await take("fluid:" + n.fluid), "the %s from the tools" % n.fluid)
 			"drop":
 				await press(JOY_BUTTON_A)
 				await sec(0.6)

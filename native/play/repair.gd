@@ -6,6 +6,7 @@ extends Node
 signal finished
 signal found(result: Dictionary)          ## same shape as a check: {seen, proven, cleared, learned}
 signal cured(fault: String, part: String)
+signal ran_out(part: String, fluid: String, caught: bool)
 
 ## Repairs without a part in a box: you set something right yourself, step by step (mech/meters/). fault: which work it is
 const BY_HAND := {"sloppyFit": "panel", "alignment": "align", "frameRot": "weld", "bentFrame": "pull"}
@@ -93,7 +94,11 @@ func _events(list: Array) -> void:
 				if _unpack(car, e.part):
 					Game.tell(car.asm.about(e.part, "Here {is} the new {name}. Put {it} in."), "good")
 			"spill":
-				Game.tell("That is all over the floor now. Next time, put the pan under it.", "warn")
+				ran_out.emit(e.part, e.fluid, false)
+				Game.tell("That was full of %s, and now the floor is. Next time, put the drain pan under the car first." % e.fluid, "warn")
+			"drained":
+				ran_out.emit(e.part, e.fluid, true)
+				Game.tell("The %s runs into the pan. It goes back in later and costs you nothing." % e.fluid, "good")
 	Game.soon()
 
 ## The parts were paid for when you bought them, and the time ran while you worked. A quick job still counts what it takes a mechanic.

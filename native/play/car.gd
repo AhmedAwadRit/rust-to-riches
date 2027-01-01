@@ -749,6 +749,24 @@ func crank(catches := true) -> float:
 	_bulb_check = takes + 0.7
 	return takes
 
+## Was anything left undone on it? Cheap to ask: a car that was saved in pieces has no engine to look at until somebody needs it.
+func left_open() -> bool:
+	var m: Dictionary = asm.state if asm else extra.get("mech", {}) if extra.get("mech") is Dictionary else {}
+	return m.get("engine_out", false) or m.get("raised", "") != "" or m.get("fluids", {}).values().any(func(x: float) -> bool: return x < 0.5) \
+		or m.get("parts", {}).values().any(func(s: Dictionary) -> bool: return not s.get("on", true))
+
+## What the key does, see Assembly.key().
+func key() -> Dictionary:
+	if asm == null and left_open():
+		add_engine()
+	return asm.key() if asm else {"how": "", "why": ""}
+
+## Only a click: the starter gets nothing.
+func click() -> void:
+	_make_voice()
+	if voice:
+		voice.click()
+
 func _make_voice() -> void:
 	const PATH := "res://audio/engine_voice.gd"
 	if voice == null:

@@ -9,6 +9,8 @@ const BODY_TOOLS := {"wash": ["Pressure washer", "pressure_washer", "Dirt hides 
 	"fill": ["Filler", "filler", "Fills what the grinder left. A magnet will know."], "prime": ["Primer", "primer", "Seals bare metal. Skip it and rust comes back."], "spray": ["Spray gun", "spray_gun", "Covers anything. Anything at all."],
 	"polish": ["Polish", "polish", "Shine. It is not a repair, but it sells like one."], "dent": ["Dent puller", "dent_puller", "Hold it on a dent until it pops."]}
 ## What the kid can finish for you, in the rules' words.
+## What runs out of an engine: name, icon, price of a fill, the puddle it makes (Leak), its color in the pan.
+const FLUIDS := {"oil": ["Engine oil", "engine_oil", 22, "oilPuddle", Color("0b0806")], "coolant": ["Coolant", "cooling", 14, "greenPuddle", Color("1f5a2b")]}
 const KID := {"wash": "washer", "grind": "grinder", "prime": "primer", "spray": "paint"}
 
 var cars := {}                 ## id: Car
@@ -24,6 +26,7 @@ var people := Customers.new()
 var phone := OfficePhone.new()
 var _letters := false
 var _spray := ""
+var _spills: Array = []                  ## [day, puddle]: mopped up overnight
 
 func open() -> void:
 	hood_lamp.garage = main.garage
@@ -63,6 +66,7 @@ func open() -> void:
 	magnet.done.connect(func(_c: Car) -> void: _tried("magnet"))
 	repair.finished.connect(_repaired)
 	repair.found.connect(findings)
+	repair.ran_out.connect(_ran_out)
 	repair.cured.connect(func(f: String, _p: String) -> void: Game.tell("%s: done. Check it again to be sure." % SimFaults.FAULTS[f].part, "good"))
 	repair.work.hover_changed.connect(func(i: Dictionary) -> void: main.hud_call("work_hover", [Guide.explain(repair, i)]))
 	repair.work.advisor = func() -> Dictionary:
@@ -72,12 +76,17 @@ func open() -> void:
 	repair.work.tool_changed.connect(func(i: Dictionary) -> void: main.hud_call("tool", [i]))
 	repair.work.turning.connect(func(i: Dictionary) -> void:
 		main.hud_call("fastener", [i])
+		var asm := repair.work.asm
+		var of: String = asm.fasteners.get(i.get("id", ""), {}).get("part", "") if asm else ""
+		if of and i.get("loosen", false) and asm.holds_wet(of) and not asm.state.pan:
+			tip("pan", asm.about(of, "The {name} {is} full of %s. Put the drain pan under the car before {they} come{s} off: %s." % [asm.wet(of), key("tool_wheel")]))
 		_tried(_trying if _trying in ["sockets_full", "bits"] else str({"impact_wrench": "airTools"}.get(repair.work.tool, repair.work.tool))))
 	people.sold.connect(func(s: Dictionary) -> void:
 		main.hands(false)
 		main.stack.show_screen("sale_summary", s))
 	album.open()
 	place_cars()
+	tree_exiting.connect(_put_away)
 	_light()
 	_guide()
 	Game.changed.connect(_light)
@@ -192,17 +201,20 @@ func lift(what: String) -> void:
 
 ## Not on its wheels, or not all there: why it cannot drive or be sold, or "".
 func grounded_by(c: Car) -> String:
+	if c.asm == null and c.left_open():
+		c.add_engine()
 	if c.asm == null:
 		return ""
 	if c.asm.state.get("engine_out", false):
 		return "The engine is not in it"
 	if c.asm.state.get("raised", "") != "":
 		return "It is up on stands"
-	return "It is missing a wheel" if Lifting.missing(c) else ""
+	return "It is missing a wheel" if Lifting.missing(c) else String(c.asm.ready().why).trim_suffix(".")
 
 func place_cars() -> void:
 	var g := Game.g
 	_clear_bays()
+	_mop()
 	var have := {}
 	for c: Dictionary in g.cars:
 		have[c.id] = true
@@ -236,6 +248,10 @@ func place_cars() -> void:
 	hood_lamp.check()
 	people.arrive()
 	rico.refresh()
+	for c: Car in cars.values():
+		if c.asm and c.car.get("status", "bay") == "sale":
+			c.asm.pan_under(false)
+	_place_pan()
 	album.found(cars.values()) # most have their picture from where you found them
 
 ## The last tenant's boat things stand where you have no bay yet. Up to 0.2.7 they stayed there, with your car in the middle of them.
@@ -276,8 +292,11 @@ func ask_rules(car: Car, id: String) -> Dictionary:
 func cost(_car: Car, _id: String) -> String:
 	return ""
 
-func refusal(_car: Car, _id: String) -> String:
-	return ""
+func refusal(car: Car, id: String) -> String:
+	return unable(car, id)
+
+func unable(car: Car, id: String) -> String:
+	return car.key().why if id in ["start", "stethoscope", "scanner"] and not car.engine_on else ""
 
 func may_test_drive(car: Car) -> bool:
 	return main.has_town() and grounded_by(car) == ""
@@ -291,7 +310,10 @@ func _car_prompt(car: Car, zone: String) -> Dictionary:
 		return {"verb": "Change the sign on", "name": "the %s" % Facts.short_name(car.car), "detail": "Up for %s. %s" % [Facts.money(car.car.price), "Somebody is here about it" if n else "Buyers come overnight"]}
 	if zone == "engine" and car.car.known.checks.has("hood"):
 		return {"verb": "Work on", "name": "the engine"}
-	return super(car, zone)
+	var p: Dictionary = super(car, zone)
+	if zone == "cabin" and main.has_town() and p.get("detail", "") and grounded_by(car):
+		p.detail = "It stays here. %s." % grounded_by(car)
+	return p
 
 func _car_use(car: Car, zone: String) -> void:
 	if busy or talking():
@@ -415,6 +437,7 @@ func tools() -> Array:
 			out.append({"id": "lift:down" if up else "lift:up", "name": "Let the car down" if up else "Jack and stands", "icon": "jack", "group": "Lifting", "about": "Put the %s back on its wheels." % name_ if up else "Get the %s off the ground, one corner at a time." % name_})
 		if gone or not up and box.owns("engine_hoist"):
 			out.append({"id": "lift:in" if gone else "lift:out", "name": "Engine back in" if gone else "Engine hoist", "icon": "engine_hoist", "group": "Lifting", "about": "Hang it on the hoist and lower it into the %s." % name_ if gone else "Everything that ties the engine to the car comes off first."})
+		out.append_array(_wet_tools(c0))
 	if bodywork.tool and KID.has(bodywork.tool) and nearest():
 		var c := nearest()
 		var left := c.surface.left(bodywork.tool)
@@ -451,6 +474,7 @@ func open_wrenches() -> void:
 			if d.has("sizes") and n.socket > 0.0:
 				d.size = MechTools.num(n.socket) + " mm"
 		list.append(d)
+	list.append_array(_wet_tools(repair.car, n.get("fluid", "")))
 	w.hold_on(true)
 	main.stack.show_screen("toolbox", {"title": "Wrenches", "tools": list, "current": "work:" + w.tool, "more": {} if Game.free else MORE})
 
@@ -482,7 +506,117 @@ func back_to_hands() -> void:
 		return
 	super()
 
+## The drain pan, and what has run out. `next`: the one the guide asks for.
+func _wet_tools(c: Car, next := "") -> Array:
+	var in_: bool = c.asm != null and c.asm.state.pan
+	var out: Array = [{"id": "pan:out" if in_ else "pan:in", "name": "Pan away" if in_ else "Drain pan", "icon": "drain_pan", "group": "Lifting",
+		"about": "Take it out from under the %s." % Facts.short_name(c.car) if in_ else "Under the engine with it, before you open anything with oil or coolant in it."}]
+	for f: String in FLUIDS if c.asm else {}:
+		if float(c.asm.state.fluids.get(f, 1.0)) < 0.5:
+			out.append({"id": "fluid:" + f, "name": FLUIDS[f][0], "icon": FLUIDS[f][1], "group": "Lifting", "mark": next == f, "why": "There is none in it." if next == f else "",
+				"about": "Back in with what the pan has caught." if c.asm.has_caught(f) else "A new fill for %s." % Facts.money(FLUIDS[f][2])})
+	return out
+
+## The one drain pan goes under this car, or back to its place.
+func pan(c: Car, under: bool) -> void:
+	c.add_engine()
+	if c.asm == null:
+		return
+	for x: Car in cars.values():
+		if x.asm:
+			x.asm.pan_under(under and x == c)
+	_place_pan()
+	Sfx.play("tool_put", c.to_global(Vector3(c.spots.engine.x, 0.1, c.spots.engine.z)))
+	Game.tell("The pan is under the engine. Whatever runs out now stays off the floor." if under else "The pan is back in its corner.", "info")
+	Game.soon()
+
+func _place_pan() -> void:
+	var n := main.garage.get_node_or_null("workshop/drain_pan") as Node3D
+	if n == null:
+		return
+	if not n.has_meta("home"):
+		n.set_meta("home", n.global_transform)
+		var q := CylinderMesh.new()
+		q.top_radius = 0.2
+		q.bottom_radius = 0.2
+		q.height = 0.004
+		q.material = StandardMaterial3D.new()
+		(q.material as StandardMaterial3D).roughness = 0.06
+		var m := MeshInstance3D.new()
+		m.name = "Caught"
+		m.mesh = q
+		m.position.y = 0.085
+		n.add_child(m)
+	var under: Array = cars.values().filter(func(c: Car) -> bool: return c.asm != null and c.asm.state.pan)
+	var c: Car = under[0] if under else null
+	n.global_transform = n.get_meta("home") if c == null else Transform3D(n.get_meta("home").basis, c.to_global(Vector3(c.spots.engine.x, 0, c.spots.engine.z)) * Vector3(1, 0, 1) + Vector3(0, n.get_meta("home").origin.y, 0))
+	for s: CollisionShape3D in n.find_children("*", "CollisionShape3D", true, false):
+		s.disabled = c != null # you reach past it
+	var wet: Array = FLUIDS.keys().filter(func(f: String) -> bool: return c != null and c.asm.has_caught(f))
+	var film := n.get_node("Caught") as MeshInstance3D
+	film.visible = not wet.is_empty()
+	if wet:
+		((film.mesh as CylinderMesh).material as StandardMaterial3D).albedo_color = FLUIDS[wet[0]][4]
+
+## It runs out of this part: into the pan, or over the floor, where it stays until tonight.
+func _ran_out(part: String, fluid: String, caught: bool) -> void:
+	var c := repair.car
+	if caught:
+		_place_pan()
+		return
+	var at := c.to_local(c.engine.seat_center(part)) if c.engine else Vector3(c.spots.engine)
+	var p := Leak.make(FLUIDS[fluid][3], int(c.car.get("seed", 1)) + _spills.size(), 4.0, at.y)
+	p.set_process(false) # it ran out in one go: nothing drips any more
+	main.garage.add_child(p)
+	p.global_position = c.to_global(at) * Vector3(1, 0, 1) + Vector3(0, c.global_position.y if c.asm.state.raised == "" else 0.0, 0)
+	_spills.append([Game.g.day, p])
+	var m := ((p.get_child(0) as MeshInstance3D).mesh as PlaneMesh).material as ShaderMaterial
+	p.create_tween().tween_method(func(v: float) -> void: m.set_shader_parameter("reach", v), 0.08, 0.95, 4.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+func _mop(all := false) -> void:
+	for s: Array in _spills.duplicate():
+		if all or s[0] != Game.g.day:
+			s[1].queue_free()
+			_spills.erase(s)
+
+## The garage stays when this career goes.
+func _put_away() -> void:
+	_mop(true)
+	var n := main.garage.get_node_or_null("workshop/drain_pan") as Node3D if is_instance_valid(main.garage) else null
+	if n and n.has_meta("home"):
+		n.global_transform = n.get_meta("home")
+		(n.get_node("Caught") as Node3D).visible = false
+
+func fill_up(c: Car, fluid: String) -> void:
+	var can: Dictionary = c.asm.can_fill(fluid) if c.asm else {"ok": false, "why": "There is enough %s in it." % fluid}
+	if not can.ok:
+		Game.tell(can.why, "warn")
+		return
+	var free: bool = c.asm.has_caught(fluid)
+	var price: int = 0 if free else FLUIDS[fluid][2]
+	if price > Game.g.cash:
+		Game.tell("It costs %s. You have %s." % [Facts.money(price), Facts.money(Game.g.cash)], "warn")
+		return
+	if price:
+		SimGame.spend(Game.g, price, "%s for the %s" % [FLUIDS[fluid][0], Facts.short_name(c.car)])
+		c.car.spent += price
+		Game.charge(c.car, "parts", price)
+	c.asm.fill(fluid)
+	_place_pan()
+	Sfx.play("oil_drain", c.to_global(c.spots.engine))
+	Game.tell("The %s from the pan is back in it." % fluid if free else "New %s for %s. It is full again." % [fluid, Facts.money(price)], "good")
+	Game.soon()
+
 func pick(id: String, size := "") -> void:
+	if id.begins_with("pan:") or id.begins_with("fluid:"):
+		var at_it: Car = repair.car if repair.work.active else nearest()
+		if at_it == null:
+			Game.tell("Stand next to a car first.", "warn")
+		elif id.begins_with("pan:"):
+			pan(at_it, id == "pan:in")
+		else:
+			fill_up(at_it, id.trim_prefix("fluid:"))
+		return
 	if id.begins_with("work:"):
 		repair.work.choose_tool(id.trim_prefix("work:"))
 		if size:
@@ -960,6 +1094,9 @@ func _deliver(order: String, car_id: String) -> void:
 	var car: Dictionary = SimMath.by_id(g.cars, car_id)
 	if Game.hours_left() < SimOrders.ORDER_HOURS:
 		Game.tell("Too late in the day. Try them in the morning.", "warn")
+		return
+	if cars.has(car_id) and grounded_by(cars[car_id]):
+		Game.tell("%s. They will not take it like that." % grounded_by(cars[car_id]), "warn")
 		return
 	var rows := SimOrders.needs(o, car)
 	var names := func(a: Array) -> String: return Facts.listed(a.map(func(n: Dictionary) -> String: return n.name.to_lower()))

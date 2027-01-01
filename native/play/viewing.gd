@@ -54,6 +54,10 @@ func cost(_car: Car, _id: String) -> String:
 func refusal(_car: Car, _id: String) -> String:
 	return ""
 
+## What the car itself cannot do right now, however often you have looked.
+func unable(_car: Car, _id: String) -> String:
+	return ""
+
 func may_test_drive(_car: Car) -> bool:
 	return false
 
@@ -128,7 +132,7 @@ func check(car: Car, id: String) -> void:
 	if busy:
 		return
 	var again: bool = car.car.known.checks.has(id)
-	var why := "" if again else refusal(car, id)
+	var why := unable(car, id) if again else refusal(car, id)
 	if why == "" and id in Meters.KINDS:
 		why = meters.refusal(id, car)
 	if why:

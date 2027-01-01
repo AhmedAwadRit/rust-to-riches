@@ -105,6 +105,10 @@ static func restore(d: Dictionary, saved: Dictionary) -> Assembly:
 		for fid: String in fresh:
 			if not a.state.parts[id].fasteners.has(fid):
 				a.state.parts[id].fasteners[fid] = fresh[fid]
+	if not saved.has("caught"): # up to 0.2.7 nobody could fill it up again
+		for f: String in a.state.fluids:
+			if a.open_to(f).is_empty():
+				a.state.fluids[f] = 1.0
 	return a
 
 func to_dict() -> Dictionary:
@@ -150,7 +154,7 @@ func _birth(car: Dictionary) -> void:
 	var miles := float(car.get("trueMiles", car.get("miles", 90000)))
 	var faults: Array = car.get("signs", {}).keys() if car.get("signs", {}) is Dictionary else car.get("signs", [])
 	state = {"v": 1, "id": data.get("id", ""), "seed": int(car.get("seed", 1)), "faults": faults.duplicate(), "raised": "", "engine_out": false, "pan": false,
-		"fluids": {"oil": 1.0, "coolant": 1.0}, "minutes": 0.0, "parts": {},
+		"fluids": {"oil": 1.0, "coolant": 1.0}, "caught": {"oil": 0.0, "coolant": 0.0}, "minutes": 0.0, "parts": {},
 		"born": {"seed": int(car.get("seed", 1)), "rust": rust, "dirt": dirt, "trueMiles": miles, "signs": faults.duplicate()}}
 	var age := clampf(miles / 180000.0, 0.0, 1.0)
 	for id in part_ids:
@@ -451,8 +455,29 @@ func hoist(out: bool) -> Dictionary:
 func pan_under(v: bool) -> void:
 	state.pan = v
 
+## The parts that keep this fluid in and are not on.
+func open_to(fluid: String) -> Array[String]:
+	return part_ids.filter(func(id: String) -> bool: return not is_on(id) and wet(id) == fluid)
+
+## {ok, why}: can this go in now, and would it stay in?
+func can_fill(fluid: String) -> Dictionary:
+	var off := open_to(fluid)
+	var why := ""
+	if state.engine_out:
+		why = "The engine goes back in first."
+	elif float(state.fluids.get(fluid, 0.0)) > 0.5:
+		why = "There is enough %s in it." % fluid
+	elif off:
+		why = about(off[0], "The {name} {is} still off. It would all run out again.")
+	return {"ok": why == "", "why": why}
+
+## Was it caught in the pan? Then it costs nothing.
+func has_caught(fluid: String) -> bool:
+	return float(state.caught.get(fluid, 0.0)) > 0.5
+
 func fill(fluid: String) -> void:
 	state.fluids[fluid] = 1.0
+	state.caught[fluid] = 0.0
 	state.minutes += 3.0
 
 ## The car somebody learns on: no bolt of it breaks, rounds off or strips, and what was broken already is good again.
@@ -858,7 +883,9 @@ func remove(part: String) -> Dictionary:
 	for h: String in p.get("holds", []):
 		ps(h).settled = false
 	var fluid := wet(part)
-	if fluid != "" and state.fluids.get(fluid, 0.0) > 0.05:
+	if holds_wet(part):
+		if state.pan:
+			state.caught[fluid] = state.fluids[fluid]
 		state.fluids[fluid] = 0.0
 		r.events.append({"type": "drained" if state.pan else "spill", "fluid": fluid, "part": part})
 	var seen: Array = p.get("shows", [])
@@ -903,6 +930,11 @@ func wet(part: String) -> String:
 	if p.get("sys", "") == "cooling" and not (part.contains("fan") or part.contains("belt") or part.contains("cap")):
 		return "coolant"
 	return ""
+
+## Something runs out when this comes off.
+func holds_wet(part: String) -> bool:
+	var fluid := wet(part)
+	return fluid != "" and float(state.fluids.get(fluid, 0.0)) > 0.05
 
 ## {ok, why, soft}. `soft` means it is a bad idea, not an impossible one: `fit(part, true)` does it anyway.
 func can_fit(part: String) -> Dictionary:
@@ -1285,6 +1317,27 @@ func loose_fault(part: String) -> String:
 	if not p.get("cures", []).is_empty():
 		return p.cures[0]
 	return texts().loose.get(p.get("sys", ""), "")
+
+## What an engine can do without for a while, by system and by name. It is loud, hot or dirty then, but it runs.
+const LUXURY_SYS: Array[String] = ["exhaust", "brakes", "chassis", "cabin", "cooling", "body"]
+const LUXURY: Array[String] = ["air_box_lid", "air_filter", "air_box", "oil_cap", "dipstick", "breather", "fan_belt", "alternator", "alternator_strap", "clutch_cable", "gearbox_cover", "synchro_set"]
+
+## What the key does: {how, why}. "" it starts, "stop" nobody would turn it, "click" not even the starter turns, "crank" it turns over and does not catch.
+func key() -> Dictionary:
+	if state.engine_out:
+		return {"how": "click", "why": "Nothing happens. The engine is not in it."}
+	var off := part_ids.filter(func(id: String) -> bool: return not is_on(id) and not parts[id].get("optional", false) and not parts[id].get("sys", "") in LUXURY_SYS and not id in LUXURY)
+	for id: String in ["battery", "starter"]:
+		if id in off:
+			return {"how": "click", "why": about(id, "Only a click. The {name} {is} not in it.")}
+	for id: String in off:
+		if id.begins_with("battery"): # a lead or a clamp
+			return {"how": "click", "why": about(id, "Only a click. The {name} {is} off.")}
+	if off:
+		return {"how": "crank", "why": "It turns over and does not catch. " + (about(off[0], "The {name} {is} still off.") if off.size() == 1 else "%d parts are still off, the %s for one." % [off.size(), name_of(off[0])])}
+	if float(state.fluids.get("oil", 1.0)) < 0.5:
+		return {"how": "stop", "why": "There is no oil in it. One minute like this and the engine is scrap."}
+	return {"how": "", "why": ""}
 
 ## Can it run? {ok, why, parts, fluids}
 func ready() -> Dictionary:

@@ -176,6 +176,10 @@ func _cure(model: String, f: String) -> void:
 	if need.any(func(p: String) -> bool: return asm.path_to(p).any(func(q: String) -> bool: return asm.parts[q].get("where", "bay") in ["under", "wheel"])):
 		if not await _raise(car):
 			return
+	var pan := f == "thermostat" # one of them as it should be done, the others over the floor
+	if pan:
+		ok(await take("pan:in") and asm.state.pan, "the drain pan goes under it")
+		await sec(0.5)
 	for p: String in need:
 		if not (game.extra_of(car.car).get("shelf", []) as Array).any(func(x: Dictionary) -> bool: return x.part == p):
 			continue # it went in with another one
@@ -190,6 +194,14 @@ func _cure(model: String, f: String) -> void:
 	ok(now > worth or now == worth and SimFaults.FAULTS[f].get("benign", false), "the car is worth %d, it was %d" % [now, worth])
 	var left: Array = asm.risks().map(func(r: Dictionary) -> String: return r.why)
 	ok(left.is_empty(), "and nothing will come undone %s" % [left])
+	for x: String in asm.state.fluids:
+		if asm.state.fluids[x] > 0.5:
+			continue
+		var had: float = g.cash
+		ok(await take("fluid:" + x), "the %s is in the tools" % x)
+		await sec(0.5)
+		ok(asm.state.fluids[x] > 0.5 and (g.cash == had) == pan, "full of %s again, for %d" % [x, had - g.cash])
+	ok(asm.ready().ok and asm.key().how == "", "it starts and can be sold %s%s" % [asm.ready().why, asm.key().why])
 
 ## Does what the game says comes next, until it says that nothing is left.
 func _as_told() -> bool:

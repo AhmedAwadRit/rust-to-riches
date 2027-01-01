@@ -561,9 +561,8 @@ func take_off(part: String) -> Dictionary:
 		match e.type:
 			"proved":
 				message.emit(Assembly.texts().faults.get(e.faults[0], {}).get("text", ""), "bad")
-			"spill":
+			"spill", "drained":
 				_sound("oil_drain", part_nodes[part].global_position)
-				message.emit("That was full of %s. Now the floor is." % e.fluid, "warn")
 	return r
 
 func to_hand(part: String) -> void:
@@ -1190,6 +1189,10 @@ func hover(kind: String, id: String, extra := {}) -> Dictionary:
 
 func part_center(part: String) -> Vector3:
 	return part_nodes[part].global_transform * (_box[part] as AABB).get_center()
+
+## Where the middle of it sits when it is on, wherever it is now.
+func seat_center(part: String) -> Vector3:
+	return (_up[part] as Node3D).global_transform * (_home[part] as Transform3D) * (_box[part] as AABB).get_center()
 
 func part_radius(part: String) -> float:
 	return (_box[part] as AABB).size.length() * 0.5

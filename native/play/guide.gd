@@ -16,7 +16,7 @@ const BODY_SAY := {"wash": "Wash the %s. Dirt hides rust.", "grind": "Grind the 
 	"prime": "Spray primer on the bare metal of the %s, or the rust comes back.", "spray": "Paint the primed spots of the %s."}
 
 ## Steps that want your hands on the engine, or a part or a tool for it. Anything else means that you are done there.
-const HANDS: Array[String] = ["fit", "take", "drop", "tighten", "loosen", "pull", "blocked", "reach", "tool", "buy_tool", "buy_part", "again"]
+const HANDS: Array[String] = ["fit", "take", "drop", "tighten", "loosen", "pull", "blocked", "reach", "tool", "buy_tool", "buy_part", "again", "fill"]
 
 static func level() -> String:
 	return Settings.get_value("gameplay", "assist", "guided")
@@ -60,6 +60,9 @@ static func engine(repair: Repair, goal := "") -> Dictionary:
 			return {"do": "buy_part", "part": p, "fault": f, "say": asm.about(p, "The old {name} {is} bad. Order a new one for %s.") % Facts.money(price), "how": "Press {key:notebook} to call the parts store from here."}
 	if n:
 		return _worded(repair, n)
+	var dry := _dry(repair.car)
+	if dry:
+		return dry
 	var maybe := _suspect(repair) if goal == "" else {}
 	return maybe if maybe else after(repair.car, true)
 
@@ -94,6 +97,9 @@ static func _worded(repair: Repair, n: Dictionary) -> Dictionary:
 				return n
 			var many: String = " and ".join(Array(asm.count_text(n.bolts).split(" and ")).map(func(x: String) -> String: return x.trim_prefix("1 ")))
 			n.say = ("Undo the %s of the %s." if n.do == "loosen" else "Do up the %s of the %s until %s.") % ([many, name_] if n.do == "loosen" else [many, name_, "they are tight" if n.bolts.size() > 1 else "it is tight"])
+			if n.do == "loosen" and asm.holds_wet(n.part) and not asm.state.pan:
+				n.how = "It is full of %s. Put the drain pan under the car first: press {key:tool_wheel}." % asm.wet(n.part)
+				return n
 			n.how = "Point at a lit one, hold {key:use} and %s." % ("move %s in the direction it turns" % ("the right stick" if Settings.pad else "the mouse") if work.manual() else "keep it down")
 		"pull":
 			n.say = asm.about(n.part, "The {name} {is} free. Take {it} out.")
@@ -160,6 +166,13 @@ static func _suspect(repair: Repair) -> Dictionary:
 	n.look = best
 	return n
 
+## Everything is closed up again and something is missing that ran out.
+static func _dry(car: Car) -> Dictionary:
+	for f: String in car.asm.state.fluids:
+		if car.asm.can_fill(f).ok:
+			return {"do": "fill", "fluid": f, "say": "There is no %s in the %s. Fill it up." % [f, Facts.short_name(car.car)], "how": "Press {key:tool_wheel} and choose it. What you caught in the pan goes back in." if car.asm.has_caught(f) else "Press {key:tool_wheel} and choose it."}
+	return {}
+
 # ---------- the car as a whole ----------
 
 ## What a car of yours still wants once the wrenches are down. `at_engine`: you stand with your head under the hood.
@@ -174,6 +187,9 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 				return {"do": "again", "part": r.part, "say": r.why + " It would work loose on the road.", "how": "Undo its bolts and do them up again, one after the other." if at_engine else "Go back to the engine: look at it and press {key:interact}."}
 		if not at_engine and (car.asm.state.get("engine_out", false) or car.asm.part_ids.any(func(p: String) -> bool: return not car.asm.is_on(p) and not car.asm.ps(p).get("gone", false) and not car.asm.parts[p].get("optional", false))):
 			return {"do": "engine", "say": "The %s is still in pieces. Go back to it and put it together." % name_, "how": "Look at the engine and press {key:interact}."}
+		var dry := _dry(car)
+		if dry:
+			return dry
 	# What you mended you have to see for yourself.
 	for f: String in k.fitted:
 		if not k.proven.has(f) and not k.cleared.has(f):

@@ -44,6 +44,9 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
   album, and the last eight hang on the board in the office. The pictures lie next to the save, in `<career>_photos`. The camera looks for a place from which nothing is in the way.
 - People in the street mention cars you sold, and it is true (`Album.talk`, `ChatterLines` kinds `word_*`). Somebody who was sold a fault has been seen under the hood days before the
   complaint is at the door. Whoever hears of it can ring from the photo board and put it right for 70 percent of the sum and a better name (`SimGame.make_it_right`). The album says how each sale went on.
+- **A car in pieces no longer starts, drives or sells.** Without a battery the key only clicks, without a spark plug it turns over and does not catch, and the game says which part it is.
+  Oil and coolant are work now: the drain pan goes under the car from the tool wheel, what it catches goes back in for free, what it does not catch is a puddle until the morning and a
+  new fill for $22 or $14. The guide asks for it, and a tip comes with the first bolt of a part that is full. Found by listing every function in the game that nobody calls.
 - A half-finished job is as you left it after loading, on all 13 cars: up to 166 parts off, bolts half out, on stands. New is that hoods, doors and windows stay open as well.
   `tests/play/keep.gd` takes the cars apart, loads twice and compares; its pictures showed that **a bay you had bought was still full of the last tenant's boats**, with your car in them.
 - **Every start of the game made your cars rustier**, found with `career.gd`, which now compares a whole career before and after loading. A car of yours carries the word "native" in

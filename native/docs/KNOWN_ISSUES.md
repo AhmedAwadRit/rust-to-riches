@@ -48,6 +48,11 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
 9. **Until 0.2.7, the last tenant's boat things stayed in bays 2 and 3 after you had paid for them,** and your car stood in the middle of them. The garage had a switch for it that
    nobody used. Repaired in 0.3.0 (`play/shop.gd`, `_clear_bays`). `tests/play/keep.gd` looks whether every car has its bay to itself.
 
+10. **Until 0.2.7, a car in pieces started, drove and sold like a whole one.** With 78 parts on the floor, the battery among them, a Pico was worth exactly what it was worth before. The
+    rule that knows what is missing was there (`Assembly.ready()`), and the key had a place for a reason (`wont_start`), but nobody connected them. Oil and coolant ran out and could
+    never be filled up again, and the game told you to use a drain pan that nobody could pick up. Repaired in 0.3.0: `Assembly.key()`, `Shop.grounded_by()`, `Shop.pan()`,
+    `Shop.fill_up()`. In a career from 0.2.7, every closed engine is full again when it is loaded. `tests/play/apart.gd`, and `fix.gd` ends every repair with a car that starts.
+
 ## Missing
 
 - The list of keys has no button of its own on a controller: there the button for hints does it when it is held.

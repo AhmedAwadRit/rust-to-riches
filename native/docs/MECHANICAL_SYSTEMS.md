@@ -44,6 +44,10 @@ work.enter(view, toolbox, player_camera, "valve_cover")             # last two o
 `part_off {part}`, `part_on {part, grade}`, `secured {part, quality}`, `proved {faults, part}`, `cleared {faults, part}`, `cured {faults, parts, care, grade}`,
 `renewed` (the same, nothing was wrong), `hardware {part, count, price}` (new bolts), `spill {fluid}`, `drained {fluid}`.
 
+`key()` says what the ignition key does: `{how, why}` with `""` (it starts), `stop` (no oil: nobody would turn it), `click` (no battery, lead or starter) or `crank` (it turns over and
+does not catch). Parts an engine can do without for a while are in `LUXURY`. `ready()` is stricter and decides whether the car may drive or be sold. `state.pan` is the drain pan,
+`state.caught` what is in it, `can_fill(fluid)` and `fill(fluid)` put it back.
+
 ## Fasteners
 
 State: `turn` 0 out to 1 seated, `tight` 0 to 1 of its torque, `rust`, `state` (`ok`, `seized`, `rounded`, `snapped`, `stripped`, `missing`), and when they matter

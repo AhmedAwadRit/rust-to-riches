@@ -36,6 +36,7 @@ var _wheel_home := Transform3D.IDENTITY
 var _wheel_axis := Vector3.BACK
 var _start_after := 0.0
 var _catches := true
+var _wont := ""                   ## why it does not
 var _pulled := false              ## the handbrake, by hand
 var _back_from := Transform3D.IDENTITY
 
@@ -141,10 +142,24 @@ func turn_key() -> void:
 		car.stop_engine()
 		key_turned.emit(false)
 		return
-	_catches = car.get_meta("wont_start", "") == ""
+	var k := car.key()
+	_wont = k.why
+	_catches = k.how == ""
+	if k.how == "stop":
+		_tell_why()
+		return
 	_sound("ignition_key")
+	if k.how == "click":
+		car.click()
+		_tell_why()
+		return
 	_start_after = car.crank(_catches)
 	cranking = 0.001
+
+func _tell_why() -> void:
+	var g := get_node_or_null("/root/Game")
+	if g:
+		g.call("tell", _wont, "bad")
 
 func _bump(strength: float, _w: String) -> void:
 	if car.speed > 4.0 and strength > 0.28 and _bump_clock <= 0.0:
@@ -203,9 +218,10 @@ func _physics_process(dt: float) -> void:
 				car.start_engine()
 				key_turned.emit(true)
 			else:
-				var g := get_node_or_null("/root/Game")
-				if g:
-					g.call("tell", car.get_meta("wont_start"), "bad")
+				if car.voice:
+					car.voice.turn_off()
+				car.rpm = 0.0
+				_tell_why()
 	if not may_drive:
 		_gas = move_toward(_gas, Input.get_action_strength("gas"), dt * 3.0)
 		car.throttle = _gas

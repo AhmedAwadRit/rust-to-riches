@@ -508,6 +508,46 @@ func test_ready_to_run() -> void:
 	a.fill("oil")
 	ok(a.ready().ok, "whole again")
 
+func test_the_key_tells_what_is_missing() -> void:
+	var a := _new()
+	eq(a.key().how, "", "whole: it starts")
+	_off(a, "air_box")
+	eq(a.key().how, "", "it runs without an air filter")
+	ok(not a.ready().ok, "but nobody would drive it like that")
+	_on(a, "air_box")
+	_off(a, "spark_plug_1")
+	eq(a.key().how, "crank", "no spark: it turns over")
+	ok("spark plug" in a.key().why, "and says why: %s" % a.key().why)
+	_on(a, "spark_plug_1")
+	_off(a, "oil_filter")
+	_on(a, "oil_filter")
+	eq(a.key().how, "stop", "no oil: nobody turns the key")
+	a.fill("oil")
+	eq(a.key().how, "", "full again")
+
+func test_the_pan_keeps_what_runs_out() -> void:
+	var a := _new()
+	a.pan_under(true)
+	_off(a, "oil_filter")
+	ok(a.has_caught("oil"), "it is in the pan")
+	ok(not a.can_fill("oil").ok, "not while it would run out again: %s" % a.can_fill("oil").why)
+	_on(a, "oil_filter")
+	ok(a.can_fill("oil").ok, "now it can go in")
+	a.fill("oil")
+	ok(not a.has_caught("oil") and not a.can_fill("oil").ok, "once")
+	a.pan_under(false)
+	_off(a, "oil_filter")
+	ok(not a.has_caught("oil"), "without the pan it is on the floor")
+
+func test_old_saves_are_full_again() -> void:
+	var a := _new()
+	_off(a, "oil_filter")
+	_on(a, "oil_filter")
+	var d := a.to_dict()
+	eq(Assembly.restore(data, d).state.fluids.oil, 0.0, "a new save keeps what you left empty")
+	d.erase("caught")
+	eq(Assembly.restore(data, d).state.fluids.oil, 1.0, "up to 0.2.7 nobody could fill it up")
+
 # ---------- the same car, the same bolts ----------
 
 func test_saves_in_the_middle_of_a_job() -> void:
