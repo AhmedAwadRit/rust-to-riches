@@ -22,6 +22,20 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-01, after 0.3.0: click what glows**
+- The user played 0.3.0 and got stuck in the first repair, at the lid of the air cleaner: bare hands drew nothing, a screw ran out too fast to be seen turning, moving the mouse
+  the wrong way did nothing and said nothing, and taking the lid in the hand again sent the guide round in circles. "It makes it as if you have to have a degree in engineering."
+- New standard for working on a car, `mech/simple_hands.gd`: the part that comes next glows blue, one click takes it off or puts it back. The view goes close, every screw turns
+  slowly with an arrow round it, the right tool is there by itself, and nothing can break. Buying the part or the tool, the jack and the hoist are one click too. Sets (spark plugs,
+  pistons) are bought and changed in one go. The first repair went from 14 steps to 6 clicks. The ways of before stay in the settings ("Hold to turn", "Turn it yourself").
+- Settings files from before (format below 3) get the new standard once.
+- Looking at somebody else's car costs no patience and no minutes, at the auction neither (`Game.unhurried`; the rules themselves still count, for the comparison with the browser
+  game). Each look takes two to three seconds, half of what it was.
+- Proof: `tests/play/test_simple.gd` does every repair on all four engines and on the mid-engined Cuneo by clicking alone, and fails as soon as a step comes twice.
+  `first_flip.gd -- keys clumsy=3` and `fix.gd -- keys how=simple clumsy=3` play like somebody who has never played: beside it, wrong keys, the wheel, walking away and back.
+- OpenGL draws plainer light and a soft patch under each car (`play/car_shade.gd`) instead of shadows from every lamp: 15 to 22 ms a frame where it took 69 to 86 ms.
+- Not published yet.
+
 **2027-01-01, after 0.3.0: the hint key knows the business**
 - Found with a new robot, `tests/play/told.gd`: a beginner who only ever does what the hint key says, for 25 days. It prints every hint and fails when one leads round in circles.
 - New in `play/guide.gd`: cars that somebody ordered, letters, the auction, room for another car, the rent, one more bay. Before a car goes to whoever ordered it, every line of their

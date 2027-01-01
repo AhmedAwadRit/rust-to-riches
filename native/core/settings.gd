@@ -12,8 +12,8 @@ const DEFAULTS := {
 		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0, "keep_pace": true},
 	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.8, "mute_unfocused": true},
 	"controls": {"sensitivity": 1.0, "pad_sensitivity": 1.0, "invert_y": false, "crouch_toggle": true, "sprint_toggle": false, "bindings": {}},
-	"gameplay": {"wrench": "manual", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "reduced_motion": false, "skin": 2, "gloves": false,
-		"assist": "guided", "legend": true, "taught": false, "offered": false} # assist: guided, standard, expert. taught: somebody has been through "Your first flip" here,
+	"gameplay": {"wrench": "simple", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "reduced_motion": false, "skin": 2, "gloves": false,
+		"assist": "guided", "legend": true, "taught": false, "offered": false} # wrench: simple, assisted, manual. assist: guided, standard, expert. taught: somebody has been through "Your first flip" here,
 }
 
 ## What each preset sets. Measured on the reference PC, see docs/PERFORMANCE_REPORT.md.
@@ -29,7 +29,7 @@ const PRESETS := {
 ## "High" does it from 1920 x 1080 on: thin seams and wires hold together better than with MSAA, and the garage takes 20 ms instead of 24.
 const PIXELS := {"low": [1.2e6, 1.2e6], "medium": [2.2e6, 1.5e6], "high": [1.3e6, 1.3e6], "ultra": [6.0e6, 3.0e6]}
 
-const FORMAT := 2  ## of the saved file. Until 2 it named a graphics driver nobody had chosen
+const FORMAT := 3  ## of the saved file. Until 2 it named a graphics driver nobody had chosen, until 3 there was no simple way to work on a car
 
 var values := {}
 var _picked := false  ## the game has looked at this PC once, or the player has chosen
@@ -50,6 +50,8 @@ func _init() -> void:
 					values[s][k] = v
 		_picked = f.get_value("start", "picked", false) or values.graphics != DEFAULTS.graphics
 		values.display.driver = driver_of(f)
+		if int(f.get_value("start", "format", 1)) < 3:
+			values.gameplay.wrench = DEFAULTS.gameplay.wrench
 	values.display.driver = LastRun.known(values.display.driver)
 	Controls.install(values.controls.bindings)
 
@@ -78,6 +80,8 @@ func _ready() -> void:
 			_environment.call_deferred(n)
 		elif n is VoxelGI:
 			n.add_to_group("light_grid")
+		elif n is Light3D and plain():
+			_plain_lamp(n)
 			n.visible = values.graphics.gi > 0)
 
 const FULL := 0.95  ## from this render scale on, edges are smoothed within one frame. Below it the picture is put together from several
@@ -226,6 +230,18 @@ func apply_display() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = int(d.max_fps)
 	w.content_scale_factor = clampf(d.ui_scale, 0.75, 1.6)
+
+## OpenGL, the way out for computers that cannot do the full graphics. It draws everything once more for every lamp that throws shadows: in the garage that
+## was three quarters of the time, 15 pictures a second instead of 55. So only the sun throws shadows there, and cars get a soft patch (CarShade).
+func plain() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+func _plain_lamp(l: Light3D) -> void:
+	if l is DirectionalLight3D:
+		return
+	l.shadow_enabled = false
+	if l.name.begins_with("light_wall_lamp"): # they hang outside, and nothing stops them at the wall now: not onto the floor in there
+		l.light_cull_mask &= ~2
 
 func apply_graphics() -> void:
 	if DisplayServer.get_name() == "headless" or not is_inside_tree():

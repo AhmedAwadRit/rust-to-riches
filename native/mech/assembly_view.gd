@@ -13,8 +13,11 @@ signal part_moved(part: String, where: String) ## where: engine, hand, bench, cr
 const LAYER := 1 << 5 ## "parts"
 ## One language everywhere: info (white) can be looked at, ready (green) can be done now, wait (amber) wants something else first,
 ## stop (red) is broken or blocked, goal (blue) is what the guide wants you to do. The words beside it say the same.
-const COLORS := {"ready": Color("58c47c"), "info": Color("e6e9ec"), "wait": Color("eab03a"), "stop": Color("e0574f"), "good": Color("73ae89"), "goal": Color("4fa3f2")}
+const COLORS := {"ready": Color("58c47c"), "info": Color("e6e9ec"), "wait": Color("eab03a"), "stop": Color("e0574f"), "good": Color("73ae89"), "goal": Color("4fa3f2"), "click": Color("3f9dff")}
 const VISIBLE_TURNS := 9.0 ## a bolt never shows more turns than this on its way out, or it only flickers
+
+var shown_turns := VISIBLE_TURNS
+var rise := 0.0 ## a fastener comes at least this far out of its hole before it is off. 0: as far as its thread is long
 
 var asm: Assembly
 var model: Node3D
@@ -393,11 +396,11 @@ func place_bolt(fid: String) -> void:
 		"clamp":
 			x = Transform3D(Basis(Vector3.UP, _angle(f, s, fid)), Vector3.UP * out * 0.002)
 		_:
-			x = Transform3D(Basis(Vector3.UP, _angle(f, s, fid)), Vector3.UP * out * float(f.get("thread", 15)) / 1000.0)
+			x = Transform3D(Basis(Vector3.UP, _angle(f, s, fid)), Vector3.UP * out * maxf(rise, float(f.get("thread", 15)) / 1000.0))
 	n.transform = (_bolt_home[fid] as Transform3D) * x
 
 func _angle(f: Dictionary, s: Dictionary, fid: String) -> float:
-	return (1.0 - float(s.turn)) * minf(Assembly.revs(f), VISIBLE_TURNS) * TAU - deg_to_rad((Assembly.total(s) - 1.0) * Assembly.SEAT_DEG) + deg_to_rad(_flex.get(fid, 0.0))
+	return (1.0 - float(s.turn)) * minf(Assembly.revs(f), shown_turns) * TAU - deg_to_rad((Assembly.total(s) - 1.0) * Assembly.SEAT_DEG) + deg_to_rad(_flex.get(fid, 0.0))
 
 ## A spark plug or an oil filter: the part is its own bolt.
 func _turn_part(fid: String) -> void:
@@ -407,7 +410,7 @@ func _turn_part(fid: String) -> void:
 		return
 	var s := asm.fs(fid)
 	var axis: Vector3 = (_home[f.part] as Transform3D).basis.inverse() * _slide[f.part]
-	n.transform = (_home[f.part] as Transform3D) * Transform3D(Basis(axis.normalized(), _angle(f, s, fid)), axis.normalized() * (1.0 - s.turn) * float(f.get("thread", 15)) / 1000.0)
+	n.transform = (_home[f.part] as Transform3D) * Transform3D(Basis(axis.normalized(), _angle(f, s, fid)), axis.normalized() * (1.0 - s.turn) * maxf(rise, float(f.get("thread", 15)) / 1000.0))
 
 func _stub(fid: String) -> Node3D:
 	if not _stubs.has(fid):
@@ -503,6 +506,22 @@ func turn(fid: String, tool: String, degrees: float, opts := {}) -> Dictionary:
 	if not r.events.is_empty():
 		events.emit(r.events)
 	return r
+
+## Puts a fastener this far in, 0 out to 1 tight, and shows it. See Assembly.drive.
+func drive(fid: String, k: float) -> void:
+	var was := float(asm.fs(fid).turn)
+	var list := asm.drive(fid, k)
+	_flex.erase(fid)
+	if k <= 0.0 and was > 0.0 and asm.fasteners[fid].type in ["bolt", "nut", "screw"]:
+		_bolt_leaves(fid)
+	else:
+		place_bolt(fid)
+	if list:
+		events.emit(list)
+
+## This part or one of its fasteners is still on its way.
+func flying(part: String) -> bool:
+	return _flights.has(part_nodes.get(part)) or asm.ps(part).fasteners.keys().any(func(f: String) -> bool: return _flights.has(bolt_nodes.get(f)))
 
 func let_go(fid: String) -> void:
 	asm.relax(fid)
@@ -748,7 +767,7 @@ func _rust(fid: String, n: Node3D, rust: float) -> void:
 func _overlay(kind: String) -> ShaderMaterial:
 	if not _overlays.has(kind):
 		var m := ShaderMaterial.new()
-		m.shader = preload("res://mech/highlight.gdshader")
+		m.shader = preload("res://mech/glow.gdshader") if kind.ends_with("click") else preload("res://mech/highlight.gdshader")
 		m.set_shader_parameter("tint", COLORS[kind.trim_prefix("small_")])
 		if kind.begins_with("small_"): # a bolt is a few pixels wide: it has to answer louder
 			m.set_shader_parameter("fill", 0.35)
@@ -816,6 +835,7 @@ func show_ghost(part: String, kind := "ready") -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://mech/ghost.gdshader")
 	m.set_shader_parameter("tint", COLORS[kind])
+	m.set_shader_parameter("strength", 2.4 if kind == "click" else 1.0)
 	var inv: Transform3D = part_nodes[part].global_transform.affine_inverse()
 	for i: MeshInstance3D in _own[part]:
 		var g := MechShapes.instance(i.mesh)

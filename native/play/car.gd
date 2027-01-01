@@ -26,6 +26,7 @@ var info := {}
 var stand_in := false          ## this model has no body of its own yet and borrows one
 var model: Node3D
 var surface: BodySurface
+var shade: MeshInstance3D  ## only with OpenGL, see CarShade
 var asm: Assembly
 var engine: AssemblyView       ## every part you can take off, engine and chassis
 var engine_model: Node3D
@@ -119,6 +120,9 @@ func _build() -> void:
 	if surface: # what you wash, grind and paint is what a buyer pays for
 		surface.measured.connect(func(m: Dictionary) -> void: car.body.metrics = m)
 	_light_body(id)
+	if Settings.plain():
+		shade = CarShade.under(self)
+		add_child(shade)
 	Interact.mark(self, "car", title(), "Look over")
 	park(true)
 

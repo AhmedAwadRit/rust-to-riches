@@ -126,7 +126,7 @@ func _first_flip() -> void:
 	var left: float = l.left
 	v._car_use(v.car, "engine")
 	await until(func() -> bool: return v.car.car.known.checks.has("hood") and free_hands(), "looking under the hood")
-	ok(l.left < left, "a look costs patience")
+	ok(l.left == left, "a look costs no patience")
 	for z: String in ["wheel_fl", "under", "body", "cabin"]:
 		await v._car_use(v.car, z)
 		await until(free_hands, "looking at " + z)
@@ -311,7 +311,7 @@ func _auction() -> void:
 	await shot("lot")
 	await day._car_use(day.cars[0], "engine")
 	await until(free_hands, "looking at a lot")
-	ok(g.auction.left < 20, "a look costs minutes")
+	ok(g.auction.left == 20, "a look costs no minutes")
 	day.yard()
 	for i in 4:
 		var id: String = g.auction.lots[i].id

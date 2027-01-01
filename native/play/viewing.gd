@@ -173,7 +173,7 @@ func findings(r: Dictionary) -> void:
 	for line: Array in Facts.findings(r):
 		Game.tell(line[0], line[1])
 		_sound("ui_notify" if line[1] in ["bad", "warn"] else "ui_confirm")
-		await get_tree().create_timer(0.55).timeout
+		await get_tree().create_timer(0.3).timeout
 
 # ---------- the driver's seat ----------
 

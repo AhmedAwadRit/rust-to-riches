@@ -25,7 +25,7 @@ const STEPS: Array = [
 	["torch", 2, "Dark corner? Switch on your flashlight with {key:flashlight}.", ""],
 	["computer", 3, "Use the computer in the office. That is where you find cars.", "Look at it and press {key:interact}."],
 	["ad", 3, "Open the ad of the Pico, the good first car, and go and see it.", "The ad says what they ask, how far it has gone, and what they want you to know. What is wrong with it you find out there."],
-	["panels", 4, "Walk up to the car, look at its side and press {key:interact}.", "Every look costs the seller patience. What you find makes the car cheaper."],
+	["panels", 4, "Walk up to the car, look at its side and press {key:interact}.", "Look as long as you like, it costs nothing. What you find makes the car cheaper."],
 	["hood", 4, "Now the engine. Look at the front of the car and press {key:interact}.", "Orange is a suspicion: a sign that can have more than one cause. Red is proof."],
 	["wheels", 4, "Look at a wheel and press {key:interact}.", "Nobody can argue with a bald tire."],
 	["card", 4, "Press {key:notebook} next to the car. This is all you know about it.", "Suspected, proven, and what it takes off the price. It also says what you should pay at most."],
@@ -35,7 +35,7 @@ const STEPS: Array = [
 	["deal", 5, "Go on until you agree. Come up a little, or say nothing and wait.", "The bar shows their patience. When it is empty they leave, but not today."],
 	["pay", 6, "Read the sum before you pay. Then pay.", "Talk to {who} again if you closed it."],
 	["home", 6, "You are taking it home.", ""],
-	["work", 7, "Your car stands in the bay. Look at its engine and press {key:interact} to work on it.", "Under the hood every bolt is real. Take out only what is in the way."],
+	["work", 7, "Your car leaks oil at the top of the engine. Look at the engine and press {key:interact} to mend it.", "It needs a new gasket: a thin seal that keeps the oil in."],
 	["repair", 8, "", ""],
 	["test", 8, "Done. Now see if it worked: sit in the car, start the engine with {key:inspect} and listen.", "A repair is not finished before you have tried it."],
 	["out", 8, "It runs, and the leak is gone. Get out with {key:interact}.", ""],
@@ -211,6 +211,9 @@ func _show() -> void:
 	elif id == "repair":
 		text = _n.get("say", "Go back to the engine. Look at it and press {key:interact}.")
 		how = _n.get("how", "")
+		if not shop().repair.work.active and Guide.simple():
+			text = "Go back to the engine. Look at it and press {key:interact}."
+			how = ""
 		if _n.get("do", "") == "tool" and not how.contains("{key:"):
 			how += " Press {key:tool_wheel}: it is marked."
 	elif id in ["pay"] and main.stack.top() == null and visit() and not visit().busy:
@@ -224,8 +227,10 @@ func _show() -> void:
 	elif TOOLS.has(id) and id not in ["magnet", "empty", "tools", "tools_walk"] and shop() and shop().bodywork.tool == String(TOOLS[id][0]).trim_prefix("body:"):
 		how = "Hold {key:use} on it. " + how
 	main.hud_call("objective", [{"title": STAGES[s[1]], "step": s[1] + 1, "of": STAGES.size(), "text": _words(text), "how": _words(how), "part": _part(), "wrong": _wrong, "done": _tick > 0.0}])
+	if shop().repair.work.active:
+		return # there the garage points at the part itself
 	var at := _where()
-	main.hud_call("pointer", [{"world": at, "text": "", "color": "blue", "far": true} if at.is_finite() and _tick <= 0.0 and main.stack.top() == null and not shop().repair.work.active else {}])
+	main.hud_call("pointer", [{"world": at, "text": "", "color": "blue", "far": true} if at.is_finite() and _tick <= 0.0 and main.stack.top() == null else {}])
 
 ## How far you are in this part of it.
 func _part() -> float:

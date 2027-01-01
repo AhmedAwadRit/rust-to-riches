@@ -408,7 +408,7 @@ func _title_action(id: String, d: Dictionary) -> void:
 			await _start(func() -> bool: return Game.load_career(Saves.newest()))
 		"new_career":
 			var options: Array = [
-				{"id": "wrench", "name": "Wrenches", "about": "Turn every bolt yourself, or hold the button and let your hands do it. You can change this later.", "values": [["By hand", "manual"], ["With help", "assisted"]], "value": Settings.get_value("gameplay", "wrench", "manual")},
+				{"id": "wrench", "name": "Repairs", "about": "Easy: click what glows, and it comes off or goes back on. Real: you turn every bolt yourself, with the right tool. You can change this later.", "values": [["Easy", "simple"], ["Real", "manual"]], "value": Settings.get_value("gameplay", "wrench", "simple")},
 				{"id": "hints", "name": "First week", "about": "Short tips while you learn the trade.", "values": [["With tips", true], ["Without", false]], "value": Settings.get_value("gameplay", "hints", true)}]
 			if Settings.get_value("gameplay", "taught", false): # the first time there is no choice: without it nobody knows what to do here
 				options.push_front({"id": "tutorial", "name": "Your first flip", "about": "Somebody takes you through a whole deal, step by step. You have done it before, so you may skip it.", "values": [["Show me again", true], ["Skip it", false]], "value": false})

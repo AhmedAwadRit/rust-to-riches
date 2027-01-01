@@ -15,7 +15,7 @@ func build() -> void:
 
 func _look() -> void:
 	var c := page(0.74 if tight() else 0.56)
-	c.add_child(heading("Auction", "%s to look, for all of them together. Bidding on one ends the looking." % Look.count(int(data.get("minutes", 0)), "minute") if data.get("minutes", 0) > 0 else "Time to bid."))
+	c.add_child(heading("Auction", "Look at all of them for as long as you like. Bidding on one ends the looking." if data.get("minutes", 0) > 0 else "Time to bid."))
 	var l := Kit.col([], 6)
 	for x: Dictionary in data.get("lots", []):
 		var done: String = x.get("done", "")

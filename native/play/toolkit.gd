@@ -9,6 +9,8 @@ const BUY := {
 	"dent": {"id": "dent", "name": "Dent puller", "price": 85, "icon": "dent_puller", "about": "Pulls a dent back out until it pops. Filler only hides one, and a magnet finds it."},
 	"polish": {"id": "polish", "name": "Polishing machine", "price": 120, "icon": "polish", "about": "Brings the shine back into tired paint. Not a repair, but it sells like one."},
 }
+## With one button for everything nothing gets stuck, rounds off or snaps, and every bolt ends up as tight as it should be: nobody needs these then.
+const ONLY_BY_HAND: Array[String] = ["breaker_bar", "torque_wrench", "filter_wrench", "extractor_set", "penetrating_oil", "torch"]
 ## What a purchase makes possible, one line each.
 const UNLOCKS := {
 	"multimeter": "Settles a slow start or a battery light: battery, alternator, starter or wiring.",
@@ -95,7 +97,7 @@ static func lacks(box: MechTools, f: Dictionary, s := {"state": "ok"}) -> String
 		return "extractor_set"
 	match f.get("head", "hex"):
 		"torx", "allen": return "bits"
-		"hand": return "filter_wrench"
+		"hand": return "" if Guide.simple() else "filter_wrench"
 		"hex": return "sockets_full"
 	return ""
 

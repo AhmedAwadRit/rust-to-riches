@@ -177,6 +177,14 @@ func untimed(fn: Callable) -> Variant:
 	g.used = was
 	return r
 
+## Looking at a car before you buy it costs nobody any patience either. The rules count minutes; `clock` (an ad or an auction) keeps what it had.
+func unhurried(clock: Dictionary, fn: Callable) -> Variant:
+	var was: Variant = clock.get("left")
+	clock.left = 1000
+	var r: Variant = fn.call()
+	clock.left = was
+	return r
+
 ## What a car has cost you besides its price, by kind: parts, material, help. For the reckoning when it is sold.
 func charge(car: Dictionary, kind: String, amount: float) -> void:
 	if amount > 0.0:

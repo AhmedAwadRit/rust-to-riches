@@ -10,7 +10,8 @@ extends Node3D
 ##   With the engine on its stand and nothing in your hands, hold `inspect` and move: the engine turns.
 ##   `rotate_part` reverses the ratchet. `inspect` looks at the part in your hand. `interact` puts it down. `cancel` goes one step back.
 ##
-## The setting gameplay/wrench is "manual" or "assisted". Assisted: hold, and it runs out by itself with the right tool and socket, if you own them.
+## The setting gameplay/wrench is "simple", "assisted" or "manual". Simple: click what glows, see simple_hands.gd; of the keys above only looking round,
+## the hint and the way back are left. Assisted: hold, and it runs out by itself with the right tool and socket, if you own them. Manual: all of the above.
 ## Nothing here draws an interface: it tells, through signals.
 
 signal hover_changed(info: Dictionary)
@@ -104,6 +105,7 @@ var _goal := "" ## the part you came for, until it is off
 var _feel_in := 0.0
 var _loose := "" ## all its bolts are out and it is still in its place
 var _halt := false ## the click, the snap: nothing moves until you let go
+var hands := SimpleHands.new(self) ## click what glows
 
 func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -166,6 +168,10 @@ func enter(v: AssemblyView, box: MechTools, from: Camera3D = null, part := "") -
 		_blend = 0.0
 	if part != "":
 		focus_part(part)
+	elif simple(): # nearer, and toward what glows
+		asm.make_easy()
+		hands.look()
+		hands.face(hands.lit(), clampf(b.size.length() * 0.66, 0.5, 1.2))
 	_now = {"focus": _focus, "yaw": _yaw, "pitch": _pitch, "dist": _dist}
 	_way.clear()
 	_by_hand = false
@@ -180,6 +186,10 @@ func enter(v: AssemblyView, box: MechTools, from: Camera3D = null, part := "") -
 	set_process_unhandled_input(true)
 	choose_tool(tool if tools.owns(tool) else "ratchet")
 	_place_camera(0.0)
+	if simple():
+		hands.begin()
+	else:
+		asm.make_easy(false)
 
 ## You only came to have a look: nothing has to come off.
 func no_goal() -> void:
@@ -188,6 +198,7 @@ func no_goal() -> void:
 func leave() -> void:
 	if not active:
 		return
+	hands.stop()
 	release()
 	if inspect_open:
 		inspect(false)
@@ -210,7 +221,11 @@ func leave() -> void:
 	left.emit()
 
 func manual() -> bool:
-	return _setting("gameplay", "wrench", "manual") != "assisted"
+	return _setting("gameplay", "wrench", "manual") == "manual"
+
+## One button for everything.
+func simple() -> bool:
+	return _setting("gameplay", "wrench", "manual") == "simple"
 
 ## The part all this is about, until it is off: what is in its way stays off till then.
 func make_for(part: String) -> void:
@@ -245,6 +260,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not active:
 		return
 	var used := true
+	if simple() and _simple_key(e):
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventMouseMotion:
 		drag(e.relative, e.position)
 	elif e.is_action_pressed("use"):
@@ -286,6 +304,20 @@ func _unhandled_input(e: InputEvent) -> void:
 	if used:
 		get_viewport().set_input_as_handled()
 
+## The keys that mean something else while one button does it all: every key for the hands is that button, and the wheel moves closer.
+func _simple_key(e: InputEvent) -> bool:
+	for a: String in ["use", "interact", "inspect"]:
+		if e.is_action_pressed(a):
+			press()
+			return true
+		if e.is_action_released(a):
+			release()
+			return true
+	if e.is_action_pressed("tool_next") or e.is_action_pressed("tool_prev"):
+		_closer(1 if e.is_action_pressed("tool_next") else -1)
+		return true
+	return ["size_up", "size_down", "rotate_part"].any(func(a: String) -> bool: return e.is_action(a))
+
 func _process(dt: float) -> void:
 	if _roll and not Input.is_action_pressed("inspect"):
 		_roll = false
@@ -326,6 +358,9 @@ func drag(by: Vector2, to: Vector2) -> void:
 		_by_hand = true
 		_yaw -= by.x * 0.0055
 		_pitch = clampf(_pitch + by.y * 0.0055 * up, -1.35, 1.45)
+		return
+	if simple():
+		cursor = to
 		return
 	if doing == Doing.TURNING:
 		if manual() and not MechTools.tool_data(tool).get("hammer", false):
@@ -390,6 +425,9 @@ func choose_socket(mm: float) -> void:
 	_tell_tool()
 
 func _tell_tool() -> void:
+	if simple(): # the right one is always in the hand
+		tool_changed.emit({})
+		return
 	var t := MechTools.tool_data(tool).duplicate()
 	t.merge({"socket": socket if t.get("group", "") == "socket" else 0.0, "sockets": tools.sizes(), "left": tools.uses.get(tool, -1), "loosen": loosen}, true)
 	if _ring and _bolt != "":
@@ -473,6 +511,9 @@ func best_tool(fid: String) -> Dictionary:
 # ---------- pointing ----------
 
 func _point() -> void:
+	if simple():
+		hands.point()
+		return
 	if doing != Doing.NOTHING or inspect_open:
 		return
 	var was := target
@@ -583,6 +624,9 @@ func _want_loosen(fid: String) -> bool:
 # ---------- the button ----------
 
 func press() -> void:
+	if active and simple():
+		hands.press()
+		return
 	if doing != Doing.NOTHING or not active:
 		return
 	_halt = false
@@ -607,6 +651,9 @@ func press() -> void:
 			_start_part(target.id)
 
 func release() -> void:
+	hands.release()
+	if hands.at_work(): # a part that was begun is finished
+		return
 	if doing == Doing.TURNING and _bolt != "":
 		view.let_go(_bolt)
 	elif doing == Doing.PULLING and view.part_nodes.has(target.id) and asm.is_on(target.id):
@@ -1017,7 +1064,16 @@ func tick(dt: float) -> void:
 	asm.advance(dt * MINUTES)
 	_clock += dt
 	_hop = maxf(0.0, _hop - dt)
+	if simple():
+		hands.tick(dt)
+		if not active: # that was the last of it
+			return
+	elif hands.at_work(): # changed in the settings just now
+		hands.stop()
+		release()
 	match doing:
+		Doing.TURNING, Doing.CLEANING when simple():
+			pass
 		Doing.TURNING:
 			if _hop <= 0.0 and not _halt and (not manual() or MechTools.tool_data(tool).get("hammer", false)):
 				_by_itself(dt)
@@ -1147,6 +1203,14 @@ func _place_camera(dt: float) -> void:
 	if _bolt != "" and doing in [Doing.TURNING, Doing.TREATING]:
 		want = _focus.lerp(view.seat_of(_bolt).origin, 0.45)
 		far = minf(_dist, maxf(_dist * 0.8, 0.42))
+	var yaw := _yaw
+	var pitch := _pitch
+	if simple() and hands.at_work() and hands.gaze().is_finite(): # close enough to see it turn
+		want = hands.gaze()
+		far = hands.close()
+		yaw += hands._aside.x
+		pitch = clampf(_pitch + hands._aside.y, -1.2, 1.35)
+		k *= 0.6
 	if inspect_open: # a step back, so that nothing stands between you and what you hold
 		far = maxf(_dist, view.bounds().size.length() * 0.5 + view.hold_distance(view.held) + view.part_radius(view.held) * 1.3)
 	if _way:
@@ -1156,8 +1220,8 @@ func _place_camera(dt: float) -> void:
 	elif far > 0.22:
 		far = _short_of_the_body(far)
 	_now.focus = (_now.focus as Vector3).lerp(want, k * 0.6)
-	_now.yaw = lerp_angle(_now.yaw, _yaw, k)
-	_now.pitch = lerpf(_now.pitch, _pitch, k)
+	_now.yaw = lerp_angle(_now.yaw, yaw, k)
+	_now.pitch = lerpf(_now.pitch, pitch, k)
 	_now.dist = lerpf(_now.dist, far, k)
 	_kick = _kick.lerp(Vector2.ZERO, 1.0 - exp(-16.0 * dt))
 	var d := Vector3(sin(_now.yaw) * cos(_now.pitch), sin(_now.pitch), cos(_now.yaw) * cos(_now.pitch))

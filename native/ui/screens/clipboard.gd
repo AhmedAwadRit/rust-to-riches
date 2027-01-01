@@ -15,8 +15,6 @@ func build() -> void:
 	var c := paper(1360, room(960))
 	var mine: bool = data.get("mine", false)
 	var under: Array = [data.get("miles", "")]
-	if data.has("minutes"):
-		under.append("%s left before they lose patience" % Look.count(int(data.minutes), "minute"))
 	c.add_child(Kit.col([Kit.text(data.get("title", ""), "Head", Look.INK, true), Kit.text(", ".join(under.filter(func(s: String) -> bool: return s != "")), "Body", Look.INK_SOFT, true)], 0))
 	c.add_child(Kit.rule(Look.INK_LINE))
 	var left := Kit.col([], Look.S2 - 4)

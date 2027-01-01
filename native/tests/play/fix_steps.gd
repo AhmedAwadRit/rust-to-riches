@@ -8,6 +8,7 @@ var w: WorkMode
 var _eye := Camera3D.new()   ## tries out views without moving anything
 var _tries := {}
 var _asks := 0               ## how often that took the key that shows what comes next
+var _did := []               ## what the clumsy one did last
 var _looks := 0              ## how often the view had to be turned
 
 func todo() -> Array:
@@ -39,7 +40,10 @@ func _all_of(model: String) -> void:
 		_looks = 0
 		_asks = 0
 		var was := bad.size()
-		await _cure(model, f)
+		if how() == "simple":
+			await _cure_by_clicking(model, f)
+		else:
+			await _cure(model, f)
 		print("    %s %s: %.0f s, %d times another view, asked %d times, %s" % [model, f, (Time.get_ticks_msec() - began) / 1000.0, _looks, _asks, "good" if bad.size() == was else "BAD"])
 		if w and w.active:
 			w.leave()
@@ -205,6 +209,160 @@ func _cure(model: String, f: String) -> void:
 		await sec(0.5)
 		ok(asm.state.fluids[x] > 0.5 and (g.cash == had) == pan, "full of %s again, for %d" % [x, had - g.cash])
 	ok(asm.ready().ok and asm.key().how == "", "it starts and can be sold %s%s" % [asm.ready().why, asm.key().why])
+
+## With one button: nothing is bought before, nothing is known. Whatever it takes, the game asks for it.
+func _cure_by_clicking(model: String, f: String) -> void:
+	print("- %s, %s, by clicking" % [model, SimFaults.FAULTS[f].name])
+	var g: Dictionary = game.g
+	var car: Car = await _with(model, f)
+	if car == null or f in Repair.BY_HAND:
+		ok(car != null, "such a car")
+		return
+	car.add_engine()
+	w = main.shop.repair.work
+	if car.asm.cure_parts(f).is_empty():
+		print("      no part to touch for it")
+		return
+	main.shop.work_on(car)
+	if not await until(func() -> bool: return w.active, "bending over the engine", 10):
+		return
+	await sec(0.8)
+	await _as_clicked(car, opts.has("clumsy"))
+	ok(not car.car.signs.has(f), "%s: cured" % SimFaults.FAULTS[f].name)
+	ok(car.asm.ready().ok, "it starts and can be sold %s" % [car.asm.ready().why])
+	ok(main.shop.grounded_by(car) == "", "and it stands on its wheels %s" % main.shop.grounded_by(car))
+	ok(car.asm.risks().is_empty(), "nothing will come undone %s" % [car.asm.risks()])
+
+## Clicks what glows until the game says that nothing is left. Never should it ask for the same thing twice. `clumsy`: like somebody who has never played.
+func _as_clicked(car: Car, clumsy := false) -> void:
+	var asm := car.asm
+	var had := {}
+	var clicks := 0
+	var fumbled := ""
+	var lifted := 0.0
+	var began := Time.get_ticks_msec()
+	var idle := 0
+	var r := RandomNumberGenerator.new()
+	r.seed = int(opts.get("clumsy", 7))
+	for i in 6000:
+		if main.shop.lifting.doing != Lifting.Doing.NOTHING:
+			lifted += get_process_delta_time()
+			await get_tree().process_frame
+			continue
+		if not w.active or main.shop.busy or shown() or w.hands.at_work():
+			if asked():
+				await sec(0.25)
+				await shot("click_%02d_ask" % clicks)
+				await choose("yes")
+			await sec(0.1)
+			idle = idle + 1 if not w.active and not main.shop.busy else 0
+			if idle > 12: # stepped back: all done
+				break
+			continue
+		idle = 0
+		await sec(0.3) # until it is known what comes next
+		if not w.active or w.hands.at_work():
+			continue
+		var n: Dictionary = w.hands.n
+		var said := Guide.words(str(n.get("say", "")))
+		var at := w.hands.place()
+		var now := "%s %s" % [{"loosen": "off", "pull": "off", "blocked": "off", "take": "on", "fit": "on", "tighten": "on"}.get(n.get("do", ""), n.get("do", "")), n.get("part", n.get("fluid", ""))]
+		if had.has(now):
+			ok(false, "it asks for the same thing again: %s (%s)" % [now, said])
+			if had[now] > 2:
+				return
+		if clumsy and fumbled != now: # and then look again what the game says
+			fumbled = now
+			var t0 := Time.get_ticks_msec()
+			await _fumble(r)
+			print("      fumbled at [%s] for %.0f s: %s" % [now, (Time.get_ticks_msec() - t0) / 1000.0, _did])
+			if not w.active and asm.part_ids.any(func(q: String) -> bool: return not asm.is_on(q) and not asm.ps(q).get("gone", false)):
+				await go_car(car, "engine", before_the_engine(car), car.spots.engine)
+				if not await until(func() -> bool: return w.active, "back at the engine", 10):
+					return
+				await sec(1.0)
+			had.erase(now)
+			continue
+		had[now] = had.get(now, 0) + 1
+		print("      %2d [%s] %s" % [clicks, now, said])
+		await shot("click_%02d_%s" % [clicks, now.replace(" ", "_")])
+		if not at.is_finite() and n.get("do", "") in SimpleHands.HANDS:
+			ok(false, "a place to click for: %s" % said)
+			return
+		var p := Vector2(960, 540)
+		if at.is_finite():
+			if not w.hands._seen(w.hands.lit()) and not n.do in SimpleHands.ASK:
+				print("        it is not to be seen from here, the game turns the view")
+				await press(JOY_BUTTON_RIGHT_STICK)
+				await sec(1.2)
+				at = w.hands.place()
+			p = w.camera.unproject_position(at) + Vector2(r.randf_range(-30, 30), r.randf_range(-30, 30))
+		hover(p)
+		await frames(3)
+		if at.is_finite() and not n.do in SimpleHands.ASK:
+			ok(w.hands.aim.get("lit", false), "what glows is what the mouse means: %s, %s" % [n.part, w.hands.aim])
+		clicks += 1
+		var was := Time.get_ticks_msec()
+		mouse(MOUSE_BUTTON_LEFT, true, p)
+		await frames(2)
+		mouse(MOUSE_BUTTON_LEFT, false, p)
+		if clicks in [1, 4, 6] and opts.has("film"):
+			for k in 14:
+				await sec(0.12)
+				await shot("film_%02d_%02d" % [clicks, k])
+		await frames(3)
+		if not w.hands.at_work() and not shown() and w.active and not main.shop.busy and n.get("do", "") != "fill":
+			await sec(0.5)
+			if w.active and not w.hands.at_work() and not shown() and not main.shop.busy:
+				ok(false, "the click does something: %s" % said)
+				if Time.get_ticks_msec() - was > 20000:
+					return
+	print("      %d clicks, %.0f s%s" % [clicks, (Time.get_ticks_msec() - began) / 1000.0, ", %.0f s of them at the jack" % lifted if lifted else ""])
+	ok(asm.part_ids.all(func(q: String) -> bool: return asm.is_on(q) or asm.ps(q).get("gone", false)), "and nothing is left over")
+
+## Somebody who has never played: beside it, other keys, circles with the mouse, the wheel, and once in a while away and back again.
+func _fumble(r: RandomNumberGenerator) -> void:
+	_did = []
+	for i in r.randi_range(1, 3):
+		_did.append(r.randi_range(0, 6))
+		match _did[-1]:
+			0, 1:
+				var p := Vector2(r.randf_range(300, 1600), r.randf_range(200, 900))
+				hover(p)
+				await frames(2)
+				mouse(MOUSE_BUTTON_LEFT, true, p)
+				await sec(0.1)
+				mouse(MOUSE_BUTTON_LEFT, false, p)
+				await sec(0.3)
+			2:
+				for k in 20:
+					hover(Vector2(960, 540) + Vector2.from_angle(k * 0.6) * 120.0, Vector2.from_angle(k * 0.6 + PI * 0.5) * 60.0)
+					await frames(1)
+			3:
+				for k: int in [KEY_R, KEY_TAB, KEY_Z, KEY_X]:
+					key(k, true)
+					await frames(2)
+					key(k, false)
+					await frames(2)
+			4:
+				var wheel := MOUSE_BUTTON_WHEEL_UP if r.randf() < 0.5 else MOUSE_BUTTON_WHEEL_DOWN
+				mouse(wheel, true)
+				mouse(wheel, false)
+				await frames(2)
+			5:
+				if r.randf() < 0.4 and w.active:
+					await press(JOY_BUTTON_START)
+					await until(free_hands, "walking away from it", 10)
+					return
+			6:
+				key(KEY_E, true)
+				await sec(0.1)
+				key(KEY_E, false)
+				await sec(0.3)
+		while w.active and w.hands.at_work():
+			await sec(0.1)
+		if shown() and not asked():
+			main.stack.close_all()
 
 ## Does what the game says comes next, until it says that nothing is left.
 func _as_told() -> bool:

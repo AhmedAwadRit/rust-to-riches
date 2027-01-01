@@ -40,6 +40,9 @@ func _run() -> void:
 			print("FAIL %s: does not compile" % path.trim_prefix("res://tests/"))
 			failed += 1
 			continue
+		var settings := root.get_node_or_null("Settings")
+		if settings: # the tests for the hands turn every bolt themselves. Those for the simple way say so
+			settings.values.gameplay.wrench = "manual" if "/mech/" in path else "simple"
 		var test: Object = script.new()
 		for m in script.get_script_method_list():
 			if not m.name.begins_with("test_") or only and m.name not in only:
@@ -50,6 +53,8 @@ func _run() -> void:
 			var wrong: Array[String] = T.failed + ear.heard
 			if wrong:
 				failed += 1
+				for more in wrong.slice(1) if OS.has_environment("RTR_ALL") else []:
+					print("     also: ", more)
 				print("FAIL %s %s: %s%s" % [path.trim_prefix("res://tests/"), m.name, wrong[0], " (and %d more)" % (wrong.size() - 1) if wrong.size() > 1 else ""])
 			else:
 				passed += 1

@@ -5,9 +5,13 @@ extends Node3D
 
 signal passed_key_moment(check: String)
 
+## How much of the time each move was made for it takes. Nobody wants to wait for their own eyes: two to three seconds for each place.
+const PACE := {"panels": 0.55, "hood": 0.55, "wheels": 0.4, "cabin": 0.55, "under": 0.5, "ramps": 0.5}
+
 var camera := Camera3D.new()
 var busy := false
 var _skip := false
+var _pace := 1.0
 var _car: Car
 var _tool: Node3D
 
@@ -33,6 +37,7 @@ func run(car: Car, id: String, from: Camera3D) -> void:
 	camera.global_transform = from.global_transform
 	camera.fov = from.fov
 	camera.make_current()
+	_pace = PACE.get(id, 1.0)
 	match id:
 		"panels": await _panels()
 		"hood": await _hood()
@@ -42,6 +47,7 @@ func run(car: Car, id: String, from: Camera3D) -> void:
 		"under": await _under(0.0)
 		"ramps": await _under(0.55)
 		_: await _instrument(id)
+	_pace = 1.0
 	set_process_unhandled_input(false)
 	busy = false
 
@@ -59,6 +65,7 @@ func _pose(at: Vector3, look: Vector3) -> Transform3D:
 	return Transform3D(Basis.looking_at(b - a, up), a)
 
 func _go(to: Transform3D, sec: float, fov := 48.0) -> void:
+	sec *= _pace
 	if Settings.get_value("gameplay", "reduced_motion", false):
 		sec = 0.0
 	var from := camera.global_transform
@@ -74,6 +81,7 @@ func _go(to: Transform3D, sec: float, fov := 48.0) -> void:
 	camera.fov = fov
 
 func _wait(sec: float) -> void:
+	sec *= _pace
 	var t := 0.0
 	while t < sec and not _skip:
 		await get_tree().process_frame

@@ -281,7 +281,7 @@ static func upgrades(tab := "tools") -> Dictionary:
 	var box := Repair.toolbox()
 	for id: String in MechTools.set_ids() + MechTools.ids():
 		var t: Dictionary = MechTools.set_data(id) if MechTools.tool_data(id).is_empty() else MechTools.tool_data(id)
-		if int(t.get("price", 0)) <= 0 or t.has("sim") or id in ["floor_jack", "lift"]:
+		if int(t.get("price", 0)) <= 0 or t.has("sim") or id in ["floor_jack", "lift"] or Guide.simple() and id in Toolkit.ONLY_BY_HAND and not box.owns(id):
 			continue
 		var q := box.quote(id)
 		tools.append({"id": "hand:" + id, "name": t.name, "about": "%s %s" % [t.about, Toolkit.UNLOCKS.get(id, "")], "price": t.price, "owned": box.owns(id) and not t.has("uses"), "needs": "" if q.ok or box.owns(id) else q.why, "icon": "ratchet" if t.has("sizes") or t.has("heads") else id})

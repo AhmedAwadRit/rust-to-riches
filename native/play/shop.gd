@@ -65,7 +65,12 @@ func open() -> void:
 	checked.connect(func(_c: Car, id: String, _r: Dictionary) -> void: _tried(str(SimFaults.CHECKS.get(id, {}).get("tool", id))))
 	magnet.done.connect(func(_c: Car) -> void: _tried("magnet"))
 	repair.finished.connect(_repaired)
-	repair.found.connect(findings)
+	repair.found.connect(func(r: Dictionary) -> void:
+		if not Guide.simple():
+			findings(r)
+			return
+		for f: String in r.get("proven", []): # what it was not is no news for somebody who clicks what glows
+			Game.tell("Found it: %s." % SimFaults.FAULTS[f].name.to_lower(), "good"))
 	repair.ran_out.connect(_ran_out)
 	repair.cured.connect(func(f: String, _p: String) -> void: Game.tell("%s: done. Check it again to be sure." % SimFaults.FAULTS[f].part, "good"))
 	repair.work.hover_changed.connect(func(i: Dictionary) -> void: main.hud_call("work_hover", [Guide.explain(repair, i)]))
@@ -73,6 +78,8 @@ func open() -> void:
 		var n := next_step()
 		n.say = Guide.words(n.say + (" " + n.how if n.get("how", "") else ""))
 		return n
+	repair.work.hands.lacks = func(fid: String) -> String: return Toolkit.lacks(repair.work.tools, repair.work.asm.fasteners[fid])
+	repair.work.hands.asked.connect(_hands_ask)
 	repair.work.tool_changed.connect(func(i: Dictionary) -> void: main.hud_call("tool", [i]))
 	repair.work.turning.connect(func(i: Dictionary) -> void:
 		main.hud_call("fastener", [i])
@@ -173,8 +180,8 @@ func home_of(c: Dictionary) -> Transform3D:
 	return main.spot("bay_%d" % i, Transform3D(Basis(Vector3.UP, PI), Vector3(-10.9 if i == 4 else -4.4 + (i - 1) * 4.4, 0, -4.6)))
 
 ## Jack, stands and hoist. `what` as in Lifting: up, down, out, in.
-func lift(what: String) -> void:
-	var c := nearest()
+func lift(what: String, c: Car = null) -> void:
+	c = c if c else nearest()
 	if c == null:
 		Game.tell("Stand next to a car first.", "warn")
 		return
@@ -388,13 +395,15 @@ var _step_was := 0
 func _show_step() -> void:
 	var w := repair.work
 	var teaching: bool = main.tutorial != null and main.tutorial.on
-	if not teaching and Guide.level() != "guided":
+	if not teaching and Guide.level() != "guided" and not w.simple():
 		if _step_was:
 			_step_was = 0
 			w.view.mark({})
 			main.hud_call("objective", [{}])
 		return
-	if w.doing != WorkMode.Doing.NOTHING or w.inspect_open:
+	var at := w.hands.place() if w.simple() and not w.hands.at_work() and w.hands.n.get("do", "") != "buy_tool" and not w.hands.aim.get("lit", false) and w.is_processing() else Vector3.INF
+	main.hud_call("pointer", [{"world": at, "text": "Click here", "color": "blue"} if at.is_finite() else {}])
+	if w.doing != WorkMode.Doing.NOTHING or w.inspect_open or w.hands.at_work():
 		return
 	var n := next_step()
 	w.view.mark(Guide.lights(w.asm, n, teaching))
@@ -403,6 +412,85 @@ func _show_step() -> void:
 	elif [n.say, n.get("how", "")].hash() != _step_was:
 		_step_was = [n.say, n.get("how", "")].hash()
 		main.hud_call("objective", [{"title": "Next on the %s" % Facts.short_name(repair.car.car), "text": n.say, "how": n.get("how", "")}])
+
+## What two hands cannot do alone, while one button does everything: money, the jack and the hoist.
+func _hands_ask(n: Dictionary) -> void:
+	var w := repair.work
+	var c := repair.car
+	match n.do:
+		"pan":
+			for x: Car in cars.values():
+				if x.asm:
+					x.asm.pan_under(x == c)
+			_place_pan()
+		"fill":
+			fill_up(c, n.fluid)
+		"buy_part":
+			if main.refused("order", {"part": "part:" + n.part, "grade": "new"}):
+				return
+			var name_: String = c.asm.set_name_of(n.parts)
+			if await _may_pay("New %s" % name_, n.price):
+				var r := {}
+				for p: String in n.parts:
+					r = repair.buy(c, p, "new")
+				_said(r, "%s: yours." % Facts.up(name_), "cash")
+				if r.ok and not c.asm.is_on(n.part):
+					w.hands.start(n.part, false)
+		"buy_tool":
+			if main.refused("catalog"):
+				return
+			if await _may_pay(Facts.up(Toolkit.item(n.buy).name), Toolkit.item(n.buy).price):
+				_said(_get_tool(n.buy), "%s: yours." % Toolkit.item(n.buy).name, "cash")
+				_new_wrench()
+		"reach":
+			await _move_car(c, n.part, ["up"])
+		"hoist_out":
+			await _move_car(c, n.part, ["down", "out"])
+		"hoist_in":
+			await _move_car(c, n.part, ["down", "in"])
+		"done":
+			var up: bool = c.asm.state.raised != ""
+			w.leave()
+			if up:
+				await lift("down", c)
+			if not (main.tutorial and main.tutorial.on):
+				hint()
+
+func _may_pay(what: String, price: int) -> bool:
+	repair.work.hold_on(true)
+	var yes := false
+	if price > Game.g.cash:
+		await main.stack.ask({"title": what, "text": "It costs %s. You have %s." % [Facts.money(price), Facts.money(Game.g.cash)], "yes": "All right", "no": ""})
+	else:
+		yes = await main.stack.ask({"title": what, "text": "It costs %s. You have %s." % [Facts.money(price), Facts.money(Game.g.cash)], "yes": "Buy it for %s" % Facts.money(price), "no": "Not now"})
+	back_to_hands()
+	return yes
+
+## A tool by the name the guide has for it, from whichever shelf of the catalog it is on.
+func _get_tool(id: String) -> Dictionary:
+	if SimFaults.TOOLS.has(id):
+		return SimGame.buy_tool(Game.g, id)
+	if Toolkit.BUY.has(id):
+		return Toolkit.buy(id)
+	var box := Repair.toolbox()
+	var q := box.quote(id)
+	if q.ok:
+		SimGame.spend(Game.g, q.price, Toolkit.item(id).name)
+		box.own(id)
+		Repair.keep(box)
+		Game.soon()
+	return q
+
+## Up on stands, back down, the engine out or in: then on with the part it was for.
+func _move_car(c: Car, part: String, how: Array) -> void:
+	repair.work.leave()
+	for what: String in how:
+		if what == "down" and c.asm.state.raised == "":
+			continue
+		await lift(what, c)
+		if not is_instance_valid(c):
+			return
+	work_on(c, part)
 
 func hint() -> void:
 	var n := Guide.home(self)
@@ -447,6 +535,7 @@ func work_on(car: Car, part := "") -> void:
 	focus = car
 	_hands_empty()
 	main.hands(false)
+	repair.work.hands.strict = main.tutorial != null and main.tutorial.on
 	if not repair.begin(car, main.player, part):
 		main.hands(true)
 	_step_was = 0
@@ -458,6 +547,7 @@ func _repaired() -> void:
 	main.hud_call("tool", [{}])
 	main.hud_call("fastener", [{}])
 	main.hud_call("work_hover", [{}])
+	main.hud_call("pointer", [{}])
 	if _step_was:
 		_step_was = 0
 		main.hud_call("objective", [{}])
@@ -545,6 +635,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if repair.work.active and main.stack.top() == null and not busy:
 		if e.is_action_pressed("tool_wheel"):
 			get_viewport().set_input_as_handled()
+			if repair.work.simple():
+				Game.tell("The right tool comes by itself. Click what glows.", "info")
+				return
 			open_wrenches()
 		elif e.is_action_pressed("notebook"):
 			get_viewport().set_input_as_handled()

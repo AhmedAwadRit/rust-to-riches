@@ -90,7 +90,8 @@ Every number is a constant at the top of `assembly.gd`. "Luck" is always `roll(k
 | Manual | hold `use` and circle the mouse, or turn the wheel. Stuck bolts take 42% of your movement and the tool shakes near the limit |
 | Assisted | hold `use`. Picks the right tool and socket if you own them, and moves on by itself |
 | Repetition | 12 strokes for the first bolt of a part, 7 for the next. Assisted: six cover bolts in 3.7 s, eight head bolts in two stages in 9.3 s. The impact wrench does a row in one burst |
-| Modes | `Settings` `gameplay/wrench` (`manual`, `assisted`), `gameplay/auto_socket`, `gameplay/reduced_motion` |
+| One button | `SimpleHands` (`mech/simple_hands.gd`), run by `WorkMode` while `gameplay/wrench` is `simple`. Its signal `asked` goes to `Shop._hands_ask`: buy, jack, hoist, fill, done. The words are `Guide._plainly`. `Assembly.drive` turns a bolt without tool or torque |
+| Modes | `Settings` `gameplay/wrench` (`simple`, `assisted`, `manual`), `gameplay/auto_socket`, `gameplay/reduced_motion` |
 
 | Action | Does |
 |---|---|

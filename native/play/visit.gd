@@ -1,6 +1,6 @@
 class_name Visit
 extends Viewing
-## Going to see a car. Everything you look at costs the seller patience, and what you find is what you argue with.
+## Going to see a car. Look as long as you like: it costs nothing, and what you find is what you argue with.
 
 signal ended(bought: bool)
 
@@ -47,7 +47,6 @@ func open(listing: Dictionary) -> void:
 		if place.has("stand"):
 			who.global_position = _ground(place.stand.origin)
 	Interact.mark(who, "person", l.sellerName, "Talk to")
-	who.set_meta("ask", func(_p: Node) -> Dictionary: return {"detail": "%s left" % _minutes(l.left)})
 	who.set_meta("act", _talk)
 	main.player.place(Transform3D(Basis.IDENTITY, _ground(_home.origin + nose * (car.size.z * 0.5 + 3.4) - side * 2.0) + Vector3.UP * 0.05))
 	main.player.face(car.global_position + Vector3.UP * 0.9)
@@ -64,10 +63,7 @@ func greet() -> void:
 		line = "Remember this one? Look what a bit of paint does." if l.car.get("paid", 0) > 0 else "You again. It looks better now, no?"
 	who.call("say", minf(2.6, line.length() * 0.05), line)
 	main.hud_call("say", [l.sellerName, line])
-	tip("view", "Look at the engine, the wheels, the cabin or the body and press %s. Every look costs %s patience, and everything you find is a reason to pay less." % [key("interact"), Facts.first(l.sellerName)])
-
-static func _minutes(n: float) -> String:
-	return "%d minute%s" % [int(n), "" if int(n) == 1 else "s"]
+	tip("view", "Look at the engine, the wheels, the cabin or the body and press %s. Take all the time you want: everything you find is a reason to pay less." % key("interact"))
 
 # ---------- looking ----------
 
@@ -75,17 +71,11 @@ func all_cars() -> Array:
 	return [car] if car else []
 
 func ask_rules(_c: Car, id: String) -> Dictionary:
-	return SimGame.check_listing(Game.g, l, id)
+	return Game.unhurried(l, func() -> Dictionary: return SimGame.check_listing(Game.g, l, id))
 
 func hint() -> void:
 	var n := Guide.visit(self)
 	show_hint(n, who.global_position + Vector3.UP * 1.9 if n.do == "talk" else car.at_spot({"hood": "engine", "wheels": "wheel_fl", "under": "under", "cabin": "cabin"}.get(n.get("check", ""), "body")))
-
-func cost(_c: Car, id: String) -> String:
-	return "Takes %s. %s has %s for you." % [_minutes(SimNotebook.minutes(Game.g, l.car, id)), Facts.first(l.sellerName), _minutes(l.left)]
-
-func refusal(_c: Car, id: String) -> String:
-	return "%s is out of patience for that" % Facts.first(l.sellerName) if l.left < SimNotebook.minutes(Game.g, l.car, id) else ""
 
 func may_test_drive(_c: Car) -> bool:
 	return main.has_town()
@@ -94,7 +84,7 @@ func clipboard_options(_c: Car) -> Dictionary:
 	return {"listing": l, "can_talk": true}
 
 func take_magnet() -> void:
-	var r := SimPlay.magnet_out(Game.g, l)
+	var r: Dictionary = Game.unhurried(l, func() -> Dictionary: return SimPlay.magnet_out(Game.g, l))
 	if r.ok:
 		super()
 	else:

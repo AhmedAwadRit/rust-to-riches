@@ -20,6 +20,10 @@ func frames(n := 2) -> void:
 func shown() -> Screen:
 	return asked() if asked() else main.stack.top()
 
+## Which of the ways to work on a car this player has chosen.
+func how() -> String:
+	return opts.get("how", "manual")
+
 func seated() -> bool:
 	return main.trip and main.trip.driver.active or main.shop and main.shop.driver.active
 
@@ -476,6 +480,7 @@ func _go() -> void:
 		get_tree().root.size = Vector2i(1920, 1080)
 	_mine = "user://test_saves_%d" % OS.get_process_id() # several of these run at the same time
 	get_node("/root/Saves").set("folder", _mine)
+	get_node("/root/Settings").set_value("gameplay", "wrench", how())
 	main = (load(MAIN) as PackedScene).instantiate()
 	get_tree().root.add_child(main)
 	get_tree().current_scene = main

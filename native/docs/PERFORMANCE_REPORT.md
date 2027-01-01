@@ -2,6 +2,11 @@
 
 Reference PC: i9-9880H, 15.9 GB, Radeon Pro 5500M with 4 GB, Windows 10, a 3072 x 1920 monitor. Godot 4.8, Forward+. Numbers up to 2026-12-31 05:30 are from Vulkan, later ones from Direct3D 12.
 
+## OpenGL, 2027-01-01
+
+On the reference PC, in the garage: 69 to 86 ms a frame before, 15 to 22 ms now. Every lamp that throws shadows draws the scene once more there, so with OpenGL only the sun
+does, the lamps are plain, and a soft dark patch under each car stands in for the rest (`Settings.plain`, `play/car_shade.gd`). Not measured on a Mac.
+
 ## Less video memory, and a steady pace, 2026-12-31, afternoon
 
 **Every buffer costs at least 64 KB with Direct3D 12.** A car with its engine has about 900 surfaces. Each had one buffer for every level of detail, and all of it

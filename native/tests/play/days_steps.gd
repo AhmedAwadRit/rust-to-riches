@@ -116,7 +116,7 @@ func _auction() -> void:
 		var car: Car = day.cars[0]
 		var left: float = g.auction.left
 		await _look(car, "engine", before_the_engine(car), car.spots.engine, "hood")
-		ok(g.auction.left < left, "a look costs minutes")
+		ok(g.auction.left == left, "a look costs no minutes")
 		await _look(car, "wheel_fl", Vector3(-1.45, 0, car.spots.wheel_fl.z), car.spots.wheel_fl, "wheels")
 		await go_use_node(day.caller)
 		await until(func() -> bool: return has("auction"), "the list again, from the one who sells", 5)

@@ -19,7 +19,11 @@ const BODY_SAY := {"wash": "Wash the %s. Dirt hides rust.", "grind": "Grind the 
 const HAND_SAY := {"panel": "Hang it straight again.", "align": "Set the wheels straight.", "weld": "Weld a plate over it.", "pull": "Pull it straight."}
 
 ## Steps that want your hands on the engine, or a part or a tool for it. Anything else means that you are done there.
-const HANDS: Array[String] = ["fit", "take", "drop", "tighten", "loosen", "pull", "blocked", "reach", "tool", "buy_tool", "buy_part", "again", "fill"]
+const HANDS: Array[String] = ["fit", "take", "drop", "tighten", "loosen", "pull", "blocked", "reach", "tool", "buy_tool", "buy_part", "again", "fill", "hoist_out", "hoist_in"]
+
+## One button for everything, see mech/simple_hands.gd. The words are as short as the work then.
+static func simple() -> bool:
+	return Settings.get_value("gameplay", "wrench", "simple") == "simple"
 
 static func level() -> String:
 	return Settings.get_value("gameplay", "assist", "guided")
@@ -58,12 +62,24 @@ static func engine(repair: Repair, goal := "") -> Dictionary:
 			var p: String = off[0] if off else want[0]
 			var price := Assembly.price_of(asm.parts[p], "new", SimModels.MODELS[c.model].parts)
 			var need := Toolkit.needs(asm, work.tools, f)
+			if need and off.is_empty() and simple():
+				return {"do": "buy_tool", "part": p, "buy": need[0], "fault": f, "price": Toolkit.item(need[0]).price, "say": "The %s is bad. To change it you need %s." % [asm.name_of(p), Toolkit.priced([need[0]])], "how": "Click to buy it."}
+			if simple(): # all of them at once: nobody wants to open an engine four times for four pistons
+				var all: Array = [p] if f in asm.data.get("cure_any", []) else want
+				var sum := 0
+				for q: String in all:
+					sum += Assembly.price_of(asm.parts[q], "new", SimModels.MODELS[c.model].parts)
+				if sum > Game.g.cash:
+					all = [p]
+					sum = price
+				var many: bool = all.size() > 1 or asm.name_of(p).ends_with("s")
+				return {"do": "buy_part", "part": p, "parts": all, "fault": f, "price": sum, "say": "The old %s %s bad. %s %s." % [asm.set_name_of(all), "are" if many else "is", "New ones cost" if many else "A new one costs", Facts.money(sum)], "how": "Click to buy %s." % ("them" if many else "it")}
 			if need and off.is_empty():
 				return {"do": "buy_tool", "part": p, "buy": need[0], "fault": f, "say": "The %s is bad, but you need %s to get at it." % [asm.name_of(p), Toolkit.priced(need)], "how": "The tool catalog is in the office."}
 			return {"do": "buy_part", "part": p, "fault": f, "say": asm.about(p, "The old {name} {is} bad. Order a new one for %s.") % Facts.money(price), "how": "Press {key:notebook} to call the parts store from here."}
 	if n:
 		return _worded(repair, n)
-	var dry := _dry(repair.car)
+	var dry := _dry(repair.car, true)
 	if dry:
 		return dry
 	var maybe := _suspect(repair) if goal == "" else {}
@@ -71,6 +87,8 @@ static func engine(repair: Repair, goal := "") -> Dictionary:
 
 ## The words for a step of the hands, and what stands in its way: the wrong tool, or none at all.
 static func _worded(repair: Repair, n: Dictionary) -> Dictionary:
+	if simple():
+		return _plainly(repair, n)
 	var work := repair.work
 	var asm := work.asm
 	var name_ := asm.name_of(n.part)
@@ -130,6 +148,81 @@ static func _worded(repair: Repair, n: Dictionary) -> Dictionary:
 					n.do = "buy_tool"
 	return n
 
+## The same step for the one button: which part, on or off. The rest happens by itself.
+static func _plainly(repair: Repair, n: Dictionary) -> Dictionary:
+	var work := repair.work
+	var asm := work.asm
+	n = _round_the_hoist(work, n)
+	var p: String = n.part
+	if n.do == "blocked":
+		n = work._in_detail({"part": asm.path_to(p)[0], "say": ""})
+		p = n.part
+	n.how = "Click it. It glows."
+	if n.do in ["hoist_out", "hoist_in"]:
+		var out_: bool = n.do == "hoist_out"
+		n.say = "The engine has to come out for the %s." % asm.name_of(p) if out_ else "That was everything. The engine goes back into the car."
+		if out_ and not work.tools.owns("engine_hoist"):
+			return _buy_first(n, "engine_hoist", "The engine has to come out. For that you need %s.")
+		n.how = "Click to lift it out." if out_ else "Click to lower it in."
+		return n
+	if n.do == "reach":
+		if not ["jack_stands", "lift"].any(work.tools.owns):
+			return _buy_first(n, "ramps", "The car has to go up. For that you need %s.")
+		n.say = asm.about(p, "The car has to go up for the {name}.")
+		n.how = "Click to raise it."
+		return n
+	for fid: String in asm.ps(p).fasteners:
+		var buy := Toolkit.lacks(work.tools, asm.fasteners[fid])
+		if buy:
+			return _buy_first(n, buy, asm.about(p, "For the {name} you need") + " %s.")
+	if SimpleHands.kind_of(p) != "": # one click does all of them
+		var all: Array = asm.part_ids.filter(func(q: String) -> bool: return SimpleHands.kind_of(q) == SimpleHands.kind_of(p))
+		var name_ := asm.set_name_of(all)
+		if all.size() > 1 and not "," in name_ and not " and " in name_:
+			n.say = "Take out the %s." % name_ if n.do in ["loosen", "pull"] else "Tighten the %s." % name_ if n.do == "tighten" else ("Put in the new %s." if asm.ps(p).get("fresh", false) else "Put the %s back in.") % name_
+			n.how = "Click. They glow one after the other."
+			return n
+	match n.do:
+		"loosen", "pull":
+			n.say = asm.about(p, "Take off the {name}.")
+		"tighten":
+			n.say = asm.about(p, "Tighten the {name}.")
+		_:
+			n.say = asm.about(p, "Put in the new {name}." if asm.ps(p).get("fresh", false) else "Put the {name} back on.")
+			n.how = "Click where it glows."
+	return n
+
+static func _buy_first(n: Dictionary, tool: String, text: String) -> Dictionary:
+	n.do = "buy_tool"
+	n.buy = tool
+	n.price = Toolkit.item(tool).price
+	n.say = text % Toolkit.priced([tool])
+	n.how = "Click to buy it."
+	return n
+
+## An engine that has to come out, or is out: what ties it to the car comes off before that, and goes on again after it is back.
+static func _round_the_hoist(work: WorkMode, n: Dictionary) -> Dictionary:
+	var asm := work.asm
+	var ties: Array = asm.data.get("hoist", {}).get("off", [])
+	if n.do == "reach" and not asm.state.engine_out and asm.path_to(n.part).any(func(q: String) -> bool: return asm.parts[q].get("where", "bay") == "stand"):
+		var left: Array = asm.can_hoist().parts
+		if left.is_empty():
+			n.do = "hoist_out"
+			return n
+		return work._in_detail({"part": asm.path_to(left[0])[0], "say": ""})
+	if asm.state.engine_out and n.do in ["take", "fit"] and (ties.has(n.part) or asm.stays(n.part) or not asm.can_fit(n.part).ok and not asm.can_fit(n.part).soft):
+		var wait: Array = asm.part_ids.filter(func(q: String) -> bool: return ties.has(q) or asm.stays(q))
+		for i in asm.part_ids.size():
+			var next := asm.next_on(wait)
+			if next == "":
+				n.do = "hoist_in"
+				return n
+			var c := asm.can_fit(next)
+			if c.ok or c.soft and not c.parts.any(func(q: String) -> bool: return wait.has(q)):
+				return work._in_detail({"part": next, "say": ""})
+			wait.append(next)
+	return n
+
 static func _raise_how(work: WorkMode, asm: Assembly, part: String) -> String:
 	var where: String = asm.parts[part].get("where", "bay")
 	if where == "stand" and not work.tools.owns("engine_hoist"):
@@ -170,9 +263,11 @@ static func _suspect(repair: Repair) -> Dictionary:
 	return n
 
 ## Everything is closed up again and something is missing that ran out.
-static func _dry(car: Car) -> Dictionary:
+static func _dry(car: Car, at_engine := false) -> Dictionary:
 	for f: String in car.asm.state.fluids:
 		if car.asm.can_fill(f).ok:
+			if simple() and at_engine:
+				return {"do": "fill", "fluid": f, "say": "There is no %s in the %s." % [f, Facts.short_name(car.car)], "how": "Click to put back what was caught." if car.asm.has_caught(f) else "Click to fill it up for %s." % Facts.money(Shop.FLUIDS[f][2])}
 			return {"do": "fill", "fluid": f, "say": "There is no %s in the %s. Fill it up." % [f, Facts.short_name(car.car)], "how": "Press {key:tool_wheel} and choose it. What you caught in the pan goes back in." if car.asm.has_caught(f) else "Press {key:tool_wheel} and choose it."}
 	return {}
 
@@ -187,10 +282,10 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 	if car.asm:
 		for r: Dictionary in car.asm.risks():
 			if r.chance >= 0.25:
-				return {"do": "again", "part": r.part, "say": r.why + " It would work loose on the road.", "how": "Undo its bolts and do them up again, one after the other." if at_engine else "Go back to the engine: look at it and press {key:interact}."}
+				return {"do": "again", "part": r.part, "say": r.why + " It would work loose on the road.", "how": "Click it. It glows." if at_engine and simple() else "Undo its bolts and do them up again, one after the other." if at_engine else "Go back to the engine: look at it and press {key:interact}."}
 		if not at_engine and (car.asm.state.get("engine_out", false) or car.asm.part_ids.any(func(p: String) -> bool: return not car.asm.is_on(p) and not car.asm.ps(p).get("gone", false) and not car.asm.parts[p].get("optional", false))):
 			return {"do": "engine", "say": "The %s is still in pieces. Go back to it and put it together." % name_, "how": "Look at the engine and press {key:interact}."}
-		var dry := _dry(car)
+		var dry := _dry(car, at_engine)
 		if dry:
 			return dry
 	# What you mended you have to see for yourself. Once at the end is enough for all of it.
@@ -429,7 +524,7 @@ static func visit(v: Visit) -> Dictionary:
 
 ## Adds `lines` and `next` to what the work mode tells about the thing under the pointer.
 static func explain(repair: Repair, i: Dictionary) -> Dictionary:
-	if i.get("kind", "") == "" or i.kind == "fit" or level() == "expert" or repair.work.asm == null:
+	if i.get("kind", "") == "" or i.kind == "fit" or level() == "expert" or simple() or repair.work.asm == null:
 		return i
 	var out := i.duplicate()
 	var asm := repair.work.asm
@@ -505,6 +600,12 @@ static func lights(asm: Assembly, n: Dictionary, goal := false) -> Dictionary:
 	for b: String in n.get("bolts", []):
 		out["bolt:" + b] = color
 	var p: String = n.get("part", "")
+	if simple():
+		if p != "" and asm.parts.has(p) and n.do in HANDS:
+			out[p] = "click"
+			for b: String in asm.ps(p).fasteners if asm.is_on(p) else []:
+				out["bolt:" + b] = "click"
+		return out
 	if p != "" and asm.parts.has(p) and n.do in ["pull", "take", "fit", "drop", "reach", "blocked", "buy_part"]:
 		out[p] = "stop" if n.do in ["reach", "blocked"] else color
 	return out

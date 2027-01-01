@@ -201,7 +201,7 @@ func _gameplay() -> void:
 		_rows.get_child(0).about = HELP[v]
 		_about.text = HELP[v])
 	_onoff("gameplay", "legend", "Show the keys", "A small list in the corner says what the keys do where you are. %s shows or hides it at any time. On a controller, hold the button for hints." % Controls.words("legend", false))
-	_pick("gameplay", "wrench", "Working a bolt", [["Turn it yourself", "manual"], ["Hold to turn", "assisted"]], "Turn it yourself: move the mouse or stick the way your hand would go. Hold to turn: keep the button down and it runs out by itself.")
+	_pick("gameplay", "wrench", "Working a bolt", [["Click what glows", "simple"], ["Hold to turn", "assisted"], ["Turn it yourself", "manual"]], "Click what glows: the easy way. Hold to turn: you choose bolts and tools, and they run out by themselves. Turn it yourself: every bolt by hand, with the right socket and the right torque.")
 	_onoff("gameplay", "auto_socket", "Pick the right socket", "Puts the right size on for you, if you own it.")
 	_onoff("gameplay", "hints", "First week hints", "Explains things the first time you meet them.")
 	_onoff("gameplay", "subtitles", "Subtitles", "Shows what people say, and what you hear from an engine.")

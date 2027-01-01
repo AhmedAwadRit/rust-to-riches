@@ -133,6 +133,8 @@ static func ground(c: Car) -> Transform3D:
 static func pose(c: Car, s: LiftState) -> void:
 	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF if s.how() != "" else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	c.global_transform = ground(c) * s.pose()
+	if c.shade: # stays down
+		c.shade.global_transform = ground(c).translated_local(Vector3.UP * 0.012)
 	var lows := {}
 	for id: String in LiftState.IDS:
 		lows[id] = s.hang(id)

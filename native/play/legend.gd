@@ -28,6 +28,8 @@ static func now(v: Viewing) -> Array:
 	return out
 
 static func _work(w: WorkMode) -> Array:
+	if w.simple():
+		return [["use", "Click what glows"], ["alt", "Hold and look round"], ["tool_next", "Closer"], [WALK, "Move along the car"], ["next_job", "Show me what comes next"], ["cancel", "Step back"]]
 	if w.inspect_open:
 		return [["use", "Hold and turn it round"], ["inspect", "Put it back in your hand"], ["cancel", "Back"]]
 	var out: Array = []

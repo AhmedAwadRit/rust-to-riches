@@ -49,7 +49,7 @@ func open() -> void:
 	main.add_child(caller)
 	caller.global_position = _on(_block * Vector3(2.4, 0, -1.6))
 	Interact.mark(caller, "person", CALLER.name, "Talk to")
-	caller.set_meta("ask", func(_p: Node) -> Dictionary: return {"detail": "%s until the bidding starts" % Visit._minutes(g.auction.left) if g.auction.left > 0 else "The next car is waiting"})
+	caller.set_meta("ask", func(_p: Node) -> Dictionary: return {"detail": "The bidding starts when you say so" if g.auction.left > 0 else "The next car is waiting"})
 	caller.set_meta("act", yard)
 	for i in g.auction.crowd.size():
 		var id: String = g.auction.crowd[i]
@@ -91,29 +91,26 @@ func _lot_of(c: Car) -> Dictionary:
 	return Game.g.auction.lots[cars.find(c)]
 
 func ask_rules(c: Car, id: String) -> Dictionary:
-	return SimGame.check_lot(Game.g, _lot_of(c), id)
+	return Game.unhurried(Game.g.auction, func() -> Dictionary: return SimGame.check_lot(Game.g, _lot_of(c), id)) if Game.g.auction.left > 0 else {"ok": false, "why": "The bidding has begun. No more looking today."}
 
-func cost(c: Car, id: String) -> String:
-	return "Takes %s of your %d" % [Visit._minutes(SimNotebook.minutes(Game.g, c.car, id)), int(Game.g.auction.left)]
-
-func refusal(c: Car, id: String) -> String:
+func refusal(_c: Car, id: String) -> String:
 	if SimFaults.CHECKS[id].get("drive", false):
 		return "You cannot drive it here"
-	return "No time for that. They are about to start" if Game.g.auction.left < SimNotebook.minutes(Game.g, c.car, id) else ""
+	return "The bidding has begun. No more looking today" if Game.g.auction.left <= 0 else ""
 
 func take_magnet() -> void:
 	var c := nearest()
 	if c == null:
 		Game.tell("Stand next to a car first.", "warn")
 		return
-	var r := SimPlay.magnet_out(Game.g, _lot_of(c))
+	var r: Dictionary = Game.unhurried(Game.g.auction, func() -> Dictionary: return SimPlay.magnet_out(Game.g, _lot_of(c))) if Game.g.auction.left > 0 else {"ok": false, "why": "The bidding has begun. No more looking today."}
 	if r.ok:
 		super()
 	else:
 		Game.tell(r.why, "warn")
 
 func yard() -> void:
-	tip("auction", "You have 20 minutes to share between four cars. The other bidders have had all morning. Watch who gives up early: they are telling you something.")
+	tip("auction", "Look at all four cars first, for as long as you like. The bidding starts when you are ready. Watch who gives up early: they are telling you something.")
 	_show("auction", Facts.auction_look(Game.g))
 
 # ---------- the bidding ----------

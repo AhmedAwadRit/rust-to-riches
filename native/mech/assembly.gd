@@ -370,7 +370,7 @@ func can_remove(part: String) -> Dictionary:
 	return r
 
 func too_heavy(part: String) -> bool:
-	return float(parts[part].get("kg", 1)) > HAND_LIFT
+	return float(parts[part].get("kg", 1)) > HAND_LIFT and not state.get("easy", false)
 
 ## With the car on stands the floor jack is free, and lets the gearbox of a V8 down.
 func jacked_down(part: String) -> bool:
@@ -414,6 +414,26 @@ func list_text(ids: Array) -> String:
 	if n.size() < 2:
 		return "".join(n)
 	return ", ".join(n.slice(0, -1)) + " and " + n[-1]
+
+## Several of a kind in one word: "spark plugs", "pistons", "brake discs".
+func set_name_of(ids: Array) -> String:
+	var words := PackedStringArray()
+	for id: String in ids:
+		var w := name_of(id).get_slice(",", 0).get_slice(" and ", 0).split(" ")
+		if w[-1].is_valid_int():
+			w.remove_at(w.size() - 1)
+		if words.is_empty():
+			words = w
+		var same := PackedStringArray() # what the names have in common at their end
+		for i in mini(w.size(), words.size()):
+			if w[-1 - i] != words[-1 - i]:
+				break
+			same.insert(0, w[-1 - i])
+		words = same
+	if ids.size() < 2 or words.is_empty():
+		return list_text(ids).trim_prefix("the ")
+	var out := " ".join(words)
+	return out if out.ends_with("s") else out + "s"
 
 ## "4 bolts", "2 nuts and 1 clip"
 func count_text(fids: Array) -> String:
@@ -500,6 +520,42 @@ func make_easy(on := true) -> void:
 			s.rust = minf(float(s.rust), 0.35)
 			s.erase("dmg")
 			s.erase("over")
+
+## The simple way: how far in a fastener is. 0 is out, 1 is home and exactly as tight as it should be. No tool, no torque, and nothing breaks.
+## Returns the events, as `turn` does.
+func drive(fid: String, k: float) -> Array:
+	var s := fs(fid)
+	var part: String = fasteners[fid].part
+	var events: Array = []
+	s.state = "ok"
+	for x: String in ["over", "dmg", "fix", "heat"]:
+		s.erase(x)
+	s["broke"] = true
+	s.turn = clampf(k, 0.0, 1.0)
+	s.tight = 1.0 if k >= 1.0 else 0.0
+	_strain.erase(fid)
+	ps(part)["touched"] = true
+	ps(part).erase("order_err")
+	if k <= 0.0 or k >= 1.0:
+		state.minutes += 0.3
+		_settle(part, events)
+	return events
+
+## The simple way: this one and what it clamps are ready to go in, whatever they looked like.
+func make_clean(part: String) -> void:
+	for id: String in [part] + parts[part].get("holds", []):
+		for x: String in ["face", "squashed", "soil"]:
+			ps(id).erase(x)
+	ps(part).dirt = 0.0
+
+## The simple way: nothing about it counts as done badly any more.
+func make_right(part: String) -> void:
+	make_clean(part)
+	ps(part).erase("order_err")
+	for fid: String in ps(part).fasteners:
+		if fs(fid).state != "ok":
+			fs(fid).state = "ok"
+			fs(fid).turn = 1.0
 
 ## Time passes: oil creeps in, hot metal cools.
 func advance(minutes: float) -> void:

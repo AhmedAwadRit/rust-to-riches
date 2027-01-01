@@ -18,6 +18,9 @@ func _menus() -> void:
 	await choose("start")
 	await until(free_hands, "walking in front of the garage", 60)
 
+func how() -> String:
+	return opts.get("how", "simple") # as it is when you start it for the first time
+
 func t() -> Tutorial:
 	return main.tutorial
 
@@ -263,7 +266,10 @@ func _do(step: String) -> void:
 		"repair":
 			w = main.shop.repair.work
 			await sec(1.4)
-			await _as_guided()
+			if w.simple():
+				await _as_clicked(car, opts.has("clumsy"))
+			else:
+				await _as_guided()
 		"test":
 			w = main.shop.repair.work
 			await _out()
@@ -326,7 +332,7 @@ func _do(step: String) -> void:
 			for n in 16:
 				if h.over:
 					break
-				if h.raised:
+				if h.raised or main.stack.top() and main.stack.top().find_children("*", "PriceScale", true, false).is_empty(): # what is on the screen counts
 					await choose("own")
 				else:
 					await to("price")

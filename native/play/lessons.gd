@@ -36,6 +36,14 @@ const PAGES := {
 	"bits": ["Torx and Allen bits", "ratchet", ["For bolts with a star or a six-sided hole in the head.", "They go on the ratchet by themselves.", "Clean the hole first. A bit that sits crooked slips."], [WHEEL, USE]],
 }
 ## Where these are used: with a car next to you, in the same way as in the shop at home.
+## The same pages for somebody who works with one button, where the work is another.
+const SIMPLE := {
+	"wrench": ["Taking a car apart", "ratchet", ["Click what glows. Its screws turn out and the part comes off. One more click puts it back on, or the new one in its place.", "Keep the button down and the next part follows by itself.", "The right tool is always in your hand, and nothing can break."], [["use", "Click what glows"], ["alt", "Hold and look round"], ["next_job", "Show me what comes next"]]],
+	"airTools": ["Air tools", "impact_wrench", ["Screws come out twice as fast.", "There is nothing to pick up: it is in your hand whenever you take something off.", "It is loud. The neighbors know when you are at work."], [["use", "Click what glows"]]],
+	"engine_hoist": ["Engine hoist", "engine_hoist", ["Lifts the whole engine out of the car.", "When a repair needs it, the engine bay tells you. Click, and it is lifted out.", "With the engine out, look at it like any other: click what glows."], [["use", "Click what glows"], ["inspect", "Turn the engine on its stand"]]],
+	"sockets_full": ["Socket set, 8 to 27 mm", "ratchet", ["Every size a car can have.", "The right one is on the ratchet by itself.", "With it you can take on cylinder heads, hubs and the whole engine."], [["use", "Click what glows"]]],
+	"bits": ["Torx and Allen bits", "ratchet", ["For screws with a star or a six-sided hole in the head.", "They go on the ratchet by themselves.", "Brake calipers and some covers need them."], [["use", "Click what glows"]]],
+}
 const START: Array[String] = ["wrench", "magnet", "wash", "sand"]
 
 ## Pages for what is owned already, for careers from before there was a handbook.
@@ -63,12 +71,15 @@ static func used(id: String) -> void:
 	if had.get(id, 0) != 2 and PAGES.has(id):
 		had[id] = 2
 
+static func page(id: String) -> Array:
+	return SIMPLE[id] if Guide.simple() and SIMPLE.has(id) else PAGES[id]
+
 ## What the handbook screen shows. `current`: the page that is open.
 static func book(current := "") -> Dictionary:
 	var had: Dictionary = Game.extra.get("lessons", {})
 	var list: Array = []
 	for id: String in owned():
-		var p: Array = PAGES[id]
+		var p := page(id)
 		list.append({"id": id, "name": p[0], "icon": p[1], "done": had.get(id, 0) == 2, "lines": p[2].map(Guide.words), "keys": p[3], "again": not id in ["wrench", "sander", "booth", "engine_stand", "sockets_full", "bits"]})
 	return {"lessons": list, "current": current if current else list[0].id if list else ""}
 
@@ -85,4 +96,4 @@ static func first_go(id: String, shop: Shop) -> Dictionary:
 	var text := "Stand next to the %s, press {key:tool_wheel} and take the %s." % [name_, MechTools.lower(PAGES[id][0])]
 	if id == "dent" and not c.car.body.dents.any(func(d: Dictionary) -> bool: return d["out"] < 1):
 		return {}
-	return {"title": "New tool: %s" % PAGES[id][0], "text": text, "how": PAGES[id][2][1]}
+	return {"title": "New tool: %s" % PAGES[id][0], "text": text, "how": page(id)[2][1]}
