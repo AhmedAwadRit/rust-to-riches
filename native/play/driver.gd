@@ -36,6 +36,7 @@ var _wheel_home := Transform3D.IDENTITY
 var _wheel_axis := Vector3.BACK
 var _start_after := 0.0
 var _catches := true
+var _pulled := false              ## the handbrake, by hand
 var _back_from := Transform3D.IDENTITY
 
 func _init() -> void:
@@ -89,6 +90,9 @@ func leave() -> void:
 	if not active:
 		return
 	active = false
+	if may_drive and not _pulled:
+		_sound("handbrake")
+	_pulled = false
 	set_process(false)
 	set_physics_process(false)
 	set_process_unhandled_input(false)
@@ -228,6 +232,9 @@ func _physics_process(dt: float) -> void:
 	car.brake = _brake
 	car.steer = _steer
 	car.handbrake = Input.get_action_strength("handbrake")
+	if (car.handbrake > 0.3) != _pulled:
+		_pulled = not _pulled
+		_sound("handbrake" if _pulled else "handbrake_off")
 	_watch(dt, want)
 
 ## Did you floor it, brake hard, let go of the wheel?

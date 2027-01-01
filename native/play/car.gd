@@ -287,8 +287,8 @@ func _lids() -> void:
 				m.visible = false
 				shapes.append(s)
 		var h := Hinge.make(n, id, d[2], d[0], deg_to_rad(d[1]), shapes)
-		h.sound_open = {"hood": "hood_open", "hatch": "hood_open", "trunk": "hood_open", "engine": "hood_open", "tailgate": "hood_open", "glovebox": "latch", "fuel": "latch"}.get(id, "door_open")
-		h.sound_shut = {"hood": "hood_close", "hatch": "hood_close", "trunk": "hood_close", "engine": "hood_close", "tailgate": "hood_close", "glovebox": "latch", "fuel": "latch"}.get(id, "door_close")
+		h.sound_open = {"hood": "hood_open", "hatch": "hatch_open", "trunk": "hood_open", "engine": "hood_open", "tailgate": "hatch_open", "glovebox": "latch", "fuel": "latch"}.get(id, "door_open")
+		h.sound_shut = {"hood": "hood_close", "hatch": "hatch_close", "trunk": "hood_close", "engine": "hood_close", "tailgate": "hatch_close", "glovebox": "latch", "fuel": "latch"}.get(id, "door_close")
 		h.moved.connect(func(x: Hinge) -> void:
 			if x.open and x.id == engine_lid(): # nobody may look into an empty bay
 				add_engine()

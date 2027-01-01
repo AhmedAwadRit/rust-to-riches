@@ -50,12 +50,13 @@ packs the game with `tools/package/READ ME.txt` and all licenses for handing out
 
 A Mac is needed to put the app together and to check it. There is none here, so one of GitHub's does it (`macos-latest`, a virtual Mac with an Apple chip and three cores).
 
-1. Here, from the mirror: `Godot ... --headless --path <mirror> --export-pack "Mac data" game.pck`. That is all of the game but the program, about 1.1 GB.
-2. The data goes up on a temporary branch `mac-data`: zipped, cut into pieces below 100 MB, with `SHA256.txt`. After a change only the difference has to follow:
-   `python tools/mac/delta.py make <old.pck> <new.pck> change.bin`, 48 MB instead of 800 when all cars were made again.
-3. A temporary branch `mac-publish` holds the files of `tools/mac`, `licenses/`, `notes.md`, `note-0.1.md` and `change.bin`, with `publish.yml` in `.github/workflows/`. Pushing it starts
-   the job: `app.sh` takes the engine's official Mac program and puts the data in, `package.sh` packs it, `check.sh` unpacks it like a player and lets the game check itself.
-   Only after "all good" the zip goes to the release. The Mac's answers come back on the branch `mac-result-publish`. Afterwards delete all three branches.
+1. First the Windows version goes out: the Mac's data are almost the same, and the job takes them from that release.
+2. Here, from the same mirror the .exe was built from: `Godot ... --headless --path <mirror> --export-pack "Mac data" mac.pck`, then only the difference:
+   `python tools/mac/delta.py make <RustToRiches.pck of the release> mac.pck change.bin`.
+3. A temporary branch `mac-publish` holds the files of `tools/mac`, `licenses/`, `notes.md` and `change.bin`, with `publish.yml` (set its version) in `.github/workflows/`. Pushing it
+   starts the job: `app.sh` takes the engine's official Mac program and puts the data in, `package.sh` packs it, `check.sh` unpacks it like a player and lets the game check itself.
+   Only after "all good" the zip goes to the release. The Mac's answers come back on the branch `mac-result-publish`. Afterwards delete both branches.
+   (For 0.2.7 the whole data went up on a branch of its own. Taking them from the release has not been tried yet.)
 
 The app is not signed by Apple (that takes a paid account), so macOS stops it once: System Settings, Privacy & Security, Open Anyway. GitHub's Intel Mac is of no use: its
 graphics card is a stand-in on which even an empty game crashes.

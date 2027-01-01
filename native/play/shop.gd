@@ -20,6 +20,7 @@ var lifting := Lifting.new()
 var photos := Photos.new()
 var rico := RicoLot.new()
 var people := Customers.new()
+var phone := OfficePhone.new()
 var _letters := false
 var _spray := ""
 
@@ -29,6 +30,8 @@ func open() -> void:
 		Game.extra.lessons = Lessons.known()
 	hood_lamp.cars = func() -> Array: return cars.values()
 	add_child(hood_lamp)
+	phone.garage = main.garage
+	add_child(phone)
 	add_child(repair)
 	add_child(bodywork)
 	add_child(lifting)
@@ -125,7 +128,7 @@ func hints() -> void:
 	if g.rival.eye:
 		tip("rival", "Someone opened a lot across the road. Rico Valdane buys from the same paper as you. The car Rico wants is marked, and it is gone tomorrow unless you buy it today.")
 	elif g.orders:
-		tip("orders", "Somebody wants a particular car. Look at the car orders on the computer: they say what has to be right, and they do not mind the rest.")
+		tip("orders", "Somebody wants a particular car. Pick up the phone in the office, or look at the car orders on the computer. They say what has to be right, and they do not mind the rest.")
 	elif g.stats.sold and g.notes.values().any(func(n: Dictionary) -> bool: return not n.habits.is_empty()):
 		tip("notebook", "Every kind of car has its own usual faults. The ones you have proven are in your notebook, and you will see them again.")
 	elif g.stats.sold == 1:
@@ -538,6 +541,7 @@ func _used(n: Node, _player: Node) -> void:
 		"computer":
 			_computer()
 		"phone":
+			phone.pick_up()
 			if Game.g.orders:
 				_show("orders", Facts.orders())
 			else:
@@ -676,6 +680,7 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 			if main.stack.find_screen("computer"):
 				_computer("mail" if g.mail else "ads")
 		["computer", "orders"]:
+			phone.hush()
 			main.stack.show_screen("orders", Facts.orders())
 		["computer", "parts"]:
 			focus = nearest() if nearest() else cars.values()[0] if cars else null
@@ -1030,6 +1035,8 @@ func end_day() -> void:
 		return
 	for line: Array in Facts.morning(report):
 		Game.tell(line[0], line[1])
+	if report.get("orders") and report.orders.get("fresh"):
+		phone.ring()
 	for c in undone:
 		if g.cars.has(c):
 			Game.tell("Something you put back on the %s has worked loose. Go over your own work." % Facts.short_name(c), "bad")
