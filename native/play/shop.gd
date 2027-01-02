@@ -158,7 +158,11 @@ func _light() -> void:
 ## One thing worth knowing, once.
 func hints() -> void:
 	var g := Game.g
-	if g.rival.eye:
+	if Game.free: # nobody has shown you round here
+		if g.cars:
+			_stand_by(cars[g.cars[0].id])
+		_say_next(Guide.home(self))
+	elif g.rival.eye:
 		tip("rival", "Someone opened a lot across the road. Rico Valdane buys from the same paper as you. The car Rico wants is marked, and it is gone tomorrow unless you buy it today.")
 	elif g.orders:
 		tip("orders", "Somebody wants a particular car. Pick up the phone in the office, or look at the car orders on the computer. They say what has to be right, and they do not mind the rest.")
@@ -521,6 +525,8 @@ func _move_car(c: Car, part: String, how: Array) -> void:
 func hint() -> void:
 	var n := Guide.home(self)
 	main.hud_call("hush", []) # whoever asks wants one answer, not that and three old ones
+	if n.do == "pick":
+		return pick_car()
 	if _by_key(n) and nearest() == n.car:
 		if await _do_it(n):
 			return
@@ -531,6 +537,33 @@ func hint() -> void:
 	elif _by_key(n):
 		n.how = BESIDE
 	_point(n)
+
+## In front of it, looking at it.
+func _stand_by(car: Car) -> void:
+	main.player.place(_beside(car, car.to_global(Vector3(-car.size.x * 0.5, 0.7, -car.size.z * 0.3))))
+	main.player.face(car.global_position + Vector3.UP * 0.7)
+
+## The free workshop: any car you like.
+func pick_car() -> void:
+	main.hands(false)
+	main.stack.show_screen("pick_car", Playground.page(true))
+
+func _another(model: String, state: String) -> void:
+	var out := Playground.goes(Game.g)
+	if out and not await main.stack.ask({"title": "Every bay is full", "text": "The %s goes to make room for it." % Facts.short_name(out), "yes": "Fine", "no": "Leave it"}):
+		return
+	busy = true
+	back_to_hands()
+	main.hands(false)
+	_hands_empty()
+	await main.fade(true)
+	var c := Playground.add(Game.g, model, state)
+	place_cars()
+	_stand_by(cars[c.id])
+	await main.fade(false)
+	busy = false
+	main.hands(true)
+	_say_next(Guide.home(self))
 
 ## Only tells what comes next. Nothing begins without a key.
 func _say_next(n: Dictionary) -> void:
@@ -1283,6 +1316,8 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 			_guide()
 			if g.over == "broke":
 				_broke()
+		["pick_car", "take"]:
+			await _another(d.model, d.state)
 		["game_over", "go_on"]:
 			back_to_hands()
 		_:

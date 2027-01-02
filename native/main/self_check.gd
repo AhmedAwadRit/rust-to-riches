@@ -110,7 +110,7 @@ func _go() -> void:
 	await sec(11.0) # the bolt turns, then the garage comes up
 	await shot("1_title")
 	await pace("title")
-	await main._on_action("title", "workshop", {})
+	await main._on_action("title", "workshop", {"empty": true})
 	if not await until(free_hands, "standing in the garage", 120.0):
 		return done()
 	await sec(1.0)

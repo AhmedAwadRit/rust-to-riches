@@ -14,14 +14,33 @@ func how() -> String:
 
 func _menus() -> void:
 	get_node("/root/Settings").set_value("gameplay", "taught", true)
+	if opts.get("start", "") == "free": # any car, from the page with the pictures
+		await sec(1.0)
+		if main.stack.top().data.get("intro", false): # "Press any key"
+			await key_tap(KEY_SPACE)
+			await sec(2.0)
+		await choose("workshop")
+		await until(func() -> bool: return has("pick_car"), "the page with the cars", 5)
+		await sec(0.6)
+		await shot("s00_pick")
+		if opts.has("state"):
+			await act("pick_car", "take", {"model": opts.get("ad", "pico"), "state": opts.state})
+		else:
+			await choose("car " + opts.get("ad", "pico"))
+		await until(free_hands, "standing in the workshop", 60)
+		await sec(1.2)
+		await shot("s00_there")
+		return
 	await act("title", "new_career")
 	await act("new_career", "start", {"name": "Second car", "seed": int(opts.get("seed", 7)), "tutorial": false})
 	await until(free_hands, "walking in the garage", 60)
 
 func _second() -> void:
 	var g: Dictionary = game.g
-	g.day = 2
-	g.cash = 2297.0
+	var any: bool = opts.get("start", "") == "free"
+	if not any:
+		g.day = 2
+		g.cash = 2297.0
 	var broke: bool = opts.get("start", "") == "broke" # no car, no money, and the rent is due tonight
 	if broke:
 		g.day = SimGame.RENT_EVERY
@@ -46,9 +65,34 @@ func _second() -> void:
 		if not await _here(shop):
 			break
 	ok(g.stats.sold > 1, "the second car is sold: day %d, %d in cash" % [g.day, g.cash])
+	if any:
+		await _one_more(shop)
 	if broke:
 		ok(Lifeline.owed() == 0.0 and g.cash > 0.0, "the landlord has the rent, and something is left")
 	await shot("second_end")
+
+## The car is sold and the workshop empty: the hint key brings the page again, and so does the pause menu.
+func _one_more(shop: Shop) -> void:
+	await until(free_hands, "hands free after the sale", 20)
+	await _inside()
+	ok(Guide.home(shop).do == "pick", "an empty workshop: %s" % Guide.home(shop).say)
+	await _hint()
+	await until(func() -> bool: return has("pick_car"), "the page again", 5)
+	await sec(0.5)
+	await choose("car any")
+	await until(func() -> bool: return shop.cars.size() == 1 and free_hands(), "a surprise", 40)
+	await sec(0.8)
+	await shot("s98_surprise")
+	await key_tap(KEY_ESCAPE)
+	await until(func() -> bool: return has("pause"), "the pause menu", 5)
+	await sec(0.4)
+	await choose("another")
+	await until(func() -> bool: return has("pick_car"), "the page from the pause menu", 5)
+	await sec(0.5)
+	await choose("car cuneo")
+	await until(func() -> bool: return shop.cars.size() == 2 and free_hands(), "two cars", 40)
+	await sec(0.8)
+	await shot("s99_two")
 
 func _say(what: String, n: Dictionary) -> String:
 	_i += 1

@@ -63,10 +63,10 @@ func _career() -> void:
 		shop.back_to_hands()
 
 func _workshop() -> void:
-	await act("title" if main.mode == 1 else "pause", "workshop" if main.mode == 1 else "title")
+	await act("title" if main.mode == 1 else "pause", "workshop" if main.mode == 1 else "title", {"empty": true})
 	if main.mode == 1:
 		await sec(0.5)
-		await act("title", "workshop")
+		await act("title", "workshop", {"empty": true})
 	await until(func() -> bool: return free_hands() and game.free, "the free workshop", 60)
 	var shop: Shop = main.shop
 	var c: Dictionary = SimCar.create(SimRng.make(5), "pico", "test", 0.55)

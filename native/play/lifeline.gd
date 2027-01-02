@@ -75,15 +75,19 @@ static func revive(g: Dictionary) -> Dictionary:
 		SimGame.earn(g, -g.cash, "The landlord waits for this much")
 	return morning(g)
 
+## All that is wrong with it, and you know it.
+static func two_small_things(g: Dictionary, r: SimRng, car: Dictionary) -> void:
+	var one: String = r.pick(SMALL.keys())
+	var two: String = r.pick(SMALL.keys().filter(func(f: String) -> bool: return f != one))
+	car.signs = {}
+	for f: String in [one, two]:
+		car.signs[f] = SimFaults.FAULTS[f].signs.keys()
+	SimGame.found(g, car, car.signs.keys(), [])
+
 static func _car(g: Dictionary) -> Dictionary:
 	return SimGame.with_rng(g, func(r: SimRng) -> Dictionary:
 		var car := SimCar.create(r, "pico", SimGame._uid(g, "c"), 0.4)
-		var one: String = r.pick(SMALL.keys())
-		var two: String = r.pick(SMALL.keys().filter(func(f: String) -> bool: return f != one))
-		car.signs = {}
-		for f: String in [one, two]:
-			car.signs[f] = SimFaults.FAULTS[f].signs.keys()
-		SimGame.found(g, car, car.signs.keys(), [])
+		two_small_things(g, r, car)
 		var miles := r.whole(236000, 281000)
 		car.merge({"year": r.whole(1986, 1989), "miles": miles, "trueMiles": miles}, true) # old and tired: all in all it is worth about a fresh start, so nobody goes broke on purpose
 		car.body.merge({"rustLevel": r.between(0.45, 0.55), "cover": 0, "dirt": 0.7, "mismatch": null, "mismatchHex": null, "dents": [{"seed": r.whole(1, 1000000000), "size": 0.2, "out": 0}]}, true)

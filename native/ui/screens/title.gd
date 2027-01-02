@@ -71,7 +71,7 @@ func _menu(moving := false) -> void:
 		{"id": "continue", "text": "Continue", "note": note, "disabled": save.is_empty()},
 		{"id": "new_career", "text": "New career"},
 		{"id": "load_career", "text": "Load career"},
-		{"id": "workshop", "text": "Free workshop"},
+		{"id": "workshop", "text": "Free workshop", "note": "" if size.y < 900 else "Pick any car and take it apart. No rent, no clock."},
 		{"id": "settings", "text": "Settings", "gap": true},
 		{"id": "credits", "text": "Credits"},
 		{"id": "exit", "text": "Exit game"},

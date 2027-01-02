@@ -203,7 +203,7 @@ func _go() -> void:
 	await until(func() -> bool: return main.mode == 1, "the title", 240)
 	await sec(3.0)
 	await shot("title")
-	await act("title", "workshop")
+	await act("title", "workshop", {"empty": true})
 	await until(free_hands, "walking in the garage", 60)
 	add_child(cam)
 	cam.near = 0.05

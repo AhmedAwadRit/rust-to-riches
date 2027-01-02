@@ -402,6 +402,11 @@ func _process(dt: float) -> void:
 		var k := 0.0 if Settings.get_value("gameplay", "reduced_motion", false) else 0.5 - 0.5 * cos(_title_time * TAU / 46.0)
 		_title_cam.global_transform = a.interpolate_with(b, k)
 
+func _workshop(car: Dictionary) -> void:
+	await _start(func() -> bool:
+		Game.new_career("Free workshop", {"free": true}.merged(car))
+		return true)
+
 func _title_action(id: String, d: Dictionary) -> void:
 	match id:
 		"continue":
@@ -414,9 +419,10 @@ func _title_action(id: String, d: Dictionary) -> void:
 				options.push_front({"id": "tutorial", "name": "Your first flip", "about": "Somebody takes you through a whole deal, step by step. You have done it before, so you may skip it.", "values": [["Show me again", true], ["Skip it", false]], "value": false})
 			stack.show_screen("new_career", {"options": options})
 		"workshop":
-			await _start(func() -> bool:
-				Game.new_career("Free workshop", {"free": true})
-				return true)
+			if d.get("empty", false): # for the tests: no car and no questions
+				await _workshop({})
+			else:
+				stack.show_screen("pick_car", Playground.page())
 		"load_career":
 			stack.show_screen("load_career", {"saves": Saves.list()})
 		"settings":
@@ -649,7 +655,7 @@ func pause() -> void:
 	_was_mouse = Controls.mouse
 	get_tree().paused = true
 	Controls.mouse = Input.MOUSE_MODE_VISIBLE
-	stack.show_screen("pause", {"name": Game.title, "day": Game.g.day, "cash": Game.g.cash, "hours_left": Game.hours_left(), "day_hours": SimGame.DAY_HOURS, "saved_ago": Game.saved_ago(), "free": Game.free,
+	stack.show_screen("pause", {"name": Game.title, "day": Game.g.day, "cash": Game.g.cash, "hours_left": Game.hours_left(), "day_hours": SimGame.DAY_HOURS, "saved_ago": Game.saved_ago(), "free": Game.free, "another": Game.free and trip == null,
 		"can_save": trip == null and Game.practice == "", "why_not": "Nothing is saved in the practice garage" if Game.practice else "" if trip == null else "You can save when you are back at the garage",
 		"tutorial": "Back to my own garage" if Game.practice else "" if Game.free or tutorial and tutorial.on else "Play the first flip again" if Settings.get_value("gameplay", "taught", false) else "Show me a first flip"})
 
@@ -672,6 +678,11 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 				await _start(func() -> bool:
 					Game.new_career(d.get("name", ""), d)
 					return true)
+			else:
+				stack.close_top()
+		"pick_car" when mode == Mode.TITLE:
+			if id == "take":
+				await _workshop({"model": d.model, "state": d.state})
 			else:
 				stack.close_top()
 		"load_career":
@@ -724,6 +735,9 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 					stack.show_screen("load_career", {"saves": Saves.list()})
 				"handbook":
 					stack.show_screen("handbook", Lessons.book())
+				"another":
+					stack.close_all()
+					shop.pick_car()
 				"tutorial":
 					var back := Game.practice != ""
 					if await stack.ask({"title": "Back to your own garage?" if back else "Play your first flip?", "text": "The practice garage is gone after that." if back else "It happens in a practice garage. Yours is saved now and stays as it is." if trip == null else "You are out looking at a car. That visit ends, and your garage is as it was when you left.", "yes": "Go back" if back else "Show me", "no": "Stay here"}):

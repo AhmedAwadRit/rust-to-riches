@@ -61,7 +61,7 @@ func _go() -> void:
 	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	await sec(3.0)
-	await act("title", "workshop")
+	await act("title", "workshop", {"empty": true})
 	await until(free_hands, "walking in the garage", 60)
 	add_child(cam)
 	cam.near = 0.05

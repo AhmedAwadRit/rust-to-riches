@@ -138,7 +138,7 @@ func _go() -> void:
 	game = get_node("/root/Game")
 	await until(func() -> bool: return main.mode == 1, "the title", 240)
 	await sec(4.0)
-	await act("title", "workshop")
+	await act("title", "workshop", {"empty": true})
 	await until(free_hands, "walking in the garage", 60)
 	var c: Dictionary = SimCar.create(SimRng.make(5), model, "pictures", 0.2)
 	c.signs = {}

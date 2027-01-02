@@ -2,7 +2,8 @@ extends Screen
 ## The game stands still.
 ## data: name, day, cash, hours_left, day_hours (10), can_save (false while you are at a seller's or in an auction), why_not, saved_ago (seconds since the last save, below zero when unknown), free (free workshop: no career)
 ##   tutorial (words for "Play the tutorial again"; "" leaves it out)
-## actions: resume, save, load_career, settings, notebook, finances, handbook, tutorial, title, exit
+##   another (free workshop: you may choose one more car)
+## actions: resume, another, save, load_career, settings, notebook, finances, handbook, tutorial, title, exit
 
 func build() -> void:
 	var strip := PanelContainer.new()
@@ -25,6 +26,8 @@ func build() -> void:
 		items += [{"id": "notebook", "text": "Notebook"}, {"id": "finances", "text": "Money"}, {"id": "handbook", "text": "Mechanic's handbook"},
 			{"id": "save", "text": "Save", "note": data.get("why_not", "You cannot save here.") if no else _ago(), "disabled": no, "gap": true}, {"id": "load_career", "text": "Load career"}]
 	else:
+		if data.get("another", true):
+			items.append({"id": "another", "text": "Another car"})
 		items.append({"id": "handbook", "text": "Mechanic's handbook"})
 	var again: String = data.get("tutorial", "" if free else "Play the tutorial again")
 	if again:

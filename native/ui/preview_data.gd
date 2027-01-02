@@ -29,6 +29,7 @@ const STATES := {
 	"title": ["menu", "empty", "splash"],
 	"settings": ["display", "graphics", "sound", "controls", "gameplay", "listening", "conflict", "keep"],
 	"pause": ["career", "busy", "free"],
+	"pick_car": ["cars"],
 	"confirm": ["delete", "keep", "message"],
 	"hud": ["look", "blocked", "bolt", "over", "seized", "business", "workshop", "first_day", "talk", "tags", "part", "wrong_tool", "lesson", "wrong", "done", "table", "keys", "spot", "screen", "marks"],
 }
@@ -50,6 +51,8 @@ static func of(screen: String, state: String) -> Dictionary:
 			return {"save": {} if state == "empty" else save, "version": "0.1.0", "intro": state == "splash", "settled": state == "splash", "has_saves": state != "empty"}
 		"settings":
 			return {"tab": {"listening": "controls", "conflict": "controls", "keep": "display"}.get(state, state)}
+		"pick_car":
+			return Playground.page()
 		"new_career":
 			return {"name": "Kowalski's Garage" if state == "named" else "", "money": 1500, "options": [
 				{"id": "wrench", "name": "Working a bolt", "values": [["Turn it yourself", "manual"], ["Hold to turn", "assisted"]], "value": "manual", "about": "Turn it yourself: move the mouse or stick the way your hand would go. You can change this at any time."},

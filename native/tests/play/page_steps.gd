@@ -17,7 +17,7 @@ func _go() -> void:
 	game = get_node("/root/Game")
 	await until(func() -> bool: return main.mode == 1, "the title", 240)
 	await sec(5.0)
-	await act("title", "workshop")
+	await act("title", "workshop", {"empty": true})
 	await until(free_hands, "walking in the garage", 60)
 	add_child(cam)
 	cam.near = 0.03

@@ -495,6 +495,9 @@ static func day(shop: Shop) -> Dictionary:
 	var room := SimGame.has_room(g)
 	var sale: int = g.cars.size()
 	var begin := "You have no car." if sale == 0 else "Your %s is up for sale, and you have room for another car." % Facts.short_name(g.cars[0]) if sale == 1 else "Your cars are up for sale, and you have room for another one."
+	if Game.free: # no business here: any car is one click away
+		return {"do": "pick", "say": "There is no car here. Pick one to work on.", "how": "Press {key:next_job} and choose."} if sale == 0 else {"do": "night", "say": "%s up for sale. Buyers come in the morning." % ("Your %s is" % Facts.short_name(g.cars[0]) if sale == 1 else "Your cars are"),
+			"how": "Close up for the night at the side door. For one more car to work on, press {key:cancel} and choose \"Another car\"."}
 	var heard: Array = Game.extra.get("heard", [])
 	if SimOrders.offers(g).any(func(o: Dictionary) -> bool: return not heard.has(o.id)):
 		return {"do": "order", "say": "Somebody is looking for a certain car. Hear what they pay for it.", "how": "Pick up the phone in the office."}

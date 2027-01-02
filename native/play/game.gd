@@ -42,6 +42,8 @@ func new_career(name_: String, options := {}) -> void:
 				g.tools.append(t)
 		g.bay = SimGame.BAYS.size() - 1
 		g.ownsLot = true      # nobody comes for the rent
+		if options.has("model"):
+			Playground.add(g, options.model, options.get("state", "small"))
 	changed.emit()
 
 ## A garage copied out of the browser game becomes a new career. Answers "" or what is wrong with it.

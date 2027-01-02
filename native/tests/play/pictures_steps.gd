@@ -62,7 +62,7 @@ func _go() -> void:
 		await sec(9.0) # the bolt turns first, then the garage comes up
 		await shot("title")
 		await numbers("title")
-	await act("title", "workshop")
+	await act("title", "workshop", {"empty": true})
 	await until(free_hands, "walking in the garage", 60)
 	add_child(cam)
 	cam.near = 0.03

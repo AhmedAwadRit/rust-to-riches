@@ -36,7 +36,7 @@ func _go() -> void:
 	var g: Dictionary = get_node("/root/Settings").values.graphics
 	print("window %s, scale %.2f, %s, preset %s" % [get_window().size, g.render_scale, g.aa, g.preset])
 	print("title: %.1f ms" % await cost())
-	await act("title", "workshop")
+	await act("title", "workshop", {"empty": true})
 	await until(free_hands, "walking in the garage", 60)
 	add_child(cam)
 	cam.near = 0.05

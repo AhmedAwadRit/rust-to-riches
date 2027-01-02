@@ -22,6 +22,13 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-02, 0.3.1: the free workshop has cars in it**
+- It was an empty garage with $250,000 and not a word about what to do. Now it begins with a page of pictures (`ui/screens/pick_car.gd`, `play/playground.gd`): any of the 13 cars, or a surprise,
+  with two small things wrong, a long list, or a wreck. A click and you stand next to it, and the hint key goes on from there. With two small things you are told what they are.
+- One more car at any time from the pause menu, or with the hint key when none is left. With all four bays taken one goes, and you are asked first. The hint does not send you to the paper there.
+- The pictures are taken of the real cars by `tests/play/car_cards.gd`. Again only when a car looks different.
+- `test_playground.gd` goes through all 13; with real keys: `second.gd -- keys start=free ad=brute`, and `state=wreck`. The tests that want an empty workshop ask for `{"empty": true}`.
+
 **2027-01-02, 0.3.1: out of money is not out of the game**
 - Whoever had no car and no money when the rent was due lost the whole career, and until that night the hint key only said that new ads come in the morning. Now there is a helping hand
   (`play/lifeline.gd`, in the settings under Gameplay, on by default; `test_lifeline.gd`). The rules of the browser game are as they were, it works around them.
