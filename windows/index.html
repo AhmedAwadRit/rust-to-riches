@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust to Riches for Windows and Mac</title>
+<meta name="description" content="Buy a rusty car, find out what is wrong with it, repair it with your own hands and sell it. A first-person game for Windows and Mac, free.">
+<meta name="theme-color" content="#17302a">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://ahmedawadrit.github.io/rust-to-riches/windows/">
+<meta property="og:title" content="Rust to Riches for Windows and Mac">
+<meta property="og:description" content="Buy a rusty car, find out what is wrong with it, repair it with your own hands and sell it.">
+<meta property="og:image" content="https://ahmedawadrit.github.io/rust-to-riches/windows/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header class="hero">
+  <div class="car" id="car">
+    <img src="found.webp" width="1920" height="1080" alt="A mustard yellow convertible from 1977 in a garage by the harbor. Rust has eaten into its fenders and trunk." fetchpriority="high">
+    <canvas id="work" aria-hidden="true"></canvas>
+  </div>
+  <a class="logo" href="../" aria-label="Rust to Riches, the browser game"><img src="logo.svg" width="838" height="374" alt=""></a>
+  <div class="offer">
+    <h1>Rub the rust off.</h1>
+    <p class="price"><output id="price">$2,650</output></p>
+    <p class="say" id="say">That is what this 1977 Magpie is worth as you find it.</p>
+    <button class="plain" id="finish" type="button" hidden>Finish it for me</button>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <p>Rust to Riches is a game about bad cars and good excuses. You start with $1,500, a garage with one bay, and a fridge magnet that knows where the filler is.</p>
+    <p><a class="go" href="#get">Get the game</a></p>
+  </section>
+
+  <article>
+    <img src="visit.webp" width="1600" height="900" loading="lazy" alt="A white hatchback with a rusty front on a driveway, its seller standing beside it.">
+    <h2>Somebody wants it gone</h2>
+    <p>Go to their driveway and look the car over: under the hood, at the wheels, in the cabin, on your back underneath. Looking costs nothing, and everything you find is a reason to pay less.</p>
+  </article>
+
+  <article>
+    <img src="gauge.webp" width="1600" height="900" loading="lazy" alt="A compression gauge on an engine and a card with four readings: 90, 93, 162 and 163.">
+    <h2>Two weak cylinders, two possible causes</h2>
+    <p>It may be the head gasket, it may be the piston rings. Squirt a spoonful of oil into the first cylinder and measure again: if the needle climbs, it is the rings. If you guess instead, you pay for a part that was fine.</p>
+  </article>
+
+  <article>
+    <img src="glow.webp" width="1600" height="900" loading="lazy" alt="An engine bay from above. The cooling fan glows blue, and the sign next to it says: Unscrew it.">
+    <h2>Click what glows</h2>
+    <p>The next part lights up blue. Click it, watch the screws come out, and put the new one in. Nothing can break. There are thirteen cars and four engines, and the engine comes out on a hoist if it has to. If you would rather turn every bolt yourself, there is a setting for that.</p>
+  </article>
+
+  <article>
+    <img src="buyer.webp" width="1600" height="900" loading="lazy" alt="A buyer in a pink sweater outside the garage, above a price scale from $1,250 to $2,250.">
+    <h2>What will you tell them?</h2>
+    <p>Mention the worn clutch and they pay less for the car. Keep quiet and they may be back with it, or see you in small claims court. The town talks about you either way.</p>
+  </article>
+
+  <section class="get" id="get">
+    <h2>Take it for a drive</h2>
+    <p><a class="go" href="https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.3.1/RustToRiches-demo-0.3.1-windows.zip">Download for Windows</a></p>
+    <p>That is demo 0.3.1, a zip of 894 MB. Unpack all of it and start RustToRiches.exe. Windows may warn you about an unknown publisher, because the game is not signed: choose More info, then Run anyway. The first start can take two minutes.</p>
+    <p><a class="go" href="https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.3.1/RustToRiches-demo-0.3.1-mac.zip">Download for Mac</a></p>
+    <p>The same demo for Macs, a zip of 868 MB. It needs macOS 11 or newer on an Intel Mac, and macOS 13 or newer on a Mac with an Apple chip. Unpack it and drag Rust to Riches into your Applications folder. It is not signed by Apple, so macOS stops it the first time: close the message, open System Settings, Privacy &amp; Security, scroll down and choose Open Anyway. On macOS 12 and older, hold Control, click the game, choose Open, and then Open once more. The first start takes several minutes, because the graphics have to be prepared for your Mac. On a slow Mac with an Apple chip it can take ten minutes or more, so please let it finish. Later starts should be much quicker.</p>
+    <p>If you have an older demo, please replace it. Your careers are kept. Repairs are easy now: you click what glows. And in the free workshop you can take any of the thirteen cars apart right away. What else is new is on the <a href="https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.3.1">release page</a>.</p>
+    <p>There is also a smaller Rust to Riches that <a href="../">runs in your browser</a>, with the same thirteen cars. The new game can load your career from there.</p>
+
+    <dl>
+      <div><dt>Windows</dt><dd>10 or 11, 64 bit</dd></div>
+      <div><dt>Mac</dt><dd>Intel with macOS 11 or newer and a graphics card with 4 GB, or an Apple chip with macOS 13 or newer</dd></div>
+      <div><dt>Graphics card</dt><dd>On Windows: with Direct3D 12 and 3 GB of video memory, better 4</dd></div>
+      <div><dt>Disk</dt><dd>2 GB</dd></div>
+      <div><dt>Controls</dt><dd>Keyboard and mouse, or a controller</dd></div>
+      <div><dt>Price</dt><dd>Free. No account, no internet</dd></div>
+    </dl>
+
+    <h3>Not finished</h3>
+    <p>The Mac version is new. It passed the game's own check on a virtual Mac, for both kinds of chip, but no person has played it on one yet. Nobody has listened to the engine sounds with a critical ear yet, or played it through with a controller. On a big monitor the garage ran at 30 to 50 pictures a second with a graphics card from 2019. When a card gets too slow, the game now draws the world a little smaller until it runs smoothly again.</p>
+  </section>
+</main>
+
+<footer>
+  <p><a href="https://github.com/AhmedAwadRit/rust-to-riches/tree/native/native">Source on GitHub</a></p>
+</footer>
+<script src="page.js" defer></script>
+</body>
+</html>
