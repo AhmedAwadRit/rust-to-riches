@@ -1,0 +1,32 @@
+name: Announce a version
+# A new file in announce/ goes to the webhook once, with the links to the downloads. Changing an old file posts nothing.
+# By hand: Run workflow, and the name of the file, like 0.3.1.
+on:
+  push:
+    branches: [main]
+    paths: ['announce/*.md']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Which file in announce/, like 0.3.1
+        required: true
+permissions:
+  contents: read
+concurrency: announce
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          WEBHOOK: ${{ secrets.RUST_TO_RICHES }}
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -e
+          if [ -n "$VERSION" ]; then files="announce/$VERSION.md"
+          else git fetch -q --depth=1 origin "$BEFORE"; files="$(git diff --name-only --diff-filter=A "$BEFORE" HEAD -- 'announce/*.md')"; fi
+          [ -n "$files" ] || { echo "No new version."; exit 0; }
+          for f in $files; do node tools/announce.mjs "$f"; done
