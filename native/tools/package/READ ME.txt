@@ -22,14 +22,11 @@ ON FOOT
   G             throw a punch        Esc           back, or pause
 
 AT WORK ON A CAR
-  Left mouse    turn a bolt, pull a part out, put it back
-  H (or Q)      show what comes next, whenever you are lost
-  N             call the parts store
-  R             loosen or tighten
-  E             take up the next part from the blanket, or lay it down
-  Right mouse   hold it to turn the view, with the wheel to move closer
-  W A S D       move the view along the car
-  Mouse wheel   next or previous tool
+  Left mouse    click what glows: it comes off. Click again: it goes back on
+  H             show what comes next, whenever you are lost
+  Right mouse   hold it to look round         Mouse wheel   closer
+  W A S D       move the view along the car   Esc           step back
+  Would you rather turn every bolt yourself? Settings, Gameplay, Working a bolt, "Turn it yourself". It has keys of its own, which are shown at the bottom right.
 
 IN THE CAR
   W, S          gas, brake           A, D          steer
@@ -47,7 +44,6 @@ WITH A CONTROLLER
   Y             look closely, or start and stop the engine
   D-pad left    notebook             D-pad down    flashlight, headlights
   X             turn a part, handbrake             Menu    pause
-  At work on a car D-pad right and down change the socket, D-pad left calls the parts store.
   Press the right stick: what to do next. Hold it: show or hide the buttons on the screen. In the car it winds the window.
   View: throw a punch
 
@@ -56,6 +52,10 @@ WITH A CONTROLLER
 GOOD TO KNOW
   - A new career begins with "Your first flip": somebody takes you through buying, repairing and selling one car, step by step.
     You can play it again from the pause menu, in a practice garage. Your own garage is not touched by it.
+  - Stand next to your car and press H: it begins the next step for you. Away from it, H says what to do next.
+  - Want to take a car apart right away? "Free workshop" in the main menu: pick any of the 13 cars.
+  - After your first sale there are goals, and they bring money. All of them are in the pause menu.
+  - Out of money is not the end: the landlord waits once, and somebody leaves you an old car.
   - You can walk on while the toolbox is open. Every tool you buy has a page in the handbook (pause menu).
   - Work on your own cars takes nothing from the day. Only driving out, meeting people and auctions do.
   - The game saves by itself. Your saves are in %APPDATA%\Rust to Riches.

@@ -13,8 +13,8 @@ jobs:
     timeout-minutes: 110
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: demo-0.3.0
-      ZIP: RustToRiches-demo-0.3.0-mac.zip
+      VERSION: demo-0.3.1
+      ZIP: RustToRiches-demo-0.3.1-mac.zip
     steps:
       - uses: actions/checkout@v4
       - run: |
