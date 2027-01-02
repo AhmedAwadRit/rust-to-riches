@@ -56,10 +56,14 @@ A Mac is needed to put the app together and to check it. There is none here, so 
 3. A temporary branch `mac-publish` holds the files of `tools/mac`, `licenses/`, `notes.md` and `change.bin`, with `publish.yml` (set its version) in `.github/workflows/`. Pushing it
    starts the job: `app.sh` takes the engine's official Mac program and puts the data in, `package.sh` packs it, `check.sh` unpacks it like a player and lets the game check itself.
    Only after "all good" the zip goes to the release. The Mac's answers come back on the branch `mac-result-publish`. Afterwards delete both branches.
-   For 0.3.0 that took nine minutes, and `change.bin` was 230 KB.
+   For 0.3.0 that took nine minutes, and `change.bin` was 230 KB. Make it before the mirror is thrown away: a new import writes the models anew, and for 0.3.1 `change.bin` was 152 MB.
+   GitHub takes no file over 100 MB, so it went up in pieces (`change_00`, `change_01`), and the job joined them with `cat`.
 
 The Windows zip goes up the same way: no GitHub program is installed here, so a temporary branch `demo-upload` gets the zip in pieces of 90 MB, one commit and push each, about 1.5 minutes
 a piece. The last push adds the job that joins them, checks the SHA-256 and makes the release. Delete the branch afterwards. Switch the page only when the file is really there.
+
+When a check fails with `GPU Timeout Error`, look at `load.txt` and the times first: a virtual Mac that has too much to do loses its graphics card. Let the check run again on fresh machines, without publishing, before you
+believe either the game or the machine. GitHub's status page answers only 60 questions an hour; `git ls-remote origin mac-result-publish` can be asked as often as you like.
 
 The app is not signed by Apple (that takes a paid account), so macOS stops it once: System Settings, Privacy & Security, Open Anyway. GitHub's Intel Mac is of no use: its
 graphics card is a stand-in on which even an empty game crashes.

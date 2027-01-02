@@ -22,6 +22,12 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-02: 0.3.1 is published for Windows and Mac**
+- https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.3.1 , with the page and the README. The source of it is 856afc8 (the game in it was built from 22fada5; what came after are read-me files).
+- On GitHub's virtual Mac both programs passed their check. The first try failed: with the program for Intel the graphics card was lost (`GPU Timeout Error`) when the first car came in. That machine took 805 seconds for a check
+  that took 299 with 0.3.0. Nothing in how a car is drawn has changed since 0.3.0, and three later runs on fresh machines passed. So nothing was published from the first try, and the second job passed both.
+- Found on the way, and open: **with Metal the first start takes 638 seconds to the title there, 178 with 0.3.0**. See KNOWN_ISSUES.
+
 **2027-01-02, 0.3.1: goals**
 - After the first sale the list under the money was gone and nothing said what to aim for. Now there are 15 goals (`play/goals.gd`), from "Sell 3 cars" to "Buy the whole building". They show you the town one thing after the other:
   tools, orders, a second bay, the auction, Rico. Each pays once. The next three stand under the money, the first with a word about how; not at a seller's, not while you work. All of them: Goals in the pause menu.

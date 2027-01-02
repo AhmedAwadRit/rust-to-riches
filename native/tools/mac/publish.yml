@@ -5,6 +5,7 @@ name: Publish the Mac version
 on:
   push:
     branches: [mac-publish]
+    paths: ['.github/workflows/publish.yml']
 permissions:
   contents: write
 jobs:
@@ -20,9 +21,11 @@ jobs:
       - run: |
           set -e; mkdir -p ~/result ~/unpacked
           gh release download "$VERSION" -p "RustToRiches-$VERSION-windows.zip" -O ~/game.zip --repo "$GITHUB_REPOSITORY"; unzip -qjo ~/game.zip "*.pck" -d ~/unpacked; rm ~/game.zip
-          python3 delta.py apply "$(ls ~/unpacked/*.pck)" change.bin ~/new.pck; rm -rf ~/unpacked
+          [ -f change.bin ] || cat change_* > change.bin; python3 delta.py apply "$(ls ~/unpacked/*.pck)" change.bin ~/new.pck; rm -rf ~/unpacked
           bash app.sh ~/new.pck ~/out > ~/result/build.txt 2>&1 || { tail -40 ~/result/build.txt; exit 1; }
           bash package.sh ~/out/"Rust to Riches.app" . ~/"$ZIP" 2>&1 | tee ~/result/package.txt; rm -rf ~/out; mkdir ~/player; ditto -x -k ~/"$ZIP" ~/player
+      # How busy the machine is: a virtual Mac that is too slow loses its graphics card (GPU timeout), and that is not the game's fault.
+      - run: (while true; do echo "$(date +%T) $(sysctl -n vm.loadavg)"; sleep 10; done) > ~/result/load.txt 2>/dev/null &
       - run: bash check.sh ~/player/"Rust to Riches for Mac/Rust to Riches.app" ~/result/check arm64 3600
       # The program for Intel. Without this setting the virtual graphics card tears every shape. AMD cards do without the heaps anyway.
       - run: |

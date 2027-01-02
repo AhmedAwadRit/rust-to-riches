@@ -1,6 +1,6 @@
 # Known issues
 
-What is wrong or missing in the native game today. Newest state: 2027-01-01.
+What is wrong or missing in the native game today. Newest state: 2027-01-02.
 
 ## Serious
 
@@ -12,9 +12,9 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
    2026-12-31, midday). Repaired in 0.2.2, and `tests/play/fix.gd` plays whole repairs with real keys.
    Version 0.2.2 was not handed out either: on the four cars with a V8 the gearbox (41 kg) could not be taken out, and with it no clutch, no synchromesh and no
    rear main seal. Repaired in 0.2.3: on stands, the floor jack lets it down.
-   **In 0.3.0, the published version, a sale can get stuck.** When a buyer names a fault they found, your answer changes nothing on the screen: the two answers stay, there is no price and
+   **In 0.3.0 a sale can get stuck.** When a buyer names a fault they found, your answer changes nothing on the screen: the two answers stay, there is no price and
    no way to walk away, and only closing the game helps. Found on 2027-01-01 in the source that 0.3.0 was built from, not tried in the published .exe. Repaired in 0.3.1 (`play/facts.gd`,
-   `talk`), which is not published.
+   `talk`), published on 2027-01-02.
 2. **With Vulkan this PC's graphics driver resets. The game now uses Direct3D 12.** Windows counted 36 resets between 2026-12-30 10:44 and 2026-12-31 05:23,
    and three in the whole year before. Each one belongs to a run of this game, and the game is then gone at once. What was found on 2026-12-31:
    - One view of the street, 1920 x 1080, a few people walking, nothing else drawing: **lost in 8 of 8 runs with Vulkan**, after 25 to 113 seconds.
@@ -41,8 +41,10 @@ What is wrong or missing in the native game today. Newest state: 2027-01-01.
 5. **In Windows demo 0.2.7, paint, clothes and beards fail with OpenGL**, which the engine falls back to on a PC without Direct3D 12 and Vulkan. Repaired in 0.3.0.
 6. **No real Mac has run the Mac version yet.** On GitHub's virtual Mac both programs in it pass their check with the right pictures: the one for Apple chips (Metal) and the one for
    Intel (Vulkan through MoltenVK). Intel needs macOS 11 or newer, Apple chips need macOS 13 or newer: that is how the engine is built. Intel's own graphics chips may draw badly;
-   the way out is OpenGL. After 0.3.0 the game finds it by itself. 0.3.0 needs the Terminal: `open -a "Rust to Riches" --args --rendering-method gl_compatibility`.
+   the way out is OpenGL. From 0.3.1 on the game finds it by itself. 0.3.0 needs the Terminal: `open -a "Rust to Riches" --args --rendering-method gl_compatibility`.
 
+   **The first start on an Apple chip has become slower.** To the title with an empty shader cache on the virtual Mac: 638 s in 0.3.1, 178 s in 0.3.0 (Metal). The check as a whole took 775 and 805 s in two runs, 299 before.
+   For Intel (Vulkan): 155, 190, 193 and 221 s, before 128 to 161. Why is not known. Later starts were not measured. The page and the release say that it takes long.
 7. **Until 0.2.7, washing, grinding and painting your own car never changed its price.** The surface measured itself, but nobody wrote the result down.
    Repaired in 0.3.0 (`play/car.gd`); careers from before are measured again when they load. `tests/play/test_body_counts.gd`.
 
