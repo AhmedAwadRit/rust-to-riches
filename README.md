@@ -2,28 +2,29 @@
 
 Buy damaged cars, find out what is wrong with them, repair them with your own hands, haggle, and sell them for a profit. A first-person game for Windows and Mac, free.
 
-### [Download for Windows](https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.3.0/RustToRiches-demo-0.3.0-windows.zip)
+### [Download for Windows](https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.3.1/RustToRiches-demo-0.3.1-windows.zip)
 
-Demo 0.3.0, a zip of 892 MB. Unpack all of it and start `RustToRiches.exe`. Windows may warn you about an unknown publisher, because the game is not signed: choose **More info**, then **Run anyway**. The first start can take up to two minutes. What is new is on the [release page](https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.3.0).
+Demo 0.3.1, a zip of 894 MB. Unpack all of it and start `RustToRiches.exe`. Windows may warn you about an unknown publisher, because the game is not signed: choose **More info**, then **Run anyway**. The first start can take up to two minutes. What is new is on the [release page](https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.3.1).
 
 ### [Download for Mac](https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.3.0/RustToRiches-demo-0.3.0-mac.zip)
 
-The same demo for Macs, a zip of 866 MB. It needs macOS 11 or newer on an Intel Mac, and macOS 13 or newer on a Mac with an Apple chip. Unpack it and drag **Rust to Riches** into your Applications folder. The game is not signed by Apple, so macOS stops it the first time: close the message, open **System Settings, Privacy & Security**, scroll down and choose **Open Anyway**. On macOS 12 and older, hold Control, click the game, choose **Open**, and then **Open** once more. The first start takes several minutes. This version is new: it passed the game's own check on a virtual Mac, but no person has played it on one yet, and Intel Macs are untested.
+That is demo 0.3.0 for Macs, a zip of 866 MB. Version 0.3.1 follows shortly. It needs macOS 11 or newer on an Intel Mac, and macOS 13 or newer on a Mac with an Apple chip. Unpack it and drag **Rust to Riches** into your Applications folder. The game is not signed by Apple, so macOS stops it the first time: close the message, open **System Settings, Privacy & Security**, scroll down and choose **Open Anyway**. On macOS 12 and older, hold Control, click the game, choose **Open**, and then **Open** once more. The first start takes several minutes. This version is new: it passed the game's own check on a virtual Mac, but no person has played it on one yet, and Intel Macs are untested.
 
 ![A rusty yellow convertible in the garage, the harbor behind it](public/windows/found.webp)
 
 A new career begins with a guided first flip, and **H** says what to do next whenever you are lost. You start with $1,500, a garage with one bay, and a fridge magnet that knows where the filler is.
 
-- **Look before you pay.** Open the hood, crawl underneath, take it for a test drive. Every look costs the seller some patience, and everything you find is a reason to pay less.
-- **Turn every bolt yourself.** Pick the socket, find the bolt, turn it. Rusty ones snap, and the ones you forget to tighten come back as a new fault. Thirteen cars and four engines come apart piece by piece.
+- **Look before you pay.** Open the hood, crawl underneath, take it for a test drive. Looking costs nothing, and everything you find is a reason to pay less.
+- **Click what glows.** The next part lights up blue: click it, watch the screws come out, and put the new one in. Nothing can break. Thirteen cars and four engines come apart piece by piece. If you would rather turn every bolt yourself, there is a setting for that.
 - **Measure instead of guessing.** A compression gauge, a multimeter, a stethoscope and a set of ramps tell two faults with the same symptom apart.
 - **Get the rust out.** Wash, grind, prime and spray. Or spray straight over it and hope it stays hidden until the car is sold.
 - **Decide what to tell the buyer.** Honesty lowers the price. A lie may bring them back, or take you to small claims court.
+- **Pick any car you like** in the free workshop and take it apart, with every tool and no clock.
 - **Outbid Rico** at the auction, take orders, rent more bays, and save up to buy the whole place.
 
 | | |
 | --- | --- |
-| ![A wrench on a bolt in a rusty engine bay](public/windows/bolt.webp) | ![A compression gauge on an engine, with the four readings on a card](public/windows/gauge.webp) |
+| ![The next part glows blue: click it and it comes off](public/windows/glow.webp) | ![A compression gauge on an engine, with the four readings on a card](public/windows/gauge.webp) |
 | ![A seller next to their car on a driveway](public/windows/visit.webp) | ![Haggling with a buyer over the price](public/windows/buyer.webp) |
 
 **You need** Windows 10 or 11 (64 bit), a graphics card with Direct3D 12 and at least 3 GB of video memory (4 is better), and 2 GB of disk space. Or a Mac: an Intel Mac with macOS 11 or newer and a graphics card of its own with 4 GB, or a Mac with an Apple chip and macOS 13 or newer. Keyboard and mouse, or a controller. No account, no internet.
