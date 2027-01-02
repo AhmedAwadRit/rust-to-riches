@@ -259,3 +259,64 @@ func test_what_you_find_under_a_lid_is_mended_while_it_is_open() -> void:
 		T.check(SimFaults.FAULTS[f].benign or not SimCar.has_fault(car.car, f), "%s: mended in %d clicks" % [f, n])
 		T.check(SimCar.suspicions(car.car).is_empty(), "%s: and nobody wonders any more: %s" % [f, SimCar.suspicions(car.car)]) # a loose heat shield only rattles
 		await _end()
+
+func test_eyes_walk_round_the_car_and_past_people() -> void:
+	var half := Vector2(0.8, 1.9)
+	var metal := Rect2(-half + Vector2(0.06, 0.06), half * 2.0 - Vector2(0.12, 0.12))
+	var spots := [Vector2(-2.0, -5.2), Vector2(1.3, -2.8), Vector2(1.8, 0.3), Vector2(1.4, 2.7), Vector2(-1.4, 0.0), Vector2(0.1, -2.65), Vector2(-1.6, 1.6), Vector2(0.9, 2.4)]
+	var seller := Vector2(1.25, -2.45)
+	for a: Vector2 in spots:
+		for b: Vector2 in spots:
+			if a == b:
+				continue
+			var way := LookOver.around(a, b, half)
+			var dry := true
+			for i in way.size() - 1:
+				dry = dry and not LookOver._crosses(metal, way[i], way[i + 1])
+			T.check(dry and way[0] == a and way[-1] == b, "from %s to %s not through the car: %s" % [a, b, way])
+			if a.distance_to(seller) > 0.7 and b.distance_to(seller) > 0.7:
+				way = LookOver.around(a, b, half, [seller])
+				var clear := INF
+				for i in way.size() - 1:
+					clear = minf(clear, Geometry2D.get_closest_point_to_segment(seller, way[i], way[i + 1]).distance_to(seller))
+				T.check(clear > 0.55, "from %s to %s past the seller at %.2f m" % [a, b, clear])
+
+## All the looks of a car one after the other, in and out by the door, with somebody beside it. It ends where the player stands.
+func test_every_look_comes_to_an_end() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var c := Car.make(SimCar.create(SimRng.make(4), "pico", "look1", 0.5))
+	tree.root.add_child(c)
+	c.park(true)
+	var me := Camera3D.new()
+	tree.root.add_child(me)
+	me.global_position = Vector3(-2.0, 1.65, -5.0)
+	me.look_at(Vector3(0, 0.9, 0))
+	var seller := Node3D.new()
+	tree.root.add_child(seller)
+	seller.global_position = Vector3(1.25, 0, -c.size.z * 0.5 - 0.55)
+	var eyes := LookOver.new()
+	tree.root.add_child(eyes)
+	eyes.people = [seller]
+	var half := Vector2(c.size.x, c.size.z) * 0.5
+	var metal := Rect2(-half * 0.9, half * 1.8)
+	var through := []
+	var near := [9.0]
+	var was := [Vector3.INF]
+	var watch := func() -> void:
+		var p := c.to_local(eyes.camera.global_position)
+		near[0] = minf(near[0], Vector2(p.x - 1.25, p.z + c.size.z * 0.5 + 0.55).length() if eyes.busy else 9.0)
+		if was[0] != Vector3.INF and not eyes._in_car(was[0]) and not eyes._in_car(p) and LookOver._crosses(metal, Vector2(was[0].x, was[0].z), Vector2(p.x, p.z)):
+			through.append([was[0], p])
+		was[0] = p
+	tree.process_frame.connect(watch)
+	for id: String in Guide.LOOKS:
+		was[0] = Vector3.INF
+		await eyes.run(c, id, eyes.camera if eyes.camera.current else me)
+		T.check(not eyes.busy, "%s ends" % id)
+	await eyes.done(me)
+	tree.process_frame.disconnect(watch)
+	T.check(me.current, "back in your own head")
+	T.check(through.is_empty(), "never straight through the car: %s" % [through])
+	T.check(near[0] > 0.4, "and not through the seller: %.2f m" % near[0])
+	for n: Node in [eyes, me, seller, c]:
+		n.free()

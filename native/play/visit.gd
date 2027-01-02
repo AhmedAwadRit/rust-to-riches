@@ -41,7 +41,8 @@ func open(listing: Dictionary) -> void:
 	main.add_child(who)
 	var side := _home.basis.x
 	var nose := -_home.basis.z
-	who.global_position = _ground(_home.origin + nose * (car.size.z * 0.5 + 0.55) + side * 1.25)
+	# On the other side at Rico's: a flag stands between you and that corner of the car.
+	who.global_position = _ground(_home.origin + nose * (car.size.z * 0.5 + 0.55) + side * (-1.75 if l.get("rico", false) else 1.25))
 	if main.town and not l.get("rico", false) and Where.seller(l.sellerName).get("spot", "") == id:
 		var place: Dictionary = main.town.seller(l.sellerName)
 		if place.has("stand"):
@@ -51,6 +52,9 @@ func open(listing: Dictionary) -> void:
 	main.player.place(Transform3D(Basis.IDENTITY, _ground(_home.origin + nose * (car.size.z * 0.5 + 3.4) - side * 2.0) + Vector3.UP * 0.05))
 	main.player.face(car.global_position + Vector3.UP * 0.9)
 	who.call("look_at_point", main.player.cam.global_position)
+
+func bystanders() -> Array:
+	return [who]
 
 func _ground(p: Vector3) -> Vector3:
 	return Where.grounded(main.get_world_3d(), Transform3D(Basis.IDENTITY, p)).origin

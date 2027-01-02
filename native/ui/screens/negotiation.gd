@@ -8,7 +8,7 @@ extends Screen
 
 const REPLY := {
 	"own": ["Take something off for it", ""],
-	"explain": ["Show them it is harmless", "You have proof."],
+	"explain": ["Show them it is harmless", "You have proof. It costs you nothing."],
 	"deny": ["\u201cThey all do that\u201d", "A lie. It may come back."],
 	"tell": ["Tell them what is wrong with that one", "You have seen it too. Rico will hear about it."],
 	"papers": ["Show your receipts", "Good parts, on paper."],
@@ -148,7 +148,11 @@ func _answers(c: Control, raised: Dictionary) -> void:
 	c.add_child(Kit.row([Kit.icon("eye", 28, Look.IVORY), Kit.text(about, "Strong", null, true)], 12))
 	var r := Kit.row([], Look.S1)
 	var first := true
-	for how: String in data.get("replies", ["own", "deny"]):
+	var all: Array = data.get("replies", ["own", "deny"]).duplicate()
+	if all.has("explain"): # free, and it always works: that is the one to light
+		all.erase("explain")
+		all.push_front("explain")
+	for how: String in all:
 		var w: Array = REPLY[how]
 		var sub: String = "Costs you about %s, and they like you for it." % Look.money(data.off) if how == "own" and data.get("off", 0) else "They like you for it." if how == "own" else w[1]
 		var b := Kit.line_button(Kit.col([Kit.text(w[0], "Strong", null, true), Kit.text(sub, "Small", null, true)], 2), do.bind("reply", {"how": how}), how)

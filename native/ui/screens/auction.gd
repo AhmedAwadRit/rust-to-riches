@@ -1,7 +1,7 @@
 extends Screen
 ## The auction in three parts: looking the cars over, bidding on one, and what became of it.
 ## data: phase ("look", "bid", "over"), cash
-## look: minutes (left to look at all of them), lots [{id, title, miles, start, looked (checks done), known (short line about what you found), done ("", "you", a name, "unsold"), price}]
+## look: minutes (left to look at all of them), lots [{id, title, miles, start, looked (checks done), seen (all of them), most (then: worth up to), known (short line about what you found), done ("", "you", a name, "unsold"), price}]
 ## bid: title, note ("Lot 2 of 4, 88,000 miles"), price, high ("" , "you", a name), count (0, 1 going once, 2 going twice), next (what a bid costs now), jump (a big step), can (you may bid), why, most (worth it up to),
 ##   line (what the auctioneer says), bidders [{id, name, about (their tell), out}], proof [{id, label, told}] things you could say out loud
 ## over: title, won, to (name), price, had [what was wrong with it], line
@@ -15,18 +15,28 @@ func build() -> void:
 
 func _look() -> void:
 	var c := page(0.74 if tight() else 0.56)
-	c.add_child(heading("Auction", "Look at all of them for as long as you like. Bidding on one ends the looking." if data.get("minutes", 0) > 0 else "Time to bid."))
+	c.add_child(heading("Auction", "Look them over first, it costs nothing. Then bid on one that is worth more than it costs. With the first bid the looking is over." if data.get("minutes", 0) > 0 else "Time to bid."))
 	var l := Kit.col([], 6)
+	# What is lit: the first one you have not seen, and when you have seen them all, the one with the most in it.
+	var left: Array = data.get("lots", []).filter(func(x: Dictionary) -> bool: return not x.get("done", ""))
+	var fresh: Array = left.filter(func(x: Dictionary) -> bool: return not x.get("seen", false)) if data.get("minutes", 0) > 0 else []
+	var good: Array = left.filter(func(x: Dictionary) -> bool: return x.get("seen", false) and x.get("most", 0) > x.start)
+	good.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.most - x.start > y.most - y.start)
 	for x: Dictionary in data.get("lots", []):
 		var done: String = x.get("done", "")
 		var a := Kit.col([Kit.text(x.title, "Strong", Look.SILVER if done else null, true), Kit.text("%s, starts at %s" % [x.get("miles", ""), Look.money(x.start)] if not done else {"you": "Yours for %s", "unsold": "Nobody wanted it at %s"}.get(done, done + " paid %s") % Look.money(x.get("price", 0)), "Small", null, true)], 2)
 		if x.get("known", "") and not done:
 			a.add_child(Kit.text(x.known, "Small", Look.IVORY, true))
+		if x.get("seen", false) and not done:
+			var pays: bool = x.get("most", 0) > x.start
+			a.add_child(Kit.text("Worth up to %s to you." % Look.money(x.most) if pays else "Not worth the price it starts at.", "SmallStrong", Look.GREEN if pays else Look.RED_TEXT, true))
 		var r := Kit.row([a], Look.S2)
 		if not done:
-			var b1 := Kit.button("Look it over", do.bind("inspect", {"id": x.id}), "Plain", "", "inspect " + x.id)
+			var b1 := Kit.button("Look again" if x.get("seen", false) else "Look it over", do.bind("inspect", {"id": x.id}), "Go" if fresh and fresh[0] == x else "Plain", "", "inspect " + x.id)
 			Kit.off(b1, data.get("minutes", 0) <= 0)
-			var b2 := Kit.button("Bid on it", do.bind("start", {"id": x.id}), "Plain", "gavel", "start " + x.id)
+			var b2 := Kit.button("Bid on it", do.bind("start", {"id": x.id}), "Go" if fresh.is_empty() and good and good[0] == x else "Plain", "gavel", "start " + x.id)
+			b1.set_meta("first", not fresh.is_empty() and fresh[0] == x) # Enter does what is lit
+			b2.set_meta("first", fresh.is_empty() and not good.is_empty() and good[0] == x)
 			for b: Button in [b1, b2]:
 				b.size_flags_vertical = SIZE_SHRINK_CENTER
 			Kit.add(r, [b1, b2])
@@ -62,22 +72,23 @@ func _bid() -> void:
 	c.add_child(Kit.row([Kit.wide(price), Kit.wide(room_, 1.1)], Look.S5))
 	c.add_child(Kit.rule())
 	var can: bool = data.get("can", true)
+	var over: bool = data.has("most") and data.get("next", 0) > data.most # more than it is worth: what is lit is letting it go
 	# While you have it there is nothing to bid, but the light stays here. It used to jump to "Let it go", and the next press gave the car away.
 	var bid := Kit.button("Bid %s" % Look.money(data.get("next", 0)), func() -> void:
 		if can:
 			do("bid")
 		else:
-			Look.sound("ui_refuse"), "Go" if can else "Plain", "gavel", "bid")
+			Look.sound("ui_refuse"), "Go" if can and not over else "Plain", "gavel", "bid")
 	if not can:
 		bid.add_theme_color_override("font_color", Look.SILVER)
-	bid.set_meta("first", true)
+	bid.set_meta("first", not (over and can))
 	bid.set_meta("waits", not can)
 	bid.custom_minimum_size.x = 220
 	var jump := Kit.button("Jump to %s" % Look.money(data.get("jump", 0)), do.bind("jump", {}), "Plain", "", "jump")
 	Kit.off(jump, not can)
-	var pas := Kit.button("Let it go", do.bind("pass", {}), "Plain", "", "pass")
-	var over: bool = data.has("most") and data.get("next", 0) > data.most
-	var hint: String = data.get("why", "") if not can else "That is more than it is worth to you." if over else "Worth it up to %s." % Look.money(data.most) if data.has("most") else ""
+	var pas := Kit.button("Let it go", do.bind("pass", {}), "Go" if over and can else "Plain", "", "pass")
+	pas.set_meta("first", over and can)
+	var hint: String = data.get("why", "") if not can else "That is more than it is worth to you." if over else "Worth it up to %s%s" % [Look.money(data.most), "." if data.get("seen", true) else ", as far as you can see from here."] if data.has("most") else ""
 	var h := Kit.text(hint, "Small", Look.RED_TEXT if over and can else Look.SILVER, true)
 	h.size_flags_vertical = SIZE_SHRINK_CENTER
 	c.add_child(Kit.row([bid, jump, pas, h], Look.S2))

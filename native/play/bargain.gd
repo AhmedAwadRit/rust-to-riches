@@ -54,6 +54,14 @@ func _frame() -> void:
 	var d := from - head
 	d.y = 0.0
 	d = d.normalized() if d.length() > 0.2 else -who.global_basis.z
+	# From where you stand, or a few steps to the side when something is in between.
+	var straight := d
+	for turn: float in [0.0, 25.0, -25.0, 50.0, -50.0, 75.0, -75.0]:
+		d = straight.rotated(Vector3.UP, deg_to_rad(turn))
+		if _in_sight(head, head + d * back):
+			break
+		if turn == -75.0:
+			d = straight
 	var side := d.cross(Vector3.UP).normalized()
 	var at := head + d * back + side * 0.28 + Vector3(0, -0.02, 0)
 	var to := Transform3D(Basis.looking_at(head + Vector3(0, -down, 0) - side * 0.06 - at), at)
@@ -62,6 +70,23 @@ func _frame() -> void:
 	camera.make_current()
 	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_method(func(k: float) -> void: camera.global_transform = start.interpolate_with(to, k), 0.0, 1.0, 0.05 if Settings.get_value("gameplay", "reduced_motion", false) else 0.7)
+
+## The flags in front of Rico's cars. They are part of the street and have no body, so no ray finds them (art/town/front.py).
+const FLAGS: Array[Vector2] = [Vector2(-19.0, 23.75), Vector2(-9.6, 23.75), Vector2(-0.8, 23.75), Vector2(8.2, 23.75)]
+
+func _in_sight(head: Vector3, eye: Vector3) -> bool:
+	var a := Vector2(head.x, head.z)
+	var b := Vector2(eye.x, eye.z)
+	for f: Vector2 in FLAGS:
+		if Geometry2D.get_closest_point_to_segment(f, a, b).distance_to(f) < 0.85:
+			return false
+	var q := PhysicsRayQueryParameters3D.create(head, eye, 1 | 1 << 4)
+	var out: Array[RID] = []
+	for n: Variant in [who, who.get("friend"), main.player]:
+		if n is CollisionObject3D:
+			out.append((n as CollisionObject3D).get_rid())
+	q.exclude = out
+	return main.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 func _speak() -> void:
 	var line: String = h.line if h.line else ""

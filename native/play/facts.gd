@@ -8,7 +8,7 @@ const HOW := {"hood": "Open the hood", "under": "Look underneath", "wheels": "Ch
 	"gears": "Run through the gears", "brakeHard": "Brake hard", "handsOff": "Let go of the wheel", "potholes": "Drive over something rough"}
 const SYSTEMS := [["engine", "Engine"], ["cooling", "Cooling"], ["ignition", "Ignition"], ["fuel", "Fuel"], ["electric", "Electrics"], ["drivetrain", "Clutch and gears"], ["brakes", "Brakes"],
 	["chassis", "Steering, suspension"], ["exhaust", "Exhaust"], ["structure", "Chassis"], ["cabin", "Inside"]]
-const GRADES := {"scrap": ["From the junkyard", "Less than half the price, and an hour more work. One in four is as bad as yours."], "new": ["New", "What most people fit. Keep the receipt."], "oem": ["From the maker", "Costs the most, goes in easily, and buyers ask for it."]}
+const GRADES := {"scrap": ["From the junkyard", "Less than half the price, but one in four is as worn as your old one."], "new": ["New", "What most people fit. Keep the receipt."], "oem": ["From the maker", "Costs the most, goes in easily, and buyers ask for it."]}
 const RIVAL_MOOD := {"feud": "Rico wants you gone, and will pay to make it happen.", "sore": "Rico is annoyed with you, and watches what you go to see.",
 	"cool": "Rico buys from the same paper, paints things and sells them. Fast.", "friend": "You two are getting along. Rico passes on a tip now and then."}
 
@@ -249,6 +249,12 @@ static func orders() -> Dictionary:
 			d.lines = SimOrders.needs(o, fit[0]).map(_need_line) if fit else SimOrders.lines(o).map(func(n: String) -> Dictionary: return {"name": SimOrders.AREAS[n].name, "state": "unknown", "why": "You have no car for this yet"})
 		else:
 			d.until = maxi(1, int(o.until) - int(g.day) + 1)
+			# Can you get hold of one? Nobody should promise a car that costs five times what they have.
+			var ads: Array = g.listings.filter(func(l: Dictionary) -> bool: return SimOrders.fits(o, l.car)).map(func(l: Dictionary) -> float: return l.ask)
+			var have: bool = g.cars.any(func(c_: Dictionary) -> bool: return SimOrders.fits(o, c_))
+			d.dear = not have and not ads.is_empty() and ads.min() * 0.8 > g.cash + o.deposit
+			d.near = have or not ads.is_empty() and not d.dear
+			d.where = "You have one in the garage." if have else ("None is in the paper today. You can wait and see: the offer stands for %d more days." % d.until if d.until > 1 else "None is in the paper today, and the offer ends tonight.") if ads.is_empty() else "The one in the paper costs %s, and you have %s." % [money(ads.min()), money(g.cash)] if d.dear else "One is in the paper for %s." % money(ads.min())
 		return d
 	return {"offers": SimOrders.offers(g).map(row), "taken": SimOrders.taken(g).map(row), "full": SimOrders.taken(g).size() >= SimOrders.TAKE_MAX}
 
@@ -525,10 +531,11 @@ static func auction_look(g: Dictionary) -> Dictionary:
 	var a: Dictionary = g.auction
 	return {"phase": "look", "cash": g.cash, "minutes": a.left, "lots": a.lots.map(func(l: Dictionary) -> Dictionary:
 		var car: Dictionary = l.car
+		var all: bool = Guide.LOOKS.all(func(c: String) -> bool: return car.known.checks.has(c))
 		var known: Array = SimHaggle.evidence_cards(car).slice(0, 3).map(func(c: Dictionary) -> String: return c.label.to_lower())
 		var seen := listed(known)
 		var done: String = l.done if l.done else ""
-		return {"id": l.id, "title": SimModels.label(car), "miles": miles_line(car), "start": l.start, "looked": car.known.checks.size(), "known": seen.left(1).to_upper() + seen.substr(1), "done": bidder(done) if SimAuction.BIDDERS.has(done) else "somebody" if done == "gone" else done, "price": l.price if l.price else 0})}
+		return {"id": l.id, "title": SimModels.label(car), "miles": miles_line(car), "start": l.start, "looked": car.known.checks.size(), "seen": all, "most": _most(g, car) if all else 0.0, "known": seen.left(1).to_upper() + seen.substr(1), "done": bidder(done) if SimAuction.BIDDERS.has(done) else "somebody" if done == "gone" else done, "price": l.price if l.price else 0})}
 
 static func bidder(id: Variant) -> String:
 	return SimAuction.BIDDERS[id].name if id != null and SimAuction.BIDDERS.has(id) else "you" if id == "you" else ""
@@ -540,6 +547,6 @@ static func auction_bid(g: Dictionary, a: Dictionary, line: String) -> Dictionar
 	var mine: bool = a.high == "you"
 	return {"phase": "bid", "cash": g.cash, "title": SimModels.label(car), "note": "Lot %d of %d, %s miles" % [g.auction.lots.find(a.lot) + 1, g.auction.lots.size(), miles(car.miles)], "price": a.price, "high": bidder(a.high), "count": a.count, "next": next,
 		"jump": SimAuction.jump_price(a), "can": room and not mine and next <= g.cash and not a.get("pass", false), "why": "No free bay to put it in." if not room else "You are winning." if mine else "You let this one go." if a.get("pass", false) else "You have %s." % money(g.cash),
-		"most": _most(g, car), "line": line,
+		"most": _most(g, car), "seen": Guide.LOOKS.all(func(c: String) -> bool: return car.known.checks.has(c)), "line": line,
 		"bidders": g.auction.crowd.map(func(id: String) -> Dictionary: return {"id": id, "name": bidder(id), "about": SimAuction.BIDDERS[id].tell, "out": a.out.has(id)}),
 		"proof": SimHaggle.evidence_cards(car).filter(func(c: Dictionary) -> bool: return c.kind != "suspect").map(func(c: Dictionary) -> Dictionary: return {"id": c.id, "label": c.label, "told": a.told.has(c.id)})}

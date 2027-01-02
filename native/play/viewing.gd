@@ -128,7 +128,8 @@ func _car_use(car: Car, zone: String) -> void:
 				await check(car, "panels")
 
 ## Look at something. The second time is free: nothing new turns up.
-func check(car: Car, id: String) -> void:
+## `stay`: there is more to look at, so the eyes go on from where they are.
+func check(car: Car, id: String, stay := false) -> void:
 	if busy:
 		return
 	var again: bool = car.car.known.checks.has(id)
@@ -149,9 +150,15 @@ func check(car: Car, id: String) -> void:
 			await _tell(car, id, ask_rules(car, id))
 		await meters.done(main.player.cam)
 	else:
-		await eyes.run(car, id, main.player.cam)
+		eyes.people = bystanders()
+		await eyes.run(car, id, eyes.camera if eyes.camera.current else main.player.cam)
 		if not again:
 			await _tell(car, id, ask_rules(car, id))
+		if stay and not eyes.enough:
+			if car.engine_on:
+				car.stop_engine()
+			busy = false
+			return
 		await eyes.done(main.player.cam)
 	if car.engine_on and not driver.active:
 		car.stop_engine()
@@ -170,14 +177,24 @@ func look_on(car: Car, next: Callable) -> bool:
 	while n.get("do", "") in ["check", "try"] and not SimFaults.CHECKS[n.check].get("drive", false) and not n.check in Meters.KINDS:
 		i += 1
 		main.hud_call("objective", [{"title": "Looking it over", "step": i, "of": maxi(of, i), "text": Guide.CHECK_SAY[n.check] % Facts.short_name(car.car), "part": (i - 1.0) / maxi(of, i)}])
-		await check(car, n.check)
+		await check(car, n.check, true)
 		if not is_instance_valid(car) or not is_inside_tree():
 			return false
 		if eyes.enough or not car.car.known.checks.has(n.check): # enough for now, or it cannot be done and has been said so
 			break
 		n = next.call()
 	main.hud_call("objective", [{}])
+	if eyes.camera.current:
+		busy = true
+		await eyes.done(main.player.cam)
+		Game.soon()
+		busy = false
+		main.hands(true)
 	return not n.get("do", "") in ["check", "try"]
+
+## Who stands around here.
+func bystanders() -> Array:
+	return []
 
 ## Before the hands take something else: whatever they hold is put away.
 func _free_the_hands() -> void:

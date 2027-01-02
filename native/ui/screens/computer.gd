@@ -273,7 +273,7 @@ func _show_mail(m: Dictionary) -> void:
 	if m.get("kind", "") == "refund":
 		var r := HBoxContainer.new()
 		var a := _button(" Give back %s " % Look.money(m.refund), do.bind("refund", {"id": m.id}), "refund " + m.id)
-		var b := _button(" Sold as seen ", do.bind("refuse", {"id": m.id}), "refuse " + m.id)
+		var b := _button(" Refuse: sold as seen ", do.bind("refuse", {"id": m.id}), "refuse " + m.id)
 		for x: Button in [a, b]:
 			x.size_flags_horizontal = SIZE_SHRINK_BEGIN
 			r.add_child(x)

@@ -22,6 +22,16 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-02, 0.3.1: the auction, the phone and Rico, for somebody who sees them for the first time**
+- **At the auction, one click on "Look it over" looks everywhere**, as at a seller's, and comes back to the list, which then says what the car is worth to you. The hint key goes on when you
+  stopped halfway. Lit are the next car you have not seen, then "Bid on it" at the one with the most in it, and "Let it go" as soon as the price is above what it is worth.
+- **What is lit is never the bad choice.** An order lights up when you can get such a car with your money, and says so: in the garage, in the paper for that price, or not today, and then you
+  can wait. "Hand over" is not lit while the list has a red line. When a buyer finds something that you can prove is harmless, that free answer comes first. Enter does what is lit
+  (`test_money.gd`).
+- **The eyes walk round the car.** Between two looks the camera flew in a straight line, through the seats or the seller's sweater. Now it goes round the nose or the tail, gets in by the door
+  and out the same way, keeps clear of people, and goes from one look to the next without going back to you each time (`LookOver.around`, `test_simple.gd`).
+- At Rico's a flag hung in front of the face you talk to. Rico stands on the other side of the car, and the camera steps aside when something is in between (`Bargain._in_sight`).
+
 **2027-01-01, 0.3.1: the second car**
 - The first car has a lesson, the second has not. A test now plays it from the ad to the sale with the hint key and plain clicks (`tests/play/second.gd`), and what follows is what its
   pictures showed.

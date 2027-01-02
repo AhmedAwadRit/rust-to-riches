@@ -285,7 +285,7 @@ static func _talk(state: String) -> Dictionary:
 
 static func _auction(state: String) -> Dictionary:
 	if state == "look":
-		return {"phase": "look", "cash": 4310, "minutes": 11, "lots": [{"id": "l1", "title": "1989 Bremer 320", "miles": "97,400 miles", "start": 1900, "known": "Oily block. Panels are straight."}, {"id": "l2", "title": "1985 Kasai Loaf", "miles": "160,000 miles", "start": 600},
+		return {"phase": "look", "cash": 4310, "minutes": 11, "lots": [{"id": "l1", "title": "1989 Bremer 320", "miles": "97,400 miles", "start": 1900, "seen": true, "most": 3150, "known": "Oily block. Panels are straight."}, {"id": "l2", "title": "1985 Kasai Loaf", "miles": "160,000 miles", "start": 600},
 			{"id": "l3", "title": "1972 Fazzari Nonna", "miles": "54,000 miles", "start": 900, "done": "Rico", "price": 2150}, {"id": "l4", "title": "1984 Stallard Hauler", "miles": "203,500 miles", "start": 800, "done": "unsold", "price": 800}]}
 	if state in ["lost", "won"]:
 		return {"phase": "over", "title": "1989 Bremer 320", "won": state == "won", "to": "" if state == "won" else "Rico", "price": 2900, "had": ["Knocking rod bearings", "Rust under the paint"], "line": "Pay at the window. Mind the step."}

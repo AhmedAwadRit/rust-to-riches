@@ -143,3 +143,54 @@ func test_an_answered_question_goes_away() -> void:
 	T.check("offer" in keys.call() and "walk" in keys.call() and not "own" in keys.call(), "and the price is next: %s" % [keys.call()])
 	s.queue_free()
 	game.close()
+
+## What is lit on a screen is what somebody without any experience presses. It must never be the bad choice.
+func _lit(screen: String, d: Dictionary) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var s: Screen = load("res://ui/screens/%s.gd" % screen).new()
+	tree.root.add_child(s)
+	s.open(d)
+	await tree.process_frame
+	var at := tree.root.gui_get_focus_owner()
+	var key: String = at.get_meta("key", "") if at else ""
+	s.free()
+	return key.get_slice(" ", 0)
+
+func test_an_order_says_whether_you_can_get_the_car() -> void:
+	var game := _career({"seed": 11})
+	var g: Dictionary = game.g
+	g.listings = []
+	g.cars = []
+	g.orders = []
+	var o: Dictionary = SimOrders.new_order(g, SimRng.make(3))
+	o.miles = 0
+	g.orders.append(o)
+	var row := func() -> Dictionary: return Facts.orders().offers[0]
+	T.check(not row.call().near and "wait" in row.call().where, "none in the paper: %s" % row.call().where)
+	T.check(await _lit("orders", Facts.orders()) == "back", "so the light is not on the promise")
+	var car: Dictionary = SimCar.create(SimRng.make(5), o.model, "ad1", 0.5)
+	g.listings.append({"id": "ad1", "car": car, "ask": g.cash + 9000.0, "seen": false})
+	T.check(row.call().dear and not row.call().near, "one you cannot pay: %s" % row.call().where)
+	g.listings[0].ask = g.cash * 0.5
+	T.check(row.call().near and not row.call().dear, "one you can: %s" % row.call().where)
+	T.check(await _lit("orders", Facts.orders()) == "take", "now it is on the order")
+	g.listings = []
+	g.cars.append(car)
+	T.check(row.call().near, "or it is in the garage: %s" % row.call().where)
+	game.close()
+
+func test_the_light_at_the_auction() -> void:
+	var lot := {"id": "a", "title": "A", "miles": "", "start": 500, "known": "", "done": "", "seen": false, "most": 0}
+	var look := {"phase": "look", "minutes": 5, "cash": 2000, "lots": [lot, lot.merged({"id": "b", "seen": true, "most": 900}, true)]}
+	T.check(await _lit("auction", look) == "inspect", "look at what you have not seen")
+	look.lots[0].merge({"seen": true, "most": 300}, true)
+	T.check(await _lit("auction", look) == "start", "then bid")
+	var bid := {"phase": "bid", "title": "B", "note": "", "price": 500, "high": "", "count": 0, "next": 550, "jump": 700, "can": true, "most": 900, "line": "", "bidders": [], "proof": []}
+	T.check(await _lit("auction", bid) == "bid", "below what it is worth")
+	T.check(await _lit("auction", bid.merged({"next": 950}, true)) == "pass", "above it")
+	T.check(await _lit("auction", bid.merged({"next": 950, "high": "you", "can": false}, true)) == "bid", "never away from a car that is yours already")
+
+func test_the_free_answer_comes_first() -> void:
+	var d := {"role": "sell", "car": "Pico", "name": "Somebody", "title": "", "line": "", "temper": 3, "max_temper": 4, "raised": {"label": "White smoke"}, "replies": ["own", "explain", "deny"], "off": 100}
+	T.check(await _lit("negotiation", d) == "explain", "proof costs nothing")
+	T.check(await _lit("negotiation", d.merged({"replies": ["own", "deny"]}, true)) == "own", "without it, the honest one")

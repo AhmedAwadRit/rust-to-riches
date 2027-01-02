@@ -193,7 +193,11 @@ func test_a_door_makes_you_step_back() -> void:
 	for i in 3:
 		await _tree().physics_frame
 	h.interact(p)
-	await _wait(1.2)
+	for i in 400: # by what happens, not by the clock: on a busy computer 1.2 seconds were too short
+		if h.state == Hinge.State.BLOCKED:
+			break
+		await _tree().physics_frame
+	await _wait(0.2)
 	T.check(h.state == Hinge.State.BLOCKED and h.at < 0.9 and p.global_position.x > wall.global_position.x + 0.3, "no room: it waits at %.2f" % h.at)
 	wall.free()
 	p.global_position = was + Vector3(0, 0, 6)

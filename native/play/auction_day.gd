@@ -87,6 +87,9 @@ func close() -> void:
 func all_cars() -> Array:
 	return cars.filter(func(c: Car) -> bool: return c.visible)
 
+func bystanders() -> Array:
+	return crowd.values() + [caller]
+
 func _lot_of(c: Car) -> Dictionary:
 	return Game.g.auction.lots[cars.find(c)]
 
@@ -108,6 +111,22 @@ func take_magnet() -> void:
 		super()
 	else:
 		Game.tell(r.why, "warn")
+
+## The next look at this car. {} when there is nothing left to see here.
+func _to_look(c: Car) -> Dictionary:
+	for id: String in Guide.LOOKS:
+		if not c.car.known.checks.has(id) and refusal(c, id) == "":
+			return {"do": "check", "check": id, "car": c}
+	return {}
+
+## The same as at a seller's: one press looks at all of the car you stand at. Then it is back to the list.
+func hint() -> void:
+	main.hud_call("hush", [])
+	var c := nearest()
+	if c == null or _to_look(c).is_empty():
+		yard()
+	elif await look_on(c, _to_look.bind(c)) and main.stack.top() == null:
+		yard()
 
 func yard() -> void:
 	tip("auction", "Look at all four cars first, for as long as you like. The bidding starts when you are ready. Watch who gives up early: they are telling you something.")
@@ -213,6 +232,8 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 			main.player.place(Transform3D(Basis.IDENTITY, _on(cars[i].to_global(Vector3(2.0, 0, -2.2))) + Vector3.UP * 0.05))
 			main.player.face(cars[i].global_position + Vector3.UP * 0.8)
 			main.hands(true)
+			if Guide.simple() and await look_on(cars[i], _to_look.bind(cars[i])) and main.stack.top() == null:
+				yard() # and the list says what it is worth
 		"start":
 			await _start(d.id)
 		"bid", "jump":

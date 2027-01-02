@@ -112,7 +112,35 @@ func _auction() -> void:
 	await shot("days_yard")
 	var day: Node = main.trip
 	await choose("inspect " + g.auction.lots[0].id)
-	if await until(free_hands, "walking round the yard", 5):
+	if Guide.simple(): # one click, and it is looked over
+		var c: Car = day.cars[0]
+		await sec(5.0)
+		await shot("days_looking")
+		ok(await until(func() -> bool: return has("auction"), "the list again", 40), "back at the list")
+		ok(Guide.LOOKS.all(func(x: String) -> bool: return c.car.known.checks.has(x)), "all of it looked at: %s" % [c.car.known.checks])
+		await sec(0.5)
+		await shot("days_looked")
+		# Enough of the next one halfway, and then the hint key goes on with it.
+		c = day.cars[1]
+		await choose("inspect " + g.auction.lots[1].id)
+		await sec(4.0)
+		key(KEY_ESCAPE, true)
+		await frames(3)
+		key(KEY_ESCAPE, false)
+		if await until(free_hands, "walking round the yard", 8):
+			ok(day.nearest() == c, "still beside it")
+			key(KEY_H, true)
+			await frames(3)
+			key(KEY_H, false)
+			ok(await until(func() -> bool: return has("auction"), "the list after the hint key", 45), "back at the list")
+			ok(Guide.LOOKS.all(func(x: String) -> bool: return c.car.known.checks.has(x)), "the hint key looks at all of it: %s" % [c.car.known.checks])
+		for i in [2, 3]:
+			await choose("inspect " + g.auction.lots[i].id)
+			await sec(1.0)
+			ok(await until(func() -> bool: return has("auction"), "the list again", 40), "back at the list")
+		await sec(0.5)
+		await shot("days_looked_all")
+	elif await until(free_hands, "walking round the yard", 5):
 		var car: Car = day.cars[0]
 		var left: float = g.auction.left
 		await _look(car, "engine", before_the_engine(car), car.spots.engine, "hood")
@@ -319,6 +347,7 @@ func _paint() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	print("- the bodywork")
+	Toolkit.give(["polish"]) # a new garage has none
 	game.g.cash = 5000.0
 	game.g.used = 0.0
 	_empty()
