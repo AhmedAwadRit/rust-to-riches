@@ -80,6 +80,13 @@ the title. Two starts in a row that break off before the title lead there as wel
 browser game and the page and replaces the branch `gh-pages`. When a version is released, the paragraph and the button under `id="get"` in `index.html` change.
 The two pictures you rub are `tests/play/page.gd`, the others come from `tests/play/pad.gd -- keys <folder>`. The two prices are printed by `page.gd`: they are the game's own.
 
+## The post about a new version
+
+The user wants every version with its patch notes posted to their webhook (asked for on 2027-01-02). The address is in the repository secret `RUST_TO_RICHES`, and nobody but the job can read it.
+Last step of a release, when the downloads are really there: write `announce/<version>.md` on branch `main` (like `0.3.1.md`: a head with title, version and picture, then up to 4,000 characters), look at it with
+`node tools/announce.mjs announce/<version>.md --dry`, and push. The job `announce.yml` posts a new file once, with the links and sizes from the release. A file that is changed later posts nothing; to post again,
+start the job by hand on GitHub. `announce/logo.png` is the picture of the sender. A release itself still needs the user's yes every time.
+
 ## Traps that cost us time
 
 - **`set_process(false)` or `set_process_input(false)` in `_init()` does nothing.** The engine switches on whatever `_process` and `_input` a node has when it enters
