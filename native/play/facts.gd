@@ -266,7 +266,7 @@ static func next_rank(g: Dictionary) -> Dictionary:
 
 static func finances() -> Dictionary:
 	var g := Game.g
-	var d := {"cash": g.cash, "rent": 0 if g.ownsLot or Game.free else SimGame.bay_info(g).rent, "rent_days": rent_days(g), "owns": g.ownsLot, "rank": SimGame.rank_of(g), "next_rank": next_rank(g), "profit": g.stats.profit,
+	var d := {"cash": g.cash, "rent": 0 if g.ownsLot or Game.free else SimGame.bay_info(g).rent, "rent_days": rent_days(g), "owed": Lifeline.owed(), "owns": g.ownsLot, "rank": SimGame.rank_of(g), "next_rank": next_rank(g), "profit": g.stats.profit,
 		"sold": g.stats.sold, "secrets": g.stats.lies, "name_word": SimPlay.rep_word(g),
 		"cars": g.cars.map(func(c: Dictionary) -> Dictionary: return {"title": SimModels.label(c), "paid": c.get("paid", 0), "spent": c.get("spent", 0), "value": SimGame.asking(g, c, [])})}
 	if g.stats.best:

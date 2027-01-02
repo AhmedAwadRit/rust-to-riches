@@ -7,6 +7,8 @@ extends Screen
 func build() -> void:
 	var c := paper(1280, room(920))
 	var rent: String = "The building is yours. No rent." if data.get("owns", false) else "Rent of %s is due %s." % [Look.money(data.get("rent", 0)), "tomorrow" if data.get("rent_days", 1) <= 1 else "in %d days" % data.rent_days]
+	if data.get("owed", 0) > 0:
+		rent += " You still owe %s from last time. It comes off your next sale." % Look.money(data.owed)
 	c.add_child(Kit.col([Kit.text("Money", "Head", Look.INK), Kit.text(rent, "Body", Look.INK_RED if data.get("rent", 0) > data.get("cash", 0) and not data.get("owns", false) else Look.INK_SOFT, true)], 0))
 	c.add_child(Kit.rule(Look.INK_LINE))
 	var a := Kit.col([], Look.S1)

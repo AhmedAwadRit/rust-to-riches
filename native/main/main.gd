@@ -460,7 +460,7 @@ func _start(make: Callable) -> void:
 	shop.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(shop)
 	shop.go.connect(_go)
-	if Game.extra.get("tutorial", {}).get("on", false):
+	if Game.extra.get("tutorial", {}).get("on", false) and Game.g.over != "broke": # then there is no car left to learn on, see Lifeline
 		tutorial = Tutorial.new()
 		tutorial.main = self
 		add_child(tutorial)

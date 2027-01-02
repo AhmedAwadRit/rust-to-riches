@@ -248,6 +248,12 @@ func test_the_rest_of_the_day() -> void:
 	g.day = 7
 	n = Guide.day(shop)
 	T.check(n.do == "night" and "reach" in n.say and "rent" in n.how, "no money: %s %s" % [n.say, n.how])
+	g.cars = [car.car]
+	car.car.status = "sale"
+	game.extra.owed = 100.0
+	n = Guide.day(shop)
+	T.check("takes one" in n.how, "the landlord does not wait again: %s" % n.how)
+	game.extra.owed = 0.0
 	g.cash = 9000.0
 	g.cars = [car.car]
 	car.car.status = "sale"
@@ -269,3 +275,27 @@ func test_the_rest_of_the_day() -> void:
 	n = Guide.day(shop)
 	T.check(n.get("ad", "") == g.listings[0].id and "Danielle" in n.say, "the car they want is in the paper: %s" % n.say)
 	_end()
+
+func test_no_money_is_not_the_end_of_the_hints() -> void:
+	await _begin("pico", {"rockerGasket": ["oilyBlock"]})
+	car.car.known.proven = ["rockerGasket"]
+	game.g.cash = 300.0
+	T.check(Guide.after(car).do != "sell", "with money: %s" % Guide.after(car).say)
+	game.g.cash = 3.0
+	var n := Guide.after(car)
+	T.check(n.do == "sell" and "no money" in n.say, "without: %s" % n.say)
+	# The lid is off already when the money is gone: it goes back on, and nothing is asked of you that you cannot pay.
+	repair.begin(car, player)
+	await _wait(3)
+	var asm := car.asm
+	for p: String in asm.cure_parts("rockerGasket"):
+		for q: String in asm.before(p) + [p]:
+			if asm.is_on(q):
+				for id: String in asm.parts[q].get("bolts", []):
+					asm.state.bolts[id] = {"state": "out", "turn": 1.0}
+				asm.ps(q).on = false
+	n = Guide.engine(repair)
+	T.check(n.do != "buy_part", "nothing to buy: %s" % n.get("say", n))
+	car.car.body.metrics.bare = 0.05
+	T.check(Guide.body_step(car).is_empty(), "no paint without money")
+	await _end()

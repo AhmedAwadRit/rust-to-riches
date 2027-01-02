@@ -22,6 +22,17 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-02, 0.3.1: out of money is not out of the game**
+- Whoever had no car and no money when the rent was due lost the whole career, and until that night the hint key only said that new ads come in the morning. Now there is a helping hand
+  (`play/lifeline.gd`, in the settings under Gameplay, on by default; `test_lifeline.gd`). The rules of the browser game are as they were, it works around them.
+- **The landlord waits once.** What is missing is owed, shows in the money book, and comes off the next sale. Still owing when the next rent is due: then a car goes, as before. During the
+  lesson the landlord always waits, or the lesson would have no car left.
+- **No car, and none in the paper that you can pay for: in the morning somebody has left an old Pico in your bay.** They say what it needs, two small parts that every garage has the tools
+  for, and there is enough under the seat to buy them. Mended it brings about as much as a new career starts with, so going broke on purpose gains nothing.
+- A career that had already ended opens again when it is loaded. With the helping hand off it ends as it used to, and the last page says how to save it.
+- **The hint key no longer asks for a part or a tool you cannot pay for.** It went on about it for ever. Now it says to sell the car as it is and to say so, and it puts back what is off.
+- Played with real keys: `second.gd start=broke` from $12 and the rent due tonight to a sold car and the rent paid, and `days.gd only=closed`.
+
 **2027-01-02, 0.3.1: the auction, the phone and Rico, for somebody who sees them for the first time**
 - **At the auction, one click on "Look it over" looks everywhere**, as at a seller's, and comes back to the list, which then says what the car is worth to you. The hint key goes on when you
   stopped halfway. Lit are the next car you have not seen, then "Bid on it" at the one with the most in it, and "Let it go" as soon as the price is above what it is worth.

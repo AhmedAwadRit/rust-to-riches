@@ -222,6 +222,7 @@ func _talked(deal: bool, h: Dictionary) -> void:
 	if deal:
 		h.loose = shop.will_come_undone(_car)
 		var r: Dictionary = SimPlay.settle_sell(g, c, h)
+		Lifeline.settle(g)
 		Game.save()
 		await _drive_off(_car, talk.who)
 		sold.emit(shop.album.sold(c, Facts.sold(c, h.who, h.price, r, "", before)))
@@ -289,6 +290,7 @@ func hand_over(o: Dictionary, car: Dictionary) -> void:
 	await walk_round(who, ids.map(func(id: String) -> Dictionary: return {"at": LOOK[id][0], "text": LOOK[id][1], "hit": r.get("refused", []).any(func(x: Dictionary) -> bool: return x.id == id)}))
 	await _come_over(who)
 	if r.get("done", false):
+		Lifeline.settle(g)
 		who.call("mood", "happy")
 		who.call("pose", "handshake")
 		who.call("say", 2.0, client.thanks)

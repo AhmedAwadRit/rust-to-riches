@@ -66,6 +66,8 @@ static func engine(repair: Repair, goal := "") -> Dictionary:
 		if off or n.is_empty() or open:
 			var p: String = off[0] if off else want[0]
 			var price := Assembly.price_of(asm.parts[p], "new", SimModels.MODELS[c.model].parts)
+			if goal == "" and simple() and price > Game.g.cash:
+				continue # no money for it: the old one goes back on
 			if need and off.is_empty() and simple():
 				return {"do": "buy_tool", "part": p, "buy": need[0], "fault": f, "price": Toolkit.item(need[0]).price, "say": "The %s is bad. To change it you need %s." % [asm.name_of(p), Toolkit.priced([need[0]])], "how": "Click to buy it."}
 			if simple(): # all of them at once: nobody wants to open an engine four times for four pistons
@@ -283,6 +285,11 @@ static func pays(c: Dictionary, f: String) -> bool:
 
 static var _later := {}
 
+## The new part is there already.
+static func _on_shelf(car: Car, f: String) -> bool:
+	var want: Array = car.asm.cure_parts(f) if car.asm else []
+	return (Game.extra_of(car.car).get("shelf", []) as Array).any(func(x: Dictionary) -> bool: return want.has(x.part))
+
 ## "Not now": the hint does not ask for the same thing again today. `thing`: a fault or a tool.
 static func not_now(c: Dictionary, thing: String) -> void:
 	_later["%s/%s/%s" % [Game.id, c.id, thing]] = int(Game.g.day)
@@ -315,6 +322,7 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 			if id != null and (later.is_empty() or SimFaults.CHECKS[later.check].get("drive", false)): # on the road last
 				later = {"do": "try", "check": id, "fault": f, "say": "See if the repair worked. " + (DRIVE if SimFaults.CHECKS[id].get("drive", false) else CHECK_SAY[id]) % name_, "how": step_back}
 	var open := false # something stays as it is
+	var poor := false # because there is no money for it
 	for f: String in k.proven:
 		var x: Dictionary = SimFaults.FAULTS[f]
 		if x.benign or not x.fixable or not SimCar.has_fault(c, f):
@@ -322,11 +330,19 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 		if put_off(c, f) or not pays(c, f): # cheaper to say so
 			open = true
 			continue
+		if simple() and SimCar.part_cost(c, f) > Game.g.cash and not _on_shelf(car, f):
+			open = true
+			poor = true
+			continue
 		var cost := Facts.money(SimCar.part_cost(c, f))
 		var hands: bool = car.asm != null and not car.asm.cure_parts(f).is_empty()
 		var need: Array = Toolkit.needs(car.asm, Repair.toolbox(), f) if hands else []
 		if need and put_off(c, need[0]):
 			open = true
+			continue
+		if need and simple() and Toolkit.item(need[0]).price > Game.g.cash:
+			open = true
+			poor = true
 			continue
 		if need and later:
 			return later
@@ -367,7 +383,7 @@ static func after(car: Car, at_engine := false) -> Dictionary:
 			var x: Dictionary = SimFaults.CHECKS[id]
 			if x.has("tool") and not Game.g.tools.has(x.tool) and SimMath.overlap(x.settles, s.causes):
 				return {"do": "sell", "done": true, "say": "%s: %s would tell you why." % [SimFaults.SYMPTOMS[s.symptom].name, Toolkit.priced([x.tool])], "how": "Or put the car up for sale and say what you know."}
-	return {"do": "sell", "done": true, "say": ("That is enough for the %s. Put it up for sale, and say what is still wrong with it." if open else "Nothing you know of is left to do on the %s. Put it up for sale.") % name_, "how": "Look at the body and press {key:interact}, then choose \"Put it up for sale\"." if not at_engine else step_back}
+	return {"do": "sell", "done": true, "say": ("You have no money for the rest. Put the %s up for sale, and say what is still wrong with it." if poor else "That is enough for the %s. Put it up for sale, and say what is still wrong with it." if open else "Nothing you know of is left to do on the %s. Put it up for sale.") % name_, "how": "Look at the body and press {key:interact}, then choose \"Put it up for sale\"." if not at_engine else step_back}
 
 ## A sign without a cause makes people pay less than most causes would. Is there a tool that pays for itself with this one car?
 static func _find_out(c: Dictionary) -> Dictionary:
@@ -500,13 +516,19 @@ static func day(shop: Shop) -> Dictionary:
 			var fair := SimPlay.fetch(g, c)
 			out.say = "The %s is not sold yet. %s" % [Facts.short_name(c), "Your sign says %s, and people pay about %s. Ask for less, or wait another night." % [Facts.money(c.price), Facts.money(SimCar.round_money(fair))] if c.price > fair * 1.12 else "Somebody else may come tomorrow."]
 	elif near.is_empty():
-		out.say = "No car in the paper is within your reach today. New ads come in the morning."
+		out.say = "No car in the paper is within your reach today. " + ("Something will turn up in the morning." if Lifeline.on() and sale == 0 else "New ads come in the morning.")
 	else:
 		out.say = "It is too late to go and see a car today."
 	var rent: float = 0.0 if g.ownsLot or Game.free else SimGame.bay_info(g).rent
 	var next: int = int(g.bay) + 1
-	if g.cash < rent and Facts.rent_days(g) <= 2:
+	if Lifeline.owed() > 0.0:
+		out.how += " You still owe the landlord %s. It comes off your next sale." % Facts.money(Lifeline.owed())
+		if g.cash < rent and Facts.rent_days(g) <= 2 and g.cars:
+			out.how += " The next rent, %s, is due %s. Sell a car before that, or the landlord takes one." % [Facts.money(rent), Facts.in_days(Facts.rent_days(g))]
+	elif g.cash < rent and Facts.rent_days(g) <= 2:
 		out.how += " Mind the rent: %s is due %s, and you have %s." % [Facts.money(rent), Facts.in_days(Facts.rent_days(g)), Facts.money(g.cash)]
+		if Lifeline.on():
+			out.how += " If it is not enough, the landlord waits once."
 	elif not room and next < SimGame.BAYS.size() and g.cash >= SimGame.BAYS[next].price * 1.5:
 		out.how += " You could also rent one more bay for %s and work on more cars at once. That is in the catalog in the office." % Facts.money(SimGame.BAYS[next].price)
 	return out
@@ -535,6 +557,8 @@ static func body_step(car: Car) -> Dictionary:
 		if gain > t.price * 1.25 and Game.g.cash > t.price * 1.5:
 			return {"do": "buy_tool", "buy": "dent", "say": "The dents take about %s off the %s. To pull them out you need a %s." % [Facts.money(SimCar.round_money(gain)), Facts.short_name(car.car), Toolkit.priced(["dent"])], "how": "The tool catalog is in the office."}
 	if next == "":
+		return {}
+	if next in ["grind", "prime", "spray"] and simple() and Game.g.cash < 20.0: # paint costs money, and bare metal is worse than old paint
 		return {}
 	if not Toolkit.has(next):
 		return {}

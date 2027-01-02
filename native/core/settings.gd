@@ -12,7 +12,7 @@ const DEFAULTS := {
 		"dof": true, "textures": 2, "detail": 2, "brightness": 1.0, "keep_pace": true},
 	"audio": {"master": 0.9, "music": 0.6, "ambience": 0.8, "engines": 0.9, "tools": 0.9, "interface": 0.7, "voices": 0.8, "mute_unfocused": true},
 	"controls": {"sensitivity": 1.0, "pad_sensitivity": 1.0, "invert_y": false, "crouch_toggle": true, "sprint_toggle": false, "bindings": {}},
-	"gameplay": {"wrench": "simple", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "reduced_motion": false, "skin": 2, "gloves": false,
+	"gameplay": {"wrench": "simple", "auto_socket": false, "head_bob": 0.5, "subtitles": true, "hints": true, "helping_hand": true, "reduced_motion": false, "skin": 2, "gloves": false,
 		"assist": "guided", "legend": true, "taught": false, "offered": false} # wrench: simple, assisted, manual. assist: guided, standard, expert. taught: somebody has been through "Your first flip" here,
 }
 

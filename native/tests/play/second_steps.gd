@@ -22,6 +22,10 @@ func _second() -> void:
 	var g: Dictionary = game.g
 	g.day = 2
 	g.cash = 2297.0
+	var broke: bool = opts.get("start", "") == "broke" # no car, no money, and the rent is due tonight
+	if broke:
+		g.day = SimGame.RENT_EVERY
+		g.cash = 12.0
 	g.stats.sold = 1
 	Toolkit.give(Toolkit.KIT)
 	w = main.shop.repair.work
@@ -42,6 +46,8 @@ func _second() -> void:
 		if not await _here(shop):
 			break
 	ok(g.stats.sold > 1, "the second car is sold: day %d, %d in cash" % [g.day, g.cash])
+	if broke:
+		ok(Lifeline.owed() == 0.0 and g.cash > 0.0, "the landlord has the rent, and something is left")
 	await shot("second_end")
 
 func _say(what: String, n: Dictionary) -> String:
@@ -229,7 +235,14 @@ func _here(shop: Shop) -> bool:
 				await sec(0.3)
 				await shot("%s_sure" % name_)
 				await choose("yes")
-			return await until(func() -> bool: return g.day > day and (free_hands() or has("letter")), "the next morning", 60)
+			if not await until(func() -> bool: return g.day > day and (free_hands() or has("letter") or asked() != null), "the next morning", 60):
+				return false
+			if asked():
+				await sec(0.5)
+				await shot("%s_morning" % name_)
+				await choose("yes")
+				return await until(free_hands, "hands free with the new car", 10)
+			return true
 		"meet":
 			await sec(0.5)
 			await shot(name_)

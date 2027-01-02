@@ -16,6 +16,8 @@ func build() -> void:
 	if best:
 		c.add_child(Kit.pair("Best, a %s" % best.name, Look.money(best.profit)))
 	Kit.add(c, [Kit.pair("Things you kept quiet", str(int(data.get("secrets", 0)))), Kit.pair("They call you", data.get("rank", "")), Kit.grow()])
+	if not good:
+		c.add_child(Kit.text("You can still save it: turn on \"A helping hand\" in the settings, under Gameplay, and load this career again.", "Body", Look.SILVER, true))
 	var r := Kit.row([], Look.S2)
 	if good:
 		r.add_child(Kit.button("Open up tomorrow", do.bind("go_on", {}), "Go", "", "go_on"))

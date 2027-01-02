@@ -3,7 +3,7 @@ extends "res://tests/play/pad_steps.gd"
 ## the engine out on the hoist, and coming back to a saved career. Only what the days would bring by themselves is put there by hand.
 
 func todo() -> Array:
-	return ["order", "auction", "rico", "letters", "nights", "hoist", "paint", "saves"]
+	return ["order", "auction", "rico", "letters", "nights", "hoist", "paint", "saves", "closed"]
 
 func _menus() -> void:
 	await press(JOY_BUTTON_A if main.stack.top().data.get("intro", false) else JOY_BUTTON_DPAD_DOWN)
@@ -425,4 +425,40 @@ func _saves() -> void:
 	ok(has("pause"), "and back")
 	await press(JOY_BUTTON_B)
 	await until(free_hands, "on with it", 5)
+	get_node("/root/Saves").remove(id)
+
+## The hard way: no helping hand, no money, no car. It ends, and with the hand turned on the same garage opens again.
+func _closed() -> void:
+	print("- the locks are changed")
+	var s: Node = get_node("/root/Settings")
+	s.set_value("gameplay", "helping_hand", false)
+	_empty()
+	var g: Dictionary = game.g
+	g.day = SimGame.RENT_EVERY * 3
+	g.cash = 5.0
+	g.mail = []
+	g.orders = []
+	g.visits = []
+	await _sleep()
+	ok(has("game_over"), "the landlord changed the locks")
+	if not has("game_over"):
+		return
+	await sec(0.6)
+	await shot("days_closed")
+	var id: String = game.id
+	await choose("title")
+	await until(func() -> bool: return main.mode == 1, "back at the title", 40)
+	s.set_value("gameplay", "helping_hand", true)
+	await sec(1.0)
+	await choose("continue")
+	if not await until(func() -> bool: return main.mode == 2 and asked() != null, "somebody left a car", 60):
+		await shot("days_closed_stuck")
+		return
+	await sec(0.6)
+	await shot("days_open_again")
+	await choose("yes")
+	await until(free_hands, "on with it", 10)
+	ok(game.id == id and game.g.over == null and game.g.cars.size() == 1 and main.shop.cars.size() == 1 and game.g.cash >= Lifeline.UNDER_THE_SEAT, "the same garage, with a car in it and %d in cash" % game.g.cash)
+	await sec(1.0)
+	await shot("days_open_hands")
 	get_node("/root/Saves").remove(id)

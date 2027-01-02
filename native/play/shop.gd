@@ -94,6 +94,7 @@ func open() -> void:
 		main.hands(false)
 		main.stack.show_screen("sale_summary", s))
 	album.open()
+	var gift := Lifeline.revive(Game.g)
 	place_cars()
 	tree_exiting.connect(_put_away)
 	_light()
@@ -101,6 +102,8 @@ func open() -> void:
 	Game.changed.connect(_light)
 	if Game.g.over == "broke":
 		_broke.call_deferred()
+	elif gift:
+		_back_in_business.call_deferred(gift)
 	else:
 		hints.call_deferred()
 
@@ -1221,6 +1224,7 @@ func on_screen(screen: String, id: String, d: Dictionary) -> void:
 			var c := focus.car
 			if await main.stack.ask({"title": "Scrap the %s?" % Facts.short_name(c), "text": "The yard pays %s. It comes back as cubes." % Facts.money(SimGame.scrap_quote(c)), "yes": "Scrap it", "no": "Keep it", "danger": true}):
 				var v: int = SimGame.scrap_car(g, c)
+				Lifeline.settle(g)
 				Sfx.play("cash")
 				back_to_hands()
 				await _move_cars("The yard paid %s." % Facts.money(v))
@@ -1539,7 +1543,9 @@ func end_day() -> void:
 			return null
 		n.surface.night(g.day, chance)
 		return n.surface.measure()
+	var waits := Lifeline.wait_for_rent(g)
 	var report: Dictionary = SimGame.end_day(g, rust, 1 if g.bay >= 3 else 0)
+	var gift := Lifeline.morning(g)
 	Game.changed.emit()
 	main.stack.show_screen("loading", {"title": "Day %d" % g.day, "text": g.news.text})
 	await main.fade(false, 0.3)
@@ -1554,6 +1560,11 @@ func end_day() -> void:
 	if report.over:
 		_broke()
 		return
+	if gift:
+		await _gift(gift)
+	if waits:
+		report.rent = 0
+		Game.tell("You could not pay all of the rent. The landlord waits for %s, and it comes off your next sale." % Facts.money(Lifeline.owed()), "warn")
 	for line: Array in Facts.morning(report):
 		Game.tell(line[0], line[1])
 	if report.get("orders") and report.orders.get("fresh"):
@@ -1569,6 +1580,17 @@ func end_day() -> void:
 	else:
 		main.hands(true)
 		hints()
+
+## Somebody left a car at the door.
+func _gift(d: Dictionary) -> void:
+	main.hands(false)
+	await main.stack.ask(d.merged({"yes": "Thank you", "no": ""}))
+	Game.save()
+
+func _back_in_business(d: Dictionary) -> void:
+	await _gift(d)
+	main.hands(true)
+	hints()
 
 func _broke() -> void:
 	main.hands(false)
