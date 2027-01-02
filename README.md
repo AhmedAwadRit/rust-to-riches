@@ -6,9 +6,9 @@ Buy damaged cars, find out what is wrong with them, repair them with your own ha
 
 Demo 0.3.1, a zip of 894 MB. Unpack all of it and start `RustToRiches.exe`. Windows may warn you about an unknown publisher, because the game is not signed: choose **More info**, then **Run anyway**. The first start can take up to two minutes. What is new is on the [release page](https://github.com/AhmedAwadRit/rust-to-riches/releases/tag/demo-0.3.1).
 
-### [Download for Mac](https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.3.0/RustToRiches-demo-0.3.0-mac.zip)
+### [Download for Mac](https://github.com/AhmedAwadRit/rust-to-riches/releases/download/demo-0.3.1/RustToRiches-demo-0.3.1-mac.zip)
 
-That is demo 0.3.0 for Macs, a zip of 866 MB. Version 0.3.1 follows shortly. It needs macOS 11 or newer on an Intel Mac, and macOS 13 or newer on a Mac with an Apple chip. Unpack it and drag **Rust to Riches** into your Applications folder. The game is not signed by Apple, so macOS stops it the first time: close the message, open **System Settings, Privacy & Security**, scroll down and choose **Open Anyway**. On macOS 12 and older, hold Control, click the game, choose **Open**, and then **Open** once more. The first start takes several minutes. This version is new: it passed the game's own check on a virtual Mac, but no person has played it on one yet, and Intel Macs are untested.
+The same demo for Macs, a zip of 868 MB. It needs macOS 11 or newer on an Intel Mac, and macOS 13 or newer on a Mac with an Apple chip. Unpack it and drag **Rust to Riches** into your Applications folder. The game is not signed by Apple, so macOS stops it the first time: close the message, open **System Settings, Privacy & Security**, scroll down and choose **Open Anyway**. On macOS 12 and older, hold Control, click the game, choose **Open**, and then **Open** once more. The first start takes several minutes, because the graphics have to be prepared for your Mac. On a slow Mac with an Apple chip it can take ten minutes or more, so please let it finish. After that it starts quickly. This version is new: it passed the game's own check on a virtual Mac, but no person has played it on one yet, and Intel Macs are untested.
 
 ![A rusty yellow convertible in the garage, the harbor behind it](public/windows/found.webp)
 
