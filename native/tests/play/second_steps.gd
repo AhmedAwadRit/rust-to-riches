@@ -67,9 +67,37 @@ func _second() -> void:
 	ok(g.stats.sold > 1, "the second car is sold: day %d, %d in cash" % [g.day, g.cash])
 	if any:
 		await _one_more(shop)
+	elif g.stats.sold > 1:
+		await _goal(shop)
 	if broke:
 		ok(Lifeline.owed() == 0.0 and g.cash > 0.0, "the landlord has the rent, and something is left")
 	await shot("second_end")
+
+## The third car is sold: the goal says so, pays, and leaves the list. The page with all of them is in the pause menu.
+func _goal(shop: Shop) -> void:
+	await until(free_hands, "hands free after the sale", 20)
+	ok(not Goals.next().is_empty(), "something to go for: %s" % [Goals.next().map(func(x: Dictionary) -> String: return x.text)])
+	await sec(0.6)
+	var cash: float = g_().cash
+	g_().stats.sold = 3
+	await until(func() -> bool: return Goals.done("three"), "three cars", 5)
+	ok(g_().cash == cash + 150.0, "and it pays")
+	await sec(0.5)
+	await shot("s97_goal")
+	await key_tap(KEY_ESCAPE)
+	await until(func() -> bool: return has("pause"), "the pause menu", 5)
+	await sec(0.4)
+	await choose("goals")
+	await until(func() -> bool: return has("goals"), "the goals", 5)
+	await sec(0.5)
+	await shot("s98_goals")
+	await key_tap(KEY_ESCAPE)
+	await until(func() -> bool: return not has("goals") and has("pause"), "back in the pause menu", 5)
+	await key_tap(KEY_ESCAPE)
+	await until(func() -> bool: return free_hands() and not shop.busy, "and back to work", 5)
+
+func g_() -> Dictionary:
+	return game.g
 
 ## The car is sold and the workshop empty: the hint key brings the page again, and so does the pause menu.
 func _one_more(shop: Shop) -> void:

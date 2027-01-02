@@ -298,6 +298,7 @@ func _auction() -> void:
 	ok(g.auction != null, "an auction on day %d" % g.day)
 	if g.auction == null:
 		return
+	var had: Array = g.cars.map(func(c: Dictionary) -> String: return c.id)
 	use("computer")
 	ok(Facts.computer().has("auction"), "the computer says so")
 	await act("computer", "auction")
@@ -306,13 +307,16 @@ func _auction() -> void:
 	await shot("yard")
 	var day: Node = main.trip
 	await act("auction", "inspect", {"id": g.auction.lots[0].id})
-	ok(free_hands(), "walking round the yard")
-	await sec(0.3)
-	await shot("lot")
-	await day._car_use(day.cars[0], "engine")
-	await until(free_hands, "looking at a lot")
+	if Guide.simple(): # one click, and the eyes walk round it
+		await sec(3.0)
+		await shot("lot")
+		await until(func() -> bool: return has("auction"), "all of it looked at, and the list again", 120)
+	else:
+		await until(free_hands, "walking round the yard", 10)
+		await day._car_use(day.cars[0], "engine")
+		await until(free_hands, "looking at a lot")
+		day.yard()
 	ok(g.auction.left == 20, "a look costs no minutes")
-	day.yard()
 	for i in 4:
 		var id: String = g.auction.lots[i].id
 		await act("auction", "start", {"id": id})
@@ -321,7 +325,7 @@ func _auction() -> void:
 			await shot("bidding")
 		var t := Time.get_ticks_msec()
 		while not day.over and Time.get_ticks_msec() - t < 90000:
-			if i < 2 and day.a and day.a.high != "you" and SimAuction.next_price(day.a) < 9000 and SimGame.has_room(g):
+			if i < 2 and day.a and day.a.high != "you" and SimAuction.next_price(day.a) < 14000 and SimGame.has_room(g):
 				await act("auction", "bid")
 			await sec(0.2)
 			if i >= 2 and not day.a.get("pass", false):
@@ -332,6 +336,7 @@ func _auction() -> void:
 		await act("auction", "next")
 	await until(func() -> bool: return main.trip == null and free_hands(), "home from the auction", 40)
 	ok(main.shop.cars.size() == g.cars.size(), "what you won is at home (%d)" % g.cars.size())
+	ok(Goals.have("auction") == g.cars.filter(func(c: Dictionary) -> bool: return not had.has(c.id)).size(), "and it counts for the goal: %d" % Goals.have("auction"))
 
 func _shut() -> void:
 	for i in 6:

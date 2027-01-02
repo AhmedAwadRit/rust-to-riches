@@ -204,6 +204,7 @@ func _gameplay() -> void:
 	_pick("gameplay", "wrench", "Working a bolt", [["Click what glows", "simple"], ["Hold to turn", "assisted"], ["Turn it yourself", "manual"]], "Click what glows: the easy way. Hold to turn: you choose bolts and tools, and they run out by themselves. Turn it yourself: every bolt by hand, with the right socket and the right torque.")
 	_onoff("gameplay", "auto_socket", "Pick the right socket", "Puts the right size on for you, if you own it.")
 	_onoff("gameplay", "hints", "First week hints", "Explains things the first time you meet them.")
+	_onoff("gameplay", "goals", "Goals on the screen", "The next three stand under your money. All of them are in the menu, whether you show them or not.")
 	_onoff("gameplay", "helping_hand", "A helping hand", "When your money is gone, the landlord waits once for the rent, and somebody leaves an old car at your door. Without it, that is the end of the garage.")
 	_onoff("gameplay", "subtitles", "Subtitles", "Shows what people say, and what you hear from an engine.")
 	_pick("gameplay", "skin", "Your hands", [["Very light", 0], ["Light", 1], ["Olive", 2], ["Tan", 3], ["Brown", 4], ["Dark brown", 5], ["Very dark", 6]], "The skin of the hands you work with.")

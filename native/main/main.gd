@@ -729,6 +729,8 @@ func _on_action(screen: String, id: String, d: Dictionary) -> void:
 					stack.show_screen("settings", {})
 				"notebook":
 					stack.show_screen("notebook", Facts.notebook())
+				"goals":
+					stack.show_screen("goals", Goals.page())
 				"finances":
 					stack.show_screen("finances", Facts.finances())
 				"load_career":

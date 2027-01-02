@@ -15,6 +15,7 @@ const STATES := {
 	"album": ["pages", "trouble", "settled", "no_pictures", "empty"],
 	"upgrades": ["tools", "garage", "expand"],
 	"finances": ["books", "first", "short"],
+	"goals": ["some", "start"],
 	"computer": ["ads", "auction", "too_late", "mail", "orders", "parts", "upgrades", "empty"],
 	"parts_catalog": ["proven", "poor"],
 	"parts_shelf": ["parts", "empty"],
@@ -31,7 +32,7 @@ const STATES := {
 	"pause": ["career", "busy", "free"],
 	"pick_car": ["cars"],
 	"confirm": ["delete", "keep", "message"],
-	"hud": ["look", "blocked", "bolt", "over", "seized", "business", "workshop", "first_day", "talk", "tags", "part", "wrong_tool", "lesson", "wrong", "done", "table", "keys", "spot", "screen", "marks"],
+	"hud": ["look", "blocked", "bolt", "over", "seized", "business", "workshop", "first_day", "goals", "talk", "tags", "part", "wrong_tool", "lesson", "wrong", "done", "table", "keys", "spot", "screen", "marks"],
 }
 
 ## Something of the size of a photo.
@@ -165,6 +166,13 @@ static func of(screen: String, state: String) -> Dictionary:
 				{"id": "impact_wrench", "name": "Air tools", "about": "The impact wrench spins a bolt out in a second and gets rusty ones moving. It does not know how tight is right, so finish with the torque wrench or you will snap one.", "price": 850},
 				{"id": "booth", "name": "Spray booth", "about": "Paint and primer in half the time, and a finish worth more.", "price": 2400}],
 				"bays": [{"name": "One bay", "bays": 1, "rent": 260, "owned": true}, {"name": "Two bays", "bays": 2, "rent": 420, "price": 2800, "now": true}, {"name": "Three bays", "bays": 3, "rent": 650, "price": 9000, "next": true}, {"name": "Four bays and a showroom window", "bays": 4, "rent": 1100, "price": 26000}]}
+		"goals":
+			var rows: Array = []
+			for i in Goals.ALL.size():
+				var x: Dictionary = Goals.ALL[i]
+				var is_done: bool = state == "some" and i in [0, 1, 2, 4, 5]
+				rows.append({"text": x.text, "how": x.how, "done": is_done, "now": state == "some" and i in [3, 6, 7], "far": {3: "1 of 3", 7: "3 of 5", 9: "4 of 10", 13: "3 of 13"}.get(i, "") if state == "some" else "", "pays": x.pays})
+			return {"rows": rows, "started": state == "some"}
 		"finances":
 			if state == "first":
 				return {"cash": 1500, "rent": 260, "rent_days": 6, "rank": "Tire kicker", "next_rank": {"name": "Driveway dealer", "profit": 2500}, "name_word": "Nobody knows you", "ledger": []}
@@ -347,6 +355,9 @@ static func hud(h: Node, state: String) -> void:
 			h.day({"day": 1, "hours_left": 8.0})
 			h.checklist([{"text": "Go and see a car", "done": true}, {"text": "Buy it for less than they ask", "now": true, "how": "Look it over first. Everything you find is a reason to pay less."}, {"text": "Fix it, or hide it"}, {"text": "Put it up for sale"}, {"text": "Agree on a price with a buyer"}], "Your first flip")
 			h.prompt({"action": "interact", "verb": "Talk to", "name": "Dana Okafor", "detail": "24 minutes left"})
+		"goals":
+			h.day({"day": 6, "hours_left": 8.0})
+			h.checklist([{"text": "Sell 3 cars with nothing to hide (1 of 3)", "now": true, "how": Goals.ALL[3].how}, {"text": "Win a car at the auction"}, {"text": "Sell 5 different models (3 of 5)"}], "Goals")
 		"talk":
 			h.say("Dana Okafor", "Sorry about the boxes. Take a look, but I have a truck coming at four and somebody has to be here to let them in.", 0)
 		"tags":

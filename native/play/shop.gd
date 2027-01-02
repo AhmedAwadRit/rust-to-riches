@@ -27,6 +27,7 @@ var rico := RicoLot.new()
 var people := Customers.new()
 var phone := OfficePhone.new()
 var _letters := false
+var _tool_in_hand := false
 var _spray := ""
 var _spills: Array = []                  ## [day, puddle]: mopped up overnight
 
@@ -100,6 +101,7 @@ func open() -> void:
 	_light()
 	_guide()
 	Game.changed.connect(_light)
+	Settings.changed.connect(_setting)
 	if Game.g.over == "broke":
 		_broke.call_deferred()
 	elif gift:
@@ -137,6 +139,8 @@ func _process(dt: float) -> void:
 			_show_spot()
 		if repair.work.active:
 			_show_step()
+		elif not busy:
+			_goals()
 	_unwritten += dt
 	if _unwritten < 120.0 or busy or main.trip or driver.active:
 		return
@@ -174,7 +178,29 @@ func hints() -> void:
 		tip("toolbox", "Your tools are always with you: %s opens the toolbox. Washing comes first, because dirt hides rust." % key("tool_wheel"))
 
 func _guide() -> void:
-	main.hud_call("checklist", [[] if Game.free or repair.work.active or main.tutorial and main.tutorial.on else Facts.first_day(Game.g), "Your first flip"])
+	if Game.free or repair.work.active or main.tutorial and main.tutorial.on:
+		main.hud_call("checklist", [[], ""])
+	elif Goals.on():
+		main.hud_call("checklist", [Goals.next() if Settings.get_value("gameplay", "goals", true) and not main.trip and not _tool_in_hand else [], "Goals"])
+	else:
+		main.hud_call("checklist", [Facts.first_day(Game.g), "Your first flip"])
+
+func _setting(_section: String, key: String) -> void:
+	if key == "goals":
+		_guide()
+
+## You have reached something: say so, and show what comes next.
+func _goals() -> void:
+	if _tool_in_hand != (bodywork.tool != ""): # the corner is full enough then
+		_tool_in_hand = not _tool_in_hand
+		_guide()
+	var got := Goals.reached()
+	for x: Dictionary in got:
+		Game.tell("Goal reached: %s.%s" % [x.text, " %s for you." % Facts.money(x.pays) if x.pays else ""], "good")
+	if got:
+		Sfx.play("cash")
+		_guide()
+		Game.save()
 
 # ---------- cars ----------
 

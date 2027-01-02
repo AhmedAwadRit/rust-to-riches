@@ -212,6 +212,7 @@ func _hammer() -> void:
 	if r.won:
 		Game.extra_of(car).merge(c.remember(), true)
 		car.body.map = "native"
+		Goals.count("auction")
 		line = "It is on the trailer. You find out the rest in your own bay."
 	elif r.to == "rival":
 		line = "Rico paid more than it is worth, to stop you having it." if r.spite else "You will see it again across the road, with fresh paint."

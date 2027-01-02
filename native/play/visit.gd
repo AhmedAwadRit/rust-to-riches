@@ -188,6 +188,7 @@ func _talked(deal: bool, h: Dictionary) -> void:
 		var off: float = l.ask - h.price
 		Game.tell("Bought for %s.%s" % [Facts.money(h.price), " You talked them down %s." % Facts.money(off) if off > 0 else ""], "good")
 		if r.get("snatched", false):
+			Goals.count("rico")
 			Game.tell("Rico wanted that one, and will remember.", "warn")
 		Game.extra_of(l.car).merge(car.remember(), true)
 		l.car.body.map = "native"

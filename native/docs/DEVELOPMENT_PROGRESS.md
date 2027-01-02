@@ -22,6 +22,12 @@ Milestones follow section 15 of `BRIEF.md`. A wave is only closed when it was se
 
 ## Log
 
+**2027-01-02, 0.3.1: goals**
+- After the first sale the list under the money was gone and nothing said what to aim for. Now there are 15 goals (`play/goals.gd`), from "Sell 3 cars" to "Buy the whole building". They show you the town one thing after the other:
+  tools, orders, a second bay, the auction, Rico. Each pays once. The next three stand under the money, the first with a word about how; not at a seller's, not while you work. All of them: Goals in the pause menu.
+- They read what the rules count already. Only two things are counted anew, in `Game.extra.goals`: cars won at the auction and cars bought before Rico. A career from before has what it did ticked off, without money.
+- Off with the setting "Goals on the screen". Not in the free workshop. `test_goals.gd`; with real keys at the end of `second.gd`.
+
 **2027-01-02, 0.3.1: the free workshop has cars in it**
 - It was an empty garage with $250,000 and not a word about what to do. Now it begins with a page of pictures (`ui/screens/pick_car.gd`, `play/playground.gd`): any of the 13 cars, or a surprise,
   with two small things wrong, a long list, or a wreck. A click and you stand next to it, and the hint key goes on from there. With two small things you are told what they are.
